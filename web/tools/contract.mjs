@@ -23,7 +23,7 @@ const clients = globSync('libs/*/api-client/src/lib/generated', { cwd: web });
 run('npx', ['prettier', '--write', '--log-level', 'warn', ...clients]);
 
 if (process.argv[2] === 'check') {
-  const generated = ['openapi', 'libs/*/api-client/src/lib/generated'];
+  const generated = ['openapi', 'libs/*/api-client/src/lib/generated/*'];
   const changes = execFileSync(
     'git',
     ['status', '--porcelain', '--', ...generated],
