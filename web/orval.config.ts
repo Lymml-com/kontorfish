@@ -15,11 +15,14 @@ const domain = (tag: string, lib: string) => ({
     override: {
       angular: {
         observeMode: 'body' as const,
+        // httpResource functions for reads (the default) plus the HttpClient service.
+        retrievalClient: 'both' as const,
       },
     },
   },
 });
 
+// Add an entry per domain: its OpenAPI tag and its libs/<domain>/api-client library.
 export default defineConfig({
   health: domain('Health', 'libs/health/api-client'),
 });
