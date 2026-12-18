@@ -33,6 +33,8 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/dotnet-tools.json') }}
           restore-keys: nuget-${{ runner.os }}-
       - run: dotnet restore Kontorfish.slnx
+      # The AppHost runs `dotnet ef migrations bundle` in the integration tests.
+      - run: dotnet tool restore
       - run: dotnet build Kontorfish.slnx --no-restore
       - run: dotnet format Kontorfish.slnx --verify-no-changes --no-restore
       - name: Unit and architecture tests
