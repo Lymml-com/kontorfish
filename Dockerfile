@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Kontorfish as one image (ADR 0004): s6-overlay runs the migration bundle once, then the .NET API
 # (the only exposed port) and the Angular SSR server, which the API reaches over loopback.
-# Build: docker buildx build --platform linux/amd64,linux/arm64 -t kontorfish:dev .
+# Build: docker buildx build --platform linux/amd64,linux/arm64 [--build-arg KONTORFISH_VERSION=X.Y.Z] -t kontorfish:dev .
 
 ARG DOTNET_VERSION=11.0
 ARG NODE_VERSION=24
@@ -19,8 +19,11 @@ RUN npx nx build web --configuration=production
 # --- .NET publish and the migration bundle, cross-compiled for the target architecture ---
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS api-build
 ARG TARGETARCH
+# MinVer can't read the tag here (no .git in the context), so the version is passed in (ADR 0009).
+ARG KONTORFISH_VERSION=0.0.0-local
 # The OpenAPI document is a development artifact (ADR 0007); don't generate it here.
-ENV OpenApiGenerateDocumentsOnBuild=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+ENV OpenApiGenerateDocumentsOnBuild=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+    MinVerVersionOverride=${KONTORFISH_VERSION}
 WORKDIR /src/backend
 COPY backend/global.json backend/dotnet-tools.json backend/Directory.Build.props backend/Directory.Packages.props backend/.editorconfig ./
 COPY backend/Kontorfish.ServiceDefaults/Kontorfish.ServiceDefaults.csproj Kontorfish.ServiceDefaults/

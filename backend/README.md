@@ -56,6 +56,18 @@ In the container image the API is the only entry point (ADR 0004): `Common/Web/S
 
 Every build of `Kontorfish.Api` writes its OpenAPI document to `web/openapi/kontorfish.json` (ADR 0007), where Orval generates one web client per tag from it (ADR 0008). The document is committed. After changing an endpoint or its types, run `npm run contract:generate` in `web/` and commit the document and the client together; `npm run contract:check` fails if either is stale. See [`web/README.md`](../web/README.md#api-contract).
 
+## Version
+
+The version comes only from the git tag (ADR 0009). [MinVer](https://github.com/adamralph/minver), referenced from `Directory.Build.props`, reads the latest `v*` tag (tag prefix `v`) when the projects build:
+
+- On a commit tagged `v0.1.0`, the version is `0.1.0`.
+- On a later untagged commit, it's a pre-release of the next patch, such as `0.1.1-alpha.0.3` (3 commits after the tag). Before the first tag, it's `0.0.0-alpha.0.<height>`.
+- The informational version, which `/api/health` reports, adds the commit SHA: `0.1.0+<sha>`.
+
+Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. To build without git history, set `MinVerVersionOverride` (the Dockerfile sets it from the build argument `KONTORFISH_VERSION`, default `0.0.0-local`).
+
+**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read, and the build fails because MinVer's warning is an error here.
+
 ## Health
 
 `GET /api/health` returns 200 when the database is reachable and every migration is applied, and 503 otherwise, with the same body:
