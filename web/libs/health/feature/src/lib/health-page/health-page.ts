@@ -5,8 +5,6 @@ import { HealthStatus } from '@kontorfish/health/ui';
 @Component({
   selector: 'kf-health-page',
   imports: [HealthStatus],
-  // Provided here, so stories and tests can swap the store for a fake.
-  providers: [HealthStore],
   template: `
     <kf-health-status
       [health]="store.report()"
