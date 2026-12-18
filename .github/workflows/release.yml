@@ -1,0 +1,127 @@
+# Release (ADR 0009): a `vX.Y.Z[-pre]` tag on main or a release/* branch runs the full checks with that
+# version, pushes the immutable SemVer image tags and creates a GitHub Release. Rules: build/release.sh.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Before anything is built: the tag must be SemVer and its commit on main or release/*.
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      # Full history with all branches, to find the branches that contain the tagged commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tag is a SemVer release tag
+        id: version
+        run: build/release.sh version "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+      - name: Commit is on main or a release/* branch
+        run: build/release.sh on-release-branch "$(git rev-parse 'HEAD^{commit}')"
+
+  backend:
+    needs: verify
+    uses: ./.github/workflows/_backend.yml
+
+  web:
+    needs: verify
+    uses: ./.github/workflows/_web.yml
+
+  image-e2e:
+    needs: verify
+    uses: ./.github/workflows/_image-e2e.yml
+
+  # Right before publishing, so the comparison with the registry is as fresh as possible.
+  tags:
+    needs: [verify, backend, web, image-e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+      latest: ${{ steps.tags.outputs.latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tags already in the registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="${GITHUB_REPOSITORY,,}"
+          token="$(curl -fsS -u "$GITHUB_ACTOR:$GITHUB_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$image:pull" | jq -er .token)"
+          : >"$RUNNER_TEMP/existing"
+          url="https://ghcr.io/v2/$image/tags/list?n=1000"
+          while [ -n "$url" ]; do
+            status="$(curl -sS -o "$RUNNER_TEMP/page.json" -D "$RUNNER_TEMP/headers" -w '%{http_code}' \
+              -H "Authorization: Bearer $token" "$url")"
+            case "$status" in
+              200) jq -r '.tags // [] | .[]' "$RUNNER_TEMP/page.json" >>"$RUNNER_TEMP/existing" ;;
+              404) echo "No image published yet."; break ;;
+              # Unknown tags must not count as "none": an exact version could be overwritten.
+              *) echo "::error::Listing the registry tags failed (HTTP $status)"; cat "$RUNNER_TEMP/page.json"; exit 1 ;;
+            esac
+            next="$(sed -n 's/^[Ll]ink: *<\([^>]*\)>; *rel="next".*/\1/p' "$RUNNER_TEMP/headers" | tr -d '\r')"
+            case "$next" in
+              '') url='' ;;
+              http*) url="$next" ;;
+              *) url="https://ghcr.io$next" ;;
+            esac
+          done
+          echo "$(wc -l <"$RUNNER_TEMP/existing") tags in the registry."
+      - name: Tags to push
+        id: tags
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          out="$(build/release.sh tags --version "$VERSION" --existing "$RUNNER_TEMP/existing")"
+          tags="$(sed -n 's/^tags=//p' <<<"$out")"
+          if [[ " $tags " == *" latest "* ]]; then latest=true; else latest=false; fi
+          printf 'tags=%s\nlatest=%s\n' "$tags" "$latest" | tee -a "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [verify, tags]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/_publish.yml
+    with:
+      tags: ${{ needs.tags.outputs.tags }}
+      version: ${{ needs.verify.outputs.version }}
+
+  release:
+    needs: [verify, tags, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          LATEST: ${{ needs.tags.outputs.latest }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME" --latest="$LATEST")
+          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${args[@]}"

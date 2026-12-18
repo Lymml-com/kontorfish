@@ -19,12 +19,18 @@ on:
           digest differs from that image's labels. Empty: always push.
         type: string
         default: ''
+      version:
+        description: >-
+          Version to build and label the image with (a release passes the one from its tag). Empty: MinVer's
+          version for the checked-out commit.
+        type: string
+        default: ''
     outputs:
       published:
         description: "'true' if an image was pushed."
         value: ${{ jobs.publish.outputs.published }}
       version:
-        description: The version the image was built with (from the git tag, via MinVer).
+        description: The version the image was built with (the `version` input, or MinVer's).
         value: ${{ jobs.publish.outputs.version }}
       digest:
         description: Digest of the pushed image index.
@@ -116,6 +122,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - if: steps.decide.outputs.publish == 'true'
+        env:
+          MinVerVersionOverride: ${{ inputs.version }}
         run: build/artifacts.sh
       - name: Version and labels
         if: steps.decide.outputs.publish == 'true'
@@ -126,8 +134,9 @@ jobs:
           SHORT: ${{ steps.inputs.outputs.short }}
           TAGS: ${{ inputs.tags }}
           SHA_TAG: ${{ inputs.sha-tag }}
+          VERSION: ${{ inputs.version }}
         run: |
-          version="$(cd backend && dotnet minver --tag-prefix v --verbosity warn)"
+          version="${VERSION:-$(cd backend && dotnet minver --tag-prefix v --verbosity warn)}"
           echo "version=$version" >>"$GITHUB_OUTPUT"
           {
             echo 'labels<<EOF'
