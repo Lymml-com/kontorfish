@@ -7,6 +7,7 @@ import {
 import express from 'express';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { closeGracefullyOnSignals } from './graceful-shutdown';
 
 const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
@@ -82,6 +83,7 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const server = host
     ? app.listen(port, host, onListening)
     : app.listen(port, onListening);
+  closeGracefullyOnSignals(server);
 }
 
 /**
