@@ -19,7 +19,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 │   └── ...
 ├── backend/
 ├── web/
-└── deploy/
+└── e2e/
 ```
 
 Decisions spanning more repos than this one belong in the LLM Wiki (`wiki/decisions/`), not here; leave a pointer stub in `docs/adr/` instead.
