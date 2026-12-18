@@ -13,6 +13,10 @@ on:
         description: Run `contract:check` (needs the .NET SDK).
         type: boolean
         default: true
+      version:
+        description: Version to build the API with (MinVerVersionOverride). Empty = MinVer's for the commit.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -20,8 +24,6 @@ permissions:
 env:
   NX_DAEMON: 'false'
   NX_NO_CLOUD: 'true'
-  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-  DOTNET_NOLOGO: '1'
 
 jobs:
   checks:
@@ -56,6 +58,8 @@ jobs:
   contract:
     if: inputs.contract
     runs-on: ubuntu-latest
+    env:
+      MinVerVersionOverride: ${{ inputs.version }}
     defaults:
       run:
         working-directory: web
@@ -65,14 +69,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: backend/global.json
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/dotnet-tools.json') }}
-          restore-keys: nuget-${{ runner.os }}-
+      - uses: ./.github/actions/setup-dotnet
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc

@@ -32,17 +32,24 @@ jobs:
       - name: Commit is on main or a release/* branch
         run: build/release.sh on-release-branch "$(git rev-parse 'HEAD^{commit}')"
 
+  # The checks build with the tag's version; image-e2e also checks that the image reports it.
   backend:
     needs: verify
     uses: ./.github/workflows/_backend.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
 
   web:
     needs: verify
     uses: ./.github/workflows/_web.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
 
   image-e2e:
     needs: verify
     uses: ./.github/workflows/_image-e2e.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
 
   # Right before publishing, so the comparison with the registry is as fresh as possible.
   tags:
