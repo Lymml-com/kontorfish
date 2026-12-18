@@ -13,6 +13,7 @@ var app = builder.Build();
 
 app.MapDefaultEndpoints();
 app.MapDiscoveredEndpoints(typeof(Program).Assembly);
+app.MapApiNotFound();
 app.MapSsrForwarding(app.Configuration);
 
 app.Run();

@@ -18,7 +18,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Kontorfish.Api/Common/Database/MigrationLock.cs" Link="Migrations/MigrationLock.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="System.Net" />
+    <Using Include="Kontorfish.AppHost" />
     <Using Include="Aspire.Hosting" />
     <Using Include="Aspire.Hosting.ApplicationModel" />
     <Using Include="Aspire.Hosting.Testing" />

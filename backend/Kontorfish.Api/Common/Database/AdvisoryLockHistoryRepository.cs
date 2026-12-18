@@ -14,22 +14,23 @@ namespace Kontorfish.Api.Common.Database;
 public sealed class AdvisoryLockHistoryRepository(HistoryRepositoryDependencies dependencies)
     : NpgsqlHistoryRepository(dependencies)
 {
-    /// <summary>Lock key shared by every Kontorfish migration run ("Kontor" in ASCII).</summary>
-    public const long LockKey = 0x4B6F6E746F72;
-
     public override LockReleaseBehavior LockReleaseBehavior => LockReleaseBehavior.Connection;
 
     public override IMigrationsDatabaseLock AcquireDatabaseLock()
     {
-        Command($"SELECT pg_advisory_lock({LockKey})").ExecuteScalar(Parameters());
-        return new AdvisoryLock(this, Command($"SELECT pg_advisory_unlock({LockKey})"), Parameters());
+        LockCommand().ExecuteScalar(Parameters());
+        return NewLock();
     }
 
     public override async Task<IMigrationsDatabaseLock> AcquireDatabaseLockAsync(CancellationToken cancellationToken = default)
     {
-        await Command($"SELECT pg_advisory_lock({LockKey})").ExecuteScalarAsync(Parameters(), cancellationToken);
-        return new AdvisoryLock(this, Command($"SELECT pg_advisory_unlock({LockKey})"), Parameters());
+        await LockCommand().ExecuteScalarAsync(Parameters(), cancellationToken);
+        return NewLock();
     }
+
+    private IRelationalCommand LockCommand() => Command($"SELECT pg_advisory_lock({MigrationLock.Key})");
+
+    private AdvisoryLock NewLock() => new(this, Command($"SELECT pg_advisory_unlock({MigrationLock.Key})"), Parameters());
 
     private IRelationalCommand Command(string sql) => Dependencies.RawSqlCommandBuilder.Build(sql);
 

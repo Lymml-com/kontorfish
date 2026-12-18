@@ -44,7 +44,7 @@ The AppHost installs the npm packages in `web/` (the `web-installer` resource) a
 
 ## Forwarding to the web app
 
-In the container image the API is the only entry point (ADR 0004): `Common/Web/SsrForwarding.cs` forwards every path outside `/api` to the SSR server with YARP, keeping the browser's `Host` header. It is on only when `Kontorfish:SsrUrl` is set (env `Kontorfish__SsrUrl`; the image sets `http://127.0.0.1:4000`). Unknown `/api/*` paths return 404 and are never forwarded. Under Aspire the setting is unset, and the browser uses the `web` resource directly.
+In the container image the API is the only entry point (ADR 0004): `Common/Web/SsrForwarding.cs` forwards every path outside `/api` to the SSR server with YARP, keeping the browser's `Host` header. It is on only when `Kontorfish:SsrUrl` is set (env `Kontorfish__SsrUrl`; the image sets `http://127.0.0.1:4000`). Unknown `/api/*` paths return 404 (`MapApiNotFound` in `Common/Endpoints/EndpointDiscovery.cs`) and are never forwarded. Under Aspire the setting is unset, and the browser uses the `web` resource directly.
 
 ## Database and migrations
 

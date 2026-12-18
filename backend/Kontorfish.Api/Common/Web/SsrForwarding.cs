@@ -1,4 +1,3 @@
-using Kontorfish.Api.Common.Endpoints;
 using Yarp.ReverseProxy.Transforms;
 
 namespace Kontorfish.Api.Common.Web;
@@ -15,9 +14,6 @@ public static class SsrForwarding
 
     public static IEndpointRouteBuilder MapSsrForwarding(this IEndpointRouteBuilder app, IConfiguration configuration)
     {
-        // Unknown API paths are the API's own 404s, never rendered pages.
-        app.Map($"{EndpointDiscovery.ApiPrefix}/{{**path}}", () => Results.NotFound());
-
         var ssrUrl = configuration[SsrUrlKey];
         if (!string.IsNullOrWhiteSpace(ssrUrl))
         {

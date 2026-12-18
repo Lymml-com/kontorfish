@@ -4,7 +4,7 @@ using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 namespace Kontorfish.Api.Tests.Architecture;
 
-public class SliceIsolationTests
+public sealed class SliceIsolationTests
 {
     private const string Features = ApiArchitecture.FeaturesNamespace;
     private const string Common = ApiArchitecture.CommonNamespace;

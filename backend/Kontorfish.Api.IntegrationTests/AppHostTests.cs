@@ -10,7 +10,7 @@ public sealed class AppHostTests
 
         var names = builder.Resources.Select(r => r.Name).ToList();
 
-        Assert.Contains(KontorfishApp.Api, names);
-        Assert.DoesNotContain("web", names);
+        Assert.Contains(KontorfishResources.Api, names);
+        Assert.DoesNotContain(KontorfishResources.Web, names);
     }
 }
