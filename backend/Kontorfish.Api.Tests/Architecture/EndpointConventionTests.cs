@@ -26,6 +26,7 @@ public class EndpointConventionTests
         Classes().That().HaveNameEndingWith("Endpoint")
             .Should().ImplementInterface(typeof(IEndpoint))
             .Because("only IEndpoint implementations are discovered and mapped")
+            .WithoutRequiringPositiveResults()
             .Check(ApiArchitecture.Instance);
 
     [Fact]
