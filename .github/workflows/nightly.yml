@@ -1,0 +1,45 @@
+# Nightly (ADR 0009): every check on main, then a new `edge` if the commit or a base image changed since
+# the current one. Can also be started by hand on any branch; only a run on main publishes.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    name: Backend
+    uses: ./.github/workflows/_backend.yml
+
+  web:
+    name: Web
+    uses: ./.github/workflows/_web.yml
+
+  image-e2e:
+    name: Image
+    needs: [backend, web]
+    uses: ./.github/workflows/_image-e2e.yml
+
+  # Skips the push itself if commit and base images are unchanged since the current `edge`.
+  publish:
+    name: Publish edge
+    needs: [backend, web, image-e2e]
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/_publish.yml
+    with:
+      tags: edge
+      sha-tag: true
+      compare-with: edge

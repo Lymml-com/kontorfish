@@ -1,19 +1,16 @@
-# Main (ADR 0009): every check on each push to main and nightly, then a new `edge` if the commit or a
-# base image changed since the current one. Can also be started by hand on any branch; only main publishes.
+# Main (ADR 0009): every check on each push to main, then a new `edge` if the commit or a base image
+# changed since the current one.
 name: Main
 
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '17 3 * * *'
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: main-${{ github.ref }}-${{ github.sha }}
+  group: main-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -34,7 +31,6 @@ jobs:
   publish:
     name: Publish edge
     needs: [backend, web, image-e2e]
-    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
