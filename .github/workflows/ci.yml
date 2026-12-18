@@ -1,0 +1,83 @@
+# PR and main checks (ADR 0009). On PRs, `changes` skips the areas a PR doesn't touch; main runs
+# everything. `ci-ok` is the only required check.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      web: ${{ steps.filter.outputs.web }}
+      contract: ${{ steps.filter.outputs.contract }}
+      image: ${{ steps.filter.outputs.image }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            workflows: &workflows
+              - '.github/workflows/**'
+            backend:
+              - *workflows
+              - 'backend/**'
+            web:
+              - *workflows
+              - 'web/**'
+            contract:
+              - *workflows
+              - 'backend/**'
+              - 'web/**'
+            image:
+              - *workflows
+              - 'backend/**'
+              - 'web/**'
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'docker/**'
+              - 'e2e/**'
+              - 'build/**'
+
+  backend:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true') }}
+    uses: ./.github/workflows/_backend.yml
+
+  web:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true') }}
+    uses: ./.github/workflows/_web.yml
+    with:
+      checks: ${{ github.event_name != 'pull_request' || needs.changes.outputs.web == 'true' }}
+      contract: ${{ github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true' }}
+
+  image-e2e:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}
+    uses: ./.github/workflows/_image-e2e.yml
+
+  ci-ok:
+    if: always()
+    needs: [changes, backend, web, image-e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null

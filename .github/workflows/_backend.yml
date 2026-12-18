@@ -1,0 +1,41 @@
+# Backend checks: build (warnings are errors via Directory.Build.props), format, unit, architecture
+# and integration tests. Integration tests start Postgres through Aspire, so they need Docker.
+name: Backend
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # Full history, so the version can be computed from git tags (ADR 0009).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: backend/global.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore Kontorfish.slnx
+      - run: dotnet build Kontorfish.slnx --no-restore
+      - run: dotnet format Kontorfish.slnx --verify-no-changes --no-restore
+      - name: Unit and architecture tests
+        run: dotnet test --project Kontorfish.Api.Tests --no-build
+      - name: Integration tests
+        run: dotnet test --project Kontorfish.Api.IntegrationTests --no-build
