@@ -3,6 +3,8 @@
 #   artifacts/web/                    Angular SSR production build (platform-independent)
 #   artifacts/linux-<arch>/api/       framework-dependent API publish
 #   artifacts/linux-<arch>/migrate/   EF Core migration bundle (efbundle)
+#   artifacts/version                 the version every .NET build got: $MinVerVersionOverride if set,
+#                                     otherwise MinVer's for the checked-out commit
 # Usage: build/artifacts.sh [amd64] [arm64]   (default: both; names match Docker's TARGETARCH)
 set -euo pipefail
 
@@ -22,6 +24,14 @@ done
 rm -rf "$out"
 mkdir -p "$out"
 
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+(cd "$root/backend" && dotnet tool restore)
+# Computed once, so the API, the migration bundle and every architecture report the same version.
+version="${MinVerVersionOverride:-$(cd "$root/backend" && dotnet minver --tag-prefix v --verbosity warn)}"
+export MinVerVersionOverride="$version"
+echo "$version" >"$out/version"
+echo "==> version $version"
+
 echo "==> web"
 export NX_DAEMON=false NX_NO_CLOUD=true NX_SKIP_NX_CACHE=true
 (
@@ -32,9 +42,8 @@ export NX_DAEMON=false NX_NO_CLOUD=true NX_SKIP_NX_CACHE=true
 cp -R "$root/web/dist/apps/web" "$out/web"
 
 # The OpenAPI document is a development artifact (ADR 0007); don't regenerate it here.
-export OpenApiGenerateDocumentsOnBuild=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export OpenApiGenerateDocumentsOnBuild=false
 cd "$root/backend"
-dotnet tool restore
 for arch in "${archs[@]}"; do
   # .NET calls amd64 x64. A full RID is needed so a build on macOS or Windows still targets Linux.
   rid="linux-$([ "$arch" = amd64 ] && echo x64 || echo "$arch")"
