@@ -66,7 +66,7 @@ The version comes only from the git tag (ADR 0009). [MinVer](https://github.com/
 
 Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. To build without git history, set `MinVerVersionOverride` (the Dockerfile sets it from the build argument `KONTORFISH_VERSION`, default `0.0.0-local`).
 
-**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read, and the build fails because MinVer's warning is an error here.
+**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The unit test `VersionFromTagTests` fails on such a build, so a wrong checkout shows up in CI.
 
 ## Health
 
