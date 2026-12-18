@@ -1,3 +1,50 @@
 # Backend
 
-.NET 11 API. See [ADR 0002](../docs/adr/0002-tech-stack.md). Not scaffolded yet.
+.NET 11 API in vertical slices (ADR 0005), orchestrated with Aspire for development and integration tests (ADR 0006).
+
+| Project | Contents |
+|---|---|
+| `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
+| `Kontorfish.Api.Tests` | Unit tests (none yet). |
+| `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. |
+| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API. |
+| `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
+
+The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props`, and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
+
+## Prerequisites
+
+- The .NET SDK version from `global.json`.
+- Docker, for Postgres (running the app and the integration tests).
+- Once per clone, from `backend/`: `dotnet tool restore` (installs `dotnet-ef`, which builds the migration bundle).
+- Once per machine: `dotnet dev-certs https --trust`, otherwise the AppHost asks to trust its certificate on start.
+
+## Commands
+
+Run from `backend/`.
+
+| What | Command |
+|---|---|
+| Run everything (Postgres, migrations, API, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
+| Build (warnings fail the build) | `dotnet build Kontorfish.slnx` |
+| Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
+| Fix formatting | `dotnet format Kontorfish.slnx` |
+| All tests (needs Docker) | `dotnet test --solution Kontorfish.slnx` |
+| Unit tests only | `dotnet test --project Kontorfish.Api.Tests` |
+| Integration tests only (needs Docker) | `dotnet test --project Kontorfish.Api.IntegrationTests` |
+| Add a migration | `dotnet ef migrations add <Name> -p Kontorfish.Api -s Kontorfish.Api -o Common/Database/Migrations` |
+| Build the migration bundle | `dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api -o <path>/efbundle --force` |
+
+## Database and migrations
+
+- The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
+- Migrations are applied by a separate step, never by the API at startup (ADR 0004). The step is an EF Core migration bundle. It holds a PostgreSQL advisory lock while it migrates, so two runs at the same time wait for each other.
+- In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API starts only after `migrations` exits with code 0.
+
+## Health
+
+`GET /api/health` returns 200 when the database is reachable and every migration is applied, and 503 otherwise, with the same body:
+
+```json
+{ "status": "healthy", "databaseReachable": true, "migrationsApplied": true, "version": "1.0.0+abc123" }
+```

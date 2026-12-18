@@ -2,16 +2,24 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early planning. There is no runnable code yet.
+> Status: early development. The backend runs; there are no features yet.
 
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
-| `backend/` | .NET 11 API |
+| `backend/` | .NET 11 API, Aspire AppHost and backend tests |
 | `web/` | Angular web app (SSR) in an Nx workspace |
-| `deploy/` | Self-hosting: container images, Docker Compose, example config |
+| `e2e/` | End-to-end tests against the built container image (not created yet) |
 | `docs/` | Documentation; architecture decisions live in `docs/adr/` |
+
+## Self-hosting
+
+Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 0004](docs/adr/0004-single-container-image.md)). Everything runs from that image without extra manual setup.
+
+## Development
+
+See [`backend/README.md`](backend/README.md) for how to run the stack with Aspire and the commands to build, format-check and test.
 
 ## Decisions
 

@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="dotnet-tools.json" />
+    <File Path="global.json" />
+  </Folder>
+  <Project Path="Kontorfish.Api/Kontorfish.Api.csproj" />
+  <Project Path="Kontorfish.Api.IntegrationTests/Kontorfish.Api.IntegrationTests.csproj" />
+  <Project Path="Kontorfish.Api.Tests/Kontorfish.Api.Tests.csproj" />
+  <Project Path="Kontorfish.AppHost/Kontorfish.AppHost.csproj" />
+  <Project Path="Kontorfish.ServiceDefaults/Kontorfish.ServiceDefaults.csproj" />
+</Solution>
