@@ -4,7 +4,15 @@
     <RootNamespace>Kontorfish.Api</RootNamespace>
   </PropertyGroup>
 
+  <!-- ADR 0007: every build writes the OpenAPI document into the web workspace, where Orval reads it. -->
+  <PropertyGroup>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../web/libs/api-client/openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name kontorfish</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <!-- Lifts EF Core to the version of the Design package, which Npgsql pins one patch lower. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
