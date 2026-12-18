@@ -1,6 +1,6 @@
 #!/command/with-contenv sh
 # The Angular SSR server, on loopback only: reachable through the API's forwarder, not from outside.
 # The forwarder keeps the browser's Host, so every host is allowed here; .NET's AllowedHosts guards it.
-export HOME=/home/app PORT=4000 HOST=127.0.0.1 API_BASE_URL=http://127.0.0.1:8080 NG_ALLOWED_HOSTS='*'
+export HOME=/home/app PORT="$SSR_PORT" HOST=127.0.0.1 API_BASE_URL="http://127.0.0.1:${ASPNETCORE_HTTP_PORTS%%;*}" NG_ALLOWED_HOSTS='*'
 cd /app/web || exit 1
 exec s6-setuidgid app node server/server.mjs

@@ -60,13 +60,15 @@ COPY docker/healthcheck.mjs /app/healthcheck.mjs
 COPY docker/rootfs/ /
 
 # The database connection comes from ConnectionStrings__kontorfish, set when running the container.
+# The ports are defined here only; the s6 services and the health check read these variables.
 ENV ASPNETCORE_HTTP_PORTS=8080 \
-    Kontorfish__SsrUrl=http://127.0.0.1:4000 \
+    SSR_PORT=4000 \
     S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
     S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 \
     S6_SERVICES_GRACETIME=6000 \
     S6_KILL_GRACETIME=2000
-EXPOSE 8080
+ENV Kontorfish__SsrUrl=http://127.0.0.1:${SSR_PORT}
+EXPOSE ${ASPNETCORE_HTTP_PORTS}
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=2s --retries=3 \
     CMD ["node", "/app/healthcheck.mjs"]
 ENTRYPOINT ["/init"]

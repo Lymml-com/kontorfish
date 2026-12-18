@@ -1,5 +1,6 @@
 // Container health check: the API's own health and an SSR page, both through the API's port.
-const base = 'http://127.0.0.1:8080';
+const port = (process.env.ASPNETCORE_HTTP_PORTS ?? '8080').split(';')[0];
+const base = `http://127.0.0.1:${port}`;
 
 for (const path of ['/api/health', '/']) {
   try {
