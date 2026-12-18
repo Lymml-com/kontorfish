@@ -1,6 +1,6 @@
 # Web
 
-Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../docs/adr/0002-tech-stack.md), [ADR 0005](../docs/adr/0005-code-structure.md), [ADR 0007](../docs/adr/0007-api-contract-and-web-tooling.md)). Nx manages `web/` only; the backend uses the `dotnet` CLI.
+Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../docs/adr/0002-tech-stack.md), [ADR 0005](../docs/adr/0005-code-structure.md), [ADR 0007](../docs/adr/0007-api-contract-and-web-tooling.md)). Nx manages `web/` only; the backend uses the `dotnet` CLI. To add a feature, follow [`CLAUDE.md`](CLAUDE.md).
 
 | Path                      | Contents                                                                                        |
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -9,11 +9,13 @@ Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../do
 | `libs/shared/data-access` | App-wide API setup: HttpClient and the API base URL for browser and server.                     |
 | `libs/health/*`           | The health page at `/`: `feature` (page), `ui` (status component), `data-access` (SignalStore). |
 | `tools/contract.mjs`      | Regenerates and checks the API contract.                                                        |
+| `storybook`               | The workspace Storybook: config, MSW worker and the story test setup.                           |
 
 ## Prerequisites
 
 - Node 24 (`.nvmrc`; `nvm use` picks it up) and the npm that ships with it.
 - Once per clone, from `web/`: `npm ci`.
+- Storybook and the story tests need neither the .NET SDK nor Docker.
 
 ## Commands
 
@@ -28,6 +30,10 @@ Run from `web/`.
 | Fix formatting                                                  | `npm run format` (`nx format:write`)                                                                  |
 | Build (browser and server bundles into `dist/apps/web`)         | `npm run build` (`nx build web`)                                                                      |
 | Unit tests (Vitest)                                             | `npm test` (`nx run-many -t test`)                                                                    |
+| Storybook on http://localhost:4400                              | `npm run storybook`                                                                                   |
+| Story interaction tests (Vitest, headless Chromium)             | `npm run test:storybook`; once per machine first `npx playwright install chromium`                    |
+| Type-check the stories                                          | `npx nx typecheck storybook`                                                                          |
+| Build the static Storybook into `dist/storybook`                | `npm run storybook:build`                                                                             |
 | Run the production build                                        | `node dist/apps/web/server/server.mjs` (port from `PORT`, default 4000)                               |
 | Regenerate the API contract and client (needs the .NET SDK)     | `npm run contract:generate`                                                                           |
 | Check the committed contract is up to date (needs the .NET SDK) | `npm run contract:check`                                                                              |
