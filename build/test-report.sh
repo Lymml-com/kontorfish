@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turns test results and coverage into Markdown for job summaries and the PR comment, GitHub annotations
+# Turns test results and coverage into Markdown for job summaries, GitHub annotations
 # for failed tests, and the coverage gate.
 #   CTRF:   what xunit v3 writes with --report-xunit-ctrf (backend)
 #   Vitest: Vitest's `json` reporter output (web)

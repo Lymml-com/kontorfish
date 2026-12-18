@@ -1,8 +1,7 @@
 # Web checks (lint, format, build, Vitest, Storybook interaction tests) and the API contract check.
 # They are separate jobs, so a backend-only PR can run the contract check alone.
 # Test results and Vitest's line coverage go to the job summary and, with the raw reports, to the
-# `test-results-web` artifact (pr.yml's comment reads report.md from it); failed tests become
-# annotations. The coverage gate is Vitest's own `coverage.thresholds` in web/vitest.config.mts.
+# `test-results-web` artifact; failed tests become annotations. The coverage gate is Vitest's own `coverage.thresholds` in web/vitest.config.mts.
 name: Web
 
 on:
@@ -96,7 +95,7 @@ jobs:
               --vitest 'Unit (Vitest)' test-results/vitest.json --vitest Storybook test-results/storybook.json
             echo
             ../build/test-report.sh coverage --vitest-summary coverage/coverage-summary.json --min "$min"
-          } | tee test-results/report.md >>"$GITHUB_STEP_SUMMARY"
+          } >>"$GITHUB_STEP_SUMMARY"
 
       - name: Upload test results
         if: ${{ !cancelled() }}

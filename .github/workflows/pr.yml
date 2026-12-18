@@ -28,12 +28,11 @@ jobs:
         id: filter
         with:
           filters: |
-            # The CI itself, including the scripts the backend and web jobs and the comment run.
+            # The CI itself, including the scripts the backend and web jobs run.
             workflows: &workflows
               - '.github/workflows/**'
               - '.github/actions/**'
               - 'build/test-report.sh'
-              - 'build/pr-comment.sh'
             backend:
               - *workflows
               - 'backend/**'
@@ -77,50 +76,6 @@ jobs:
       ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
       && needs.changes.outputs.image == 'true' }}
     uses: ./.github/workflows/_image-e2e.yml
-
-  # One sticky comment with the backend and web test results and coverage, updated on every run. Not on
-  # fork PRs, whose token can't comment (their job summaries show the same), and not in ci-ok's needs, so
-  # a failing comment API call never blocks a merge.
-  comment:
-    name: Comment test results on the PR
-    needs: [changes, backend, web]
-    if: >-
-      ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository
-      && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # One directory per artifact; a job that was skipped or failed early has none.
-      - name: Download test results
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: test-results-*
-          path: ${{ runner.temp }}/results
-
-      - name: Write the comment
-        env:
-          COMMIT: ${{ github.event.pull_request.head.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          BACKEND: ${{ needs.backend.result }}
-          # The web job also runs for the contract check alone; its tests ran only if web/ changed.
-          WEB: ${{ needs.changes.outputs.web == 'true' && needs.web.result || 'skipped' }}
-        run: |
-          build/pr-comment.sh body --commit "$COMMIT" --run-url "$RUN_URL" \
-            --part Backend "$BACKEND" "$RUNNER_TEMP/results/test-results-backend/report.md" \
-            --part Web "$WEB" "$RUNNER_TEMP/results/test-results-web/report.md" | tee "$RUNNER_TEMP/comment.md"
-
-      - name: Create or update the comment
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
-        run: build/pr-comment.sh post --repo "$GITHUB_REPOSITORY" --pr "$PR" --body-file "$RUNNER_TEMP/comment.md"
 
   ci-ok:
     if: always()

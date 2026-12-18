@@ -41,26 +41,20 @@ Run from `backend/`.
 
 ## Code coverage
 
-CI measures line coverage of the unit and integration tests together and fails the backend job if it is below the minimum, `COVERAGE_MIN_LINES` in `.github/workflows/_backend.yml` (the only place it is set). Raise it as coverage grows. The job summary, and on PRs a comment, show the test results and the coverage next to the minimum.
+CI measures the line coverage of the unit tests (`Kontorfish.Api.Tests`) only; the integration tests don't count. It fails the backend job if coverage is below the minimum, `COVERAGE_MIN_LINES` in `.github/workflows/_backend.yml` (the only place it is set). Raise it as unit tests are added. The job summary shows the test results of both suites and the coverage next to the minimum.
 
-The test projects reference `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` (including the migration bundle built from it) and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`.
-
-The integration tests run the API in its own process, started by Aspire. The coverage extension follows it there only on Linux x64 and Windows. On macOS (arm64) the coverage misses everything the integration tests cover, so the number is far below CI's; the test results are the same.
+`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`.
 
 To measure it the way CI does, from `backend/` (after a build):
 
 ```sh
 dotnet test --project Kontorfish.Api.Tests --no-build -- --coverage --coverage-settings "$PWD/coverage.config.xml" \
-  --coverage-output-format cobertura --coverage-output unit.cobertura.xml --results-directory "$PWD/TestResults"
-dotnet test --project Kontorfish.Api.IntegrationTests --no-build -- --coverage --coverage-settings "$PWD/coverage.config.xml" \
-  --coverage-output-format cobertura --coverage-output integration.cobertura.xml --results-directory "$PWD/TestResults"
-dotnet dotnet-coverage merge --nologo -f cobertura -o TestResults/coverage.cobertura.xml \
-  TestResults/unit.cobertura.xml TestResults/integration.cobertura.xml
+  --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --results-directory "$PWD/TestResults"
 ../build/test-report.sh gate --cobertura TestResults/coverage.cobertura.xml \
   --min "$(sed -nE "s/.*COVERAGE_MIN_LINES: '([0-9]+)'.*/\1/p" ../.github/workflows/_backend.yml)"
 ```
 
-The settings path must be absolute. `dotnet-coverage` comes from `dotnet tool restore`. The last command applies the gate with the minimum from the workflow. `TestResults/` is ignored by git.
+The settings path must be absolute. The last command applies the gate with the minimum from the workflow. `TestResults/` is ignored by git.
 
 ## The web resource
 
