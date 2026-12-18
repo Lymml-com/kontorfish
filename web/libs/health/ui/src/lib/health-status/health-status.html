@@ -1,0 +1,40 @@
+<section class="health" aria-labelledby="health-title">
+  <h2 id="health-title">System health</h2>
+
+  @let report = health(); @if (report === null) {
+  <p role="status">Checking…</p>
+  } @else {
+  <p
+    role="status"
+    class="health__status"
+    [class.health__status--healthy]="report.status === 'healthy'"
+    [class.health__status--unhealthy]="report.status === 'unhealthy'"
+    data-testid="health-status"
+  >
+    @if (report.status === 'healthy') { Healthy } @else { Unhealthy }
+  </p>
+
+  <dl class="health__checks">
+    <dt>API</dt>
+    <dd data-testid="api-reachable">
+      {{ report.apiReachable ? 'Reachable' : 'Unreachable' }}
+    </dd>
+    @if (report.apiReachable) {
+    <dt>Database</dt>
+    <dd data-testid="database-reachable">
+      {{ report.databaseReachable ? 'Reachable' : 'Unreachable' }}
+    </dd>
+    <dt>Migrations</dt>
+    <dd data-testid="migrations-applied">
+      {{ report.migrationsApplied ? 'Applied' : 'Pending' }}
+    </dd>
+    <dt>Version</dt>
+    <dd data-testid="version">{{ report.version }}</dd>
+    }
+  </dl>
+  }
+
+  <button type="button" [disabled]="loading()" (click)="refresh.emit()">
+    Check again
+  </button>
+</section>
