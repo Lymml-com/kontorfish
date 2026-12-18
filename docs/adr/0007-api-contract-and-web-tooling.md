@@ -1,6 +1,6 @@
 # 7. API contract and the boundary between backend and web tooling
 
-- Status: accepted
+- Status: accepted, amended by [ADR 0008](0008-api-client-per-domain-and-signals.md)
 - Date: 2026-12-18
 
 ## Context
@@ -8,7 +8,7 @@ The web app consumes the .NET API. Hand-written client types drift from the API 
 
 ## Decision
 - The API generates its **OpenAPI document at build time**, and the document is committed to the repository.
-- **Orval** generates an Angular `HttpClient` client and MSW mock handlers from that document into an Nx library (`web/libs/api-client`). The generated code is committed, so contract changes show up in diffs.
+- **Orval** generates an Angular `HttpClient` client and MSW mock handlers from that document into an Nx library (`web/libs/api-client`). The generated code is committed, so contract changes show up in diffs. ADR 0008 replaces the single library with one client per domain and adds `httpResource` functions.
 - A check regenerates both the document and the client and fails if either differs from what is committed.
 - **Nx manages `web/` only.** The backend uses the plain `dotnet` CLI. The committed contract is what links the two halves.
 - The web workspace uses npm, with the Node version pinned to 24.

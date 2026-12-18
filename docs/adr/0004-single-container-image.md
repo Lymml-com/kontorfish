@@ -29,3 +29,4 @@ The browser, the SSR server and future clients (e.g. an Android app) should all 
 - A crashing process doesn't stop the container, so the health check must report it.
 - A failed migration keeps the app from starting.
 - Local development (Aspire, ADR 0006) runs the processes separately, so only end-to-end tests against the built image prove the container works.
+- The Dockerfile currently builds the .NET and Angular output inside the image. Building outside and copying only the output in is planned in [issue #11](https://github.com/Lymml-com/kontorfish/issues/11).
