@@ -9,8 +9,8 @@ import { faker } from '@faker-js/faker';
 import { HttpResponse, http } from 'msw';
 import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
 
-import { HealthStatus } from '../../model';
-import type { GetHealthResponse } from '../../model';
+import { HealthStatus } from '../model';
+import type { GetHealthResponse } from '../model';
 
 export const getGetHealthResponseMock = (
   overrideResponse: Partial<Extract<GetHealthResponse, object>> = {},

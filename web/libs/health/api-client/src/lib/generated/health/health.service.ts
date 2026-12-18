@@ -11,11 +11,9 @@ import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import type { GetHealthResponse } from '../../model';
+import type { GetHealthResponse } from '../model';
 
 import type { HttpHeaders } from '@angular/common/http';
-
-import { KONTORFISH_BASE_URL } from '../filename.base-url';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
@@ -48,11 +46,10 @@ type HttpClientBodyOptions = HttpClientOptions & {
 @Injectable({ providedIn: 'root' })
 export class HealthService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(KONTORFISH_BASE_URL);
   getHealth<TData = GetHealthResponse>(
     options?: HttpClientBodyOptions,
   ): Observable<TData> {
-    return this.http.get<TData>(`${this.baseUrl}/api/health`, {
+    return this.http.get<TData>(`/api/health`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

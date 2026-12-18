@@ -6,7 +6,7 @@
 
   <!-- ADR 0007: every build writes the OpenAPI document into the web workspace, where Orval reads it. -->
   <PropertyGroup>
-    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../web/libs/api-client/openapi</OpenApiDocumentsDirectory>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../web/openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name kontorfish</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
 

@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, PendingTasks } from '@angular/core';
-import { GetHealthResponse, HealthService } from '@kontorfish/api-client';
+import {
+  GetHealthResponse,
+  HealthService,
+} from '@kontorfish/health/api-client';
 import {
   patchState,
   signalStore,

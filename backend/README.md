@@ -54,7 +54,7 @@ In the container image the API is the only entry point (ADR 0004): `Common/Web/S
 
 ## OpenAPI contract
 
-Every build of `Kontorfish.Api` writes its OpenAPI document to `web/libs/api-client/openapi/kontorfish.json` (ADR 0007), where Orval generates the web client from it. The document is committed. After changing an endpoint or its types, run `npm run contract:generate` in `web/` and commit the document and the client together; `npm run contract:check` fails if either is stale. See [`web/README.md`](../web/README.md#api-contract).
+Every build of `Kontorfish.Api` writes its OpenAPI document to `web/openapi/kontorfish.json` (ADR 0007), where Orval generates one web client per tag from it (ADR 0008). The document is committed. After changing an endpoint or its types, run `npm run contract:generate` in `web/` and commit the document and the client together; `npm run contract:check` fails if either is stale. See [`web/README.md`](../web/README.md#api-contract).
 
 ## Health
 
