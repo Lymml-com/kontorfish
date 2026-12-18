@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   backend:
+    name: Build, format and test
     runs-on: ubuntu-latest
     env:
       MinVerVersionOverride: ${{ inputs.version }}
@@ -23,16 +24,22 @@ jobs:
         working-directory: backend
     steps:
       # Full history, so the version can be computed from git tags (ADR 0009).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: ./.github/actions/setup-dotnet
-      - run: dotnet restore Kontorfish.slnx --locked-mode
+      - name: Set up .NET
+        uses: ./.github/actions/setup-dotnet
+      - name: Restore NuGet packages (locked)
+        run: dotnet restore Kontorfish.slnx --locked-mode
       # The AppHost runs `dotnet ef migrations bundle` in the integration tests.
-      - run: dotnet tool restore
-      - run: dotnet build Kontorfish.slnx --no-restore
-      - run: dotnet format Kontorfish.slnx --verify-no-changes --no-restore
+      - name: Restore .NET tools
+        run: dotnet tool restore
+      - name: Build
+        run: dotnet build Kontorfish.slnx --no-restore
+      - name: Check formatting
+        run: dotnet format Kontorfish.slnx --verify-no-changes --no-restore
       - name: Unit and architecture tests
         run: dotnet test --project Kontorfish.Api.Tests --no-build
       - name: Integration tests

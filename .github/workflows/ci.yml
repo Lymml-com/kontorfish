@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   changes:
+    name: Detect changed areas
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -26,7 +27,8 @@ jobs:
       contract: ${{ steps.filter.outputs.contract }}
       image: ${{ steps.filter.outputs.image }}
     steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      - name: Match changed paths
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -54,11 +56,13 @@ jobs:
               - 'build/**'
 
   backend:
+    name: Backend
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true') }}
     uses: ./.github/workflows/_backend.yml
 
   web:
+    name: Web
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true') }}
     uses: ./.github/workflows/_web.yml
@@ -68,6 +72,7 @@ jobs:
 
   # After backend and web, which may be skipped by the path filter but must not have failed.
   image-e2e:
+    name: Image
     needs: [changes, backend, web]
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -76,6 +81,7 @@ jobs:
 
   # Only after every check passed on main. Publishing is skipped if commit and base images are unchanged.
   publish:
+    name: Publish edge
     needs: [backend, web, image-e2e]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'

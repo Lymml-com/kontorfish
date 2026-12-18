@@ -16,16 +16,20 @@ concurrency:
 
 jobs:
   backend:
+    name: Backend
     uses: ./.github/workflows/_backend.yml
 
   web:
+    name: Web
     uses: ./.github/workflows/_web.yml
 
   image-e2e:
+    name: Image
     needs: [backend, web]
     uses: ./.github/workflows/_image-e2e.yml
 
   publish:
+    name: Publish edge
     needs: [backend, web, image-e2e]
     if: github.ref == 'refs/heads/main'
     permissions:
