@@ -1,5 +1,5 @@
 # Nightly (ADR 0009): the full checks on main, then a new `edge` if the commit or a base image changed
-# since the current one. Can also be started by hand; only runs on main publish.
+# since the current one. Can also be started by hand on any branch; only a run on main publishes.
 name: Nightly
 
 on:

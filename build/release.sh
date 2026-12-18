@@ -9,6 +9,8 @@ Usage:
   release.sh version <git tag>
   release.sh on-release-branch <commit>
   release.sh tags --version <version> --existing <file with one registry tag per line>
+
+Output is key=value lines, the format of $GITHUB_OUTPUT.
 USAGE
   exit 2
 }
@@ -42,7 +44,7 @@ on_release_branch() {
 }
 
 # Is <version> at least as high as every stable X.Y.Z tag in <file> that starts with <prefix>?
-highest() {
+is_highest_in_range() {
   local top
   top="$( (grep -E '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' "$2" || true; echo "$1") \
     | grep -E "^${3//./\\.}" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)"
@@ -65,19 +67,19 @@ tags() {
     exit 1
   fi
   if [[ "$version" == *-* ]]; then
-    echo "tags=$version"
+    printf 'tags=%s\nlatest=false\n' "$version"
     return
   fi
-  local major minor out
+  local major minor out latest=false
   IFS=. read -r major minor _ <<<"$version"
   out="$version"
   # A floating tag moves only if no published stable version in its range is higher, so a patch on a
   # release/* branch doesn't move it backwards.
-  if highest "$version" "$existing" "$major.$minor."; then out+=" $major.$minor"; fi
+  if is_highest_in_range "$version" "$existing" "$major.$minor."; then out+=" $major.$minor"; fi
   # During 0.x every minor may break, so there is no `0` to pin.
-  if [ "$major" != 0 ] && highest "$version" "$existing" "$major."; then out+=" $major"; fi
-  if highest "$version" "$existing" ""; then out+=" latest"; fi
-  echo "tags=$out"
+  if [ "$major" != 0 ] && is_highest_in_range "$version" "$existing" "$major."; then out+=" $major"; fi
+  if is_highest_in_range "$version" "$existing" ""; then out+=" latest"; latest=true; fi
+  printf 'tags=%s\nlatest=%s\n' "$out" "$latest"
 }
 
 [ $# -gt 0 ] || usage

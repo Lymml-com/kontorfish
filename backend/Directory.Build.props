@@ -16,6 +16,9 @@
   <!-- ADR 0009: the version comes only from the latest `v*` git tag. Needs full git history (fetch-depth: 0). -->
   <PropertyGroup>
     <MinVerTagPrefix>v</MinVerTagPrefix>
+    <!-- MINVER1001 (no git directory) stays a warning, so a source archive builds as 0.0.0-alpha.0. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);MINVER1001</WarningsNotAsErrors>
+    <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);MINVER1001</MSBuildWarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MinVer" PrivateAssets="all" />

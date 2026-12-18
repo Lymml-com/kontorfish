@@ -4,17 +4,20 @@ name: Backend
 
 on:
   workflow_call:
+    inputs:
+      version:
+        description: Version to build with (MinVerVersionOverride). Empty = MinVer's for the commit.
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
-env:
-  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-  DOTNET_NOLOGO: '1'
-
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      MinVerVersionOverride: ${{ inputs.version }}
     defaults:
       run:
         working-directory: backend
@@ -24,14 +27,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: backend/global.json
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/dotnet-tools.json') }}
-          restore-keys: nuget-${{ runner.os }}-
+      - uses: ./.github/actions/setup-dotnet
       - run: dotnet restore Kontorfish.slnx
       # The AppHost runs `dotnet ef migrations bundle` in the integration tests.
       - run: dotnet tool restore

@@ -21,14 +21,14 @@ on:
         default: ''
       version:
         description: >-
-          Version to build and label the image with (a release passes the one from its tag). Empty: MinVer's
-          version for the checked-out commit.
+          Version to build and label the image with (a release passes the one from its tag). Empty: the one
+          build/artifacts.sh computes with MinVer for the checked-out commit.
         type: string
         default: ''
     outputs:
       published:
         description: "'true' if an image was pushed."
-        value: ${{ jobs.publish.outputs.published }}
+        value: ${{ jobs.decide.outputs.publish }}
       version:
         description: The version the image was built with (the `version` input, or MinVer's).
         value: ${{ jobs.publish.outputs.version }}
@@ -39,28 +39,24 @@ on:
 permissions:
   contents: read
 
-env:
-  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-  DOTNET_NOLOGO: '1'
+# One publish per target tag at a time, from the decision to the push; a newer queued run replaces an
+# older pending one.
+concurrency:
+  group: publish-${{ inputs.compare-with || github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  decide:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    # One publish per target tag at a time; a newer queued run replaces an older pending one.
-    concurrency:
-      group: publish-${{ inputs.compare-with || github.ref }}
-      cancel-in-progress: false
+      packages: read
     outputs:
-      published: ${{ steps.decide.outputs.publish }}
-      version: ${{ steps.version.outputs.version }}
-      digest: ${{ steps.build.outputs.digest }}
+      publish: ${{ steps.decide.outputs.publish }}
+      image: ${{ steps.inputs.outputs.image }}
+      bases: ${{ steps.inputs.outputs.bases }}
     steps:
-      # Full history: MinVer reads the version from git tags, and the decision checks commit ancestry.
+      # Full history: the decision checks commit ancestry.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -73,117 +69,124 @@ jobs:
       - name: Image inputs
         id: inputs
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          commit="$(git rev-parse HEAD)"
-          build/image-inputs.sh bases | tee "$RUNNER_TEMP/bases"
+          build/image-inputs.sh bases >"$RUNNER_TEMP/bases"
           {
-            echo "image=$image"
-            echo "commit=$commit"
-            echo "short=${commit::7}"
-          } >>"$GITHUB_OUTPUT"
+            build/registry.sh image
+            echo 'bases<<EOF'
+            cat "$RUNNER_TEMP/bases"
+            echo EOF
+          } | tee -a "$GITHUB_OUTPUT"
       - name: Should this build be published?
         id: decide
         env:
           COMPARE_WITH: ${{ inputs.compare-with }}
           IMAGE: ${{ steps.inputs.outputs.image }}
-          COMMIT: ${{ steps.inputs.outputs.commit }}
         run: |
           if [ -z "$COMPARE_WITH" ]; then
-            decision=$'publish=true\nreason=no comparison requested'
+            printf 'publish=true\nreason=no comparison requested\n'
           else
             # A missing or unreadable image counts as "no image": publishing then is the safe side.
             docker buildx imagetools inspect "$IMAGE:$COMPARE_WITH" --format '{{json .Image}}' >"$RUNNER_TEMP/current.json" \
               || echo null >"$RUNNER_TEMP/current.json"
-            decision="$(build/image-inputs.sh decide --current "$RUNNER_TEMP/current.json" --commit "$COMMIT" --bases "$RUNNER_TEMP/bases")"
-          fi
-          echo "$decision"
-          echo "$decision" >>"$GITHUB_OUTPUT"
-          reason="$(sed -n 's/^reason=//p' <<<"$decision")"
-          if grep -qx 'publish=true' <<<"$decision"; then
-            echo "Publishing: $reason." >>"$GITHUB_STEP_SUMMARY"
+            build/image-inputs.sh decide --current "$RUNNER_TEMP/current.json" --commit "$(git rev-parse HEAD)" \
+              --bases "$RUNNER_TEMP/bases"
+          fi | tee -a "$GITHUB_OUTPUT"
+      - name: Summary
+        env:
+          PUBLISH: ${{ steps.decide.outputs.publish }}
+          REASON: ${{ steps.decide.outputs.reason }}
+          TARGET: ${{ steps.inputs.outputs.image }}:${{ inputs.compare-with }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            echo "Publishing: $REASON." >>"$GITHUB_STEP_SUMMARY"
           else
-            echo "Not publishing ${IMAGE}:${COMPARE_WITH}: $reason." >>"$GITHUB_STEP_SUMMARY"
+            echo "Not publishing $TARGET: $REASON." >>"$GITHUB_STEP_SUMMARY"
           fi
 
-      - if: steps.decide.outputs.publish == 'true'
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+  publish:
+    needs: decide
+    if: needs.decide.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.inputs.outputs.version }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      # Full history: MinVer reads the version from git tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          global-json-file: backend/global.json
-      - if: steps.decide.outputs.publish == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/dotnet-tools.json') }}
-          restore-keys: nuget-${{ runner.os }}-
-      - if: steps.decide.outputs.publish == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/setup-dotnet
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - if: steps.decide.outputs.publish == 'true'
+      - run: build/artifacts.sh
         env:
           MinVerVersionOverride: ${{ inputs.version }}
-        run: build/artifacts.sh
-      - name: Version and labels
-        if: steps.decide.outputs.publish == 'true'
-        id: version
+      - name: Version, labels and tags
+        id: inputs
         env:
-          IMAGE: ${{ steps.inputs.outputs.image }}
-          COMMIT: ${{ steps.inputs.outputs.commit }}
-          SHORT: ${{ steps.inputs.outputs.short }}
+          IMAGE: ${{ needs.decide.outputs.image }}
+          BASES: ${{ needs.decide.outputs.bases }}
           TAGS: ${{ inputs.tags }}
           SHA_TAG: ${{ inputs.sha-tag }}
-          VERSION: ${{ inputs.version }}
         run: |
-          version="${VERSION:-$(cd backend && dotnet minver --tag-prefix v --verbosity warn)}"
-          echo "version=$version" >>"$GITHUB_OUTPUT"
+          printf '%s\n' "$BASES" >"$RUNNER_TEMP/bases"
+          version="$(cat artifacts/version)"
+          commit="$(git rev-parse HEAD)"
           {
+            echo "version=$version"
             echo 'labels<<EOF'
-            build/image-inputs.sh labels --commit "$COMMIT" --version "$version" \
+            build/image-inputs.sh labels --commit "$commit" --version "$version" \
               --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --bases "$RUNNER_TEMP/bases"
             echo EOF
             echo 'tags<<EOF'
             for tag in $TAGS; do echo "$IMAGE:$tag"; done
-            if [ "$SHA_TAG" = true ]; then echo "$IMAGE:sha-$SHORT"; fi
+            if [ "$SHA_TAG" = true ]; then echo "$IMAGE:sha-${commit::7}"; fi
             echo EOF
             # Build from exactly the base-image digests recorded in the labels, even if a tag moves meanwhile.
             echo 'contexts<<EOF'
             while IFS='=' read -r _ ref; do echo "${ref%@*}=docker-image://$ref"; done <"$RUNNER_TEMP/bases"
             echo EOF
-          } >"$RUNNER_TEMP/build-inputs"
-          cat "$RUNNER_TEMP/build-inputs"
-          cat "$RUNNER_TEMP/build-inputs" >>"$GITHUB_OUTPUT"
-      - if: steps.decide.outputs.publish == 'true'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: steps.decide.outputs.publish == 'true'
-        id: build
+          } | tee -a "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           # The local directory, not the git context: the image copies the artifacts built above.
           context: .
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.version.outputs.tags }}
-          labels: ${{ steps.version.outputs.labels }}
-          build-contexts: ${{ steps.version.outputs.contexts }}
+          tags: ${{ steps.inputs.outputs.tags }}
+          labels: ${{ steps.inputs.outputs.labels }}
+          build-contexts: ${{ steps.inputs.outputs.contexts }}
           push: true
           sbom: true
           provenance: mode=max
           cache-from: type=gha,scope=image-multiarch
           cache-to: type=gha,scope=image-multiarch,mode=max
-      - if: steps.decide.outputs.publish == 'true'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ steps.inputs.outputs.image }}
+          subject-name: ${{ needs.decide.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
       - name: Summary
-        if: steps.decide.outputs.publish == 'true'
         env:
-          IMAGE: ${{ steps.inputs.outputs.image }}
+          IMAGE: ${{ needs.decide.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
-          VERSION: ${{ steps.version.outputs.version }}
-          TAGS: ${{ steps.version.outputs.tags }}
+          VERSION: ${{ steps.inputs.outputs.version }}
+          TAGS: ${{ steps.inputs.outputs.tags }}
         run: |
           {
             echo "Pushed \`$IMAGE@$DIGEST\` (version \`$VERSION\`) as:"

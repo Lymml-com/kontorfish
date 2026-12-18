@@ -64,9 +64,11 @@ The version comes only from the git tag (ADR 0009). [MinVer](https://github.com/
 - On a later untagged commit, it's a pre-release of the next patch, such as `0.1.1-alpha.0.3` (3 commits after the tag). Before the first tag, it's `0.0.0-alpha.0.<height>`.
 - The informational version, which `/api/health` reports, adds the commit SHA: `0.1.0+<sha>`.
 
-Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. `build/artifacts.sh` builds with `dotnet publish` in the clone, so the image gets the same version. Without a git clone, set `MinVerVersionOverride`, otherwise the build fails.
+Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. `build/artifacts.sh` computes the version once, writes it to `artifacts/version` and builds everything with it, so the image gets the same version. To build with a given version, set `MinVerVersionOverride` (environment variable or `-p:`); the release workflow does this with the version from the tag.
 
-**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The unit test `VersionFromTagTests` fails on such a build, so a wrong checkout shows up in CI.
+Without a git directory (for example a source archive), MinVer warns with MINVER1001 and the build succeeds as `0.0.0-alpha.0`; that warning is exempt from warnings as errors in `Directory.Build.props`.
+
+**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The shared setup step (`.github/actions/setup-dotnet`) fails on a shallow clone, so a wrong checkout shows up in CI. The unit test `InformationalVersionTests` checks that the informational version is SemVer plus the commit SHA.
 
 ## Health
 

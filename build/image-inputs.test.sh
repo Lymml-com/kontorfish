@@ -4,13 +4,8 @@
 set -uo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/image-inputs.sh"
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-failures=0
-
-check() { # name expected actual
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1"; echo "  expected: $2"; echo "  actual:   $3"; failures=$((failures + 1)); fi
-}
+# shellcheck source=build/test-helpers.sh
+source "$(dirname "$script")/test-helpers.sh"
 
 aspnet=mcr.microsoft.com/dotnet/aspnet:11.0@sha256:aaaa
 node=node:24-trixie-slim@sha256:bbbb
@@ -102,5 +97,4 @@ if PATH="$tmp/bin:$PATH" bash "$script" bases --dockerfile "$tmp/Dockerfile.unkn
   out=succeeded; else out=failed; fi
 check "bases: fails when a digest can't be read" "failed" "$out"
 
-[ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }
-echo "all passed"
+finish

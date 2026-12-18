@@ -1,0 +1,29 @@
+# Shared by every job that builds .NET. Run actions/checkout with `fetch-depth: 0` first: a local action
+# needs the repository checked out, and MinVer needs the full history and tags (ADR 0009).
+name: Set up .NET
+description: >-
+  Fails on a shallow clone, installs the .NET SDK from backend/global.json with a NuGet package cache and
+  turns off the CLI's telemetry and banner for the rest of the job.
+
+runs:
+  using: composite
+  steps:
+    # A shallow clone has no tags, so MinVer would silently build 0.0.0-alpha.0.
+    - name: Full git history
+      shell: bash
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+          echo "::error::The checkout is shallow; check out with fetch-depth: 0 so the version can be read from the git tags."
+          exit 1
+        fi
+    - name: .NET CLI environment
+      shell: bash
+      run: printf 'DOTNET_CLI_TELEMETRY_OPTOUT=1\nDOTNET_NOLOGO=1\n' >>"$GITHUB_ENV"
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: backend/global.json
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('backend/global.json', 'backend/Directory.Packages.props', 'backend/**/*.csproj', 'backend/dotnet-tools.json') }}
+        restore-keys: nuget-${{ runner.os }}-
