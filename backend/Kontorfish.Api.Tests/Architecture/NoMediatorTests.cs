@@ -4,7 +4,7 @@ using Kontorfish.Api.Common.Endpoints;
 namespace Kontorfish.Api.Tests.Architecture;
 
 /// <summary>ADR 0005: a slice calls its handler directly, so no mediator library is referenced.</summary>
-public class NoMediatorTests
+public sealed class NoMediatorTests
 {
     // Libraries whose name doesn't contain "mediat" but which are used as one.
     private static readonly string[] KnownMediators = ["LiteBus", "DispatchR", "Immediate.Handlers"];

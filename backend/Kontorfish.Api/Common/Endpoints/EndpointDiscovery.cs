@@ -10,10 +10,7 @@ public static class EndpointDiscovery
     {
         var api = app.MapGroup(ApiPrefix);
 
-        var endpointTypes = assembly.GetTypes()
-            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IEndpoint).IsAssignableFrom(t));
-
-        foreach (var type in endpointTypes)
+        foreach (var type in FindEndpointTypes(assembly))
         {
             var endpoint = (IEndpoint)Activator.CreateInstance(type)!;
             endpoint.MapEndpoint(api);
@@ -21,4 +18,15 @@ public static class EndpointDiscovery
 
         return app;
     }
+
+    /// <summary>Unknown paths under <c>/api</c> are the API's own 404s, so no later catch-all route renders them.</summary>
+    public static IEndpointRouteBuilder MapApiNotFound(this IEndpointRouteBuilder app)
+    {
+        app.Map($"{ApiPrefix}/{{**path}}", () => Results.NotFound());
+        return app;
+    }
+
+    public static IEnumerable<Type> FindEndpointTypes(Assembly assembly) =>
+        assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IEndpoint).IsAssignableFrom(t));
 }

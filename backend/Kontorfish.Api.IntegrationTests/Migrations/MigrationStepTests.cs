@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Database;
 using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Migrations;
@@ -6,9 +7,6 @@ public sealed class MigrationStepTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
-    // The advisory lock key every migration run takes (ADR 0004).
-    private const long MigrationLockKey = 0x4B6F6E746F72;
-
     [Fact]
     public async Task Waits_for_the_advisory_lock_held_by_another_migration_run()
     {
@@ -16,22 +14,22 @@ public sealed class MigrationStepTests
         await using var app = await KontorfishApp.StartAsync(ct).WaitAsync(Timeout, ct);
         await WaitForMigrationsToFinishAsync(app, ct);
 
-        await using var otherRun = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishApp.Database, ct));
+        await using var otherRun = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishResources.Database, ct));
         await otherRun.OpenAsync(ct);
-        await ExecuteAsync(otherRun, $"SELECT pg_advisory_lock({MigrationLockKey})", ct);
+        await ExecuteAsync(otherRun, $"SELECT pg_advisory_lock({MigrationLock.Key})", ct);
 
-        await app.ResourceCommands.ExecuteCommandAsync(KontorfishApp.Migrations, KnownResourceCommands.StartCommand, ct);
+        await app.ResourceCommands.ExecuteCommandAsync(KontorfishResources.Migrations, KnownResourceCommands.StartCommand, ct);
         await WaitUntilAsync(() => CountWaitingAdvisoryLocksAsync(otherRun, ct), waiting => waiting > 0, ct);
-        Assert.Equal(KnownResourceStates.Running, CurrentState(app, KontorfishApp.Migrations));
+        Assert.Equal(KnownResourceStates.Running, CurrentState(app, KontorfishResources.Migrations));
 
-        await ExecuteAsync(otherRun, $"SELECT pg_advisory_unlock({MigrationLockKey})", ct);
+        await ExecuteAsync(otherRun, $"SELECT pg_advisory_unlock({MigrationLock.Key})", ct);
         var finished = await WaitForMigrationsToFinishAsync(app, ct);
         Assert.Equal(0, finished.Snapshot.ExitCode);
     }
 
     private static async Task<ResourceEvent> WaitForMigrationsToFinishAsync(DistributedApplication app, CancellationToken ct) =>
         await app.ResourceNotifications
-            .WaitForResourceAsync(KontorfishApp.Migrations, e => e.Snapshot.State?.Text == KnownResourceStates.Finished, ct)
+            .WaitForResourceAsync(KontorfishResources.Migrations, e => e.Snapshot.State?.Text == KnownResourceStates.Finished, ct)
             .WaitAsync(Timeout, ct);
 
     private static string? CurrentState(DistributedApplication app, string resourceName) =>

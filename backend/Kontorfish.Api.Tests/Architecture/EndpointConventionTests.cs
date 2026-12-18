@@ -6,7 +6,7 @@ using static ArchUnitNET.Fluent.ArchRuleDefinition;
 namespace Kontorfish.Api.Tests.Architecture;
 
 /// <summary>Endpoints are found by <see cref="EndpointDiscovery"/>, so a slice that breaks these rules is never mapped.</summary>
-public class EndpointConventionTests
+public sealed class EndpointConventionTests
 {
     private const string UseCaseNamespace = $@"^{ApiArchitecture.FeaturesNamespace}\.[^.]+\.[^.]+$";
 
@@ -56,5 +56,5 @@ public class EndpointConventionTests
     }
 
     private static IEnumerable<Type> DiscoverableEndpoints() =>
-        ApiTypes.Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IEndpoint).IsAssignableFrom(t));
+        EndpointDiscovery.FindEndpointTypes(typeof(IEndpoint).Assembly);
 }

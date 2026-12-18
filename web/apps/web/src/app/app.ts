@@ -5,6 +5,5 @@ import { RouterOutlet } from '@angular/router';
   imports: [RouterOutlet],
   selector: 'kf-root',
   templateUrl: './app.html',
-  styleUrl: './app.scss',
 })
 export class App {}
