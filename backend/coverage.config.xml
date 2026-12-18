@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration>
+  <!-- Code coverage settings for Microsoft.Testing.Extensions.CodeCoverage; how to use them is in
+       README.md. The minimum coverage is in .github/workflows/_backend.yml. -->
+  <CodeCoverage>
+    <!-- Only the code that ships: the API (and the migration bundle built from it) and ServiceDefaults.
+         Not the tests and not the AppHost, which only runs in development and the integration tests. -->
+    <ModulePaths>
+      <Include>
+        <ModulePath>.*[\\/]Kontorfish\.Api\.dll$</ModulePath>
+        <ModulePath>.*[\\/]Kontorfish\.ServiceDefaults\.dll$</ModulePath>
+      </Include>
+    </ModulePaths>
+    <!-- Generated code: source generators' output under obj/ (the OpenAPI XML comment support) and the
+         EF Core migrations and model snapshot. -->
+    <Sources>
+      <Exclude>
+        <Source>.*[\\/]obj[\\/].*</Source>
+        <Source>.*[\\/]Common[\\/]Database[\\/]Migrations[\\/].*</Source>
+      </Exclude>
+    </Sources>
+    <Attributes>
+      <Exclude>
+        <Attribute>^System\.Diagnostics\.CodeAnalysis\.ExcludeFromCodeCoverageAttribute$</Attribute>
+        <Attribute>^System\.CodeDom\.Compiler\.GeneratedCodeAttribute$</Attribute>
+        <Attribute>^System\.Runtime\.CompilerServices\.CompilerGeneratedAttribute$</Attribute>
+        <Attribute>^System\.Diagnostics\.DebuggerNonUserCodeAttribute$</Attribute>
+      </Exclude>
+    </Attributes>
+  </CodeCoverage>
+</Configuration>
