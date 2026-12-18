@@ -1,0 +1,5 @@
+#!/command/with-contenv sh
+# The API: the container's only exposed port. It forwards non-/api paths to web.
+export HOME=/home/app
+cd /app/api || exit 1
+exec s6-setuidgid app dotnet Kontorfish.Api.dll
