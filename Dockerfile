@@ -1,40 +1,12 @@
 # syntax=docker/dockerfile:1
 # Kontorfish as one image (ADR 0004): s6-overlay runs the migration bundle once, then the .NET API
 # (the only exposed port) and the Angular SSR server, which the API reaches over loopback.
-# Build: docker buildx build --platform linux/amd64,linux/arm64 [--build-arg KONTORFISH_VERSION=X.Y.Z] -t kontorfish:dev .
+# It contains no build steps: the app comes from artifacts/, written by build/artifacts.sh (ADR 0009).
+# Build: build/artifacts.sh && docker buildx build --platform linux/amd64,linux/arm64 -t kontorfish:dev .
 
 ARG DOTNET_VERSION=11.0
 ARG NODE_VERSION=24
 ARG S6_OVERLAY_VERSION=3.2.3.2
-
-# --- Angular SSR build (platform-independent JavaScript) ---
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-trixie-slim AS web-build
-ENV NX_DAEMON=false NX_NO_CLOUD=true NX_SKIP_NX_CACHE=true
-WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY web/ ./
-RUN npx nx build web --configuration=production
-
-# --- .NET publish and the migration bundle, cross-compiled for the target architecture ---
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS api-build
-ARG TARGETARCH
-# MinVer can't read the tag here (no .git in the context), so the version is passed in (ADR 0009).
-ARG KONTORFISH_VERSION=0.0.0-local
-# The OpenAPI document is a development artifact (ADR 0007); don't generate it here.
-ENV OpenApiGenerateDocumentsOnBuild=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
-    MinVerVersionOverride=${KONTORFISH_VERSION}
-WORKDIR /src/backend
-COPY backend/global.json backend/dotnet-tools.json backend/Directory.Build.props backend/Directory.Packages.props backend/.editorconfig ./
-COPY backend/Kontorfish.ServiceDefaults/Kontorfish.ServiceDefaults.csproj Kontorfish.ServiceDefaults/
-COPY backend/Kontorfish.Api/Kontorfish.Api.csproj Kontorfish.Api/
-RUN dotnet tool restore && dotnet restore Kontorfish.Api -a $TARGETARCH
-COPY backend/Kontorfish.ServiceDefaults/ Kontorfish.ServiceDefaults/
-COPY backend/Kontorfish.Api/ Kontorfish.Api/
-RUN dotnet publish Kontorfish.Api -c Release -a $TARGETARCH --no-self-contained --no-restore -o /out/api
-# `ef migrations bundle` needs a full RID; Docker's amd64 is .NET's x64.
-RUN RID=linux-$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH") && \
-    dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api --configuration Release -r "$RID" -o /out/migrate/efbundle --force
 
 # --- s6-overlay, unpacked for the target architecture ---
 FROM --platform=$BUILDPLATFORM debian:trixie-slim AS s6
@@ -53,12 +25,13 @@ FROM node:${NODE_VERSION}-trixie-slim AS node
 
 # --- Runtime: ASP.NET (not chiseled: s6 needs a shell), Node and s6-overlay ---
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION}
+ARG TARGETARCH
 USER root
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=api-build /out/api /app/api
-COPY --from=api-build /out/migrate /app/migrate
-COPY --from=web-build /src/web/dist/apps/web /app/web
+COPY artifacts/linux-${TARGETARCH}/api/ /app/api/
+COPY artifacts/linux-${TARGETARCH}/migrate/ /app/migrate/
+COPY artifacts/web/ /app/web/
 COPY docker/healthcheck.mjs /app/healthcheck.mjs
 COPY docker/rootfs/ /
 
