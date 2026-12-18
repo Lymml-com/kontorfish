@@ -11,7 +11,7 @@ A self-hostable, open-source app for getting your personal finances in order.
 | `backend/` | .NET 11 API, Aspire AppHost and backend tests |
 | `web/` | Angular web app (SSR) in an Nx workspace |
 | `e2e/` | Playwright end-to-end tests against the built container image (or any base URL) |
-| `build/` | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; a `*.test.sh` for each, sharing `test-helpers.sh` |
+| `build/` | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; `test-report.sh`, the test results, coverage and coverage gate in CI; `pr-comment.sh`, the PR comment with them; a `*.test.sh` for each, sharing `test-helpers.sh` |
 | `docker/` | Files baked into the image: s6-overlay services and the health check |
 | `docs/` | Documentation; architecture decisions live in `docs/adr/` |
 
