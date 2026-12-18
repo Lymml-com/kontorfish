@@ -94,4 +94,20 @@ describe('HealthStore', () => {
     expect(store.report()?.status).toBe('unhealthy');
     expect(store.report()?.apiReachable).toBe(false);
   });
+
+  it('reports the API unreachable when it does not answer within 5 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const { store, http } = setup();
+      const request = http.expectOne('/api/health');
+
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(request.cancelled).toBe(true);
+      expect(store.report()?.status).toBe('unhealthy');
+      expect(store.report()?.apiReachable).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

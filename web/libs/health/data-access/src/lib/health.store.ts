@@ -8,7 +8,10 @@ import {
   withMethods,
   withState,
 } from '@ngrx/signals';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
+
+// A hung API must not hold up server-side rendering.
+const requestTimeoutMs = 5_000;
 
 /** What the health page shows. `apiReachable` is false when the API gave no health answer at all. */
 export interface HealthReport {
@@ -36,10 +39,9 @@ export const HealthStore = signalStore(
       load: () =>
         pendingTasks.run(async () => {
           patchState(store, { loading: true });
-          const report = await firstValueFrom(api.getHealth()).then(
-            toReport,
-            fromError,
-          );
+          const report = await firstValueFrom(
+            api.getHealth().pipe(timeout(requestTimeoutMs)),
+          ).then(toReport, fromError);
           patchState(store, { report, loading: false });
         }),
     }),
