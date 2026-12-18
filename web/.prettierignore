@@ -5,5 +5,5 @@
 /.nx/workspace-data
 package-lock.json
 .angular
-/libs/api-client/openapi
+/openapi
 /storybook/public/mockServiceWorker.js

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import nx from '@nx/eslint-plugin';
 import prettier from 'eslint-config-prettier';
 
@@ -25,6 +26,22 @@ const layers = [
   },
 ];
 
+// Domains (ADR 0008): a domain's libraries, including its api-client and MSW mocks, may only be
+// imported from the same domain. Shared code serves every domain; the app (no scope) may use any.
+// Every folder in libs/ except shared is a domain, and its libraries carry `scope:<folder>`.
+const domains = readdirSync(new URL('./libs', import.meta.url), {
+  withFileTypes: true,
+})
+  .filter((entry) => entry.isDirectory() && entry.name !== 'shared')
+  .map((entry) => entry.name);
+const scopes = [
+  { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
+  ...domains.map((domain) => ({
+    sourceTag: `scope:${domain}`,
+    onlyDependOnLibsWithTags: [`scope:${domain}`, 'scope:shared'],
+  })),
+];
+
 // Stories may also import the Storybook preview and the generated MSW handlers.
 const storyLayers = layers.map((constraint) => ({
   ...constraint,
@@ -40,7 +57,7 @@ const boundaries = (depConstraints) => [
   {
     enforceBuildableLibDependency: true,
     allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
-    depConstraints,
+    depConstraints: [...depConstraints, ...scopes],
   },
 ];
 
@@ -69,11 +86,11 @@ const eslintConfig = [
       'no-restricted-imports': [
         'error',
         {
-          paths: [
+          patterns: [
             {
-              name: '@kontorfish/api-client',
+              regex: '^@kontorfish/[^/]+/api-client$',
               message:
-                'Stories mock the API with @kontorfish/api-client/mocks; data goes through a data-access store.',
+                'Stories mock the API with @kontorfish/<domain>/api-client/mocks; data goes through a data-access store.',
             },
           ],
         },

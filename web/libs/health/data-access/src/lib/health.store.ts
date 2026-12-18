@@ -1,14 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject, PendingTasks } from '@angular/core';
-import { GetHealthResponse, HealthService } from '@kontorfish/api-client';
+import { computed } from '@angular/core';
 import {
-  patchState,
+  GetHealthResponse,
+  getHealthResource,
+} from '@kontorfish/health/api-client';
+import {
   signalStore,
-  withHooks,
+  withComputed,
   withMethods,
-  withState,
+  withProps,
 } from '@ngrx/signals';
-import { firstValueFrom, timeout } from 'rxjs';
 
 // A hung API must not hold up server-side rendering.
 const requestTimeoutMs = 5_000;
@@ -22,31 +23,26 @@ export interface HealthReport {
   version: string | null;
 }
 
-interface HealthState {
-  report: HealthReport | null;
-  loading: boolean;
-}
-
 export const HealthStore = signalStore(
-  withState<HealthState>({ report: null, loading: false }),
-  withMethods(
-    (
-      store,
-      api = inject(HealthService),
-      pendingTasks = inject(PendingTasks),
-    ) => ({
-      // PendingTasks keeps the app unstable until the report is stored, so SSR renders it.
-      load: () =>
-        pendingTasks.run(async () => {
-          patchState(store, { loading: true });
-          const report = await firstValueFrom(
-            api.getHealth().pipe(timeout(requestTimeoutMs)),
-          ).then(toReport, fromError);
-          patchState(store, { report, loading: false });
-        }),
+  // The resource keeps server-side rendering waiting until the API has answered.
+  withProps(() => ({
+    _health: getHealthResource({
+      request: (request) => ({ ...request, timeout: requestTimeoutMs }),
     }),
-  ),
-  withHooks({ onInit: (store) => store.load() }),
+  })),
+  withComputed(({ _health }) => ({
+    loading: _health.isLoading,
+    report: computed((): HealthReport | null => {
+      if (_health.hasValue()) return toReport(_health.value());
+      const error = _health.error();
+      return error ? fromError(error) : null;
+    }),
+  })),
+  withMethods(({ _health }) => ({
+    load: () => {
+      _health.reload();
+    },
+  })),
 );
 
 function toReport(health: GetHealthResponse): HealthReport {

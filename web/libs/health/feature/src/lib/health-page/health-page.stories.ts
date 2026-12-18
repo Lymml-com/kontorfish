@@ -1,6 +1,6 @@
 import preview from '#storybook/preview';
 import { signal } from '@angular/core';
-import { getGetHealthMockHandler503 } from '@kontorfish/api-client/mocks';
+import { getGetHealthMockHandler503 } from '@kontorfish/health/api-client/mocks';
 import { HealthReport, HealthStore } from '@kontorfish/health/data-access';
 import { provideApi } from '@kontorfish/shared/data-access';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
