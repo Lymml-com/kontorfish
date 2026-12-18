@@ -11,6 +11,9 @@
     <!-- CS1591: public members without XML docs; IDE0005 needs GenerateDocumentationFile to run in the build. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <IsPackable>false</IsPackable>
+    <!-- packages.lock.json per project; CI (which sets CI=true) restores in locked mode and fails on drift. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
 
   <!-- ADR 0009: the version comes only from the latest `v*` git tag. Needs full git history (fetch-depth: 0). -->

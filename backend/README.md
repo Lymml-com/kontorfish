@@ -10,7 +10,7 @@
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
-The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props`, and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
+The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props` (resolved versions in each project's committed `packages.lock.json`; CI restores in locked mode, so run `dotnet restore` and commit the lock files after changing packages), and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
 
 ## Prerequisites
 
@@ -68,7 +68,7 @@ Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. `
 
 Without a git directory (for example a source archive), MinVer warns with MINVER1001 and the build succeeds as `0.0.0-alpha.0`; that warning is exempt from warnings as errors in `Directory.Build.props`.
 
-**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The shared setup step (`.github/actions/setup-dotnet`) fails on a shallow clone, so a wrong checkout shows up in CI. The unit test `InformationalVersionTests` checks that the informational version is SemVer plus the commit SHA.
+**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The shared setup step (`.github/actions/setup-dotnet`) fails on a shallow clone, so a wrong checkout shows up in CI. The image end-to-end tests check that `/api/health` reports the version from `artifacts/version` (in a release, the tag's version).
 
 ## Health
 

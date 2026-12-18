@@ -46,7 +46,7 @@ jobs:
       version: ${{ needs.verify.outputs.version }}
 
   image-e2e:
-    needs: verify
+    needs: [verify, backend, web]
     uses: ./.github/workflows/_image-e2e.yml
     with:
       version: ${{ needs.verify.outputs.version }}

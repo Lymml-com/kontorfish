@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-dotnet
-      - run: dotnet restore Kontorfish.slnx
+      - run: dotnet restore Kontorfish.slnx --locked-mode
       # The AppHost runs `dotnet ef migrations bundle` in the integration tests.
       - run: dotnet tool restore
       - run: dotnet build Kontorfish.slnx --no-restore

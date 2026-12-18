@@ -66,9 +66,12 @@ jobs:
       checks: ${{ github.event_name != 'pull_request' || needs.changes.outputs.web == 'true' }}
       contract: ${{ github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true' }}
 
+  # After backend and web, which may be skipped by the path filter but must not have failed.
   image-e2e:
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}
+    needs: [changes, backend, web]
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}
     uses: ./.github/workflows/_image-e2e.yml
 
   # Only after every check passed on main. Publishing is skipped if commit and base images are unchanged.

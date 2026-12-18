@@ -22,6 +22,7 @@ jobs:
     uses: ./.github/workflows/_web.yml
 
   image-e2e:
+    needs: [backend, web]
     uses: ./.github/workflows/_image-e2e.yml
 
   publish:
