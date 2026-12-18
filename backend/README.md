@@ -7,7 +7,7 @@
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
 | `Kontorfish.Api.Tests` | Unit tests and the architecture tests (`Architecture/`) that enforce the slice rules. |
 | `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. |
-| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API. |
+| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
 The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props`, and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
@@ -16,6 +16,7 @@ The SDK is pinned in `global.json`, package versions live in `Directory.Packages
 
 - The .NET SDK version from `global.json`.
 - Docker, for Postgres (running the app and the integration tests).
+- Node 24, to run the web app (see [`web/README.md`](../web/README.md)). The integration tests don't need Node.
 - Once per clone, from `backend/`: `dotnet tool restore` (installs `dotnet-ef`, which builds the migration bundle).
 - Once per machine: `dotnet dev-certs https --trust`, otherwise the AppHost asks to trust its certificate on start.
 
@@ -25,7 +26,8 @@ Run from `backend/`.
 
 | What | Command |
 |---|---|
-| Run everything (Postgres, migrations, API, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
+| Run everything (Postgres, migrations, API, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
+| Run without the web app | `dotnet run --project Kontorfish.AppHost -- --Kontorfish:IncludeWeb=false` |
 | Build (warnings fail the build) | `dotnet build Kontorfish.slnx` |
 | Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
 | Fix formatting | `dotnet format Kontorfish.slnx` |
@@ -35,6 +37,10 @@ Run from `backend/`.
 | Integration tests only (needs Docker) | `dotnet test --project Kontorfish.Api.IntegrationTests` |
 | Add a migration | `dotnet ef migrations add <Name> -p Kontorfish.Api -s Kontorfish.Api -o Common/Database/Migrations` |
 | Build the migration bundle | `dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api -o <path>/efbundle --force` |
+
+## The web resource
+
+The AppHost installs the npm packages in `web/` (the `web-installer` resource) and then runs `npm start` there as the `web` resource: the Angular dev server with SSR, on a port Aspire passes in `PORT`, with the API's address in `API_BASE_URL`. It starts after the API is healthy. The configuration switch `Kontorfish:IncludeWeb=false` leaves it out; the integration tests set it so they never start Node (ADR 0006).
 
 ## Database and migrations
 

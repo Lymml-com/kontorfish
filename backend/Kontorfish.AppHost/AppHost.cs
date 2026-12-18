@@ -24,10 +24,20 @@ var migrations = builder.AddExecutable("migrations", bundlePath, backendDirector
     .WaitFor(database)
     .WaitForCompletion(migrationsBundle);
 
-builder.AddDotnetProject("api", "../Kontorfish.Api/Kontorfish.Api.csproj")
+var api = builder.AddDotnetProject("api", "../Kontorfish.Api/Kontorfish.Api.csproj")
     .WithReference(database)
     .WaitFor(database)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/api/health");
+
+// The Angular SSR dev server from web/ (`npm start`), on the port Aspire passes in $PORT.
+// Integration tests set Kontorfish:IncludeWeb=false so they never start Node (ADR 0006).
+if (!string.Equals(builder.Configuration["Kontorfish:IncludeWeb"], "false", StringComparison.OrdinalIgnoreCase))
+{
+    builder.AddJavaScriptApp("web", Path.Combine(backendDirectory, "..", "web"), "start")
+        .WithHttpEndpoint(env: "PORT")
+        .WithEnvironment("API_BASE_URL", api.GetEndpoint("http"))
+        .WaitFor(api);
+}
 
 builder.Build().Run();
