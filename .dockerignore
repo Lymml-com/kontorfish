@@ -1,16 +1,4 @@
-# Only what the Dockerfile copies: backend/, web/ and docker/.
+# Only what the Dockerfile copies: the build output from build/artifacts.sh and docker/.
 **
-!backend/
-!web/
+!artifacts/
 !docker/
-**/bin/
-**/obj/
-**/node_modules/
-**/.nx/
-**/.angular/
-**/dist/
-**/coverage/
-**/TestResults/
-**/*.user
-**/.env
-**/.env.*

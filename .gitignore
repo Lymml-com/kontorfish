@@ -14,6 +14,9 @@ obj/
 TestResults/
 *.trx
 
+# Build output of build/artifacts.sh
+/artifacts/
+
 # Node / Nx / Angular
 node_modules/
 dist/
