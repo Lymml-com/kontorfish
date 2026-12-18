@@ -1,0 +1,9 @@
+# Add files here to ignore them from prettier formatting
+/dist
+/coverage
+/.nx/cache
+/.nx/workspace-data
+package-lock.json
+.angular
+/openapi
+/storybook/public/mockServiceWorker.js

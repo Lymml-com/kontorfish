@@ -1,3 +1,65 @@
 # Backend
 
-.NET 11 API. See [ADR 0002](../docs/adr/0002-tech-stack.md). Not scaffolded yet.
+.NET 11 API in vertical slices (ADR 0005), orchestrated with Aspire for development and integration tests (ADR 0006). How to add a slice: [CLAUDE.md](CLAUDE.md).
+
+| Project | Contents |
+|---|---|
+| `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
+| `Kontorfish.Api.Tests` | Unit tests and the architecture tests (`Architecture/`) that enforce the slice rules. |
+| `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. |
+| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
+| `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
+
+The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props`, and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
+
+## Prerequisites
+
+- The .NET SDK version from `global.json`.
+- Docker, for Postgres (running the app and the integration tests).
+- Node 24, to run the web app (see [`web/README.md`](../web/README.md)). The integration tests don't need Node.
+- Once per clone, from `backend/`: `dotnet tool restore` (installs `dotnet-ef`, which builds the migration bundle).
+- Once per machine: `dotnet dev-certs https --trust`, otherwise the AppHost asks to trust its certificate on start.
+
+## Commands
+
+Run from `backend/`.
+
+| What | Command |
+|---|---|
+| Run everything (Postgres, migrations, API, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
+| Run without the web app | `dotnet run --project Kontorfish.AppHost -- --Kontorfish:IncludeWeb=false` |
+| Build (warnings fail the build; also writes the OpenAPI document) | `dotnet build Kontorfish.slnx` |
+| Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
+| Fix formatting | `dotnet format Kontorfish.slnx` |
+| All tests (needs Docker) | `dotnet test --solution Kontorfish.slnx` |
+| Unit and architecture tests (no Docker) | `dotnet test --project Kontorfish.Api.Tests` |
+| Architecture tests only | `dotnet test --project Kontorfish.Api.Tests -- --filter-namespace "Kontorfish.Api.Tests.Architecture"` |
+| Integration tests only (needs Docker) | `dotnet test --project Kontorfish.Api.IntegrationTests` |
+| Add a migration | `dotnet ef migrations add <Name> -p Kontorfish.Api -s Kontorfish.Api -o Common/Database/Migrations` |
+| Build the migration bundle | `dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api -o <path>/efbundle --force` |
+
+## The web resource
+
+The AppHost installs the npm packages in `web/` (the `web-installer` resource) and then runs `npm start` there as the `web` resource: the Angular dev server with SSR, on a port Aspire passes in `PORT`, with the API's address in `API_BASE_URL`. It starts after the API is healthy. The configuration switch `Kontorfish:IncludeWeb=false` leaves it out; the integration tests set it so they never start Node (ADR 0006).
+
+## Forwarding to the web app
+
+In the container image the API is the only entry point (ADR 0004): `Common/Web/SsrForwarding.cs` forwards every path outside `/api` to the SSR server with YARP, keeping the browser's `Host` header. It is on only when `Kontorfish:SsrUrl` is set (env `Kontorfish__SsrUrl`; the image sets `http://127.0.0.1:4000`). Unknown `/api/*` paths return 404 (`MapApiNotFound` in `Common/Endpoints/EndpointDiscovery.cs`) and are never forwarded. Under Aspire the setting is unset, and the browser uses the `web` resource directly.
+
+## Database and migrations
+
+- The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
+- Migrations are applied by a separate step, never by the API at startup (ADR 0004). The step is an EF Core migration bundle. It holds a PostgreSQL advisory lock while it migrates, so two runs at the same time wait for each other.
+- In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API starts only after `migrations` exits with code 0.
+
+## OpenAPI contract
+
+Every build of `Kontorfish.Api` writes its OpenAPI document to `web/openapi/kontorfish.json` (ADR 0007), where Orval generates one web client per tag from it (ADR 0008). The document is committed. After changing an endpoint or its types, run `npm run contract:generate` in `web/` and commit the document and the client together; `npm run contract:check` fails if either is stale. See [`web/README.md`](../web/README.md#api-contract).
+
+## Health
+
+`GET /api/health` returns 200 when the database is reachable and every migration is applied, and 503 otherwise, with the same body:
+
+```json
+{ "status": "healthy", "databaseReachable": true, "migrationsApplied": true, "version": "1.0.0+abc123" }
+```

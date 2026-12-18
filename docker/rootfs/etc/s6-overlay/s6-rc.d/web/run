@@ -1,0 +1,8 @@
+#!/command/with-contenv sh
+# The Angular SSR server, on loopback only: reachable through the API's forwarder, not from outside.
+# The forwarder keeps the browser's Host, so SSR checks it against the same list as the API.
+export HOME=/home/app PORT="$SSR_PORT" HOST=127.0.0.1 API_BASE_URL="http://127.0.0.1:${ASPNETCORE_HTTP_PORTS%%;*}"
+NG_ALLOWED_HOSTS="$(/etc/s6-overlay/scripts/allowed-hosts | tr ';' ',')"
+export NG_ALLOWED_HOSTS
+cd /app/web || exit 1
+exec s6-setuidgid app node server/server.mjs

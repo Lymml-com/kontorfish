@@ -1,0 +1,10 @@
+{
+  "name": "health-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/health/ui/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:ui", "scope:health"],
+  "// targets": "to see all targets run: nx show project health-ui --web",
+  "targets": {}
+}

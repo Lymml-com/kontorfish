@@ -1,0 +1,41 @@
+{
+  "name": "storybook",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": ["type:storybook", "scope:shared"],
+  "targets": {
+    "storybook": {
+      "executor": "@storybook/angular-vite:start-storybook",
+      "continuous": true,
+      "options": {
+        "configDir": "storybook/.storybook",
+        "tsConfig": "storybook/tsconfig.json",
+        "port": 4400
+      }
+    },
+    "build-storybook": {
+      "executor": "@storybook/angular-vite:build-storybook",
+      "cache": true,
+      "outputs": ["{options.outputDir}"],
+      "options": {
+        "configDir": "storybook/.storybook",
+        "tsConfig": "storybook/tsconfig.json",
+        "outputDir": "dist/storybook"
+      }
+    },
+    "test-storybook": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config storybook/vitest.storybook.config.mts"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p storybook/tsconfig.json --noEmit"
+      }
+    }
+  }
+}

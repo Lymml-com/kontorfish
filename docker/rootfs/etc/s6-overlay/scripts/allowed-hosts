@@ -1,0 +1,10 @@
+#!/bin/sh
+# Prints the hosts the API and SSR serve, ";"-separated as in ASP.NET's AllowedHosts. Self-hosters
+# set AllowedHosts to their domain(s); unset means every host. Loopback is always added, because
+# the health check and SSR's own API calls use 127.0.0.1.
+hosts="${AllowedHosts:-*}"
+if [ "$hosts" = "*" ]; then
+  echo "*"
+else
+  echo "$hosts;127.0.0.1"
+fi

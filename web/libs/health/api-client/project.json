@@ -1,0 +1,10 @@
+{
+  "name": "health-api-client",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/health/api-client/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:api-client", "scope:health"],
+  "// targets": "to see all targets run: nx show project health-api-client --web",
+  "targets": {}
+}

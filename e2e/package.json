@@ -1,0 +1,20 @@
+{
+  "name": "@kontorfish/e2e",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "image:up": "docker compose up -d --wait",
+    "image:down": "docker compose down -v",
+    "test:image": "npm run image:up && { playwright test; status=$?; npm run image:down; exit $status; }"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.19.5"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

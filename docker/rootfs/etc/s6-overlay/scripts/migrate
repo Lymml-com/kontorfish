@@ -1,0 +1,6 @@
+#!/command/with-contenv sh
+# Applies the EF Core migrations (ADR 0004). A non-zero exit stops the container,
+# because api and web depend on this step and S6_BEHAVIOUR_IF_STAGE2_FAILS=2.
+export HOME=/home/app
+cd /app/migrate || exit 1
+exec s6-setuidgid app ./efbundle --connection "${ConnectionStrings__kontorfish}"

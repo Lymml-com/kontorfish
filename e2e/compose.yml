@@ -1,0 +1,27 @@
+# The built image plus Postgres, for the e2e tests (`npm run test:image`).
+name: kontorfish-e2e
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: kontorfish
+      POSTGRES_PASSWORD: kontorfish
+      POSTGRES_DB: kontorfish
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kontorfish -d kontorfish']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  kontorfish:
+    image: ${KONTORFISH_IMAGE:-kontorfish:dev}
+    environment:
+      ConnectionStrings__kontorfish: Host=postgres;Database=kontorfish;Username=kontorfish;Password=kontorfish
+      # As a self-hoster would: only this host is served (tests/allowed-hosts.spec.ts).
+      AllowedHosts: localhost
+    ports:
+      - '${KONTORFISH_PORT:-8080}:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
