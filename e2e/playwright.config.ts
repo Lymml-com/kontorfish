@@ -6,7 +6,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     // The app's single entry point: the image (default) or, for example, the Aspire web endpoint.
-    baseURL: process.env['BASE_URL'] ?? 'http://localhost:8080',
+    baseURL:
+      process.env['BASE_URL'] ??
+      `http://localhost:${process.env['KONTORFISH_PORT'] ?? 8080}`,
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

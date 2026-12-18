@@ -22,6 +22,8 @@ Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 
 
 The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080.
 
+Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;` (for example `AllowedHosts=finance.example.com`). The API and the SSR server then reject requests for any other `Host` with 400. Unset, every host is accepted, which is fine for trying it out but not behind a public domain. `127.0.0.1` is always accepted, because the health check and the SSR server's own API calls use it.
+
 ## Container image and end-to-end tests
 
 Needs Docker with buildx. Run from the repository root.
