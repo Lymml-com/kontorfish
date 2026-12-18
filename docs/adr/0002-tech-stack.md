@@ -1,6 +1,6 @@
 # 2. Tech stack
 
-- Status: accepted
+- Status: accepted; self-hosting part superseded by [ADR 0004](0004-single-container-image.md)
 - Date: 2026-12-18
 
 ## Context
