@@ -14,6 +14,22 @@ export default defineConfig({
   ],
   test: {
     name: 'storybook',
+    // In GitHub Actions: failed stories as annotations, and results as JSON for build/test-report.sh.
+    reporters: process.env['GITHUB_ACTIONS']
+      ? [
+          'default',
+          ['github-actions', { jobSummary: { enabled: false } }],
+          [
+            'json',
+            {
+              outputFile: path.join(
+                import.meta.dirname,
+                '../test-results/storybook.json',
+              ),
+            },
+          ],
+        ]
+      : ['default'],
     browser: {
       enabled: true,
       headless: true,

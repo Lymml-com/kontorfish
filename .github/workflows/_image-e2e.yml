@@ -50,6 +50,12 @@ jobs:
       - name: Tests of the registry tag listing (build/registry.sh)
         run: build/registry.test.sh
 
+      - name: Tests of the test and coverage report (build/test-report.sh)
+        run: build/test-report.test.sh
+
+      - name: Tests of the PR comment (build/pr-comment.sh)
+        run: build/pr-comment.test.sh
+
       - name: Build artifacts (amd64)
         run: build/artifacts.sh amd64
         env:
