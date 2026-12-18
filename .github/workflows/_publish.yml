@@ -9,29 +9,35 @@ on:
         description: Image tags to push, separated by spaces or newlines (e.g. `edge`, or `1.2.3 1.2 1 latest`).
         type: string
         required: true
+
       sha-tag:
         description: Also push `sha-<short commit>`.
         type: boolean
         default: false
+
       compare-with:
         description: >-
           Tag of the published image to compare with. The image is pushed only if the commit or a base-image
           digest differs from that image's labels. Empty: always push.
         type: string
         default: ''
+
       version:
         description: >-
           Version to build and label the image with (a release passes the one from its tag). Empty: the one
           build/artifacts.sh computes with MinVer for the checked-out commit.
         type: string
         default: ''
+
     outputs:
       published:
         description: "'true' if an image was pushed."
         value: ${{ jobs.decide.outputs.publish }}
+
       version:
         description: The version the image was built with (the `version` input, or MinVer's).
         value: ${{ jobs.publish.outputs.version }}
+
       digest:
         description: Digest of the pushed image index.
         value: ${{ jobs.publish.outputs.digest }}
@@ -63,12 +69,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
       - name: Log in to ghcr.io
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Image inputs
         id: inputs
         run: |
@@ -79,6 +87,7 @@ jobs:
             cat "$RUNNER_TEMP/bases"
             echo EOF
           } | tee -a "$GITHUB_OUTPUT"
+
       - name: Should this build be published?
         id: decide
         env:
@@ -94,6 +103,7 @@ jobs:
             build/image-inputs.sh decide --current "$RUNNER_TEMP/current.json" --commit "$(git rev-parse HEAD)" \
               --bases "$RUNNER_TEMP/bases"
           fi | tee -a "$GITHUB_OUTPUT"
+
       - name: Summary
         env:
           PUBLISH: ${{ steps.decide.outputs.publish }}
@@ -126,24 +136,29 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
       - name: Log in to ghcr.io
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Set up .NET
         uses: ./.github/actions/setup-dotnet
+
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
+
       - name: Build artifacts (amd64, arm64)
         run: build/artifacts.sh
         env:
           MinVerVersionOverride: ${{ inputs.version }}
+
       - name: Version, labels and tags
         id: inputs
         env:
@@ -170,8 +185,10 @@ jobs:
             while IFS='=' read -r _ ref; do echo "${ref%@*}=docker-image://$ref"; done <"$RUNNER_TEMP/bases"
             echo EOF
           } | tee -a "$GITHUB_OUTPUT"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build and push image
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -187,12 +204,14 @@ jobs:
           provenance: mode=max
           cache-from: type=gha,scope=image-multiarch
           cache-to: type=gha,scope=image-multiarch,mode=max
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ needs.decide.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
       - name: Summary
         env:
           IMAGE: ${{ needs.decide.outputs.image }}

@@ -1,23 +1,19 @@
-# PR and main checks (ADR 0009). On PRs, `changes` skips the areas a PR doesn't touch; main runs
-# everything and then publishes `edge` if its inputs changed. `ci-ok` is the only required check.
-name: CI
+# PR checks (ADR 0009). `changes` skips the areas a PR doesn't touch; `ci-ok` is the only required check.
+name: PR
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   changes:
     name: Detect changed areas
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -58,17 +54,17 @@ jobs:
   backend:
     name: Backend
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true') }}
+    if: needs.changes.outputs.backend == 'true'
     uses: ./.github/workflows/_backend.yml
 
   web:
     name: Web
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true') }}
+    if: needs.changes.outputs.contract == 'true'
     uses: ./.github/workflows/_web.yml
     with:
-      checks: ${{ github.event_name != 'pull_request' || needs.changes.outputs.web == 'true' }}
-      contract: ${{ github.event_name != 'pull_request' || needs.changes.outputs.contract == 'true' }}
+      checks: ${{ needs.changes.outputs.web == 'true' }}
+      contract: true
 
   # After backend and web, which may be skipped by the path filter but must not have failed.
   image-e2e:
@@ -76,30 +72,12 @@ jobs:
     needs: [changes, backend, web]
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-      && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}
+      && needs.changes.outputs.image == 'true' }}
     uses: ./.github/workflows/_image-e2e.yml
-
-  # Only after every check passed on main. Publishing is skipped if commit and base images are unchanged.
-  publish:
-    name: Publish edge
-    needs: [backend, web, image-e2e]
-    if: >-
-      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && needs.backend.result == 'success' && needs.web.result == 'success' && needs.image-e2e.result == 'success' }}
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/_publish.yml
-    with:
-      tags: edge
-      sha-tag: true
-      compare-with: edge
 
   ci-ok:
     if: always()
-    needs: [changes, backend, web, image-e2e, publish]
+    needs: [changes, backend, web, image-e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

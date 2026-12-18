@@ -9,10 +9,12 @@ on:
         description: Run lint, format check, build, Vitest and the Storybook tests.
         type: boolean
         default: true
+
       contract:
         description: Run `contract:check` (needs the .NET SDK).
         type: boolean
         default: true
+
       version:
         description: Version to build the API with (MinVerVersionOverride). Empty = MinVer's for the commit.
         type: string
@@ -38,31 +40,40 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
+
       - name: Cache Nx
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: web/.nx/cache
           key: nx-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
           restore-keys: nx-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
+
       - name: Install npm packages
         run: npm ci --no-audit --no-fund
+
       - name: Lint
         run: npm run lint
+
       # --all: without it Nx checks only files changed against a local `main`, which a CI checkout lacks.
       - name: Check formatting
         run: npm run format:check -- --all
+
       - name: Build
         run: npm run build
+
       - name: Unit tests (Vitest)
         run: npm test
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+
       - name: Storybook interaction tests
         run: npm run test:storybook
 
@@ -82,15 +93,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
       - name: Set up .NET
         uses: ./.github/actions/setup-dotnet
+
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
+
       - name: Install npm packages
         run: npm ci --no-audit --no-fund
+
       - name: Check OpenAPI document and client are current
         run: npm run contract:check

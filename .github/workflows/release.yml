@@ -29,9 +29,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
       - name: Tag is a SemVer release tag
         id: version
         run: build/release.sh version "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
       - name: Commit is on main or a release/* branch
         run: build/release.sh on-release-branch "$(git rev-parse 'HEAD^{commit}')"
 
@@ -73,12 +75,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - name: Tags already in the registry
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           build/registry.sh tags >"$RUNNER_TEMP/existing"
           echo "$(wc -l <"$RUNNER_TEMP/existing") tags in the registry."
+
       - name: Tags to push
         id: tags
         env:

@@ -29,18 +29,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
       - name: Set up .NET
         uses: ./.github/actions/setup-dotnet
+
       - name: Restore NuGet packages (locked)
         run: dotnet restore Kontorfish.slnx --locked-mode
+
       # The AppHost runs `dotnet ef migrations bundle` in the integration tests.
       - name: Restore .NET tools
         run: dotnet tool restore
+
       - name: Build
         run: dotnet build Kontorfish.slnx --no-restore
+
       - name: Check formatting
         run: dotnet format Kontorfish.slnx --verify-no-changes --no-restore
+
       - name: Unit and architecture tests
         run: dotnet test --project Kontorfish.Api.Tests --no-build
+
       - name: Integration tests
         run: dotnet test --project Kontorfish.Api.IntegrationTests --no-build
