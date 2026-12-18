@@ -17,6 +17,10 @@ A self-hostable, open-source app for getting your personal finances in order.
 
 Architecture decisions are recorded as ADRs in [`docs/adr/`](docs/adr/).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)
