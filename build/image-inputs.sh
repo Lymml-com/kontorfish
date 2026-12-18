@@ -3,6 +3,9 @@
 # decision whether a new build differs from a published image (ADR 0009).
 set -euo pipefail
 
+# Prefix of the labels that record the base-image digests.
+label_prefix=com.lymml.kontorfish
+
 usage() {
   cat >&2 <<'USAGE'
 Usage:
@@ -53,8 +56,6 @@ decide() {
   done <"$bases"
   result false "commit and base images are unchanged"
 }
-
-label_prefix=com.lymml.kontorfish
 
 result() { # publish reason
   echo "publish=$1"

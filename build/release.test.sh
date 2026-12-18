@@ -4,13 +4,8 @@
 set -uo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release.sh"
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-failures=0
-
-check() { # name expected actual
-  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1"; echo "  expected: $2"; echo "  actual:   $3"; failures=$((failures + 1)); fi
-}
+# shellcheck source=build/test-helpers.sh
+source "$(dirname "$script")/test-helpers.sh"
 
 # --- version ---
 check "stable tag" "version=1.2.3
@@ -87,5 +82,4 @@ rc=0" "$(tags 0.3.1 0.3.0 0.3 latest 1.0.0 1.0 1)"
 check "pre-releases, edge and sha tags don't count" "tags=1.5.0 1.5 1 latest
 rc=0" "$(tags 1.5.0 1.4.0 2.0.0-rc.1 3.0.0-alpha edge sha-abc1234 latest)"
 
-echo
-if [ "$failures" -eq 0 ]; then echo "all passed"; else echo "$failures failed"; exit 1; fi
+finish
