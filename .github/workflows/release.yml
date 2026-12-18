@@ -62,37 +62,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          image="${GITHUB_REPOSITORY,,}"
-          token="$(curl -fsS -u "$GITHUB_ACTOR:$GITHUB_TOKEN" \
-            "https://ghcr.io/token?service=ghcr.io&scope=repository:$image:pull" | jq -er .token)"
-          : >"$RUNNER_TEMP/existing"
-          url="https://ghcr.io/v2/$image/tags/list?n=1000"
-          while [ -n "$url" ]; do
-            status="$(curl -sS -o "$RUNNER_TEMP/page.json" -D "$RUNNER_TEMP/headers" -w '%{http_code}' \
-              -H "Authorization: Bearer $token" "$url")"
-            case "$status" in
-              200) jq -r '.tags // [] | .[]' "$RUNNER_TEMP/page.json" >>"$RUNNER_TEMP/existing" ;;
-              404) echo "No image published yet."; break ;;
-              # Unknown tags must not count as "none": an exact version could be overwritten.
-              *) echo "::error::Listing the registry tags failed (HTTP $status)"; cat "$RUNNER_TEMP/page.json"; exit 1 ;;
-            esac
-            next="$(sed -n 's/^[Ll]ink: *<\([^>]*\)>; *rel="next".*/\1/p' "$RUNNER_TEMP/headers" | tr -d '\r')"
-            case "$next" in
-              '') url='' ;;
-              http*) url="$next" ;;
-              *) url="https://ghcr.io$next" ;;
-            esac
-          done
+          build/registry.sh tags >"$RUNNER_TEMP/existing"
           echo "$(wc -l <"$RUNNER_TEMP/existing") tags in the registry."
       - name: Tags to push
         id: tags
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-        run: |
-          out="$(build/release.sh tags --version "$VERSION" --existing "$RUNNER_TEMP/existing")"
-          tags="$(sed -n 's/^tags=//p' <<<"$out")"
-          if [[ " $tags " == *" latest "* ]]; then latest=true; else latest=false; fi
-          printf 'tags=%s\nlatest=%s\n' "$tags" "$latest" | tee -a "$GITHUB_OUTPUT"
+        run: build/release.sh tags --version "$VERSION" --existing "$RUNNER_TEMP/existing" | tee -a "$GITHUB_OUTPUT"
 
   publish:
     needs: [verify, tags]
