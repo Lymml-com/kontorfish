@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. The backend runs; there are no features yet.
+> Status: early development. The backend and the web app run; there are no features yet.
 
 ## Repository layout
 
@@ -19,7 +19,7 @@ Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 
 
 ## Development
 
-See [`backend/README.md`](backend/README.md) for how to run the stack with Aspire and the commands to build, format-check and test.
+See [`backend/README.md`](backend/README.md) for how to run the stack with Aspire and the backend commands, and [`web/README.md`](web/README.md) for the web commands (serve, lint, format check, build, test).
 
 ## Decisions
 
