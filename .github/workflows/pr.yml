@@ -28,11 +28,10 @@ jobs:
         id: filter
         with:
           filters: |
-            # The CI itself, including the scripts the backend and web jobs run.
+            # The CI itself.
             workflows: &workflows
               - '.github/workflows/**'
               - '.github/actions/**'
-              - 'build/test-report.sh'
             backend:
               - *workflows
               - 'backend/**'
@@ -57,12 +56,22 @@ jobs:
     name: Backend
     needs: changes
     if: needs.changes.outputs.backend == 'true'
+    permissions:
+      contents: read
+      checks: write
+      code-quality: write
+      pull-requests: read
     uses: ./.github/workflows/_backend.yml
 
   web:
     name: Web
     needs: changes
     if: needs.changes.outputs.contract == 'true'
+    permissions:
+      contents: read
+      checks: write
+      code-quality: write
+      pull-requests: read
     uses: ./.github/workflows/_web.yml
     with:
       checks: ${{ needs.changes.outputs.web == 'true' }}

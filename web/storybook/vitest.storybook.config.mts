@@ -14,17 +14,16 @@ export default defineConfig({
   ],
   test: {
     name: 'storybook',
-    // In GitHub Actions: failed stories as annotations, and results as JSON for build/test-report.sh.
+    // In GitHub Actions: JUnit results, which CI publishes as a check.
     reporters: process.env['GITHUB_ACTIONS']
       ? [
           'default',
-          ['github-actions', { jobSummary: { enabled: false } }],
           [
-            'json',
+            'junit',
             {
               outputFile: path.join(
                 import.meta.dirname,
-                '../test-results/storybook.json',
+                '../test-results/storybook.junit.xml',
               ),
             },
           ],

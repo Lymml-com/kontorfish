@@ -16,10 +16,20 @@ concurrency:
 jobs:
   backend:
     name: Backend
+    permissions:
+      contents: read
+      checks: write
+      code-quality: write
+      pull-requests: read
     uses: ./.github/workflows/_backend.yml
 
   web:
     name: Web
+    permissions:
+      contents: read
+      checks: write
+      code-quality: write
+      pull-requests: read
     uses: ./.github/workflows/_web.yml
 
   image-e2e:

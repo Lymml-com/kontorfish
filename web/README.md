@@ -68,7 +68,7 @@ Run from `web/`.
 
 `npm run test:coverage` runs every project's unit tests in one Vitest run (the root `vitest.config.mts`) and measures line coverage over `apps/*/src` and `libs/*/*/src`. Left out: specs, stories, `test-setup.ts`, the Orval-generated clients (`libs/*/api-client/src/lib/generated/`) and their MSW mocks (`libs/*/api-client/src/mocks.ts`). The Storybook tests are not measured.
 
-The run fails if line coverage is below `coverage.thresholds.lines` in `vitest.config.mts`, the only place the minimum is set; raise it as coverage grows. CI runs this command, shows the test results of Vitest and the Storybook tests and the coverage next to the minimum in the job summary, and marks failed tests as annotations.
+CI runs this command and uploads the Cobertura report (`coverage/cobertura-coverage.xml`) to GitHub code coverage (`actions/upload-code-coverage`), whose bot comments the coverage on each PR; the minimum is a rule in the repository's ruleset. The results of Vitest and the Storybook tests are published as the check "Web test results" (EnricoMi/publish-unit-test-result-action), with failed tests as annotations.
 
 ## API contract
 

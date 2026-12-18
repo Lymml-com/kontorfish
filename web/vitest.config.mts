@@ -10,19 +10,15 @@ export default defineConfig({
       '!vitest.config.{mjs,js,ts,mts}',
       '!vite.config.{mjs,js,ts,mts}',
     ],
-    // In GitHub Actions: failed tests as annotations, and results as JSON for build/test-report.sh,
-    // which writes the job summary (so Vitest's own summary is off).
+    // In GitHub Actions: JUnit results, which CI publishes as a check.
     reporters: process.env['GITHUB_ACTIONS']
-      ? [
-          'default',
-          ['github-actions', { jobSummary: { enabled: false } }],
-          ['json', { outputFile: 'test-results/vitest.json' }],
-        ]
+      ? ['default', ['junit', { outputFile: 'test-results/vitest.junit.xml' }]]
       : ['default'],
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',
-      reporter: ['text-summary', 'html', 'json-summary'],
+      // Cobertura is what CI uploads to GitHub code coverage.
+      reporter: ['text-summary', 'html', 'cobertura'],
       include: ['apps/*/src/**/*.ts', 'libs/*/*/src/**/*.ts'],
       exclude: [
         '**/*.spec.ts',
@@ -32,9 +28,6 @@ export default defineConfig({
         'libs/*/api-client/src/lib/generated/**',
         'libs/*/api-client/src/mocks.ts',
       ],
-      // The coverage gate: the run fails if line coverage drops below this percentage. Raise it as
-      // coverage grows; CI reports it next to the measured value.
-      thresholds: { lines: 30 },
     },
   },
 });

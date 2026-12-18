@@ -39,22 +39,20 @@ Run from `backend/`.
 | Add a migration | `dotnet ef migrations add <Name> -p Kontorfish.Api -s Kontorfish.Api -o Common/Database/Migrations` |
 | Build the migration bundle | `dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api -o <path>/efbundle --force` |
 
-## Code coverage
+## Test results and code coverage
 
-CI measures the line coverage of the unit tests (`Kontorfish.Api.Tests`) only; the integration tests don't count. It fails the backend job if coverage is below the minimum, `COVERAGE_MIN_LINES` in `.github/workflows/_backend.yml` (the only place it is set). Raise it as unit tests are added. The job summary shows the test results of both suites and the coverage next to the minimum.
+CI publishes the results of both test suites as the check "Backend test results" (EnricoMi/publish-unit-test-result-action), with failed tests as annotations. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage: CI uploads their Cobertura report to GitHub code coverage (`actions/upload-code-coverage`), whose bot comments the coverage on each PR. The minimum is a rule in the repository's ruleset, not in this repo.
 
 `Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`.
 
-To measure it the way CI does, from `backend/` (after a build):
+To measure it the way CI does, from `backend/` (after a build; the settings path must be absolute):
 
 ```sh
 dotnet test --project Kontorfish.Api.Tests --no-build -- --coverage --coverage-settings "$PWD/coverage.config.xml" \
   --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --results-directory "$PWD/TestResults"
-../build/test-report.sh gate --cobertura TestResults/coverage.cobertura.xml \
-  --min "$(sed -nE "s/.*COVERAGE_MIN_LINES: '([0-9]+)'.*/\1/p" ../.github/workflows/_backend.yml)"
 ```
 
-The settings path must be absolute. The last command applies the gate with the minimum from the workflow. `TestResults/` is ignored by git.
+`TestResults/` is ignored by git.
 
 ## The web resource
 
