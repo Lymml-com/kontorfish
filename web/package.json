@@ -8,7 +8,9 @@
     "lint": "nx run-many -t lint",
     "format": "nx format:write",
     "format:check": "nx format:check",
-    "test": "nx run-many -t test"
+    "test": "nx run-many -t test",
+    "contract:generate": "node tools/contract.mjs",
+    "contract:check": "node tools/contract.mjs check"
   },
   "private": true,
   "dependencies": {
@@ -21,6 +23,7 @@
     "@angular/platform-server": "~22.2.0",
     "@angular/router": "~22.2.0",
     "@angular/ssr": "~22.2.0",
+    "@ngrx/signals": "~22.0.1",
     "express": "^4.21.2",
     "rxjs": "~7.8.0"
   },
@@ -34,6 +37,7 @@
     "@angular/compiler-cli": "~22.2.0",
     "@angular/language-service": "~22.2.0",
     "@eslint/js": "^10.0.0",
+    "@faker-js/faker": "^10.6.0",
     "@nx/angular": "24.1.1",
     "@nx/eslint": "24.1.1",
     "@nx/eslint-plugin": "24.1.1",
@@ -53,7 +57,9 @@
     "eslint": "^10.0.0",
     "eslint-config-prettier": "^10.0.0",
     "jsdom": "^27.1.0",
+    "msw": "^2.15.0",
     "nx": "24.1.1",
+    "orval": "~8.54.0",
     "prettier": "~3.6.2",
     "tslib": "^2.3.0",
     "typescript": "~6.0.3",

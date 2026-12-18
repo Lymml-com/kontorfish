@@ -4,6 +4,7 @@ using Kontorfish.Api.Common.Endpoints;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.Services.AddOpenApi();
 builder.Services.AddKontorfishDatabase(builder.Configuration);
 
 var app = builder.Build();

@@ -1,0 +1,21 @@
+.health__status {
+  font-weight: 600;
+}
+
+.health__status--healthy {
+  color: #1a7f37;
+}
+
+.health__status--unhealthy {
+  color: #cf222e;
+}
+
+.health__checks {
+  display: grid;
+  grid-template-columns: max-content auto;
+  gap: 0.25rem 1rem;
+}
+
+.health__checks dd {
+  margin: 0;
+}

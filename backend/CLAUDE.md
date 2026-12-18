@@ -21,4 +21,5 @@ Copy the reference slice `Kontorfish.Api/Features/Health/GetHealth/`.
 5. Don't register anything: `EndpointDiscovery` finds every `IEndpoint` at startup.
 6. Tests: an integration test in `Kontorfish.Api.IntegrationTests/Features/<Feature>/<UseCase>Tests.cs` that calls the route over HTTP (see `GetHealthTests.cs`); unit tests in `Kontorfish.Api.Tests` only for logic worth testing alone.
 7. If the slice needs a schema change, add a migration (command in the README).
-8. From `backend/`: `dotnet build Kontorfish.slnx`, `dotnet format Kontorfish.slnx --verify-no-changes`, `dotnet test --solution Kontorfish.slnx`.
+8. The build rewrites the OpenAPI document in `web/libs/api-client/openapi/`. From `web/`, run `npm run contract:generate` and commit the document and the generated client with the slice.
+9. From `backend/`: `dotnet build Kontorfish.slnx`, `dotnet format Kontorfish.slnx --verify-no-changes`, `dotnet test --solution Kontorfish.slnx`.

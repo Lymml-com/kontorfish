@@ -1,0 +1,10 @@
+{
+  "name": "health-data-access",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/health/data-access/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:data-access", "scope:health"],
+  "// targets": "to see all targets run: nx show project health-data-access --web",
+  "targets": {}
+}

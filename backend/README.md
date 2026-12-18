@@ -28,7 +28,7 @@ Run from `backend/`.
 |---|---|
 | Run everything (Postgres, migrations, API, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
 | Run without the web app | `dotnet run --project Kontorfish.AppHost -- --Kontorfish:IncludeWeb=false` |
-| Build (warnings fail the build) | `dotnet build Kontorfish.slnx` |
+| Build (warnings fail the build; also writes the OpenAPI document) | `dotnet build Kontorfish.slnx` |
 | Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
 | Fix formatting | `dotnet format Kontorfish.slnx` |
 | All tests (needs Docker) | `dotnet test --solution Kontorfish.slnx` |
@@ -47,6 +47,10 @@ The AppHost installs the npm packages in `web/` (the `web-installer` resource) a
 - The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
 - Migrations are applied by a separate step, never by the API at startup (ADR 0004). The step is an EF Core migration bundle. It holds a PostgreSQL advisory lock while it migrates, so two runs at the same time wait for each other.
 - In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API starts only after `migrations` exits with code 0.
+
+## OpenAPI contract
+
+Every build of `Kontorfish.Api` writes its OpenAPI document to `web/libs/api-client/openapi/kontorfish.json` (ADR 0007), where Orval generates the web client from it. The document is committed. After changing an endpoint or its types, run `npm run contract:generate` in `web/` and commit the document and the client together; `npm run contract:check` fails if either is stale. See [`web/README.md`](../web/README.md#api-contract).
 
 ## Health
 
