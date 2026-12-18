@@ -42,6 +42,8 @@ The image build fails with a "not found" error on `artifacts/linux-<arch>` if th
 
 CI publishes the image to `ghcr.io/lymml-com/kontorfish` as `edge` and `sha-<short commit>` after the checks pass on `main`, and from the nightly run. It publishes only if the commit or the digest of a base image (`aspnet`, `node`) differs from the labels of the current `edge`. `build/image-inputs.sh` reads the base-image digests, writes the labels and makes that decision; `build/image-inputs.test.sh` tests it without Docker or network.
 
+To release, a maintainer tags a commit on `main` (or on a `release/<major>.x` branch for a fix to an older major) and pushes the tag: `git tag v0.2.0 && git push origin v0.2.0`. The release workflow checks that the tag is SemVer and the commit is on one of those branches, runs all checks with that version and pushes the image as `X.Y.Z`, `X.Y`, `X` and `latest` (during `0.x`: `0.Y.Z`, `0.Y` and `latest`). A pre-release such as `v0.2.0-rc.1` pushes only its exact tag. A floating tag (`X.Y`, `X`, `latest`) moves only if no higher version in its range is published, and the workflow fails rather than overwrite a published version. It then creates a GitHub Release with generated notes. `build/release.sh` holds these rules; `build/release.test.sh` tests them.
+
 The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, from `e2e/`: `npm ci` and `npx playwright install chromium`.
 
 | What (from `e2e/`) | Command |
