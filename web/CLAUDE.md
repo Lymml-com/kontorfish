@@ -14,7 +14,7 @@ The health feature (`libs/health/*`) is the reference: copy its shape.
    npx nx g @nx/angular:library --directory=libs/<name>/feature     --name=<name>-feature     --tags=type:feature,scope:<name> --prefix=kf
    ```
    Check that each got a `@kontorfish/<name>/<type>` path in `tsconfig.base.json`.
-3. **Store (data-access).** An NgRx SignalStore that wraps the generated service and turns its responses and errors into the state the page shows, like `HealthStore`. It is the only place that imports `@kontorfish/api-client`. Wrap loads that server-side rendering must wait for in `PendingTasks`. Test it with Vitest and `HttpTestingController` (`health.store.spec.ts`).
+3. **Store (data-access).** An NgRx SignalStore that wraps the generated service and turns its responses and errors into the state the page shows, like `HealthStore`. Features use the API only through their store; apart from the app-wide setup in `libs/shared/data-access`, stores are the only importers of `@kontorfish/api-client`. Wrap loads that server-side rendering must wait for in `PendingTasks`. Test it with Vitest and `HttpTestingController` (`health.store.spec.ts`).
 4. **ui component.** Inputs and outputs only: no store, no services, no HTTP, like `HealthStatus`. It declares its own view type instead of importing the store's.
 5. **Feature component.** Reads the store and passes its signals to the ui component, like `HealthPage`. **Provide the store on the route** (`providers: [XStore]` in the feature's routes), never in the component's own `providers`: a component's own providers win over the fake a story or test supplies.
 6. **Route.** Add a lazy `loadChildren` entry in `apps/web/src/app/app.routes.ts`.

@@ -7,6 +7,14 @@ import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { HealthPage } from './health-page';
 
+const healthy: HealthReport = {
+  status: 'healthy',
+  apiReachable: true,
+  databaseReachable: true,
+  migrationsApplied: true,
+  version: '1.2.3',
+};
+
 /** Stands in for HealthStore, so the page renders a fixed report without calling the API. */
 function fakeHealthStore(report: HealthReport) {
   return {
@@ -25,17 +33,7 @@ const meta = preview.meta({
 });
 
 export const Healthy = meta.story({
-  decorators: [
-    withFakeStore(
-      fakeHealthStore({
-        status: 'healthy',
-        apiReachable: true,
-        databaseReachable: true,
-        migrationsApplied: true,
-        version: '1.2.3',
-      }),
-    ),
-  ],
+  decorators: [withFakeStore(fakeHealthStore(healthy))],
   play: async ({ canvas }) => {
     await expect(canvas.getByTestId('health-status')).toHaveTextContent(
       'Healthy',
@@ -66,13 +64,7 @@ export const Unhealthy = meta.story({
   },
 });
 
-const reloadingStore = fakeHealthStore({
-  status: 'healthy',
-  apiReachable: true,
-  databaseReachable: true,
-  migrationsApplied: true,
-  version: '1.2.3',
-});
+const reloadingStore = fakeHealthStore(healthy);
 
 export const CheckAgain = meta.story({
   decorators: [withFakeStore(reloadingStore)],

@@ -15,21 +15,6 @@ const browserDistFolder = resolve(serverDistFolder, '../browser');
 const app = express();
 const angularApp = new AngularNodeAppEngine();
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/**', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
-
-/**
- * Serve static files from /browser
- */
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -38,9 +23,6 @@ app.use(
   }),
 );
 
-/**
- * Handle all other requests by rendering the Angular application.
- */
 app.use('/**', (req, res, next) => {
   angularApp
     .handle(req)
@@ -50,12 +32,7 @@ app.use('/**', (req, res, next) => {
     .catch(next);
 });
 
-/**
- * Start the server if this module is the main entry point, or it is ran via PM2.
- * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000,
- * and on the interface in `HOST` (all interfaces if unset). The image sets `HOST=127.0.0.1`,
- * so only the API's forwarder can reach it.
- */
+// Listens on PORT (default 4000) and HOST (all interfaces if unset; the image uses loopback).
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = Number(process.env['PORT'] || 4000);
   const host = process.env['HOST'];
@@ -86,7 +63,5 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
   closeGracefullyOnSignals(server);
 }
 
-/**
- * Request handler used by the Angular CLI (for dev-server and during build) or Firebase Cloud Functions.
- */
+// Used by the Angular CLI for the dev server and during the build.
 export const reqHandler = createNodeRequestHandler(app);
