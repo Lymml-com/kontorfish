@@ -1,0 +1,3 @@
+# Generated from the API contract (ADR 0007, ADR 0008): GitHub collapses these in diffs.
+web/openapi/kontorfish.json linguist-generated=true
+web/libs/*/api-client/src/lib/generated/** linguist-generated=true
