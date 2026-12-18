@@ -11,7 +11,7 @@ A self-hostable, open-source app for getting your personal finances in order.
 | `backend/` | .NET 11 API, Aspire AppHost and backend tests |
 | `web/` | Angular web app (SSR) in an Nx workspace |
 | `e2e/` | Playwright end-to-end tests against the built container image (or any base URL) |
-| `build/` | `artifacts.sh`, which builds the output the image is made from |
+| `build/` | `artifacts.sh`, which builds the output the image is made from; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it |
 | `docker/` | Files baked into the image: s6-overlay services and the health check |
 | `docs/` | Documentation; architecture decisions live in `docs/adr/` |
 
@@ -39,6 +39,8 @@ Building takes two steps ([ADR 0009](docs/adr/0009-ci-versioning-and-releases.md
 | Build for amd64 and arm64 (`--load` needs Docker's containerd image store; nothing is pushed) | `docker buildx build --platform linux/amd64,linux/arm64 -t kontorfish:dev --load .` |
 
 The image build fails with a "not found" error on `artifacts/linux-<arch>` if the artifacts for a target architecture are missing.
+
+CI publishes the image to `ghcr.io/lymml-com/kontorfish` as `edge` and `sha-<short commit>` after the checks pass on `main`, and from the nightly run. It publishes only if the commit or the digest of a base image (`aspnet`, `node`) differs from the labels of the current `edge`. `build/image-inputs.sh` reads the base-image digests, writes the labels and makes that decision; `build/image-inputs.test.sh` tests it without Docker or network.
 
 The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, from `e2e/`: `npm ci` and `npx playwright install chromium`.
 
