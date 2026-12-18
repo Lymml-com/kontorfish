@@ -9,6 +9,7 @@
     "format": "nx format:write",
     "format:check": "nx format:check",
     "test": "nx run-many -t test",
+    "test:coverage": "vitest run --coverage",
     "contract:generate": "node tools/contract.mjs",
     "contract:check": "node tools/contract.mjs check",
     "storybook": "nx storybook storybook",
