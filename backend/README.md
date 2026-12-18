@@ -1,11 +1,11 @@
 # Backend
 
-.NET 11 API in vertical slices (ADR 0005), orchestrated with Aspire for development and integration tests (ADR 0006).
+.NET 11 API in vertical slices (ADR 0005), orchestrated with Aspire for development and integration tests (ADR 0006). How to add a slice: [CLAUDE.md](CLAUDE.md).
 
 | Project | Contents |
 |---|---|
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
-| `Kontorfish.Api.Tests` | Unit tests (none yet). |
+| `Kontorfish.Api.Tests` | Unit tests and the architecture tests (`Architecture/`) that enforce the slice rules. |
 | `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. |
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
@@ -30,7 +30,8 @@ Run from `backend/`.
 | Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
 | Fix formatting | `dotnet format Kontorfish.slnx` |
 | All tests (needs Docker) | `dotnet test --solution Kontorfish.slnx` |
-| Unit tests only | `dotnet test --project Kontorfish.Api.Tests` |
+| Unit and architecture tests (no Docker) | `dotnet test --project Kontorfish.Api.Tests` |
+| Architecture tests only | `dotnet test --project Kontorfish.Api.Tests -- --filter-namespace "Kontorfish.Api.Tests.Architecture"` |
 | Integration tests only (needs Docker) | `dotnet test --project Kontorfish.Api.IntegrationTests` |
 | Add a migration | `dotnet ef migrations add <Name> -p Kontorfish.Api -s Kontorfish.Api -o Common/Database/Migrations` |
 | Build the migration bundle | `dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api -o <path>/efbundle --force` |
