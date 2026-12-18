@@ -10,9 +10,15 @@
     "format:check": "nx format:check",
     "test": "nx run-many -t test",
     "contract:generate": "node tools/contract.mjs",
-    "contract:check": "node tools/contract.mjs check"
+    "contract:check": "node tools/contract.mjs check",
+    "storybook": "nx storybook storybook",
+    "storybook:build": "nx build-storybook storybook",
+    "test:storybook": "nx test-storybook storybook"
   },
   "private": true,
+  "imports": {
+    "#storybook/preview": "./storybook/.storybook/preview.ts"
+  },
   "dependencies": {
     "@angular-devkit/build-angular": "~22.2.0",
     "@angular/common": "~22.2.0",
@@ -47,10 +53,14 @@
     "@nx/workspace": "24.1.1",
     "@oxc-project/runtime": "^0.115.0",
     "@schematics/angular": "~22.2.0",
+    "@storybook/addon-vitest": "^11.0.7",
+    "@storybook/angular-vite": "^11.0.7",
     "@swc/helpers": "~0.5.18",
     "@types/express": "^4.17.21",
     "@types/node": "^22.0.0",
     "@typescript-eslint/utils": "^8.58.0",
+    "@vitest/browser": "~4.1.12",
+    "@vitest/browser-playwright": "~4.1.12",
     "@vitest/coverage-v8": "^4.0.0",
     "@vitest/ui": "^4.0.0",
     "angular-eslint": "^22.5.0",
@@ -58,9 +68,12 @@
     "eslint-config-prettier": "^10.0.0",
     "jsdom": "^27.1.0",
     "msw": "^2.15.0",
+    "msw-storybook-addon": "^3.0.4",
     "nx": "24.1.1",
     "orval": "~8.54.0",
+    "playwright": "^1.66.1",
     "prettier": "~3.6.2",
+    "storybook": "^11.0.7",
     "tslib": "^2.3.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.58.0",
@@ -70,5 +83,10 @@
   "packageManager": "npm@11.21.3",
   "engines": {
     "node": ">=24 <25"
+  },
+  "msw": {
+    "workerDirectory": [
+      "storybook/public"
+    ]
   }
 }
