@@ -1,10 +1,10 @@
 # Kontorfish
 
-Self-hostable, open-source personal finance app. Monorepo: `backend/` (.NET 11, Aspire), `web/` (Angular SSR, Nx), `e2e/` (end-to-end tests against the image), `docs/`.
+Self-hostable, open-source personal finance app. Monorepo: `backend/` (.NET 11, Aspire), `web/` (Angular SSR, Nx), `e2e/` (end-to-end tests against the image), `docker/` and `Dockerfile` (the single image), `docs/`.
 
 - Decisions that concern only this repo go in `docs/adr/NNNN-title.md`. Read the existing ADRs before changing the stack or architecture.
 - Self-hosting must stay simple: Kontorfish ships as one container image plus PostgreSQL (ADR 0004), and everything new has to run from that single image without extra manual setup.
-- Backend build, format and test commands: `backend/README.md`.
+- Backend build, format and test commands: `backend/README.md`. Image build and e2e commands: root `README.md`.
 
 ## Agent skills
 

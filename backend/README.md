@@ -42,6 +42,10 @@ Run from `backend/`.
 
 The AppHost installs the npm packages in `web/` (the `web-installer` resource) and then runs `npm start` there as the `web` resource: the Angular dev server with SSR, on a port Aspire passes in `PORT`, with the API's address in `API_BASE_URL`. It starts after the API is healthy. The configuration switch `Kontorfish:IncludeWeb=false` leaves it out; the integration tests set it so they never start Node (ADR 0006).
 
+## Forwarding to the web app
+
+In the container image the API is the only entry point (ADR 0004): `Common/Web/SsrForwarding.cs` forwards every path outside `/api` to the SSR server with YARP, keeping the browser's `Host` header. It is on only when `Kontorfish:SsrUrl` is set (env `Kontorfish__SsrUrl`; the image sets `http://127.0.0.1:4000`). Unknown `/api/*` paths return 404 and are never forwarded. Under Aspire the setting is unset, and the browser uses the `web` resource directly.
+
 ## Database and migrations
 
 - The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
