@@ -65,7 +65,7 @@ jobs:
           dotnet test --project Kontorfish.Api.IntegrationTests --no-build --
           --report-xunit-trx --report-xunit-trx-filename integration.trx --results-directory "$RESULTS"
 
-      # `min-coverage` is the coverage gate; raise it as unit tests are added (today's are architecture rules).
+      # `min-coverage` is the coverage gate: the lowest line coverage the unit tests may have, in percent.
       - name: Test report
         if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
         uses: ./.github/actions/test-report
@@ -75,4 +75,4 @@ jobs:
           test-results: backend/TestResults/*.trx
           reporter: dotnet-trx
           coverage: backend/TestResults/coverage.cobertura.xml
-          min-coverage: '0'
+          min-coverage: '80'

@@ -82,7 +82,7 @@ jobs:
         if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
         run: npm run test:storybook
 
-      # `min-coverage` is the coverage gate; raise it as coverage grows.
+      # `min-coverage` is the coverage gate: the lowest line coverage the unit tests may have, in percent.
       - name: Test report
         if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
         uses: ./.github/actions/test-report
@@ -92,7 +92,7 @@ jobs:
           test-results: web/test-results/*.junit.xml
           reporter: jest-junit
           coverage: web/coverage/cobertura-coverage.xml
-          min-coverage: '30'
+          min-coverage: '80'
 
   contract:
     name: API contract up to date
