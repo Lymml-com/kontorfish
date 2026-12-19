@@ -54,11 +54,10 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
       }
     }
   };
-  const server = host
-    ? app.listen(port, host, onListening)
-    : app.listen(port, onListening);
-  exitOnListenError(server);
-  closeGracefullyOnSignals(server);
+  const server = exitOnListenError(() =>
+    host ? app.listen(port, host, onListening) : app.listen(port, onListening),
+  );
+  if (server) closeGracefullyOnSignals(server);
 }
 
 // Used by the Angular CLI for the dev server and during the build.
