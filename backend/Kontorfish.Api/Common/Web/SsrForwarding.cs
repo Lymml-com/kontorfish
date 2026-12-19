@@ -18,7 +18,9 @@ public static class SsrForwarding
         if (!string.IsNullOrWhiteSpace(ssrUrl))
         {
             // Keep the browser's Host, so SSR sees the page's real origin and its transfer cache matches.
-            app.MapForwarder("/{**path}", ssrUrl, transforms => transforms.AddOriginalHost());
+            app.MapForwarder("/{**path}", ssrUrl, transforms => transforms.AddOriginalHost())
+                // The web app redirects signed-out visitors itself, and its scripts and styles must load before signing in.
+                .AllowAnonymous();
         }
 
         return app;

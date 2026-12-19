@@ -19,7 +19,7 @@ public static class EndpointDiscovery
         return app;
     }
 
-    /// <summary>Unknown paths under <c>/api</c> are the API's own 404s, so no later catch-all route renders them.</summary>
+    /// <summary>Unknown paths under <c>/api</c> are the API's own 404s (401 without a session), so no later catch-all route renders them.</summary>
     public static IEndpointRouteBuilder MapApiNotFound(this IEndpointRouteBuilder app)
     {
         app.Map($"{ApiPrefix}/{{**path}}", () => Results.NotFound());

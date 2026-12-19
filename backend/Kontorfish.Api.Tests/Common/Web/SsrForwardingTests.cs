@@ -22,16 +22,21 @@ public sealed class SsrForwardingTests
     }
 
     [Fact]
-    public async Task Answers_unknown_api_paths_itself_with_404()
+    public async Task Answers_unknown_api_paths_itself_with_404_or_without_a_session_401()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var ssr = await StubServer.StartAsync("rendered page", ct);
         await using var api = CreateApiForwardingTo(ssr);
         using var http = api.CreateClient();
 
-        using var response = await http.GetAsync(new Uri("/api/does/not/exist", UriKind.Relative), ct);
+        var unknown = new Uri("/api/does/not/exist", UriKind.Relative);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var signedOut = await http.GetAsync(unknown, ct);
+        http.DefaultRequestHeaders.Add("Cookie", Session.Cookie(api, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(1)));
+        using var signedIn = await http.GetAsync(unknown, ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, signedOut.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, signedIn.StatusCode);
         Assert.Empty(ssr.Requests);
     }
 
@@ -43,9 +48,9 @@ public sealed class SsrForwardingTests
 
         using var response = await http.GetAsync(new Uri("/accounts", UriKind.Relative), TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private static ApiFactory CreateApiForwardingTo(StubServer ssr) =>
-        new(settings: new() { [SsrForwarding.SsrUrlKey] = ssr.Url });
+        new(settings: new() { [SsrForwarding.SsrUrlKey] = ssr.Url }, configureServices: Session.AcceptEvery);
 }

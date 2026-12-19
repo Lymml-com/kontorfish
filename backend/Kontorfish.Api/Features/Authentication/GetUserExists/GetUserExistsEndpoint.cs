@@ -11,6 +11,8 @@ public sealed class GetUserExistsEndpoint : IEndpoint
                 TypedResults.Ok(await new GetUserExistsHandler(db).HandleAsync(cancellationToken)))
             .WithName("GetUserExists")
             .WithTags("Authentication")
+            // Signed-out visitors need it to get the sign-up or the sign-in form.
+            .AllowAnonymous()
             .Produces<GetUserExistsResponse>(StatusCodes.Status200OK);
     }
 }

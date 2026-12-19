@@ -31,9 +31,12 @@ public sealed class ForwardedProtocolTests
     [Theory]
     [InlineData("203.0.113.7", "https")]
     [InlineData("198.51.100.200", "https")]
+    // The SSR server calls the API from loopback and passes on the page's protocol.
+    [InlineData("127.0.0.1", "https")]
+    [InlineData("::1", "https")]
     [InlineData("203.0.113.8", "http")]
     [InlineData("172.18.0.5", "http")]
-    public async Task Accepts_the_protocol_only_from_the_trusted_proxies_once_they_are_set(string sender, string expected) =>
+    public async Task Accepts_the_protocol_only_from_the_trusted_proxies_and_loopback_once_they_are_set(string sender, string expected) =>
         Assert.Equal(expected, await ProtocolSeenByPagesAsync(sender, trustedProxies: "203.0.113.7; 198.51.100.0/24"));
 
     [Theory]

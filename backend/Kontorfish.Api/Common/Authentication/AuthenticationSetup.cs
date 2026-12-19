@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Endpoints;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,10 +10,13 @@ namespace Kontorfish.Api.Common.Authentication;
 public static class AuthenticationSetup
 {
     private const string RegisterPath = $"{EndpointDiscovery.ApiPrefix}/register";
+    private const string LoginPath = $"{EndpointDiscovery.ApiPrefix}/login";
 
     public static IServiceCollection AddKontorfishAuthentication(this IServiceCollection services)
     {
-        services.AddAuthorization();
+        // Every endpoint needs a session unless it opts out with AllowAnonymous.
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         services.AddIdentityApiEndpoints<User>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -48,6 +52,13 @@ public static class AuthenticationSetup
             .MapIdentityApi<User>()
             .Add(endpoint =>
             {
+                // The others that Identity leaves open (refresh, confirming the address, resetting the password) need
+                // tokens or email, which Kontorfish doesn't use before signing in.
+                if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath or LoginPath })
+                {
+                    endpoint.Metadata.Add(new AllowAnonymousAttribute());
+                }
+
                 if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath })
                 {
                     endpoint.Metadata.Add(new ProducesResponseTypeMetadata(

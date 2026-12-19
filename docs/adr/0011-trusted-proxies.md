@@ -15,7 +15,8 @@ What forging each header would achieve:
 ## Decision
 - The API accepts **only `X-Forwarded-Proto`**. Proxies must keep the `Host` header.
 - It accepts the header from **loopback and private addresses** by default: `127.0.0.0/8`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`. That covers a proxy in the same Docker Compose project, on the host or in the home network.
-- `Kontorfish__TrustedProxies` replaces the default with a list of addresses and CIDR ranges. An invalid entry stops the API from starting.
+- `Kontorfish__TrustedProxies` replaces the private addresses with a list of addresses and CIDR ranges. An invalid entry stops the API from starting.
+- **Loopback is always accepted.** The SSR server calls the API from there on a visitor's behalf and passes on the page's protocol, so that a session cookie the API renews in its answer stays `Secure`.
 - Only the last value of the header counts, the one set by the proxy that connects to Kontorfish.
 - The SSR server trusts `X-Forwarded-Proto` too. It listens on loopback and gets the header only from the API, which always sets it itself.
 
