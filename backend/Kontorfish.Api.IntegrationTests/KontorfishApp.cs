@@ -8,21 +8,30 @@ internal static class KontorfishApp
     public static Task<IDistributedApplicationTestingBuilder> CreateBuilderAsync(CancellationToken ct) =>
         DistributedApplicationTestingBuilder.CreateAsync<Projects.Kontorfish_AppHost>([$"--{KontorfishResources.IncludeWebKey}=false"], ct);
 
-    public static async Task<DistributedApplication> StartAsync(CancellationToken ct)
+    public static Task<DistributedApplication> StartAsync(CancellationToken ct) => StartAsync(_ => { }, ct);
+
+    public static async Task<DistributedApplication> StartAsync(Action<IDistributedApplicationBuilder> configure, CancellationToken ct)
     {
         var builder = await CreateBuilderAsync(ct);
+        configure(builder);
         var app = await builder.BuildAsync(ct);
         await app.StartAsync(ct);
         return app;
     }
 
     /// <summary>A new instance: the migrations have run and no User exists yet.</summary>
-    public static async Task<DistributedApplication> StartHealthyAsync(CancellationToken ct)
+    public static Task<DistributedApplication> StartHealthyAsync(CancellationToken ct) => StartHealthyAsync(_ => { }, ct);
+
+    /// <summary>A new instance with resources that the test adds.</summary>
+    public static async Task<DistributedApplication> StartHealthyAsync(Action<IDistributedApplicationBuilder> configure, CancellationToken ct)
     {
-        var app = await StartAsync(ct).WaitAsync(StartupTimeout, ct);
-        await app.ResourceNotifications.WaitForResourceHealthyAsync(KontorfishResources.Api, ct).WaitAsync(StartupTimeout, ct);
+        var app = await StartAsync(configure, ct).WaitAsync(StartupTimeout, ct);
+        await WaitForHealthyAsync(app, KontorfishResources.Api, ct);
         return app;
     }
+
+    public static Task WaitForHealthyAsync(DistributedApplication app, string resourceName, CancellationToken ct) =>
+        app.ResourceNotifications.WaitForResourceHealthyAsync(resourceName, ct).WaitAsync(StartupTimeout, ct);
 
     /// <summary>A client that keeps cookies like one browser, shared with no other client.</summary>
     public static HttpClient CreateBrowser(DistributedApplication app) =>
