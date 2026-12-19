@@ -4,7 +4,7 @@ import {
   inject,
   RESPONSE_INIT,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 @Component({
   selector: 'kf-not-found',
@@ -18,6 +18,9 @@ import { RouterLink } from '@angular/router';
 export class NotFound {
   constructor() {
     const response = inject(RESPONSE_INIT, { optional: true });
-    if (response) response.status = 404;
+    // After another navigation, the server answers with a redirect to this page instead, which needs its own status.
+    const isRequestedPage =
+      !inject(Router).currentNavigation()?.previousNavigation;
+    if (response && isRequestedPage) response.status = 404;
   }
 }

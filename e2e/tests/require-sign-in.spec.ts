@@ -27,7 +27,7 @@ test.describe('a signed-out visitor', () => {
     });
   }
 
-  for (const returnTo of ['https://evil.example/', '//evil.example/', '/\\evil.example/']) {
+  for (const returnTo of ['https://evil.example/', '//evil.example/', '/\\evil.example/', '/(//evil.example)']) {
     test(`is not led to ${returnTo} after signing in`, async ({ page }) => {
       await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
 
@@ -108,6 +108,22 @@ test.describe('a User without JavaScript', () => {
     await page.goto('/sign-in?returnTo=%2F%3Ffrom%3Dbookmark');
 
     await expect(page).toHaveURL('/?from=bookmark');
+  });
+
+  test('is redirected to the page they opened even if it does not exist', async ({ page }) => {
+    await page.goto('/sign-in?returnTo=%2Fno%2Fsuch%2Fpage');
+
+    await expect(page).toHaveURL('/no/such/page');
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  });
+
+  test('is not redirected to another site by the server', async ({ request }) => {
+    for (const returnTo of ['https://evil.example/', '//evil.example/', '/(//evil.example)', '/.//evil.example/']) {
+      const response = await request.get(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`, { maxRedirects: 0 });
+
+      expect(response.status()).toBe(302);
+      expect(response.headers()['location']).toBe('/');
+    }
   });
 
   test('is told that a page does not exist', async ({ page }) => {

@@ -241,7 +241,6 @@ describe('signing up, in and out', () => {
     '/\\evil.example/',
     '/\t/evil.example/',
     '/.//evil.example/',
-    '/(//evil.example)',
     '/%2F/evil.example/../..//evil.example',
     'javascript:alert(1)',
     'accounts/1',
