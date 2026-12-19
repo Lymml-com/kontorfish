@@ -56,6 +56,10 @@ jobs:
           key: nx-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
           restore-keys: nx-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
 
+      # `npm ci` accepts a lockfile with conflicting peer dependencies; `npm install` doesn't.
+      - name: Check that npm install resolves
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install npm packages
         run: npm ci --no-audit --no-fund
 
