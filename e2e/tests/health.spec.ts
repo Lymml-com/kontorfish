@@ -14,6 +14,16 @@ test.describe('health page without JavaScript', () => {
   });
 });
 
+test("the page's script is served from the browser build", async ({ page, request }) => {
+  await page.goto('/');
+  const script = await page.locator('script[type=module][src]').first().getAttribute('src');
+
+  const response = await request.get(`/${script}`);
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('javascript');
+});
+
 test('the API health endpoint responds on the same origin', async ({ request }) => {
   const response = await request.get('/api/health');
 
