@@ -1,3 +1,4 @@
+using System.Net.NetworkInformation;
 using Kontorfish.AppHost;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -33,11 +34,16 @@ var api = builder.AddDotnetProject(KontorfishResources.Api, "../Kontorfish.Api/K
     .WithHttpHealthCheck("/api/health");
 
 // The Angular SSR dev server from web/ (`npm start`), on the port Aspire passes in $PORT.
+// Aspire serves it on http://localhost:4200, or on a random port if 4200 is taken.
 // Integration tests set IncludeWebKey to false so they never start Node (ADR 0006).
 if (!string.Equals(builder.Configuration[KontorfishResources.IncludeWebKey], "false", StringComparison.OrdinalIgnoreCase))
 {
+    const int preferredWebPort = 4200;
+    var isWebPortTaken = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+        .Any(listener => listener.Port == preferredWebPort);
+
     builder.AddJavaScriptApp(KontorfishResources.Web, Path.Combine(backendDirectory, "..", "web"), "start")
-        .WithHttpEndpoint(env: "PORT")
+        .WithHttpEndpoint(port: isWebPortTaken ? null : preferredWebPort, env: "PORT")
         .WithEnvironment("API_BASE_URL", api.GetEndpoint("http"))
         .WaitFor(api);
 }
