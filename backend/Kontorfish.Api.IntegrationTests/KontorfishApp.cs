@@ -34,6 +34,6 @@ internal static class KontorfishApp
         app.ResourceNotifications.WaitForResourceHealthyAsync(resourceName, ct).WaitAsync(StartupTimeout, ct);
 
     /// <summary>A client that keeps cookies like one browser, shared with no other client.</summary>
-    public static HttpClient CreateBrowser(DistributedApplication app) =>
-        new() { BaseAddress = app.GetEndpoint(KontorfishResources.Api, "http") };
+    public static HttpClient CreateBrowser(DistributedApplication app, string api = KontorfishResources.Api) =>
+        new() { BaseAddress = app.GetEndpoint(api, "http") };
 }

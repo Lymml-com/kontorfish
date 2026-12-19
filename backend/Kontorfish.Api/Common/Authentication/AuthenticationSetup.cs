@@ -33,6 +33,7 @@ public static class AuthenticationSetup
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
             })
             .AddEntityFrameworkStores<KontorfishDbContext>()
+            .AddUserManager<AtomicLockoutUserManager>()
             .AddSignInManager<DiscreetSignInManager>()
             .AddPasswordValidator<PasswordMaximumLengthValidator>();
         // OWASP's minimum for PBKDF2-HMAC-SHA512, the algorithm Identity uses; its default is 100,000.

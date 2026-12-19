@@ -9,7 +9,7 @@ namespace Kontorfish.Api.Common.Authentication;
 /// password for a locked User or an unknown email address; either would reveal which addresses exist.
 /// </summary>
 internal sealed class DiscreetSignInManager(
-    UserManager<User> userManager,
+    AtomicLockoutUserManager userManager,
     IHttpContextAccessor contextAccessor,
     IUserClaimsPrincipalFactory<User> claimsFactory,
     IOptions<IdentityOptions> options,
@@ -31,5 +31,14 @@ internal sealed class DiscreetSignInManager(
 
         var result = await PasswordSignInAsync(user, password, isPersistent, lockoutOnFailure);
         return result.IsLockedOut ? SignInResult.Failed : result;
+    }
+
+    public override async Task<SignInResult> CheckPasswordSignInAsync(User user, string password, bool lockoutOnFailure)
+    {
+        var result = await base.CheckPasswordSignInAsync(user, password, lockoutOnFailure);
+        // While a two-factor code is missing, Identity doesn't reset the failures, which would also have checked the lock.
+        return result.Succeeded && await IsTwoFactorEnabledAsync(user) && !await userManager.IsUnlockedNowAsync(user)
+            ? SignInResult.Failed
+            : result;
     }
 }

@@ -94,10 +94,10 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 `Common/Authentication/` sets up ASP.NET Core Identity ([ADR 0010](../docs/adr/0010-authentication.md)) and maps its ready-made endpoints under `/api`, such as `/api/register`, `/api/login` and `/api/manage/info`. They aren't slices; what Identity lacks is in `Features/Authentication/`.
 
-- `FirstSignUpFilter` wraps `/api/register`: it rejects every sign-up once a User exists with 403 and makes the first User Admin. A transaction with an advisory lock makes simultaneous sign-ups wait for each other.
+- `FirstSignUpFilter` wraps `/api/register`: it rejects every sign-up once a User exists with 403 and makes the first User Admin. A transaction with an advisory lock (keys in `Common/Database/AdvisoryLocks.cs`) makes simultaneous sign-ups wait for each other.
 - `/api/login` returns tokens unless it is called with `?useCookies=true`, which sets the 30-day session cookie. The web app always does that.
 - `SessionKeys` keeps the Data Protection keys that encrypt this cookie in the `DataProtectionKeys` table, so sessions survive a new container and every container on the database accepts them. `FirstSessionKey` takes an advisory lock at startup, so containers that start together on a new database create one key, not one each.
-- Five failed sign-ins lock a User for five minutes. `DiscreetSignInManager` makes a locked User, an unknown email address and a wrong password indistinguishable: the same 401, after hashing a password once.
+- Five failed sign-ins lock a User for five minutes. `AtomicLockoutUserManager` counts each failure in one SQL statement, so simultaneous attempts all count, also on several containers, and one that finishes after the lock is rejected even with the right password. `DiscreetSignInManager` makes a locked User, an unknown email address and a wrong password indistinguishable: the same 401, after hashing a password once.
 - `POST /api/sign-out` deletes the session cookie of this browser and needs a session. It only accepts a JSON body (`{}`), so a page on another site can't call it.
 
 ## Health

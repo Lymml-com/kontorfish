@@ -6,7 +6,6 @@ namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
 public sealed class SignUpTests
 {
-    private const string Email = "first@example.com";
     private const string LowercasePassword = "abcdefghijklmno";
 
     [Fact]
@@ -17,20 +16,20 @@ public sealed class SignUpTests
         using var browser = KontorfishApp.CreateBrowser(app);
         Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
 
-        using var signUp = await SignUpAsync(browser, Email, LowercasePassword, ct);
+        using var signUp = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, LowercasePassword, ct);
         Assert.Equal(HttpStatusCode.OK, signUp.StatusCode);
 
-        using var signIn = await browser.PostAsJsonAsync("/api/login?useCookies=true", new { email = Email, password = LowercasePassword }, ct);
+        using var signIn = await FirstUser.PostSignInAsync(browser, FirstUser.Email, LowercasePassword, ct);
         Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
         AssertLastsThirtyDays(Assert.Single(signIn.Headers.GetValues("Set-Cookie")));
         var signedInUser = await browser.GetFromJsonAsync<JsonElement>("/api/manage/info", ct);
-        Assert.Equal(Email, signedInUser.GetProperty("email").GetString());
+        Assert.Equal(FirstUser.Email, signedInUser.GetProperty("email").GetString());
 
         using var stranger = KontorfishApp.CreateBrowser(app);
-        using var secondSignUp = await SignUpAsync(stranger, "second@example.com", LowercasePassword, ct);
+        using var secondSignUp = await FirstUser.PostSignUpAsync(stranger, "second@example.com", LowercasePassword, ct);
         Assert.Equal(HttpStatusCode.Forbidden, secondSignUp.StatusCode);
         Assert.Equal("""{"userExists":true}""", await GetUserExistsAsync(stranger, ct));
-        Assert.Equal([(Email, true)], await GetUsersAsync(app, ct));
+        Assert.Equal([(FirstUser.Email, true)], await GetUsersAsync(app, ct));
     }
 
     [Fact]
@@ -41,7 +40,7 @@ public sealed class SignUpTests
         using var browser = KontorfishApp.CreateBrowser(app);
 
         var signUps = await Task.WhenAll(Enumerable.Range(1, 10)
-            .Select(i => SignUpAsync(browser, $"user{i}@example.com", LowercasePassword, ct)));
+            .Select(i => FirstUser.PostSignUpAsync(browser, $"user{i}@example.com", LowercasePassword, ct)));
 
         Assert.Single(signUps, response => response.StatusCode == HttpStatusCode.OK);
         Assert.Equal(9, signUps.Count(response => response.StatusCode == HttpStatusCode.Forbidden));
@@ -56,15 +55,15 @@ public sealed class SignUpTests
         await using var app = await KontorfishApp.StartHealthyAsync(ct);
         using var browser = KontorfishApp.CreateBrowser(app);
 
-        using var tooShort = await SignUpAsync(browser, Email, new string('a', 14), ct);
+        using var tooShort = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, new string('a', 14), ct);
         await AssertRejectedAsync(tooShort, "PasswordTooShort", "Passwords must be at least 15 characters.", ct);
 
-        using var tooLong = await SignUpAsync(browser, Email, new string('a', 129), ct);
+        using var tooLong = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, new string('a', 129), ct);
         await AssertRejectedAsync(tooLong, "PasswordTooLong", "Passwords must be at most 128 characters.", ct);
         Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
 
         var longestWithSpaces = string.Concat(Enumerable.Repeat("a b ", 32));
-        using var accepted = await SignUpAsync(browser, "jörg.o'neill@example.com", longestWithSpaces, ct);
+        using var accepted = await FirstUser.PostSignUpAsync(browser, "jörg.o'neill@example.com", longestWithSpaces, ct);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 
@@ -83,9 +82,6 @@ public sealed class SignUpTests
         var lifetime = DateTimeOffset.Parse(expires, CultureInfo.InvariantCulture) - DateTimeOffset.UtcNow;
         Assert.InRange(lifetime, TimeSpan.FromDays(30) - TimeSpan.FromMinutes(5), TimeSpan.FromDays(30) + TimeSpan.FromMinutes(5));
     }
-
-    private static Task<HttpResponseMessage> SignUpAsync(HttpClient browser, string email, string password, CancellationToken ct) =>
-        browser.PostAsJsonAsync("/api/register", new { email, password }, ct);
 
     private static Task<string> GetUserExistsAsync(HttpClient browser, CancellationToken ct) =>
         browser.GetStringAsync(new Uri("/api/users/exists", UriKind.Relative), ct);
