@@ -33,6 +33,22 @@ A new instance has no User and no default password. Open `/sign-up` and create t
 
 Sessions last 30 days and are renewed while you use Kontorfish. A forgotten password can't be reset yet.
 
+### HTTPS and reverse proxies
+
+Plain HTTP works, for example in your home network, but then your password, session cookie and finances travel unencrypted. **Use HTTPS if you can, and always if the instance can be reached from the internet.** Kontorfish doesn't handle certificates itself; put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080.
+
+The proxy must:
+
+- **Send `X-Forwarded-Proto: https`** when the browser uses HTTPS, replacing any value the browser sent. Kontorfish then marks the session cookie `Secure`, so browsers never send it over plain HTTP. Without it, everything seems to work but the cookie isn't `Secure`.
+- **Keep the original `Host` header.** Kontorfish checks it against `AllowedHosts` and ignores `X-Forwarded-Host`.
+- **Redirect HTTP to HTTPS**, and be the only way in: don't publish port 8080 to the internet as well.
+
+Caddy and Traefik send both headers by default; redirects are on by default in Caddy and need configuring in Traefik. In nginx, set `proxy_set_header Host $host;` and `proxy_set_header X-Forwarded-Proto $scheme;`. If several proxies are chained, the last one has to pass on the protocol the browser used.
+
+By default, Kontorfish accepts `X-Forwarded-Proto` from loopback and private addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), so a proxy in the same Docker Compose project or home network needs no setup. If your proxy reaches Kontorfish from another address, or you want to accept only one proxy, set `Kontorfish__TrustedProxies` to IP addresses or CIDR ranges separated by `;` (for example `Kontorfish__TrustedProxies=203.0.113.7;198.51.100.0/24`). It replaces the default. [ADR 0011](docs/adr/0011-trusted-proxies.md) explains the choice.
+
+To check the setup, sign in over HTTPS and look at the cookie `.AspNetCore.Identity.Application` in the browser's developer tools: `Secure` must be set. If you used the instance over plain HTTP before, sign in again after switching to HTTPS, because the old cookie isn't `Secure`.
+
 ## Container image and end-to-end tests
 
 Needs Docker with buildx, the .NET SDK from `backend/global.json` and Node 24. On Windows, run the commands in WSL. Run from the repository root.
