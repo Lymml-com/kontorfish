@@ -10,6 +10,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddKontorfishDatabase(builder.Configuration);
 builder.Services.AddSessionKeys(builder.Configuration);
 builder.Services.AddKontorfishAuthentication();
+builder.Services.AddForwardedProtocol();
 builder.Services.AddSsrForwarding();
 
 var app = builder.Build();

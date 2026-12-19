@@ -18,7 +18,7 @@ public sealed class SsrForwardingTests
         var page = await http.GetStringAsync(new Uri("/accounts/1?tab=all", UriKind.Relative), ct);
 
         Assert.Equal("rendered page", page);
-        Assert.Equal(("finance.example", "/accounts/1?tab=all"), Assert.Single(ssr.Requests));
+        Assert.Equal(("http", "finance.example", "/accounts/1?tab=all"), Assert.Single(ssr.Requests));
     }
 
     [Fact]

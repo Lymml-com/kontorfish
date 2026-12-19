@@ -62,6 +62,8 @@ The AppHost installs the npm packages in `web/` (the `web-installer` resource) a
 
 In the container image the API is the only entry point (ADR 0004): `Common/Web/SsrForwarding.cs` forwards every path outside `/api` to the SSR server with YARP, keeping the browser's `Host` header. It is on only when `Kontorfish:SsrUrl` is set (env `Kontorfish__SsrUrl`; the image sets `http://127.0.0.1:4000`). Unknown `/api/*` paths return 404 (`MapApiNotFound` in `Common/Endpoints/EndpointDiscovery.cs`) and are never forwarded. Under Aspire the setting is unset, and the browser uses the `web` resource directly.
 
+Behind a reverse proxy that handles HTTPS, `Common/Web/ForwardedProtocol.cs` takes the request's scheme from `X-Forwarded-Proto` if the sender is trusted ([ADR 0011](../docs/adr/0011-trusted-proxies.md)), before any other middleware except the `AllowedHosts` check. YARP then sets `X-Forwarded-Proto` for SSR from that scheme, replacing what the client sent. The image makes SSR trust that one header (`NG_TRUST_PROXY_HEADERS`), so it renders for the `https` origin and the browser reuses the data in the page.
+
 ## Database and migrations
 
 - The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
