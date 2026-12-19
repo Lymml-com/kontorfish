@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
-public sealed class SignInAndOutTests
+public sealed class SignInAndOutTests(SharedApp sharedApp)
 {
     private const string WrongPassword = "wrong horse battery staple";
 
@@ -12,7 +12,7 @@ public sealed class SignInAndOutTests
     public async Task Five_failures_lock_sign_in_for_five_minutes_without_revealing_that_the_address_exists()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         var unknownAddress = await FailToSignInAsync(browser, "unknown@example.com", FirstUser.Password, ct);
 
@@ -41,7 +41,7 @@ public sealed class SignInAndOutTests
     public async Task Signing_out_ends_the_session_in_this_browser_only()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         using var otherBrowser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
@@ -58,7 +58,7 @@ public sealed class SignInAndOutTests
     public async Task Another_site_cannot_sign_a_User_out()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
 

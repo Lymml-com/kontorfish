@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
-public sealed class SignUpTests
+public sealed class SignUpTests(SharedApp sharedApp)
 {
     private const string LowercasePassword = "abcdefghijklmno";
 
@@ -12,7 +12,7 @@ public sealed class SignUpTests
     public async Task The_first_sign_up_creates_an_Admin_who_can_sign_in_and_then_sign_up_is_closed()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await KontorfishApp.StartHealthyAsync(ct);
+        var app = await sharedApp.GetNewInstanceAsync(ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
 
@@ -36,7 +36,7 @@ public sealed class SignUpTests
     public async Task Sign_up_stays_closed_after_every_User_is_deleted()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         await using (var connection = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishResources.Database, ct)))
         {
             await connection.OpenAsync(ct);
@@ -55,7 +55,7 @@ public sealed class SignUpTests
     public async Task Simultaneous_sign_ups_create_exactly_one_User()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await KontorfishApp.StartHealthyAsync(ct);
+        var app = await sharedApp.GetNewInstanceAsync(ct);
         using var browser = KontorfishApp.CreateBrowser(app);
 
         var signUps = await Task.WhenAll(Enumerable.Range(1, 10)
@@ -71,7 +71,7 @@ public sealed class SignUpTests
     public async Task Passwords_have_15_to_128_characters_of_any_kind()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await KontorfishApp.StartHealthyAsync(ct);
+        var app = await sharedApp.GetNewInstanceAsync(ct);
         using var browser = KontorfishApp.CreateBrowser(app);
 
         using var tooShort = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, new string('a', 14), ct);

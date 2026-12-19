@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Health;
 
-public sealed class GetHealthTests
+public sealed class GetHealthTests(SharedApp sharedApp)
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(3);
 
@@ -10,7 +10,7 @@ public sealed class GetHealthTests
     public async Task Reports_healthy_after_the_migration_step_has_run()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await KontorfishApp.StartAsync(ct).WaitAsync(StartupTimeout, ct);
+        var app = await sharedApp.GetNewInstanceAsync(ct);
 
         var migrations = await app.ResourceNotifications
             .WaitForResourceAsync(KontorfishResources.Migrations, e => KnownResourceStates.TerminalStates.Contains(e.Snapshot.State?.Text), ct)
@@ -18,7 +18,6 @@ public sealed class GetHealthTests
         Assert.Equal(KnownResourceStates.Finished, migrations.Snapshot.State?.Text);
         Assert.Equal(0, migrations.Snapshot.ExitCode);
 
-        await app.ResourceNotifications.WaitForResourceHealthyAsync(KontorfishResources.Api, ct).WaitAsync(StartupTimeout, ct);
         var (status, report) = await GetHealthAsync(app, ct);
 
         Assert.Equal(HttpStatusCode.OK, status);

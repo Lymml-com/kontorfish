@@ -6,12 +6,10 @@ internal static class FirstUser
     public const string Email = "first@example.com";
     public const string Password = "correct horse battery staple";
 
-    /// <summary>A new instance on which the first User has signed up.</summary>
-    public static Task<DistributedApplication> StartAppAsync(CancellationToken ct) => StartAppAsync(_ => { }, ct);
-
-    public static async Task<DistributedApplication> StartAppAsync(Action<IDistributedApplicationBuilder> configure, CancellationToken ct)
+    /// <summary>The shared app as a new instance on which the first User has signed up.</summary>
+    public static async Task<DistributedApplication> SignUpOnNewInstanceAsync(SharedApp sharedApp, CancellationToken ct)
     {
-        var app = await KontorfishApp.StartHealthyAsync(configure, ct);
+        var app = await sharedApp.GetNewInstanceAsync(ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         using var signUp = await PostSignUpAsync(browser, Email, Password, ct);
         signUp.EnsureSuccessStatusCode();

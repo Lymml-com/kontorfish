@@ -3,14 +3,13 @@ using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
-public sealed class SessionTests
+public sealed class SessionTests(SharedApp sharedApp)
 {
     [Fact]
     public async Task Another_API_on_the_same_database_accepts_the_session()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var otherApi = new OtherApi();
-        await using var app = await FirstUser.StartAppAsync(otherApi.AddTo, ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         await KontorfishApp.WaitForHealthyAsync(app, OtherApi.Name, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         var session = (await FirstUser.SignInAsync(browser, ct)).Split(';')[0];

@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Migrations;
 
-public sealed class MigrationStepTests
+public sealed class MigrationStepTests(SharedApp sharedApp)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
@@ -11,7 +11,7 @@ public sealed class MigrationStepTests
     public async Task Waits_for_the_advisory_lock_held_by_another_migration_run()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await KontorfishApp.StartAsync(ct).WaitAsync(Timeout, ct);
+        var app = await sharedApp.GetNewInstanceAsync(ct);
         await WaitForMigrationsToFinishAsync(app, ct);
 
         await using var otherRun = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishResources.Database, ct));

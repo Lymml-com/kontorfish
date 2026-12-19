@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
 /// <summary>Sign-ins that arrive together count like sign-ins one after another.</summary>
-public sealed class SimultaneousSignInTests
+public sealed class SimultaneousSignInTests(SharedApp sharedApp)
 {
     private const string WrongPassword = "wrong horse battery staple";
 
@@ -14,8 +14,7 @@ public sealed class SimultaneousSignInTests
     public async Task Five_simultaneous_failures_on_two_APIs_lock_sign_in()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var otherApi = new OtherApi();
-        await using var app = await FirstUser.StartAppAsync(otherApi.AddTo, ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         await KontorfishApp.WaitForHealthyAsync(app, OtherApi.Name, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         using var otherBrowser = KontorfishApp.CreateBrowser(app, OtherApi.Name);
@@ -32,7 +31,7 @@ public sealed class SimultaneousSignInTests
     public async Task Simultaneous_sign_ins_with_the_right_password_all_succeed_after_a_failure()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         using var failure = await FirstUser.PostSignInAsync(browser, FirstUser.Email, WrongPassword, ct);
         Assert.Equal(HttpStatusCode.Unauthorized, failure.StatusCode);
@@ -47,7 +46,7 @@ public sealed class SimultaneousSignInTests
     public async Task Five_simultaneous_wrong_two_factor_codes_lock_sign_in()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
         var sharedKey = (await PostTwoFactorAsync(new { })).GetProperty("sharedKey").GetString()!;
