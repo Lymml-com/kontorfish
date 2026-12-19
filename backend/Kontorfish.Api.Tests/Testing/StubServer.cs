@@ -10,7 +10,7 @@ namespace Kontorfish.Api.Tests.Testing;
 internal sealed class StubServer : IAsyncDisposable
 {
     private readonly WebApplication _app;
-    private readonly ConcurrentQueue<(string Host, string Path)> _requests = new();
+    private readonly ConcurrentQueue<(string Protocol, string Host, string Path)> _requests = new();
 
     private StubServer(string body)
     {
@@ -20,14 +20,15 @@ internal sealed class StubServer : IAsyncDisposable
         _app = builder.Build();
         _app.Run(context =>
         {
-            _requests.Enqueue((context.Request.Host.Value!, context.Request.Path + context.Request.QueryString));
+            _requests.Enqueue((
+                context.Request.Headers["X-Forwarded-Proto"].ToString(), context.Request.Host.Value!, context.Request.Path + context.Request.QueryString));
             return context.Response.WriteAsync(body);
         });
     }
 
     public string Url => _app.Urls.Single();
 
-    public IReadOnlyCollection<(string Host, string Path)> Requests => _requests;
+    public IReadOnlyCollection<(string Protocol, string Host, string Path)> Requests => _requests;
 
     /// <summary>Starts a server that answers every request with <paramref name="body"/>.</summary>
     public static async Task<StubServer> StartAsync(string body, CancellationToken ct)

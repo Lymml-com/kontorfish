@@ -4,5 +4,7 @@
 export HOME=/home/app PORT="$SSR_PORT" HOST=127.0.0.1 API_BASE_URL="http://127.0.0.1:${ASPNETCORE_HTTP_PORTS%%;*}"
 NG_ALLOWED_HOSTS="$(/etc/s6-overlay/scripts/allowed-hosts | tr ';' ',')"
 export NG_ALLOWED_HOSTS
+# Set by the API's forwarder on every request, so a page behind an HTTPS proxy is rendered for its https origin.
+export NG_TRUST_PROXY_HEADERS=x-forwarded-proto
 cd /app/web || exit 1
 exec s6-setuidgid app node server/server.mjs

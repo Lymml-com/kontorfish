@@ -1,0 +1,10 @@
+{
+  "name": "authentication-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/authentication/ui/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:ui", "scope:authentication"],
+  "// targets": "to see all targets run: nx show project authentication-ui --web",
+  "targets": {}
+}

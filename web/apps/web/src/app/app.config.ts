@@ -7,6 +7,7 @@ import {
   provideClientHydration,
   withEventReplay,
 } from '@angular/platform-browser';
+import { AuthenticationStore } from '@kontorfish/authentication/data-access';
 import { provideApi } from '@kontorfish/shared/data-access';
 import { appRoutes } from './app.routes';
 
@@ -16,5 +17,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(appRoutes),
     provideApi(),
+    AuthenticationStore,
   ],
 };

@@ -27,6 +27,8 @@ coverage/
 .angular/
 test-results/
 playwright-report/
+# The session the e2e tests share
+/e2e/.auth/
 
 # Local config and secrets
 .env

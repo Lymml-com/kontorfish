@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. The backend and the web app run; there are no features yet.
+> Status: early development. You can sign up as the first User, sign in and sign out; there are no finance features yet.
 
 ## Repository layout
 
@@ -24,6 +24,38 @@ Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 
 The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080.
 
 Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;` (for example `AllowedHosts=finance.example.com`). The API and the SSR server then reject requests for any other `Host` with 400. Unset, every host is accepted, which is fine for trying it out but not behind a public domain. `127.0.0.1` is always accepted, because the health check and the SSR server's own API calls use it.
+
+### First sign-up
+
+A new instance has no User and no default password. Open `/sign-up` and create the first User with an email address and a password of 15 to 128 characters; spaces and any other characters are allowed. That User becomes Admin and is signed in right away, and sign-up closes for everyone else. It needs no mail server: Kontorfish sends no email and doesn't verify the address.
+
+**Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If `/sign-up` already shows a sign-in form and it wasn't you, someone else was first: start over with an empty database.
+
+Sessions last 30 days and are renewed while you use Kontorfish. The sign-out button ends the session in that browser only. A forgotten password can't be reset yet.
+
+Five failed attempts lock sign-in for five minutes, even with the right password. The sign-in form doesn't say whether the address, the password or the lock was the reason, so that it doesn't reveal which addresses exist.
+
+### HTTPS and reverse proxies
+
+Plain HTTP works, for example in your home network, but then your password, session cookie and finances travel unencrypted. **Use HTTPS if you can, and always if the instance can be reached from the internet.** Kontorfish doesn't handle certificates itself; put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080.
+
+The proxy must:
+
+- **Send `X-Forwarded-Proto: https`** when the browser uses HTTPS, replacing any value the browser sent. Kontorfish then marks the session cookie `Secure`, so browsers never send it over plain HTTP. Without it, everything seems to work but the cookie isn't `Secure`.
+- **Keep the original `Host` header.** Kontorfish checks it against `AllowedHosts` and ignores `X-Forwarded-Host`.
+- **Redirect HTTP to HTTPS**, and be the only way in: don't publish port 8080 to the internet as well.
+
+Caddy and Traefik send both headers by default; redirects are on by default in Caddy and need configuring in Traefik. In nginx, set `proxy_set_header Host $host;` and `proxy_set_header X-Forwarded-Proto $scheme;`. If several proxies are chained, the last one has to pass on the protocol the browser used.
+
+By default, Kontorfish accepts `X-Forwarded-Proto` from loopback and private addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), so a proxy in the same Docker Compose project or home network needs no setup. If your proxy reaches Kontorfish from another address, or you want to accept only one proxy, set `Kontorfish__TrustedProxies` to IP addresses or CIDR ranges separated by `;` (for example `Kontorfish__TrustedProxies=203.0.113.7;198.51.100.0/24`). It replaces the default. [ADR 0011](docs/adr/0011-trusted-proxies.md) explains the choice.
+
+To check the setup, sign in over HTTPS and look at the cookie `.AspNetCore.Identity.Application` in the browser's developer tools: `Secure` must be set. If you used the instance over plain HTTP before, sign in again after switching to HTTPS, because the old cookie isn't `Secure`.
+
+### Restarts, upgrades and backups
+
+PostgreSQL is the only thing that holds data. You can restart the container or replace it with a newer image, and Users stay signed in: the keys that encrypt the session cookies are in the database too, so the container needs no volume.
+
+**Keep database backups as safe as a password.** They contain those keys, and whoever has them can forge a session and get in without a password.
 
 ## Container image and end-to-end tests
 
@@ -52,6 +84,8 @@ The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, 
 | Start or stop that stack yourself (on http://localhost:8080) | `npm run image:up` / `npm run image:down` |
 | Run the tests against a running app (default `http://localhost:8080`) | `BASE_URL=<url> npm test` |
 | Against the Aspire stack | Start the AppHost (see `backend/README.md`), then `BASE_URL=<url of the web resource from the dashboard> npm test` |
+
+Every run needs an empty database, because its first step is the first sign-up and the other tests reuse that session: restart the stack (`npm run image:down && npm run image:up`, or the AppHost) before running the tests against it again. The last test restarts and recreates the app's container; it is skipped when `BASE_URL` is set.
 
 `KONTORFISH_IMAGE` and `KONTORFISH_PORT` change the image and host port that `npm run test:image` uses.
 

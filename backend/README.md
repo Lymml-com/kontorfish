@@ -62,6 +62,8 @@ The AppHost installs the npm packages in `web/` (the `web-installer` resource) a
 
 In the container image the API is the only entry point (ADR 0004): `Common/Web/SsrForwarding.cs` forwards every path outside `/api` to the SSR server with YARP, keeping the browser's `Host` header. It is on only when `Kontorfish:SsrUrl` is set (env `Kontorfish__SsrUrl`; the image sets `http://127.0.0.1:4000`). Unknown `/api/*` paths return 404 (`MapApiNotFound` in `Common/Endpoints/EndpointDiscovery.cs`) and are never forwarded. Under Aspire the setting is unset, and the browser uses the `web` resource directly.
 
+Behind a reverse proxy that handles HTTPS, `Common/Web/ForwardedProtocol.cs` takes the request's scheme from `X-Forwarded-Proto` if the sender is trusted ([ADR 0011](../docs/adr/0011-trusted-proxies.md)), before any other middleware except the `AllowedHosts` check. YARP then sets `X-Forwarded-Proto` for SSR from that scheme, replacing what the client sent. The image makes SSR trust that one header (`NG_TRUST_PROXY_HEADERS`), so it renders for the `https` origin and the browser reuses the data in the page.
+
 ## Database and migrations
 
 - The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
@@ -85,6 +87,16 @@ Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. `
 Without a git directory (for example a source archive), MinVer warns with MINVER1001 and the build succeeds as `0.0.0-alpha.0`; that warning is exempt from warnings as errors in `Directory.Build.props`.
 
 **CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The shared setup step (`.github/actions/setup-dotnet`) fails on a shallow clone, so a wrong checkout shows up in CI. The image end-to-end tests check that `/api/health` reports the version from `artifacts/version` (in a release, the tag's version).
+
+## Authentication
+
+`Common/Authentication/` sets up ASP.NET Core Identity ([ADR 0010](../docs/adr/0010-authentication.md)) and maps its ready-made endpoints under `/api`, such as `/api/register`, `/api/login` and `/api/manage/info`. They aren't slices; what Identity lacks is in `Features/Authentication/`.
+
+- `FirstSignUpFilter` wraps `/api/register`: it rejects every sign-up once a User exists with 403 and makes the first User Admin. A transaction with an advisory lock makes simultaneous sign-ups wait for each other.
+- `/api/login` returns tokens unless it is called with `?useCookies=true`, which sets the 30-day session cookie. The web app always does that.
+- `SessionKeys` keeps the Data Protection keys that encrypt this cookie in the `DataProtectionKeys` table, so sessions survive a new container and every container on the database accepts them. `FirstSessionKey` takes an advisory lock at startup, so containers that start together on a new database create one key, not one each.
+- Five failed sign-ins lock a User for five minutes. `DiscreetSignInManager` makes a locked User, an unknown email address and a wrong password indistinguishable: the same 401, after hashing a password once.
+- `POST /api/sign-out` deletes the session cookie of this browser and needs a session. It only accepts a JSON body (`{}`), so a page on another site can't call it.
 
 ## Health
 
