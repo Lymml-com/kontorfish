@@ -27,11 +27,20 @@ Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;`
 
 ### First sign-up
 
-A new instance has no User and no default password. Open any page, which leads to the sign-up form, and create the first User with an email address and a password of 15 to 128 characters; spaces and any other characters are allowed. That User becomes Admin and is signed in right away, and sign-up closes for everyone else. It needs no mail server: Kontorfish sends no email and doesn't verify the address.
+A new instance has no User and no default password. Open any page, which leads to the sign-up form, and create the first User with an email address and a password of 15 to 128 characters; spaces and any other characters are allowed. That User becomes Admin and is signed in right away, and sign-up closes for good, even if every User is deleted later. It needs no mail server: Kontorfish sends no email and doesn't verify the address.
 
 **Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If you find a sign-in form instead and it wasn't you, someone else was first: start over with an empty database.
 
 Sessions last 30 days and are renewed while you use Kontorfish. The sign-out button ends the session in that browser only. A forgotten password can't be reset yet.
+
+Only someone with access to the database can open sign-up again, by deleting every User and the record of the first sign-up. **Whoever signs up next becomes Admin of everything the instance still holds**, so keep others out until you have signed up:
+
+```sql
+BEGIN;
+DELETE FROM "AspNetUsers";
+DELETE FROM "FirstSignUps";
+COMMIT;
+```
 
 Five failed attempts lock sign-in for five minutes, even with the right password. The sign-in form doesn't say whether the address, the password or the lock was the reason, so that it doesn't reveal which addresses exist.
 

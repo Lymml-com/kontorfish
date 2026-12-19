@@ -16,17 +16,23 @@ internal sealed class FirstSignUpFilter : IEndpointFilter
 
         // Simultaneous sign-ups check and create one after the other.
         await using var transaction = await db.BeginLockedTransactionAsync(AdvisoryLocks.FirstSignUp, ct);
-        if (await db.Users.AnyAsync(ct))
+        if (await FirstSignUp.IsCompletedAsync(db, ct))
         {
             return TypedResults.Problem(
                 title: "Sign-up is closed",
-                detail: "This instance already has a User.",
+                detail: "The first User of this instance has already signed up.",
                 statusCode: StatusCodes.Status403Forbidden);
         }
 
         var result = await next(context);
         // The only User there can be is the one just created; after a rejected sign-up there is none.
-        await db.Users.ExecuteUpdateAsync(users => users.SetProperty(user => user.IsAdmin, true), ct);
+        var created = await db.Users.ExecuteUpdateAsync(users => users.SetProperty(user => user.IsAdmin, true), ct);
+        if (created > 0)
+        {
+            db.FirstSignUps.Add(new FirstSignUp { CompletedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(ct);
+        }
+
         await transaction.CommitAsync(ct);
         return result;
     }

@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219150448_DataProtectionKeys";
+    public override string LastMigrationId => "20261219170257_FirstSignUps";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,19 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Authentication.FirstSignUp", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("CompletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("FirstSignUps");
+            });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Authentication.User", b =>
             {

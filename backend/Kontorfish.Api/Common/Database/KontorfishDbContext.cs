@@ -9,4 +9,12 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     : IdentityUserContext<User, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.Entity<FirstSignUp>().Property(signUp => signUp.Id).ValueGeneratedNever();
+    }
 }

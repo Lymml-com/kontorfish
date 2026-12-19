@@ -33,6 +33,25 @@ public sealed class SignUpTests
     }
 
     [Fact]
+    public async Task Sign_up_stays_closed_after_every_User_is_deleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await FirstUser.StartAppAsync(ct);
+        await using (var connection = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishResources.Database, ct)))
+        {
+            await connection.OpenAsync(ct);
+            await using var delete = new NpgsqlCommand("""DELETE FROM "AspNetUsers" """, connection);
+            Assert.Equal(1, await delete.ExecuteNonQueryAsync(ct));
+        }
+
+        using var stranger = KontorfishApp.CreateBrowser(app);
+        Assert.Equal("""{"userExists":true}""", await GetUserExistsAsync(stranger, ct));
+        using var signUp = await FirstUser.PostSignUpAsync(stranger, "second@example.com", LowercasePassword, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, signUp.StatusCode);
+        Assert.Empty(await GetUsersAsync(app, ct));
+    }
+
+    [Fact]
     public async Task Simultaneous_sign_ups_create_exactly_one_User()
     {
         var ct = TestContext.Current.CancellationToken;
