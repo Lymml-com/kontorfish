@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -101,7 +101,7 @@ describe('AuthenticationStore', () => {
     const { store, http } = await setupSignedOut(false);
 
     store.signUp(credentials);
-    expect(store.signingUp()).toBe(true);
+    expect(store.submitting()).toBe(true);
     const register = http.expectOne('/api/register');
     expect(register.request.body).toEqual(credentials);
     register.flush(null);
@@ -114,7 +114,7 @@ describe('AuthenticationStore', () => {
       .flush({ email: credentials.email, isEmailConfirmed: false });
     await stable();
 
-    expect(store.signingUp()).toBe(false);
+    expect(store.submitting()).toBe(false);
     expect(store.status()).toBe('signedIn');
     expect(store.email()).toBe(credentials.email);
   });
@@ -132,16 +132,16 @@ describe('AuthenticationStore', () => {
       { status: 400, statusText: 'Bad Request' },
     );
 
-    expect(store.signingUp()).toBe(false);
+    expect(store.submitting()).toBe(false);
     expect(store.status()).toBe('noUser');
-    expect(store.signUpErrors()).toEqual([
+    expect(store.errors()).toEqual([
       'Passwords must be at least 15 characters.',
     ]);
 
     store.signUp(credentials);
-    expect(store.signUpErrors()).toEqual([]);
+    expect(store.errors()).toEqual([]);
     http.expectOne('/api/register').error(new ProgressEvent('error'));
-    expect(store.signUpErrors()).toEqual([
+    expect(store.errors()).toEqual([
       "Kontorfish couldn't be reached. Try again in a moment.",
     ]);
   });
@@ -158,7 +158,9 @@ describe('AuthenticationStore', () => {
       );
 
     expect(store.status()).toBe('signedOut');
-    expect(store.signUpErrors()).toEqual([]);
+    expect(store.errors()).toEqual([
+      'Sign-up is closed, because this Kontorfish already has a User.',
+    ]);
   });
 
   it('says so when the User was created but could not be signed in', async () => {
@@ -168,10 +170,174 @@ describe('AuthenticationStore', () => {
     http.expectOne('/api/register').flush(null);
     http.expectOne(signInUrl).error(new ProgressEvent('error'));
 
-    expect(store.signingUp()).toBe(false);
+    expect(store.submitting()).toBe(false);
     expect(store.status()).toBe('signedOut');
-    expect(store.signUpErrors()).toEqual([
+    expect(store.errors()).toEqual([
       "You're signed up, but signing in failed.",
+    ]);
+  });
+
+  it('signs a User in with a cookie instead of tokens', async () => {
+    const { store, http } = await setupSignedOut(true);
+
+    store.signIn(credentials);
+    expect(store.submitting()).toBe(true);
+    const signIn = http.expectOne(signInUrl);
+    expect(signIn.request.body).toEqual(credentials);
+    signIn.flush(null);
+    TestBed.tick();
+    http
+      .expectOne('/api/manage/info')
+      .flush({ email: credentials.email, isEmailConfirmed: false });
+    await stable();
+
+    expect(store.submitting()).toBe(false);
+    expect(store.status()).toBe('signedIn');
+    expect(store.email()).toBe(credentials.email);
+  });
+
+  it('explains rejected credentials, including the lockout, until the next attempt', async () => {
+    const { store, http } = await setupSignedOut(true);
+
+    store.signIn(credentials);
+    http.expectOne(signInUrl).flush({ detail: 'Failed' }, unauthorized);
+
+    expect(store.submitting()).toBe(false);
+    expect(store.status()).toBe('signedOut');
+    expect(store.errors()).toEqual([
+      'The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes.',
+    ]);
+
+    store.signIn(credentials);
+    expect(store.errors()).toEqual([]);
+    http.expectOne(signInUrl).flush(null);
+  });
+
+  it.each([
+    ['no answer', { status: 0, statusText: '' }],
+    ['a gateway error', { status: 502, statusText: 'Bad Gateway' }],
+  ])(
+    "doesn't blame the credentials for %s when signing in",
+    async (_, failure) => {
+      const { store, http } = await setupSignedOut(true);
+
+      store.signIn(credentials);
+      const signIn = http.expectOne(signInUrl);
+      if (failure.status === 0) signIn.error(new ProgressEvent('error'));
+      else signIn.flush(null, failure);
+
+      expect(store.status()).toBe('signedOut');
+      expect(store.errors()).toEqual([
+        "Kontorfish couldn't be reached. Try again in a moment.",
+      ]);
+    },
+  );
+
+  describe('signed in', () => {
+    async function setupSignedIn() {
+      const { store, http } = setup();
+      http.expectOne('/api/users/exists').flush({ userExists: true });
+      http
+        .expectOne('/api/manage/info')
+        .flush({ email: credentials.email, isEmailConfirmed: false });
+      await stable();
+      return { store, http };
+    }
+
+    it.each([
+      ['ends the session', { status: 204, statusText: 'No Content' }],
+      ['finds the session already ended', unauthorized],
+    ])('is signed out when signing out %s', async (_, answer) => {
+      const { store, http } = await setupSignedIn();
+
+      const signedOut = store.signOut();
+      expect(store.signingOut()).toBe(true);
+      const signOut = http.expectOne('/api/sign-out');
+      // The API only accepts JSON here, so that no other site can call it.
+      expect(signOut.request.body).toEqual({});
+      signOut.flush(null, answer);
+
+      expect(await signedOut).toBe(true);
+      expect(store.signingOut()).toBe(false);
+      expect(store.status()).toBe('signedOut');
+      expect(store.email()).toBeNull();
+    });
+
+    it('stays signed in when signing out fails, until another attempt', async () => {
+      const { store, http } = await setupSignedIn();
+
+      const failed = store.signOut();
+      http.expectOne('/api/sign-out').error(new ProgressEvent('error'));
+
+      expect(await failed).toBe(false);
+      expect(store.signOutFailed()).toBe(true);
+      expect(store.status()).toBe('signedIn');
+
+      const signedOut = store.signOut();
+      expect(store.signOutFailed()).toBe(false);
+      http.expectOne('/api/sign-out').flush(null);
+      expect(await signedOut).toBe(true);
+    });
+
+    it('can sign in again after signing out', async () => {
+      const { store, http } = await setupSignedIn();
+      const signedOut = store.signOut();
+      http.expectOne('/api/sign-out').flush(null);
+      await signedOut;
+      await stable();
+
+      store.signIn(credentials);
+      http.expectOne(signInUrl).flush(null);
+      TestBed.tick();
+      http
+        .expectOne('/api/manage/info')
+        .flush({ email: credentials.email, isEmailConfirmed: false });
+      await stable();
+
+      expect(store.status()).toBe('signedIn');
+    });
+  });
+});
+
+describe('AuthenticationStore against an API that stops answering', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('gives up signing in after 10 seconds', async () => {
+    // The timeout lives in Angular's fetch backend, so this test goes through fetch itself.
+    const fetch = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).endsWith('/users/exists')) {
+        return Promise.resolve(Response.json({ userExists: true }));
+      }
+      if (String(url).endsWith('/manage/info')) {
+        return Promise.resolve(new Response(null, unauthorized));
+      }
+      return new Promise<Response>((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason),
+        ),
+      );
+    });
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', fetch);
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withFetch()), AuthenticationStore],
+    });
+    const store = TestBed.inject(AuthenticationStore);
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.status()).toBe('signedOut');
+
+    store.signIn(credentials);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(store.submitting()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.submitting()).toBe(false);
+    expect(store.errors()).toEqual([
+      "Kontorfish couldn't be reached. Try again in a moment.",
     ]);
   });
 });

@@ -1,4 +1,5 @@
 import { Route } from '@angular/router';
+import { authenticationRoutes } from '@kontorfish/authentication/feature';
 
 export const appRoutes: Route[] = [
   {
@@ -7,11 +8,5 @@ export const appRoutes: Route[] = [
     loadChildren: () =>
       import('@kontorfish/health/feature').then((m) => m.healthRoutes),
   },
-  {
-    path: '',
-    loadChildren: () =>
-      import('@kontorfish/authentication/feature').then(
-        (m) => m.authenticationRoutes,
-      ),
-  },
+  ...authenticationRoutes,
 ];

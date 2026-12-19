@@ -24,8 +24,12 @@ public static class AuthenticationSetup
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
+
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
             })
             .AddEntityFrameworkStores<KontorfishDbContext>()
+            .AddSignInManager<DiscreetSignInManager>()
             .AddPasswordValidator<PasswordMaximumLengthValidator>();
         // OWASP's minimum for PBKDF2-HMAC-SHA512, the algorithm Identity uses; its default is 100,000.
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 220_000);

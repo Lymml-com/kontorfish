@@ -24,6 +24,7 @@ import type {
   RegisterRequest,
   ResendConfirmationEmailRequest,
   ResetPasswordRequest,
+  SignOutRequest,
   TwoFactorRequest,
   TwoFactorResponse,
 } from '../model';
@@ -153,6 +154,15 @@ function paramsToObject(params: object | undefined): object {
 @Injectable({ providedIn: 'root' })
 export class AuthenticationService {
   private readonly http = inject(HttpClient);
+  signOut<TData = void>(
+    signOutRequest: SignOutRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.post<TData>(`/api/sign-out`, signOutRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
   getUserExists<TData = GetUserExistsResponse>(
     options?: HttpClientBodyOptions,
   ): Observable<TData> {
@@ -269,6 +279,7 @@ export class AuthenticationService {
   }
 }
 
+export type SignOutClientResult = NonNullable<void>;
 export type GetUserExistsClientResult = NonNullable<GetUserExistsResponse>;
 export type PostApiRegisterClientResult = NonNullable<void>;
 export type PostApiLoginClientResult = NonNullable<AccessTokenResponse>;

@@ -20,5 +20,6 @@ export * from './refreshRequest';
 export * from './registerRequest';
 export * from './resendConfirmationEmailRequest';
 export * from './resetPasswordRequest';
+export * from './signOutRequest';
 export * from './twoFactorRequest';
 export * from './twoFactorResponse';

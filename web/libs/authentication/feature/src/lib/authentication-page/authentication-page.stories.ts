@@ -1,5 +1,6 @@
 import preview from '#storybook/preview';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import {
   getGetApiManageInfoMockHandler404,
   getGetUserExistsMockHandler,
@@ -12,20 +13,20 @@ import {
 import { provideApi } from '@kontorfish/shared/data-access';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
-import { SignUpPage } from './sign-up-page';
+import { AuthenticationPage } from './authentication-page';
 
 /** Stands in for AuthenticationStore, so the page renders a fixed state without calling the API. */
 function fakeStore(
   status: AuthenticationStatus,
-  { email = null as string | null, signUpErrors = [] as string[] } = {},
+  { errors = [] as string[] } = {},
 ) {
   return {
     status: signal(status).asReadonly(),
-    email: signal(email).asReadonly(),
-    signingUp: signal(false).asReadonly(),
-    signUpErrors: signal(signUpErrors).asReadonly(),
+    submitting: signal(false).asReadonly(),
+    errors: signal(errors).asReadonly(),
     load: fn(),
     signUp: fn(),
+    signIn: fn(),
   };
 }
 
@@ -35,8 +36,9 @@ const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
   });
 
 const meta = preview.meta({
-  title: 'Authentication/SignUpPage',
-  component: SignUpPage,
+  title: 'Authentication/AuthenticationPage',
+  component: AuthenticationPage,
+  decorators: [applicationConfig({ providers: [provideRouter([])] })],
 });
 
 const newInstanceStore = fakeStore('noUser');
@@ -55,37 +57,34 @@ export const NewInstance = meta.story({
   },
 });
 
-export const SignedIn = meta.story({
-  decorators: [
-    withFakeStore(fakeStore('signedIn', { email: 'first@example.com' })),
-  ],
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('status')).toHaveTextContent(
-      'Signed in as first@example.com',
-    );
-  },
+const signedOutStore = fakeStore('signedOut', {
+  errors: ["You're signed up, but signing in failed."],
 });
 
-export const Closed = meta.story({
-  decorators: [withFakeStore(fakeStore('signedOut'))],
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText(/Sign-up is closed/)).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
-  },
-});
-
-export const SignedUpButNotSignedIn = meta.story({
-  decorators: [
-    withFakeStore(
-      fakeStore('signedOut', {
-        signUpErrors: ["You're signed up, but signing in failed."],
-      }),
-    ),
-  ],
-  play: async ({ canvas }) => {
+export const SignedOut = meta.story({
+  decorators: [withFakeStore(signedOutStore)],
+  play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       "You're signed up, but signing in failed.",
     );
+    await userEvent.type(canvas.getByLabelText('Email address'), 'a@b.example');
+    await userEvent.type(canvas.getByLabelText('Password'), 'abcdefghijklmno');
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign in' }));
+
+    await expect(signedOutStore.signIn).toHaveBeenCalledExactlyOnceWith({
+      email: 'a@b.example',
+      password: 'abcdefghijklmno',
+    });
+  },
+});
+
+export const SignedIn = meta.story({
+  decorators: [withFakeStore(fakeStore('signedIn'))],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      "You're signed in.",
+    );
+    await expect(canvas.getByRole('link')).toBeVisible();
   },
 });
 
@@ -110,7 +109,7 @@ export const Unreachable = meta.story({
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const RejectedByApi = meta.story({
   decorators: [
-    applicationConfig({ providers: [provideApi()] }),
+    applicationConfig({ providers: [provideRouter([]), provideApi()] }),
     moduleMetadata({ providers: [AuthenticationStore] }),
   ],
   beforeEach: ({ msw }) => {

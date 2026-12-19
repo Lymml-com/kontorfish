@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User; there are no finance features yet.
+> Status: early development. You can sign up as the first User, sign in and sign out; there are no finance features yet.
 
 ## Repository layout
 
@@ -29,9 +29,11 @@ Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;`
 
 A new instance has no User and no default password. Open `/sign-up` and create the first User with an email address and a password of 15 to 128 characters; spaces and any other characters are allowed. That User becomes Admin and is signed in right away, and sign-up closes for everyone else. It needs no mail server: Kontorfish sends no email and doesn't verify the address.
 
-**Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If the page already says that sign-up is closed and it wasn't you, someone else was first: start over with an empty database.
+**Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If `/sign-up` already shows a sign-in form and it wasn't you, someone else was first: start over with an empty database.
 
-Sessions last 30 days and are renewed while you use Kontorfish. A forgotten password can't be reset yet.
+Sessions last 30 days and are renewed while you use Kontorfish. The sign-out button ends the session in that browser only. A forgotten password can't be reset yet.
+
+Five failed attempts lock sign-in for five minutes, even with the right password. The sign-in form doesn't say whether the address, the password or the lock was the reason, so that it doesn't reveal which addresses exist.
 
 ### HTTPS and reverse proxies
 
