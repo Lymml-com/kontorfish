@@ -1,0 +1,124 @@
+# Release (ADR 0009): a `vX.Y.Z[-pre]` tag on main or a release/* branch runs the full checks with that
+# version, pushes the immutable SemVer image tags and creates a GitHub Release. Rules: build/release.sh.
+name: Release
+run-name: Release ${{ github.ref_name }}
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Before anything is built: the tag must be SemVer and its commit on main or release/*.
+  verify:
+    name: Verify release tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      # Full history with all branches, to find the branches that contain the tagged commit.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Tag is a SemVer release tag
+        id: version
+        run: build/release.sh version "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Commit is on main or a release/* branch
+        run: build/release.sh on-release-branch "$(git rev-parse 'HEAD^{commit}')"
+
+  # The checks build with the tag's version; image-e2e also checks that the image reports it.
+  backend:
+    name: Backend
+    needs: verify
+    uses: ./.github/workflows/_backend.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
+
+  web:
+    name: Web
+    needs: verify
+    uses: ./.github/workflows/_web.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
+
+  image-e2e:
+    name: Image
+    needs: [verify, backend, web]
+    uses: ./.github/workflows/_image-e2e.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
+
+  # Right before publishing, so the comparison with the registry is as fresh as possible.
+  tags:
+    name: Compute image tags
+    needs: [verify, backend, web, image-e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+      latest: ${{ steps.tags.outputs.latest }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tags already in the registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          build/registry.sh tags >"$RUNNER_TEMP/existing"
+          echo "$(wc -l <"$RUNNER_TEMP/existing") tags in the registry."
+
+      - name: Tags to push
+        id: tags
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: build/release.sh tags --version "$VERSION" --existing "$RUNNER_TEMP/existing" | tee -a "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish release image
+    needs: [verify, tags]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/_publish.yml
+    with:
+      tags: ${{ needs.tags.outputs.tags }}
+      version: ${{ needs.verify.outputs.version }}
+
+  release:
+    name: Create GitHub Release
+    needs: [verify, tags, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          LATEST: ${{ needs.tags.outputs.latest }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME" --latest="$LATEST")
+          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${args[@]}"

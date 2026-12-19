@@ -1,0 +1,43 @@
+# Main (ADR 0009): every check on each push to main, then a new `edge` if the commit or a base image
+# changed since the current one.
+name: Main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    name: Backend
+    uses: ./.github/workflows/_backend.yml
+
+  web:
+    name: Web
+    uses: ./.github/workflows/_web.yml
+
+  image-e2e:
+    name: Image
+    needs: [backend, web]
+    uses: ./.github/workflows/_image-e2e.yml
+
+  # Skips the push itself if commit and base images are unchanged since the current `edge`.
+  publish:
+    name: Publish edge
+    needs: [backend, web, image-e2e]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/_publish.yml
+    with:
+      tags: edge
+      sha-tag: true
+      compare-with: edge

@@ -11,10 +11,11 @@ A self-hostable, open-source app for getting your personal finances in order.
 | `backend/` | .NET 11 API, Aspire AppHost and backend tests |
 | `web/` | Angular web app (SSR) in an Nx workspace |
 | `e2e/` | Playwright end-to-end tests against the built container image (or any base URL) |
+| `build/` | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; a `*.test.sh` for each, sharing `test-helpers.sh` |
 | `docker/` | Files baked into the image: s6-overlay services and the health check |
 | `docs/` | Documentation; architecture decisions live in `docs/adr/` |
 
-The `Dockerfile` at the root builds the single image.
+The `Dockerfile` at the root builds the single image from the output of `build/artifacts.sh`.
 
 ## Self-hosting
 
@@ -26,12 +27,22 @@ Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;`
 
 ## Container image and end-to-end tests
 
-Needs Docker with buildx. Run from the repository root.
+Needs Docker with buildx, the .NET SDK from `backend/global.json` and Node 24. On Windows, run the commands in WSL. Run from the repository root.
+
+Building takes two steps ([ADR 0009](docs/adr/0009-ci-versioning-and-releases.md)). `build/artifacts.sh` builds the Angular SSR output once and the API plus the migration bundle for each architecture into `artifacts/`. It runs `npm ci` and `dotnet tool restore` itself and cross-compiles on any machine. It computes the version once (`MinVerVersionOverride` if set, otherwise MinVer's for the commit), builds everything with it and writes it to `artifacts/version`. The Dockerfile only copies that output, so the image contains exactly what was built. Every run deletes `artifacts/` first.
 
 | What | Command |
 |---|---|
+| Build the artifacts for amd64 and arm64 | `build/artifacts.sh` |
+| Build the artifacts for some architectures only | `build/artifacts.sh amd64` (or `arm64`, or both) |
 | Build the image for this machine | `docker buildx build -t kontorfish:dev --load .` |
 | Build for amd64 and arm64 (`--load` needs Docker's containerd image store; nothing is pushed) | `docker buildx build --platform linux/amd64,linux/arm64 -t kontorfish:dev --load .` |
+
+The image build fails with a "not found" error on `artifacts/linux-<arch>` if the artifacts for a target architecture are missing.
+
+CI publishes the image to `ghcr.io/lymml-com/kontorfish` as `edge` and `sha-<short commit>` after the checks pass on `main`, and from the nightly run (`.github/workflows/main.yml` and `nightly.yml`). It publishes only if the commit or the digest of a base image (`aspnet`, `node`) differs from the labels of the current `edge`. `build/image-inputs.sh` reads the base-image digests, writes the labels and makes that decision; `build/image-inputs.test.sh` tests it without Docker or network.
+
+To release, a maintainer tags a commit on `main` (or on a `release/<major>.x` branch for a fix to an older major) and pushes the tag: `git tag v0.2.0 && git push origin v0.2.0`. The release workflow checks that the tag is SemVer and the commit is on one of those branches, runs all checks with that version (the e2e tests check that the image reports it) and pushes the image as `X.Y.Z`, `X.Y`, `X` and `latest` (during `0.x`: `0.Y.Z`, `0.Y` and `latest`). A pre-release such as `v0.2.0-rc.1` pushes only its exact tag. A floating tag (`X.Y`, `X`, `latest`) moves only if no higher version in its range is published, and the workflow fails rather than overwrite a published version. It then creates a GitHub Release with generated notes. `build/release.sh` holds these rules and `build/registry.sh` lists the published tags; `build/release.test.sh` and `build/registry.test.sh` test them without Docker or network.
 
 The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, from `e2e/`: `npm ci` and `npx playwright install chromium`.
 

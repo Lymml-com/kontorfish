@@ -31,6 +31,7 @@ Run from `web/`.
 | Fix formatting                                                  | `npm run format` (`nx format:write`)                                                                  |
 | Build (browser and server bundles into `dist/apps/web`)         | `npm run build` (`nx build web`)                                                                      |
 | Unit tests (Vitest)                                             | `npm test` (`nx run-many -t test`)                                                                    |
+| Unit tests with coverage, as CI runs them                       | `npm run test:coverage` (report in `coverage/`, HTML in `coverage/index.html`)                        |
 | Storybook on http://localhost:4400                              | `npm run storybook`                                                                                   |
 | Story interaction tests (Vitest, headless Chromium)             | `npm run test:storybook`; once per machine first `npx playwright install chromium`                    |
 | Type-check the stories                                          | `npx nx typecheck storybook`                                                                          |
@@ -62,6 +63,12 @@ Run from `web/`.
   Every folder in `libs/` except `shared` is a domain, so a domain's libraries, including its `api-client` and MSW mocks, are only importable from the same domain.
 
 - New libraries get Vitest through `nx.json` generator defaults (`vitest-analog`). The test run passes while there are no tests.
+
+## Code coverage
+
+`npm run test:coverage` runs every project's unit tests in one Vitest run (the root `vitest.config.mts`) and measures line coverage over `apps/*/src` and `libs/*/*/src`. Left out: specs, stories, `test-setup.ts`, the Orval-generated clients (`libs/*/api-client/src/lib/generated/`) and their MSW mocks (`libs/*/api-client/src/mocks.ts`). The Storybook tests are not measured.
+
+CI runs this command and shows the results of Vitest and the Storybook tests and the line coverage in the job summary and, on PRs, in a comment; failed tests are also annotated. The HTML coverage report is in the run's `test-report-web` artifact. The web job fails if line coverage is below `min-coverage` in `.github/workflows/_web.yml`, the only place the minimum is set.
 
 ## API contract
 

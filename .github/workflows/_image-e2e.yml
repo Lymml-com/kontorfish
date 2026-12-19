@@ -1,0 +1,93 @@
+# Builds the amd64 image from build/artifacts.sh output (ADR 0009) and runs the e2e tests against it.
+name: Image and e2e
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: >-
+          Version to build with (MinVerVersionOverride); the e2e tests check that the image reports it.
+          Empty = MinVer's for the commit.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  image-e2e:
+    name: Build image and run e2e tests
+    runs-on: ubuntu-latest
+    steps:
+      # Full history, so the version can be computed from git tags (ADR 0009).
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: ./.github/actions/setup-dotnet
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Tests of the artifacts build's version (build/artifacts.sh)
+        run: build/artifacts.test.sh
+
+      - name: Tests of the publish decision (build/image-inputs.sh)
+        run: build/image-inputs.test.sh
+
+      - name: Tests of the release rules (build/release.sh)
+        run: build/release.test.sh
+
+      - name: Tests of the registry tag listing (build/registry.sh)
+        run: build/registry.test.sh
+
+      - name: Build artifacts (amd64)
+        run: build/artifacts.sh amd64
+        env:
+          MinVerVersionOverride: ${{ inputs.version }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image (amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # The local directory, not the git context: the image copies the artifacts built above.
+          context: .
+          platforms: linux/amd64
+          tags: kontorfish:dev
+          load: true
+          cache-from: type=gha,scope=image-amd64
+          cache-to: type=gha,scope=image-amd64,mode=max
+
+      - name: npm ci (e2e)
+        working-directory: e2e
+        run: npm ci --no-audit --no-fund
+      - working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      # The image must report the requested version, or else the one build/artifacts.sh computed.
+      - name: e2e tests against the image
+        working-directory: e2e
+        env:
+          VERSION: ${{ inputs.version }}
+        run: KONTORFISH_EXPECTED_VERSION="${VERSION:-$(cat ../artifacts/version)}" npm run test:image
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7

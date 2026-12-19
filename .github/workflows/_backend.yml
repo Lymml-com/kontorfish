@@ -1,0 +1,78 @@
+# Backend checks: build (warnings are errors via Directory.Build.props), format, unit, architecture
+# and integration tests. Integration tests start Postgres through Aspire, so they need Docker.
+# .github/actions/test-report reports the test results and the unit tests' coverage.
+name: Backend
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build with (MinVerVersionOverride). Empty = MinVer's for the commit.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Build, format and test
+    runs-on: ubuntu-latest
+    env:
+      MinVerVersionOverride: ${{ inputs.version }}
+      DOTNET_COVERAGE_TELEMETRY_OPTOUT: '1'
+      RESULTS: ${{ github.workspace }}/backend/TestResults
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # Full history, so the version can be computed from git tags (ADR 0009).
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: ./.github/actions/setup-dotnet
+
+      - name: Restore NuGet packages (locked)
+        run: dotnet restore Kontorfish.slnx --locked-mode
+
+      # The AppHost runs `dotnet ef migrations bundle` in the integration tests.
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      - name: Build
+        run: dotnet build Kontorfish.slnx --no-restore
+
+      - name: Check formatting
+        run: dotnet format Kontorfish.slnx --verify-no-changes --no-restore
+
+      # Only the unit tests count for coverage (Cobertura, over the code in backend/coverage.config.xml).
+      - name: Unit and architecture tests
+        id: unit
+        run: >-
+          dotnet test --project Kontorfish.Api.Tests --no-build --
+          --coverage --coverage-settings "$PWD/coverage.config.xml" --coverage-output-format cobertura
+          --coverage-output coverage.cobertura.xml --report-xunit-trx --report-xunit-trx-filename unit.trx
+          --results-directory "$RESULTS"
+
+      # Runs even if the unit tests failed, so the report shows both suites.
+      - name: Integration tests
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        run: >-
+          dotnet test --project Kontorfish.Api.IntegrationTests --no-build --
+          --report-xunit-trx --report-xunit-trx-filename integration.trx --results-directory "$RESULTS"
+
+      # `min-coverage` is the coverage gate; raise it as unit tests are added (today's are architecture rules).
+      - name: Test report
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        uses: ./.github/actions/test-report
+        with:
+          name: backend
+          title: Backend
+          test-results: backend/TestResults/*.trx
+          reporter: dotnet-trx
+          coverage: backend/TestResults/coverage.cobertura.xml
+          min-coverage: '0'

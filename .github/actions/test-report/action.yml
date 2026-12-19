@@ -1,0 +1,98 @@
+# Shared by the backend and web jobs. Needs no write permission, so fork PRs get the same report;
+# pr.yml's `comment` job posts report.md from the artifact on the PR.
+name: Test report
+description: >-
+  Writes test results and line coverage to the job summary, uploads them with the HTML coverage report as
+  the artifact `test-report-<name>`, and fails if line coverage is below the minimum.
+
+inputs:
+  name:
+    description: Suffix of the artifact's name.
+    required: true
+
+  title:
+    description: Heading of the report.
+    required: true
+
+  test-results:
+    description: Glob of the test result files, relative to the repository root.
+    required: true
+
+  reporter:
+    description: Format of the test result files (a `reporter` of dorny/test-reporter).
+    required: true
+
+  coverage:
+    description: Cobertura file, relative to the repository root. Without it the report has no coverage.
+    required: true
+
+  min-coverage:
+    description: Minimum line coverage in whole percent.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Only reports: a failed test already failed its own step.
+    - name: Test results
+      id: tests
+      if: ${{ !cancelled() }}
+      uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
+      with:
+        name: ${{ inputs.title }}
+        report-title: ${{ inputs.title }}
+        path: ${{ inputs.test-results }}
+        reporter: ${{ inputs.reporter }}
+        list-suites: failed
+        list-tests: failed
+        fail-on-error: 'false'
+
+    - name: HTML coverage report
+      if: ${{ !cancelled() && hashFiles(inputs.coverage) != '' }}
+      uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+      with:
+        reports: ${{ inputs.coverage }}
+        targetdir: test-report/coverage
+        reporttypes: HtmlInline
+        title: ${{ inputs.title }}
+
+    # Writes code-coverage-results.md, also when it fails because coverage is below the minimum.
+    - name: Coverage summary and minimum
+      if: ${{ !cancelled() && hashFiles(inputs.coverage) != '' }}
+      uses: irongut/CodeCoverageSummary@51cc3a756ddcd398d447c044c02cb6aa83fdae95 # v1.3.0
+      with:
+        filename: ${{ inputs.coverage }}
+        format: markdown
+        output: both
+        badge: 'true'
+        hide_complexity: 'true'
+        fail_below_min: 'true'
+        thresholds: ${{ inputs.min-coverage }} 80
+
+    # test-reporter has already added its part to the job summary.
+    - name: Write report.md
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        TITLE: ${{ inputs.title }}
+        TESTS: ${{ steps.tests.outputs.summary_file }}
+      run: |
+        mkdir -p test-report
+        if [ -f code-coverage-results.md ]; then
+          coverage="$(cat code-coverage-results.md)"
+        else
+          coverage='No coverage: the unit tests wrote no coverage report.'
+        fi
+        printf '\n### Coverage\n\n%s\n' "$coverage" >>"$GITHUB_STEP_SUMMARY"
+        {
+          if [ -f "$TESTS" ]; then cat "$TESTS"; else printf '# %s\n\nNo test results.\n' "$TITLE"; fi
+          printf '\n### Coverage\n\n%s\n' "$coverage"
+        } >test-report/report.md
+
+    - name: Upload report
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: test-report-${{ inputs.name }}
+        path: test-report/
+        retention-days: 7

@@ -24,3 +24,15 @@ test('the API health endpoint responds on the same origin', async ({ request }) 
     migrationsApplied: true,
   });
 });
+
+test('the API reports the version the image was built with', async ({ request }) => {
+  // CI sets it to artifacts/version (build/artifacts.sh) or, on a release, the version from the tag.
+  const expected = process.env['KONTORFISH_EXPECTED_VERSION'];
+  test.skip(!expected, 'KONTORFISH_EXPECTED_VERSION is not set');
+
+  const { version } = await (await request.get('/api/health')).json();
+
+  // The informational version: the SemVer version, then `+` and the commit SHA.
+  expect(version).toMatch(/^[^+]+\+[0-9a-f]+$/);
+  expect(version.split('+')[0]).toBe(expected);
+});

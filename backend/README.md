@@ -10,7 +10,7 @@
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
-The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props`, and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
+The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props` (resolved versions in each project's committed `packages.lock.json`; CI restores in locked mode, so run `dotnet restore` and commit the lock files after changing packages), and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
 
 ## Prerequisites
 
@@ -35,8 +35,24 @@ Run from `backend/`.
 | Unit and architecture tests (no Docker) | `dotnet test --project Kontorfish.Api.Tests` |
 | Architecture tests only | `dotnet test --project Kontorfish.Api.Tests -- --filter-namespace "Kontorfish.Api.Tests.Architecture"` |
 | Integration tests only (needs Docker) | `dotnet test --project Kontorfish.Api.IntegrationTests` |
+| Tests with coverage | See [Code coverage](#code-coverage) |
 | Add a migration | `dotnet ef migrations add <Name> -p Kontorfish.Api -s Kontorfish.Api -o Common/Database/Migrations` |
 | Build the migration bundle | `dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api -o <path>/efbundle --force` |
+
+## Test results and code coverage
+
+CI shows the results of both test suites and the line coverage in the job summary and, on PRs, in a comment. The HTML coverage report is in the run's `test-report-backend` artifact. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage. The backend job fails if it is below `min-coverage` in `.github/workflows/_backend.yml`, the only place the minimum is set.
+
+`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`.
+
+To measure it the way CI does, from `backend/` (after a build; the settings path must be absolute):
+
+```sh
+dotnet test --project Kontorfish.Api.Tests --no-build -- --coverage --coverage-settings "$PWD/coverage.config.xml" \
+  --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --results-directory "$PWD/TestResults"
+```
+
+`TestResults/` is ignored by git.
 
 ## The web resource
 
@@ -55,6 +71,20 @@ In the container image the API is the only entry point (ADR 0004): `Common/Web/S
 ## OpenAPI contract
 
 Every build of `Kontorfish.Api` writes its OpenAPI document to `web/openapi/kontorfish.json` (ADR 0007), where Orval generates one web client per tag from it (ADR 0008). The document is committed. After changing an endpoint or its types, run `npm run contract:generate` in `web/` and commit the document and the client together; `npm run contract:check` fails if either is stale. See [`web/README.md`](../web/README.md#api-contract).
+
+## Version
+
+The version comes only from the git tag (ADR 0009). [MinVer](https://github.com/adamralph/minver), referenced from `Directory.Build.props`, reads the latest `v*` tag (tag prefix `v`) when the projects build:
+
+- On a commit tagged `v0.1.0`, the version is `0.1.0`.
+- On a later untagged commit, it's a pre-release of the next patch, such as `0.1.1-alpha.0.3` (3 commits after the tag). Before the first tag, it's `0.0.0-alpha.0.<height>`.
+- The informational version, which `/api/health` reports, adds the commit SHA: `0.1.0+<sha>`.
+
+Nothing writes a version into files by hand; `web/package.json` stays `0.0.0`. `build/artifacts.sh` computes the version once, writes it to `artifacts/version` and builds everything with it, so the image gets the same version. To build with a given version, set `MinVerVersionOverride` (environment variable or `-p:`); the release workflow does this with the version from the tag.
+
+Without a git directory (for example a source archive), MinVer warns with MINVER1001 and the build succeeds as `0.0.0-alpha.0`; that warning is exempt from warnings as errors in `Directory.Build.props`.
+
+**CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The shared setup step (`.github/actions/setup-dotnet`) fails on a shallow clone, so a wrong checkout shows up in CI. The image end-to-end tests check that `/api/health` reports the version from `artifacts/version` (in a release, the tag's version).
 
 ## Health
 

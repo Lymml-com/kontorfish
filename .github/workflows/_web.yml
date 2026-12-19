@@ -1,0 +1,128 @@
+# Web checks (lint, format, build, Vitest, Storybook interaction tests) and the API contract check.
+# They are separate jobs, so a backend-only PR can run the contract check alone.
+# .github/actions/test-report reports the test results and Vitest's coverage.
+name: Web
+
+on:
+  workflow_call:
+    inputs:
+      checks:
+        description: Run lint, format check, build, Vitest and the Storybook tests.
+        type: boolean
+        default: true
+
+      contract:
+        description: Run `contract:check` (needs the .NET SDK).
+        type: boolean
+        default: true
+
+      version:
+        description: Version to build the API with (MinVerVersionOverride). Empty = MinVer's for the commit.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: 'false'
+  NX_NO_CLOUD: 'true'
+
+jobs:
+  checks:
+    name: Lint, build and test
+    if: inputs.checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Cache Nx
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/.nx/cache
+          key: nx-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
+          restore-keys: nx-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
+
+      - name: Install npm packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      # --all: without it Nx checks only files changed against a local `main`, which a CI checkout lacks.
+      - name: Check formatting
+        run: npm run format:check -- --all
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # One Vitest run over every project, with coverage (Cobertura) and JUnit results in CI.
+      - name: Unit tests with coverage (Vitest)
+        id: unit
+        run: npm run test:coverage
+
+      # Runs even if the unit tests failed, so the report shows both suites.
+      - name: Storybook interaction tests
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        run: npm run test:storybook
+
+      # `min-coverage` is the coverage gate; raise it as coverage grows.
+      - name: Test report
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        uses: ./.github/actions/test-report
+        with:
+          name: web
+          title: Web
+          test-results: web/test-results/*.junit.xml
+          reporter: jest-junit
+          coverage: web/coverage/cobertura-coverage.xml
+          min-coverage: '30'
+
+  contract:
+    name: API contract up to date
+    if: inputs.contract
+    runs-on: ubuntu-latest
+    env:
+      MinVerVersionOverride: ${{ inputs.version }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # Full history, so the version can be computed from git tags (ADR 0009).
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: ./.github/actions/setup-dotnet
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install npm packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Check OpenAPI document and client are current
+        run: npm run contract:check
