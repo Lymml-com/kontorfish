@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
-import { SignUpForm } from '@kontorfish/authentication/ui';
+import { SignInForm, SignUpForm } from '@kontorfish/authentication/ui';
 
+/**
+ * Both `/sign-up` and `/sign-in`. The instance decides which form it shows, not the path: sign-up can close while
+ * the page is open.
+ */
 @Component({
-  selector: 'kf-sign-up-page',
-  imports: [SignUpForm],
+  selector: 'kf-authentication-page',
+  imports: [RouterLink, SignInForm, SignUpForm],
   template: `
     @switch (store.status()) {
       @case ('loading') {
@@ -16,26 +21,26 @@ import { SignUpForm } from '@kontorfish/authentication/ui';
       }
       @case ('noUser') {
         <kf-sign-up-form
-          [errors]="store.signUpErrors()"
-          [submitting]="store.signingUp()"
+          [errors]="store.errors()"
+          [submitting]="store.submitting()"
           (signUp)="store.signUp($event)"
         />
       }
       @case ('signedOut') {
-        @for (error of store.signUpErrors(); track error) {
-          <p role="alert">{{ error }}</p>
-        }
-        <p>Sign-up is closed, because this Kontorfish already has a User.</p>
+        <kf-sign-in-form
+          [errors]="store.errors()"
+          [submitting]="store.submitting()"
+          (signIn)="store.signIn($event)"
+        />
       }
       @case ('signedIn') {
-        <p role="status" data-testid="signed-in-user">
-          Signed in as {{ store.email() }}
-        </p>
+        <p role="status">You're signed in.</p>
+        <a routerLink="/">Go to the start page</a>
       }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignUpPage {
+export class AuthenticationPage {
   protected readonly store = inject(AuthenticationStore);
 }

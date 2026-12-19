@@ -1,0 +1,42 @@
+<!-- The API checks the values (novalidate), so there is one set of rules and messages. -->
+<form
+  class="sign-in"
+  novalidate
+  aria-labelledby="sign-in-title"
+  (submit)="
+    $event.preventDefault();
+    signIn.emit({ email: email.value, password: password.value })
+  "
+>
+  <h2 id="sign-in-title">Sign in</h2>
+
+  @if (errors().length > 0) {
+    <ul class="sign-in__errors" role="alert">
+      @for (error of errors(); track error) {
+        <li>{{ error }}</li>
+      }
+    </ul>
+  }
+
+  <label for="sign-in-email">Email address</label>
+  <input
+    #email
+    id="sign-in-email"
+    name="email"
+    type="email"
+    autocomplete="username"
+  />
+
+  <label for="sign-in-password">Password</label>
+  <input
+    #password
+    id="sign-in-password"
+    name="password"
+    type="password"
+    autocomplete="current-password"
+  />
+
+  <button type="submit" [disabled]="submitting() || !interactive()">
+    Sign in
+  </button>
+</form>

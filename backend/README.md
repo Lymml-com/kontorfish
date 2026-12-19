@@ -92,6 +92,8 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 - `FirstSignUpFilter` wraps `/api/register`: it rejects every sign-up once a User exists with 403 and makes the first User Admin. A transaction with an advisory lock makes simultaneous sign-ups wait for each other.
 - `/api/login` returns tokens unless it is called with `?useCookies=true`, which sets the 30-day session cookie. The web app always does that.
+- Five failed sign-ins lock a User for five minutes. `DiscreetSignInManager` makes a locked User, an unknown email address and a wrong password indistinguishable: the same 401, after hashing a password once.
+- `POST /api/sign-out` deletes the session cookie of this browser and needs a session. It only accepts a JSON body (`{}`), so a page on another site can't call it.
 
 ## Health
 
