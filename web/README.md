@@ -2,15 +2,16 @@
 
 Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../docs/adr/0002-tech-stack.md), [ADR 0005](../docs/adr/0005-code-structure.md), [ADR 0007](../docs/adr/0007-api-contract-and-web-tooling.md), [ADR 0008](../docs/adr/0008-api-client-per-domain-and-signals.md)). Nx manages `web/` only; the backend uses the `dotnet` CLI. To add a feature, follow [`CLAUDE.md`](CLAUDE.md).
 
-| Path                      | Contents                                                                                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                    |
-| `libs/shared/data-access` | App-wide API setup: HttpClient and the API base URL for browser and server, for every domain.                                                     |
-| `libs/health/*`           | The health page at `/`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers). |
-| `openapi/kontorfish.json` | The API's OpenAPI document, written by the backend build.                                                                                         |
-| `orval.config.ts`         | Generates each domain's `api-client` from the OpenAPI document, one entry per domain.                                                             |
-| `tools/contract.mjs`      | Regenerates and checks the API contract.                                                                                                          |
-| `storybook`               | The workspace Storybook: config, MSW worker and the story test setup.                                                                             |
+| Path                      | Contents                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                                      |
+| `libs/shared/data-access` | App-wide API setup: HttpClient and the API base URL for browser and server, for every domain.                                                                       |
+| `libs/health/*`           | The health page at `/`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers).                   |
+| `libs/authentication/*`   | Users and their session, with the sign-up page at `/sign-up`. Same four libraries as health; `AuthenticationStore` says whether a User exists and who is signed in. |
+| `openapi/kontorfish.json` | The API's OpenAPI document, written by the backend build.                                                                                                           |
+| `orval.config.ts`         | Generates each domain's `api-client` from the OpenAPI document, one entry per domain.                                                                               |
+| `tools/contract.mjs`      | Regenerates and checks the API contract.                                                                                                                            |
+| `storybook`               | The workspace Storybook: config, MSW worker and the story test setup.                                                                                               |
 
 ## Prerequisites
 

@@ -15,6 +15,21 @@
     "skipDefaultLibCheck": true,
     "strict": true,
     "paths": {
+      "@kontorfish/authentication/api-client": [
+        "./libs/authentication/api-client/src/index.ts"
+      ],
+      "@kontorfish/authentication/api-client/mocks": [
+        "./libs/authentication/api-client/src/mocks.ts"
+      ],
+      "@kontorfish/authentication/data-access": [
+        "./libs/authentication/data-access/src/index.ts"
+      ],
+      "@kontorfish/authentication/ui": [
+        "./libs/authentication/ui/src/index.ts"
+      ],
+      "@kontorfish/authentication/feature": [
+        "./libs/authentication/feature/src/index.ts"
+      ],
       "@kontorfish/health/api-client": [
         "./libs/health/api-client/src/index.ts"
       ],

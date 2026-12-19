@@ -1,0 +1,10 @@
+{
+  "name": "authentication-api-client",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/authentication/api-client/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:api-client", "scope:authentication"],
+  "// targets": "to see all targets run: nx show project authentication-api-client --web",
+  "targets": {}
+}

@@ -24,5 +24,6 @@ const domain = (tag: string, lib: string) => ({
 
 // Add an entry per domain: its OpenAPI tag and its libs/<domain>/api-client library.
 export default defineConfig({
+  authentication: domain('Authentication', 'libs/authentication/api-client'),
   health: domain('Health', 'libs/health/api-client'),
 });

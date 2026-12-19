@@ -86,6 +86,13 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 **CI checkouts need the full history and tags** (`actions/checkout` with `fetch-depth: 0`). A shallow clone has no tag to read: it still builds, but as `0.0.0-alpha.0`. The shared setup step (`.github/actions/setup-dotnet`) fails on a shallow clone, so a wrong checkout shows up in CI. The image end-to-end tests check that `/api/health` reports the version from `artifacts/version` (in a release, the tag's version).
 
+## Authentication
+
+`Common/Authentication/` sets up ASP.NET Core Identity ([ADR 0010](../docs/adr/0010-authentication.md)) and maps its ready-made endpoints under `/api`, such as `/api/register`, `/api/login` and `/api/manage/info`. They aren't slices; what Identity lacks is in `Features/Authentication/`.
+
+- `FirstSignUpFilter` wraps `/api/register`: it rejects every sign-up once a User exists with 403 and makes the first User Admin. A transaction with an advisory lock makes simultaneous sign-ups wait for each other.
+- `/api/login` returns tokens unless it is called with `?useCookies=true`, which sets the 30-day session cookie. The web app always does that.
+
 ## Health
 
 `GET /api/health` returns 200 when the database is reachable and every migration is applied, and 503 otherwise, with the same body:
