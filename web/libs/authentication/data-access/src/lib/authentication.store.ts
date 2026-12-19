@@ -14,13 +14,31 @@ import {
   withState,
 } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { catchError, EMPTY, exhaustMap, finalize, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  exhaustMap,
+  finalize,
+  firstValueFrom,
+  map,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
 
 // A hung API must not hold up server-side rendering.
 const request = (base: HttpResourceRequest): HttpResourceRequest => ({
   ...base,
   timeout: 5_000,
 });
+
+// For requests a User is waiting for. Checking a password takes a while on slow hardware.
+const timeout = 10_000;
+
+const unreachable = "Kontorfish couldn't be reached. Try again in a moment.";
+// The API doesn't say which of these it was, so that nobody learns which addresses exist.
+const wrongCredentials =
+  'The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes.';
 
 /** `noUser` is a new instance, where sign-up is still open. */
 export type AuthenticationStatus =
@@ -36,7 +54,13 @@ export interface Credentials {
 }
 
 export const AuthenticationStore = signalStore(
-  withState({ signingUp: false, signUpErrors: [] as string[] }),
+  withState({
+    /** A sign-up or sign-in is being sent; `errors` says why the last one failed. */
+    submitting: false,
+    errors: [] as string[],
+    signingOut: false,
+    signOutFailed: false,
+  }),
   withProps(() => ({
     _api: inject(AuthenticationService),
     _userExists: getUserExistsResource({ request }),
@@ -51,51 +75,89 @@ export const AuthenticationStore = signalStore(
       if (_userExists.isLoading() || _signedInUser.isLoading()) {
         return 'loading';
       }
-      return _userExists.hasValue() && isSignedOut(_signedInUser.error())
-        ? 'signedOut'
-        : 'unreachable';
+      // `local`: signOut has cleared the User.
+      const signedOut =
+        _signedInUser.status() === 'local' ||
+        isSignedOut(_signedInUser.error());
+      return _userExists.hasValue() && signedOut ? 'signedOut' : 'unreachable';
     }),
     email: computed(() =>
       _signedInUser.hasValue() ? _signedInUser.value().email : null,
     ),
   })),
-  withMethods((store) => ({
-    load: () => {
-      store._userExists.reload();
-      store._signedInUser.reload();
-    },
-    /** Creates the first User and signs them in. */
-    signUp: rxMethod<Credentials>(
-      exhaustMap((credentials) => {
-        patchState(store, { signingUp: true, signUpErrors: [] });
-        const signIn = () =>
-          // Without useCookies the API would answer with tokens.
-          store._api.postApiLogin(credentials, { useCookies: true }).pipe(
-            tap(() => store._signedInUser.reload()),
-            catchError(() => {
+  withMethods((store) => {
+    const signIn = (credentials: Credentials) =>
+      store._api
+        // Without useCookies the API would answer with tokens.
+        .postApiLogin(credentials, { useCookies: true }, { timeout })
+        .pipe(tap(() => store._signedInUser.reload()));
+    const closeSignUp = () => store._userExists.set({ userExists: true });
+
+    return {
+      load: () => {
+        store._userExists.reload();
+        store._signedInUser.reload();
+      },
+      /** Creates the first User and signs them in. */
+      signUp: rxMethod<Credentials>(
+        exhaustMap((credentials) => {
+          patchState(store, { submitting: true, errors: [] });
+          return store._api.postApiRegister(credentials, { timeout }).pipe(
+            tap(closeSignUp),
+            switchMap(() =>
+              signIn(credentials).pipe(
+                catchError(() => {
+                  patchState(store, {
+                    errors: ["You're signed up, but signing in failed."],
+                  });
+                  return EMPTY;
+                }),
+              ),
+            ),
+            catchError((error: unknown) => {
+              patchState(store, { errors: toSignUpErrors(error) });
+              if (hasStatus(error, 403)) closeSignUp();
+              return EMPTY;
+            }),
+            finalize(() => patchState(store, { submitting: false })),
+          );
+        }),
+      ),
+      signIn: rxMethod<Credentials>(
+        exhaustMap((credentials) => {
+          patchState(store, { submitting: true, errors: [] });
+          return signIn(credentials).pipe(
+            catchError((error: unknown) => {
               patchState(store, {
-                signUpErrors: ["You're signed up, but signing in failed."],
+                errors: [
+                  hasStatus(error, 401) ? wrongCredentials : unreachable,
+                ],
               });
               return EMPTY;
             }),
+            finalize(() => patchState(store, { submitting: false })),
           );
-        return store._api.postApiRegister(credentials).pipe(
-          tap(() => store._userExists.set({ userExists: true })),
-          switchMap(signIn),
-          catchError((error: unknown) => {
-            // Someone else signed up first, which closed sign-up.
-            if (hasStatus(error, 403)) {
-              store._userExists.set({ userExists: true });
-            } else {
-              patchState(store, { signUpErrors: toMessages(error) });
-            }
-            return EMPTY;
-          }),
-          finalize(() => patchState(store, { signingUp: false })),
+        }),
+      ),
+      /** Ends the session in this browser. Resolves to whether the User is signed out. */
+      signOut: async (): Promise<boolean> => {
+        patchState(store, { signingOut: true, signOutFailed: false });
+        const signedOut = await firstValueFrom(
+          store._api.signOut({}, { timeout }).pipe(
+            map(() => true),
+            // 401: the session had already ended.
+            catchError((error: unknown) => of(hasStatus(error, 401))),
+          ),
         );
-      }),
-    ),
-  })),
+        if (signedOut) {
+          closeSignUp();
+          store._signedInUser.set(undefined);
+        }
+        patchState(store, { signingOut: false, signOutFailed: !signedOut });
+        return signedOut;
+      },
+    };
+  }),
 );
 
 // 404: the session is valid, but its User no longer exists.
@@ -108,9 +170,10 @@ function hasStatus(error: unknown, status: number): error is HttpErrorResponse {
 }
 
 /** The API explains a rejected email address or password itself. */
-function toMessages(error: unknown): string[] {
+function toSignUpErrors(error: unknown): string[] {
+  if (hasStatus(error, 403)) {
+    return ['Sign-up is closed, because this Kontorfish already has a User.'];
+  }
   const errors = hasStatus(error, 400) ? error.error?.errors : undefined;
-  return errors
-    ? Object.values<string[]>(errors).flat()
-    : ["Kontorfish couldn't be reached. Try again in a moment."];
+  return errors ? Object.values<string[]>(errors).flat() : [unreachable];
 }

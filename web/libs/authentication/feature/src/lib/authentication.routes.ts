@@ -1,8 +1,12 @@
 import { Route } from '@angular/router';
-import { AuthenticationStore } from '@kontorfish/authentication/data-access';
-import { SignUpPage } from './sign-up-page/sign-up-page';
 
-// The route provides the store, not the page, so stories and tests can provide a fake.
+const loadComponent = () =>
+  import('./authentication-page/authentication-page').then(
+    (m) => m.AuthenticationPage,
+  );
+
+// The app provides AuthenticationStore, because the session matters on every route.
 export const authenticationRoutes: Route[] = [
-  { path: 'sign-up', component: SignUpPage, providers: [AuthenticationStore] },
+  { path: 'sign-up', loadComponent },
+  { path: 'sign-in', loadComponent },
 ];

@@ -35,6 +35,32 @@
         }
       }
     },
+    "/api/sign-out": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "SignOut",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/users/exists": {
       "get": {
         "tags": [
@@ -709,6 +735,10 @@
             "type": "string"
           }
         }
+      },
+      "SignOutRequest": {
+        "type": "object",
+        "description": "Empty, but required as JSON: a page on another site can't send JSON without a CORS preflight, which the API\nnever allows. So only Kontorfish itself can sign its Users out."
       },
       "TwoFactorRequest": {
         "type": "object",
