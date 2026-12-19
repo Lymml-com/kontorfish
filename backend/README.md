@@ -56,7 +56,7 @@ dotnet test --project Kontorfish.Api.Tests --no-build -- --coverage --coverage-s
 
 ## The web resource
 
-The AppHost installs the npm packages in `web/` (the `web-installer` resource) and then runs `npm start` there as the `web` resource: the Angular dev server with SSR, on a port Aspire passes in `PORT`, with the API's address in `API_BASE_URL`. It starts after the API is healthy. The configuration switch `Kontorfish:IncludeWeb=false` leaves it out; the integration tests set it so they never start Node (ADR 0006).
+The AppHost installs the npm packages in `web/` (the `web-installer` resource) and then runs `npm start` there as the `web` resource: the Angular dev server with SSR, on a port Aspire passes in `PORT`, with the API's address in `API_BASE_URL`. Open it on http://localhost:4200; if that port is taken when the AppHost starts, Aspire picks a random one, shown in the dashboard. It starts after the API is healthy. The configuration switch `Kontorfish:IncludeWeb=false` leaves it out; the integration tests set it so they never start Node (ADR 0006).
 
 ## Forwarding to the web app
 
