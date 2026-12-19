@@ -92,7 +92,7 @@ jobs:
           test-results: web/test-results/*.junit.xml
           reporter: jest-junit
           coverage: web/coverage/cobertura-coverage.xml
-          min-coverage: '60'
+          min-coverage: '80'
 
   contract:
     name: API contract up to date

@@ -4,7 +4,7 @@ Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../do
 
 | Path                      | Contents                                                                                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                    |
+| `apps/web`                | The Angular SSR app. `src/server.ts` starts the Express server; `src/server-app.ts` serves files and renders pages.                               |
 | `libs/shared/data-access` | App-wide API setup: HttpClient and the API base URL for browser and server, for every domain.                                                     |
 | `libs/health/*`           | The health page at `/`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers). |
 | `openapi/kontorfish.json` | The API's OpenAPI document, written by the backend build.                                                                                         |
