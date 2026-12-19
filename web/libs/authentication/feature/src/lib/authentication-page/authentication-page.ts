@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
-import { SignInForm, SignUpForm } from '@kontorfish/authentication/ui';
+import { CredentialsForm } from '@kontorfish/authentication/ui';
 import { RETURN_TO, toReturnAddress } from '../return-address';
 
 /**
@@ -16,7 +16,7 @@ import { RETURN_TO, toReturnAddress } from '../return-address';
  */
 @Component({
   selector: 'kf-authentication-page',
-  imports: [RouterLink, SignInForm, SignUpForm],
+  imports: [RouterLink, CredentialsForm],
   template: `
     @switch (store.status()) {
       @case ('loading') {
@@ -27,17 +27,19 @@ import { RETURN_TO, toReturnAddress } from '../return-address';
         <button type="button" (click)="store.load()">Try again</button>
       }
       @case ('noUser') {
-        <kf-sign-up-form
+        <kf-credentials-form
+          action="signUp"
           [errors]="store.errors()"
           [submitting]="store.submitting()"
-          (signUp)="store.signUp($event)"
+          (submitted)="store.signUp($event)"
         />
       }
       @case ('signedOut') {
-        <kf-sign-in-form
+        <kf-credentials-form
+          action="signIn"
           [errors]="store.errors()"
           [submitting]="store.submitting()"
-          (signIn)="store.signIn($event)"
+          (submitted)="store.signIn($event)"
         />
       }
       @case ('signedIn') {

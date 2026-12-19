@@ -279,6 +279,28 @@ describe('AuthenticationStore', () => {
       expect(await signedOut).toBe(true);
     });
 
+    it.each([
+      ['still exists', 'signedIn', null],
+      ['has ended', 'signedOut', unauthorized],
+    ])('checks whether the session %s', async (_, status, rejection) => {
+      const { store, http } = await setupSignedIn();
+
+      store.checkSession();
+      TestBed.tick();
+      expect(store.checkingSession()).toBe(true);
+      expect(store.status()).toBe('signedIn');
+      http
+        .expectOne('/api/manage/info')
+        .flush(
+          rejection ? null : { email: credentials.email },
+          rejection ?? undefined,
+        );
+      await stable();
+
+      expect(store.checkingSession()).toBe(false);
+      expect(store.status()).toBe(status);
+    });
+
     it('can sign in again after signing out', async () => {
       const { store, http } = await setupSignedIn();
       const signedOut = store.signOut();

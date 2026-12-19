@@ -90,6 +90,7 @@ export const AuthenticationStore = signalStore(
         isSignedOut(_signedInUser.error());
       return _userExists.hasValue() && signedOut ? 'signedOut' : 'unreachable';
     }),
+    checkingSession: computed(() => _signedInUser.status() === 'reloading'),
     email: computed(() =>
       _signedInUser.hasValue() ? _signedInUser.value().email : null,
     ),
@@ -100,11 +101,15 @@ export const AuthenticationStore = signalStore(
         // Without useCookies the API would answer with tokens.
         .postApiLogin(credentials, { useCookies: true }, { timeout })
         .pipe(tap(() => store._signedInUser.reload()));
-    const closeSignUp = () => store._userExists.set({ userExists: true });
+    const setUserExists = () => store._userExists.set({ userExists: true });
 
     return {
       load: () => {
         store._userExists.reload();
+        store._signedInUser.reload();
+      },
+      /** Asks the API whether the session still exists. Until it answers, `checkingSession` is true and `status` stays. */
+      checkSession: () => {
         store._signedInUser.reload();
       },
       /** Creates the first User and signs them in. */
@@ -112,7 +117,7 @@ export const AuthenticationStore = signalStore(
         exhaustMap((credentials) => {
           patchState(store, { submitting: true, errors: [] });
           return store._api.postApiRegister(credentials, { timeout }).pipe(
-            tap(closeSignUp),
+            tap(setUserExists),
             switchMap(() =>
               signIn(credentials).pipe(
                 catchError(() => {
@@ -125,7 +130,7 @@ export const AuthenticationStore = signalStore(
             ),
             catchError((error: unknown) => {
               patchState(store, { errors: toSignUpErrors(error) });
-              if (hasStatus(error, 403)) closeSignUp();
+              if (hasStatus(error, 403)) setUserExists();
               return EMPTY;
             }),
             finalize(() => patchState(store, { submitting: false })),
@@ -159,7 +164,7 @@ export const AuthenticationStore = signalStore(
           ),
         );
         if (signedOut) {
-          closeSignUp();
+          setUserExists();
           store._signedInUser.set(undefined);
         }
         patchState(store, { signingOut: false, signOutFailed: !signedOut });

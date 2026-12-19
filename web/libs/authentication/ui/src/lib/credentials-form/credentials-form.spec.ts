@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { SignInForm } from './sign-in-form';
+import { CredentialsForm } from './credentials-form';
 
-describe('SignInForm', () => {
+describe('CredentialsForm', () => {
   async function render(inputs: { errors?: string[]; submitting?: boolean }) {
-    const fixture = TestBed.createComponent(SignInForm);
+    const fixture = TestBed.createComponent(CredentialsForm);
+    fixture.componentRef.setInput('action', 'signIn');
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
@@ -12,10 +13,10 @@ describe('SignInForm', () => {
     const form: HTMLElement = fixture.nativeElement;
     const input = (name: string) =>
       form.querySelector(`input[name=${name}]`) as HTMLInputElement;
-    const signIn = vi.fn();
-    fixture.componentInstance.signIn.subscribe(signIn);
+    const submitted = vi.fn();
+    fixture.componentInstance.submitted.subscribe(submitted);
     return {
-      signIn,
+      submitted,
       email: input('email'),
       password: input('password'),
       button: form.querySelector('button') as HTMLButtonElement,
@@ -24,27 +25,27 @@ describe('SignInForm', () => {
   }
 
   it('hands over the email address and the password exactly as typed', async () => {
-    const { signIn, email, password, button } = await render({});
+    const { submitted, email, password, button } = await render({});
 
     email.value = 'first@example.com';
     password.value = ' correct horse battery ';
     button.click();
 
-    expect(signIn).toHaveBeenCalledExactlyOnceWith({
+    expect(submitted).toHaveBeenCalledExactlyOnceWith({
       email: 'first@example.com',
       password: ' correct horse battery ',
     });
   });
 
   it('cannot be submitted again while it is being submitted', async () => {
-    const { signIn, button } = await render({ submitting: true });
+    const { submitted, button } = await render({ submitting: true });
 
     button.click();
 
-    expect(signIn).not.toHaveBeenCalled();
+    expect(submitted).not.toHaveBeenCalled();
   });
 
-  it('announces why a sign-in was rejected', async () => {
+  it('announces why the credentials were rejected', async () => {
     const { alert } = await render({ errors: ['Wrong.', 'Locked.'] });
 
     expect(alert()?.textContent).toContain('Wrong.');

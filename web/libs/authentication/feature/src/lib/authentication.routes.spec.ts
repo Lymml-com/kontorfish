@@ -9,7 +9,8 @@ import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
 import { authenticationRoutes } from './authentication.routes';
 import { requireSignIn } from './require-sign-in';
-import { LOAD_PAGE, UserSession } from './user-session/user-session';
+import { LOAD_PAGE } from './load-page';
+import { UserSession } from './user-session/user-session';
 
 const unauthorized = { status: 401, statusText: 'Unauthorized' };
 const user = { email: 'first@example.com', isEmailConfirmed: false };
@@ -41,7 +42,7 @@ describe('signing up, in and out', () => {
           ...authenticationRoutes,
           {
             path: '',
-            canActivateChild: [requireSignIn],
+            ...requireSignIn,
             children: [
               { path: '', pathMatch: 'full', component: ProtectedPage },
               { path: 'accounts/:id', component: ProtectedPage },
@@ -207,6 +208,68 @@ describe('signing up, in and out', () => {
 
     expect(router.url).toBe('/accounts/1');
     expect(page.textContent).toContain('Finances');
+  });
+
+  describe('a User who moves on to another page', () => {
+    /** Resolves once the app asks the API whether the session still exists. */
+    async function navigate(router: Router, url: string) {
+      const navigated = router.navigateByUrl(url);
+      const store = TestBed.inject(AuthenticationStore);
+      await vi.waitFor(() => expect(store.checkingSession()).toBe(true));
+      TestBed.tick();
+      return { navigated };
+    }
+
+    async function moveOn() {
+      const app = await open('/', { userExists: true, signedIn: true });
+      return { ...app, ...(await navigate(app.router, '/accounts/1?tab=all')) };
+    }
+
+    it('gets it if the session still exists', async () => {
+      const { page, router, navigated, answerSession } = await moveOn();
+      expect(router.url).toBe('/');
+      expect(page.textContent).toContain('Signed in as first@example.com');
+
+      answerSession(true);
+      await navigated;
+
+      expect(router.url).toBe('/accounts/1?tab=all');
+    });
+
+    it('also between pages that share a route', async () => {
+      const { router, navigated, answerSession } = await moveOn();
+      answerSession(true);
+      await navigated;
+
+      const onward = await navigate(router, '/accounts/2');
+      answerSession(true);
+      await onward.navigated;
+
+      expect(router.url).toBe('/accounts/2');
+    });
+
+    it('loads it anew if the session has ended elsewhere, so the server leads them to the sign-in form', async () => {
+      const { router, loadPage, navigated, answerSession } = await moveOn();
+
+      answerSession(false);
+      await navigated;
+
+      expect(loadPage).toHaveBeenCalledExactlyOnceWith('/accounts/1?tab=all');
+      expect(router.url).toBe('/');
+    });
+
+    it('is told when the API cannot be reached', async () => {
+      const { http, page, router, loadPage, navigated, settle } =
+        await moveOn();
+
+      http.expectOne('/api/manage/info').error(new ProgressEvent('error'));
+      await navigated;
+      await settle();
+
+      expect(router.url).toBe('/sign-in?returnTo=%2Faccounts%2F1%3Ftab%3Dall');
+      expect(page.textContent).toContain("couldn't be reached");
+      expect(loadPage).not.toHaveBeenCalled();
+    });
   });
 
   it('a User who opens the sign-in page is led on to the page it would return to', async () => {

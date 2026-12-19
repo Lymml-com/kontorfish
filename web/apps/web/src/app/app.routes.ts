@@ -9,7 +9,7 @@ export const appRoutes: Route[] = [
   {
     // Every page belongs in here, so that nothing is visible without signing in.
     path: '',
-    canActivateChild: [requireSignIn],
+    ...requireSignIn,
     children: [
       {
         path: '',
