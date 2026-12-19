@@ -16,13 +16,13 @@ public sealed class MigrationStepTests
 
         await using var otherRun = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishResources.Database, ct));
         await otherRun.OpenAsync(ct);
-        await ExecuteAsync(otherRun, $"SELECT pg_advisory_lock({MigrationLock.Key})", ct);
+        await ExecuteAsync(otherRun, $"SELECT pg_advisory_lock({AdvisoryLocks.Migrations})", ct);
 
         await app.ResourceCommands.ExecuteCommandAsync(KontorfishResources.Migrations, KnownResourceCommands.StartCommand, ct);
         await WaitUntilAsync(() => CountWaitingAdvisoryLocksAsync(otherRun, ct), waiting => waiting > 0, ct);
         Assert.Equal(KnownResourceStates.Running, CurrentState(app, KontorfishResources.Migrations));
 
-        await ExecuteAsync(otherRun, $"SELECT pg_advisory_unlock({MigrationLock.Key})", ct);
+        await ExecuteAsync(otherRun, $"SELECT pg_advisory_unlock({AdvisoryLocks.Migrations})", ct);
         var finished = await WaitForMigrationsToFinishAsync(app, ct);
         Assert.Equal(0, finished.Snapshot.ExitCode);
     }

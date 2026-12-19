@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Kontorfish.Api/Common/Database/MigrationLock.cs" Link="Migrations/MigrationLock.cs" />
+    <Compile Include="../Kontorfish.Api/Common/Database/AdvisoryLocks.cs" Link="AdvisoryLocks.cs" />
   </ItemGroup>
 
   <ItemGroup>

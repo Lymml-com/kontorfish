@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Web;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,7 @@ internal sealed class ApiFactory(
 
         builder.ConfigureServices(services =>
         {
+            services.Configure<KeyManagementOptions>(options => options.XmlRepository = new InMemoryKeys());
             if (postgres is not null)
             {
                 services.ConfigureDbContext<KontorfishDbContext>(options => options.AddInterceptors(postgres));

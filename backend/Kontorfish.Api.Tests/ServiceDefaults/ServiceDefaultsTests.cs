@@ -18,7 +18,8 @@ public sealed class ServiceDefaultsTests
     public async Task Internal_health_endpoints_exist_only_in_development(string path)
     {
         Assert.Equal(HttpStatusCode.OK, await GetStatusAsync("Development", path));
-        Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync("Production", path));
+        // Like every path that doesn't exist, without a session.
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetStatusAsync("Production", path));
     }
 
     [Fact]

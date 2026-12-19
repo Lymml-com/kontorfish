@@ -17,6 +17,8 @@ public sealed class GetHealthEndpoint : IEndpoint
             })
             .WithName("GetHealth")
             .WithTags("Health")
+            // Container health checks and monitoring have no session.
+            .AllowAnonymous()
             .Produces<GetHealthResponse>(StatusCodes.Status200OK)
             .Produces<GetHealthResponse>(StatusCodes.Status503ServiceUnavailable);
     }
