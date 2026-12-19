@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Tests.Testing;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Tests.Features.Health;
 
@@ -9,7 +11,7 @@ public sealed class GetHealthTests
     [Fact]
     public async Task Reports_healthy_when_every_migration_is_applied()
     {
-        var (status, report) = await GetHealthAsync(new FakePostgres("20261218152003_Initial"));
+        var (status, report) = await GetHealthAsync(new FakePostgres(AllMigrations()));
 
         Assert.Equal(HttpStatusCode.OK, status);
         AssertReport(report, "healthy", databaseReachable: true, migrationsApplied: true);
@@ -31,6 +33,13 @@ public sealed class GetHealthTests
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
         AssertReport(report, "unhealthy", databaseReachable: false, migrationsApplied: false);
+    }
+
+    private static string[] AllMigrations()
+    {
+        var options = new DbContextOptionsBuilder<KontorfishDbContext>().UseNpgsql().Options;
+        using var db = new KontorfishDbContext(options);
+        return [.. db.Database.GetMigrations()];
     }
 
     private static async Task<(HttpStatusCode Status, JsonElement Report)> GetHealthAsync(FakePostgres? postgres)

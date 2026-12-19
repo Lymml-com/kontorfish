@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Tests.Common.Database;
 
+/// <summary>Not parallel with any other test: environment variables belong to the whole process.</summary>
+[CollectionDefinition(nameof(DesignTimeDbContextFactoryTests), DisableParallelization = true)]
+[Collection(nameof(DesignTimeDbContextFactoryTests))]
 public sealed class DesignTimeDbContextFactoryTests
 {
     private const string Variable = "ConnectionStrings__kontorfish";

@@ -11,7 +11,7 @@ public sealed class SsrForwardingTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var ssr = await StubServer.StartAsync("rendered page", ct);
-        await using var api = new ApiFactory(settings: new() { [SsrForwarding.SsrUrlKey] = ssr.Url });
+        await using var api = CreateApiForwardingTo(ssr);
         using var http = api.CreateClient();
         http.BaseAddress = new Uri("http://finance.example");
 
@@ -26,7 +26,7 @@ public sealed class SsrForwardingTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var ssr = await StubServer.StartAsync("rendered page", ct);
-        await using var api = new ApiFactory(settings: new() { [SsrForwarding.SsrUrlKey] = ssr.Url });
+        await using var api = CreateApiForwardingTo(ssr);
         using var http = api.CreateClient();
 
         using var response = await http.GetAsync(new Uri("/api/does/not/exist", UriKind.Relative), ct);
@@ -45,4 +45,7 @@ public sealed class SsrForwardingTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    private static ApiFactory CreateApiForwardingTo(StubServer ssr) =>
+        new(settings: new() { [SsrForwarding.SsrUrlKey] = ssr.Url });
 }
