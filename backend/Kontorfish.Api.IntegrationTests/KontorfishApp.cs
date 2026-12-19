@@ -24,18 +24,7 @@ internal static class KontorfishApp
         var builder = await CreateBuilderAsync(ct);
         configure(builder);
         var app = await builder.BuildAsync(ct);
-        await app.StartAsync(ct);
-        return app;
-    }
-
-    /// <summary>A new instance: the migrations have run and no User exists yet.</summary>
-    public static Task<DistributedApplication> StartHealthyAsync(CancellationToken ct) => StartHealthyAsync(_ => { }, ct);
-
-    /// <summary>A new instance with resources that the test adds.</summary>
-    public static async Task<DistributedApplication> StartHealthyAsync(Action<IDistributedApplicationBuilder> configure, CancellationToken ct)
-    {
-        var app = await StartAsync(configure, ct).WaitAsync(StartupTimeout, ct);
-        await WaitForHealthyAsync(app, KontorfishResources.Api, ct);
+        await app.StartAsync(ct).WaitAsync(StartupTimeout, ct);
         return app;
     }
 

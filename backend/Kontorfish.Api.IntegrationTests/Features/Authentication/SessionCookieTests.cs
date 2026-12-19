@@ -1,12 +1,12 @@
 namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
-public sealed class SessionCookieTests
+public sealed class SessionCookieTests(SharedApp sharedApp)
 {
     [Fact]
     public async Task The_cookie_is_Secure_only_over_HTTPS_and_always_HttpOnly_and_SameSite_Lax()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
 
         using var overHttp = KontorfishApp.CreateBrowser(app);
         var plainCookie = await GetCookieAsync(overHttp);

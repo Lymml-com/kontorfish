@@ -1,12 +1,12 @@
 namespace Kontorfish.Api.IntegrationTests.Features.Authentication;
 
-public sealed class RequireSignInTests
+public sealed class RequireSignInTests(SharedApp sharedApp)
 {
     [Fact]
     public async Task The_API_answers_401_instead_of_a_redirect_until_the_User_signs_in()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var app = await FirstUser.StartAppAsync(ct);
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await GetStatusAsync("/api/manage/info"));

@@ -1,0 +1,46 @@
+using Npgsql;
+
+namespace Kontorfish.Api.IntegrationTests;
+
+/// <summary>
+/// One running app for every test that doesn't need its own, because starting one takes far longer than a test.
+/// A test needs its own if it stops a resource or depends on how the app starts.
+/// </summary>
+public sealed class SharedApp : IAsyncDisposable
+{
+    // Emptying the keys would break the running APIs, which keep them in memory.
+    private const string EmptyTables = """
+        DO $$ BEGIN EXECUTE (
+            SELECT 'TRUNCATE ' || string_agg(format('%I.%I', schemaname, tablename), ', ') || ' RESTART IDENTITY CASCADE'
+            FROM pg_tables
+            WHERE schemaname = 'public' AND tablename NOT IN ('__EFMigrationsHistory', 'DataProtectionKeys'));
+        END $$
+        """;
+
+    private readonly OtherApi _otherApi = new();
+    private DistributedApplication? _app;
+
+    /// <summary>The app as a new instance: no User exists yet. Starts it on first use.</summary>
+    /// <remarks><see cref="OtherApi"/> runs too, but a test that uses it has to wait until it is healthy.</remarks>
+    public async Task<DistributedApplication> GetNewInstanceAsync(CancellationToken ct)
+    {
+        _app ??= await KontorfishApp.StartAsync(_otherApi.AddTo, ct);
+        await KontorfishApp.WaitForHealthyAsync(_app, KontorfishResources.Api, ct);
+
+        await using var connection = new NpgsqlConnection(await _app.GetConnectionStringAsync(KontorfishResources.Database, ct));
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand(EmptyTables, connection);
+        await command.ExecuteNonQueryAsync(ct);
+        return _app;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_app is not null)
+        {
+            await _app.DisposeAsync();
+        }
+
+        _otherApi.Dispose();
+    }
+}

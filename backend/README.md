@@ -6,7 +6,7 @@
 |---|---|
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
 | `Kontorfish.Api.Tests` | Unit tests, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. |
-| `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. |
+| `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; only tests that stop a resource or depend on the startup boot their own. |
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
