@@ -8,6 +8,7 @@ import express from 'express';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeGracefullyOnSignals } from './graceful-shutdown';
+import { exitOnListenError } from './listen-error';
 
 const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
@@ -36,11 +37,7 @@ app.use('/**', (req, res, next) => {
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = Number(process.env['PORT'] || 4000);
   const host = process.env['HOST'];
-  const onListening = async (error?: Error) => {
-    if (error) {
-      throw error;
-    }
-
+  const onListening = async () => {
     console.log(
       `Node Express server listening on http://${host ?? 'localhost'}:${port}`,
     );
@@ -57,10 +54,10 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
       }
     }
   };
-  const server = host
-    ? app.listen(port, host, onListening)
-    : app.listen(port, onListening);
-  closeGracefullyOnSignals(server);
+  const server = exitOnListenError(() =>
+    host ? app.listen(port, host, onListening) : app.listen(port, onListening),
+  );
+  if (server) closeGracefullyOnSignals(server);
 }
 
 // Used by the Angular CLI for the dev server and during the build.
