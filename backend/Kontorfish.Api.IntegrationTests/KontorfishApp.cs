@@ -5,8 +5,17 @@ internal static class KontorfishApp
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(3);
 
-    public static Task<IDistributedApplicationTestingBuilder> CreateBuilderAsync(CancellationToken ct) =>
-        DistributedApplicationTestingBuilder.CreateAsync<Projects.Kontorfish_AppHost>([$"--{KontorfishResources.IncludeWebKey}=false"], ct);
+    public static async Task<IDistributedApplicationTestingBuilder> CreateBuilderAsync(CancellationToken ct)
+    {
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Kontorfish_AppHost>(
+            [$"--{KontorfishResources.IncludeWebKey}=false"], ct);
+
+        // Tests have no Aspire dashboard to receive telemetry. With an endpoint set, the API retries its last export
+        // when it stops, which adds over 10 seconds to every test.
+        var api = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == KontorfishResources.Api);
+        builder.CreateResourceBuilder(api).WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        return builder;
+    }
 
     public static Task<DistributedApplication> StartAsync(CancellationToken ct) => StartAsync(_ => { }, ct);
 
