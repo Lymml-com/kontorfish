@@ -1,6 +1,10 @@
 import { destroyPlatform } from '@angular/core';
+import { healthyReport } from './testing/healthy-report';
 
-describe('the browser entry point', () => {
+// The app loads and starts after the import of ./main, which takes a while on a busy machine.
+const startup = { timeout: 10_000 };
+
+describe('the browser entry point', { timeout: 15_000 }, () => {
   beforeEach(() => {
     vi.resetModules();
     // The test setup's platform would be reused for the app.
@@ -15,24 +19,19 @@ describe('the browser entry point', () => {
   });
 
   it('starts the app in the kf-root element of the page', async () => {
-    vi.stubGlobal('fetch', async () =>
-      Response.json({
-        status: 'healthy',
-        databaseReachable: true,
-        migrationsApplied: true,
-        version: '1.2.3',
-      }),
-    );
+    vi.stubGlobal('fetch', async () => Response.json(healthyReport));
     document.body.innerHTML = '<kf-root></kf-root>';
 
     await import('./main');
 
-    await vi.waitFor(() =>
-      expect(
-        document
-          .querySelector('kf-root [data-testid=health-status]')
-          ?.textContent?.trim(),
-      ).toBe('Healthy'),
+    await vi.waitFor(
+      () =>
+        expect(
+          document
+            .querySelector('kf-root [data-testid=health-status]')
+            ?.textContent?.trim(),
+        ).toBe('Healthy'),
+      startup,
     );
   });
 
@@ -41,12 +40,14 @@ describe('the browser entry point', () => {
 
     await import('./main');
 
-    await vi.waitFor(() =>
-      expect(log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: expect.stringContaining('"kf-root" did not match'),
-        }),
-      ),
+    await vi.waitFor(
+      () =>
+        expect(log).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: expect.stringContaining('"kf-root" did not match'),
+          }),
+        ),
+      startup,
     );
   });
 });

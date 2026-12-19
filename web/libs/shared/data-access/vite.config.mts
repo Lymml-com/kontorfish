@@ -9,10 +9,6 @@ export default defineConfig(() => ({
     tsconfigPaths: true,
   },
   plugins: [angular({ tsconfig: `${import.meta.dirname}/tsconfig.spec.json` })],
-  // Uncomment this if you are using workers.
-  // worker: {
-  //  plugins: [],
-  // },
   test: {
     name: 'shared-data-access',
     watch: false,

@@ -1,26 +1,19 @@
-import { destroyPlatform } from '@angular/core';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer, type RequestListener, type Server } from 'node:http';
+import { Server, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ReadableStream } from 'node:stream/web';
+import type { MockInstance } from 'vitest';
+import { setUpServerRendering, startServer } from './testing/server-rendering';
 
 const pageWithHealth = /data-testid="health-status"[^>]*>\s*Healthy/;
-const servers: Server[] = [];
+const servers: { close(): void }[] = [];
 
-async function listen(handler?: RequestListener): Promise<string> {
-  const server = createServer(handler);
+async function listen(handler: RequestListener): Promise<string> {
+  const server = await startServer(handler);
   servers.push(server);
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
-async function freePort(): Promise<string> {
-  const { port } = new URL(await listen());
-  const server = servers.pop() as Server;
-  await new Promise((done) => server.close(done));
-  return port;
+  return server.url;
 }
 
 /** Gives Angular's SSR engine what the server build generates: the routes, index page and app. */
@@ -51,36 +44,18 @@ async function provideBuildManifest(
   } as unknown as Parameters<typeof ssr.ɵsetAngularAppEngineManifest>[0]);
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetModules();
-  // The test setup's platform would be reused for rendering.
-  destroyPlatform();
-  // The server build defines this; without it Angular acts as if it were in the browser.
-  vi.stubGlobal('ngServerMode', true);
   // Missing in jsdom; Angular streams the rendered page through it.
   vi.stubGlobal('ReadableStream', ReadableStream);
-  const api = await listen((_, res) => {
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        status: 'healthy',
-        databaseReachable: true,
-        migrationsApplied: true,
-        version: '1.2.3',
-      }),
-    );
-  });
-  vi.stubEnv('API_BASE_URL', api);
 });
+beforeEach(setUpServerRendering);
 
 afterEach(() => {
   for (const server of servers.splice(0)) {
-    server.closeAllConnections();
     server.close();
   }
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
 describe('createServerApp', () => {
@@ -152,27 +127,45 @@ describe('createServerApp', () => {
 });
 
 describe('the server entry point', () => {
-  beforeEach(() => provideBuildManifest());
+  const listenOnPort = Server.prototype.listen;
+  let listening: MockInstance<(port: number, ...rest: unknown[]) => Server>;
+  let log: MockInstance;
+
+  beforeEach(async () => {
+    await provideBuildManifest();
+    vi.stubEnv('HOST', undefined);
+    vi.stubEnv('PORT', undefined);
+    listening = vi.spyOn(
+      Server.prototype,
+      'listen',
+    ) as unknown as typeof listening;
+    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  /** Starts the server as the process's own; a test can't make this file the main module. */
+  async function start(): Promise<Server> {
+    vi.stubEnv('pm_id', '0'); // Set by the PM2 process manager.
+    await import('./server');
+    const server = listening.mock.results[0].value as Server;
+    await vi.waitFor(() => expect(log).toHaveBeenCalled());
+    return server;
+  }
 
   it('listens on HOST and PORT when started, until SIGTERM', async () => {
-    const port = await freePort();
     vi.stubEnv('HOST', '127.0.0.1');
-    vi.stubEnv('PORT', port);
-    // Set by the PM2 process manager; a test can't make this file the process's main module.
-    vi.stubEnv('pm_id', '0');
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.stubEnv('PORT', '0'); // The system picks a free port.
     const exit = vi
       .spyOn(process, 'exit')
       .mockImplementation(() => undefined as never);
+
+    const { address, port } = (await start()).address() as AddressInfo;
     const url = `http://127.0.0.1:${port}`;
 
-    await import('./server');
-    await vi.waitFor(() =>
-      expect(log).toHaveBeenCalledWith(
-        `Node Express server listening on ${url}`,
-      ),
+    expect(address).toBe('127.0.0.1');
+    expect(port).not.toBe(4000);
+    expect(log).toHaveBeenCalledWith(
+      'Node Express server listening on http://127.0.0.1:0',
     );
-
     expect(await (await fetch(url)).text()).toMatch(pageWithHealth);
 
     process.emit('SIGTERM');
@@ -181,15 +174,27 @@ describe('the server entry point', () => {
     await expect(fetch(url)).rejects.toThrow();
   });
 
+  it('listens on port 4000 of every interface by default', async () => {
+    // Takes a free port instead, because 4000 may be in use on this machine.
+    listening.mockImplementation(function (this: Server, _port, ...rest) {
+      return listenOnPort.call(this, 0, ...(rest as []));
+    });
+
+    const server = await start();
+    servers.push(server);
+
+    expect(listening).toHaveBeenCalledWith(4000, expect.any(Function));
+    expect(log).toHaveBeenCalledWith(
+      'Node Express server listening on http://localhost:4000',
+    );
+  });
+
   it('gives the Angular CLI a request handler, without listening itself', async () => {
-    const port = await freePort();
-    vi.stubEnv('PORT', port);
-
     const { reqHandler } = await import('./server');
-    const url = await listen(reqHandler as RequestListener);
 
-    expect(await (await fetch(url)).text()).toMatch(pageWithHealth);
+    expect(listening).not.toHaveBeenCalled();
     expect(reqHandler).toHaveProperty('__ng_node_request_handler__', true);
-    await expect(fetch(`http://127.0.0.1:${port}`)).rejects.toThrow();
+    const url = await listen(reqHandler as RequestListener);
+    expect(await (await fetch(url)).text()).toMatch(pageWithHealth);
   });
 });
