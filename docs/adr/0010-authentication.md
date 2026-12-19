@@ -8,7 +8,7 @@
 ADR 0002 decided on built-in logins plus optional OIDC, and ADR 0004 on same-site cookies for the web app, but neither says what to build on. Instances can be reachable from the internet, while self-hosting must need no extra setup, so no mail server and no mandatory HTTPS. The first version only needs sign-in and sign-out; OIDC, 2FA and passkeys should be possible later without replacing the foundation.
 
 ## Decision
-- **ASP.NET Core Identity** stores the Users in PostgreSQL through EF Core, without its role tables. Its ready-made endpoints (`MapIdentityApi`) are mapped under `/api`. Password reset, 2FA, passkeys and token sign-in therefore exist in the API, but the web app doesn't use them yet.
+- **ASP.NET Core Identity** stores the Users in PostgreSQL through EF Core, without its role tables. Its ready-made endpoints (`MapIdentityApi`) are mapped under `/api`. Password reset, 2FA and token sign-in therefore exist in the API, but the web app doesn't use them yet. Passkeys aren't among these endpoints.
 - **Our own slices** cover what Identity lacks: sign-out, and whether a User exists yet.
 - **Sign-up is open only while no User exists.** The web app then shows a sign-up form instead of the sign-in form. That first User becomes Admin and is signed in right away. Afterwards the API rejects `/register`, also when two sign-ups arrive at the same time.
 - **Users sign in with email and password.** The email address is unique but not verified, and Kontorfish sends no email.
@@ -30,6 +30,7 @@ ADR 0002 decided on built-in logins plus optional OIDC, and ADR 0004 on same-sit
 - Without email, a forgotten password can't be reset.
 - Someone who knows a User's email address can lock them out for five minutes at a time.
 - A database backup contains the keys that protect the session cookies, so it must be kept as safe as a password.
+- Adding passkeys later needs our own endpoints and a migration for Identity's passkey table.
 - Identity's endpoints are part of the API's attack surface even though no UI uses them.
 - Server-side rendering must pass the browser's cookie on to the API to render signed-in pages.
 - Rejecting common or breached passwords, which OWASP also recommends, is a later improvement.
