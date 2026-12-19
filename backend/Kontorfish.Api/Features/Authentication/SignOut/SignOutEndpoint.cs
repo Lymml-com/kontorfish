@@ -16,9 +16,8 @@ public sealed class SignOutEndpoint : IEndpoint
             })
             .WithName("SignOut")
             .WithTags("Authentication")
-            // Without a session there is nothing to end, and the answer must not delete the cookie (see SignOutRequest).
-            .RequireAuthorization()
             .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized);
     }
 }

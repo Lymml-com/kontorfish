@@ -506,6 +506,29 @@ export const getSignOutMockHandler204 = (
   );
 };
 
+export const getSignOutMockHandler400 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, SignOutRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, SignOutRequest>(
+    '*/api/sign-out',
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, SignOutRequest>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 400 });
+    },
+    options,
+  );
+};
+
 export const getSignOutMockHandler401 = (
   overrideResponse?:
     | void
