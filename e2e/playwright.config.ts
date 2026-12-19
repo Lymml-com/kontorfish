@@ -3,9 +3,6 @@ import { firstUserSession } from './first-user';
 
 export default defineConfig({
   testDir: './tests',
-  // All tests sign in as the one User there can be. After a failed attempt, the API rejects all but one of several
-  // simultaneous sign-ins, because each of them resets the failure count.
-  workers: 1,
   forbidOnly: !!process.env['CI'],
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
@@ -15,7 +12,8 @@ export default defineConfig({
       `http://localhost:${process.env['KONTORFISH_PORT'] ?? 8080}`,
     trace: 'retain-on-failure',
   },
-  // Sign-up works once per database, so it runs first. Every other test starts with its session.
+  // Sign-up works once per database, so it runs first. Other tests start with its session, unless they need a
+  // signed-out visitor.
   projects: [
     { name: 'first-sign-up', testMatch: 'first-sign-up.setup.ts', use: { ...devices['Desktop Chrome'] } },
     {

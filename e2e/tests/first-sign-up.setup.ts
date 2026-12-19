@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { firstUser, firstUserSession } from '../first-user';
+import { firstUser, firstUserSession, signedInUser } from '../first-user';
 
 test('the first sign-up creates a User and signs them in', async ({ page, request }) => {
   const { userExists } = await (await request.get('/api/users/exists')).json();
@@ -19,13 +19,13 @@ test('the first sign-up creates a User and signs them in', async ({ page, reques
 
   await page.getByLabel('Password').fill(firstUser.password);
   await page.getByRole('button', { name: 'Sign up' }).click();
-  await expect(page.getByTestId('signed-in-user')).toHaveText(`Signed in as ${firstUser.email}`);
+  await expect(signedInUser(page)).toHaveText(`Signed in as ${firstUser.email}`);
 
   await expect(page).toHaveURL('/?from=bookmark');
   await expect(page.getByTestId('health-status')).toHaveText('Healthy');
 
   await page.reload();
-  await expect(page.getByTestId('signed-in-user')).toHaveText(`Signed in as ${firstUser.email}`);
+  await expect(signedInUser(page)).toHaveText(`Signed in as ${firstUser.email}`);
 
   await page.context().storageState({ path: firstUserSession });
 });

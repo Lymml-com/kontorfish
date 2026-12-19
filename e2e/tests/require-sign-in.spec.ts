@@ -1,18 +1,8 @@
-import { expect, Page, test } from '@playwright/test';
-import { firstUser } from '../first-user';
-
-const signedInUser = (page: Page) => page.getByTestId('signed-in-user');
+import { expect, test } from '@playwright/test';
+import { firstUser, signedInUser, signIn } from '../first-user';
 
 test.describe('a signed-out visitor', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
-
-  async function signIn(page: Page) {
-    const button = page.getByRole('button', { name: 'Sign in' });
-    await page.getByLabel('Email address').fill(firstUser.email);
-    await page.getByLabel('Password').fill(firstUser.password);
-    await expect(button).toBeEnabled();
-    await button.click();
-  }
 
   for (const path of ['/?from=bookmark', '/no/such/page?tab=all']) {
     test(`is redirected from ${path} to sign-in and returns there afterwards`, async ({ page }) => {
@@ -53,6 +43,24 @@ test.describe('a signed-out visitor', () => {
 
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     await expect(page.getByLabel('Email address')).toHaveValue('typed@example.com');
+  });
+
+  test('who signed out in another tab is led to sign-in at the next navigation, and back afterwards', async ({ page, context }) => {
+    await page.goto('/sign-in?returnTo=%2Fno%2Fsuch%2Fpage');
+    await signIn(page);
+    await page.getByRole('link', { name: 'Go to the start page' }).click();
+    await expect(page.getByTestId('health-status')).toBeVisible();
+    const otherTab = await context.newPage();
+    await otherTab.goto('/');
+    await otherTab.getByRole('button', { name: 'Sign out' }).click();
+    await expect(otherTab).toHaveURL('/sign-in');
+
+    await page.goBack();
+
+    await expect(page).toHaveURL('/sign-in?returnTo=%2Fno%2Fsuch%2Fpage');
+    await signIn(page);
+    await expect(page).toHaveURL('/no/such/page');
+    await expect(signedInUser(page)).toBeVisible();
   });
 
   test('is not shown what is rendered for a User at the same time', async ({ request, browser }) => {
