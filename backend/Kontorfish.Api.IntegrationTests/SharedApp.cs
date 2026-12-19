@@ -19,19 +19,21 @@ public sealed class SharedApp : IAsyncDisposable
 
     private readonly OtherApi _otherApi = new();
     private DistributedApplication? _app;
+    private Task<DistributedApplication>? _start;
 
     /// <summary>The app as a new instance: no User exists yet. Starts it on first use.</summary>
     /// <remarks><see cref="OtherApi"/> runs too, but a test that uses it has to wait until it is healthy.</remarks>
     public async Task<DistributedApplication> GetNewInstanceAsync(CancellationToken ct)
     {
-        _app ??= await KontorfishApp.StartAsync(_otherApi.AddTo, ct);
-        await KontorfishApp.WaitForHealthyAsync(_app, KontorfishResources.Api, ct);
+        // Keeps a failed start too, so the remaining tests fail at once instead of each waiting for the timeout.
+        _start ??= StartAsync(ct);
+        var app = await _start;
 
-        await using var connection = new NpgsqlConnection(await _app.GetConnectionStringAsync(KontorfishResources.Database, ct));
+        await using var connection = new NpgsqlConnection(await app.GetConnectionStringAsync(KontorfishResources.Database, ct));
         await connection.OpenAsync(ct);
         await using var command = new NpgsqlCommand(EmptyTables, connection);
         await command.ExecuteNonQueryAsync(ct);
-        return _app;
+        return app;
     }
 
     public async ValueTask DisposeAsync()
@@ -42,5 +44,12 @@ public sealed class SharedApp : IAsyncDisposable
         }
 
         _otherApi.Dispose();
+    }
+
+    private async Task<DistributedApplication> StartAsync(CancellationToken ct)
+    {
+        _app = await KontorfishApp.StartAsync(_otherApi.AddTo, ct);
+        await KontorfishApp.WaitForHealthyAsync(_app, KontorfishResources.Api, ct);
+        return _app;
     }
 }
