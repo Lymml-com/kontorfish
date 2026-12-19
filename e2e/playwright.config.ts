@@ -17,7 +17,15 @@ export default defineConfig({
     { name: 'first-sign-up', testMatch: 'first-sign-up.setup.ts', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'chromium',
+      testIgnore: 'container-restart.spec.ts',
       dependencies: ['first-sign-up'],
+      use: { ...devices['Desktop Chrome'], storageState: firstUserSession },
+    },
+    // Last and on its own, because the app is down while its container restarts.
+    {
+      name: 'container-restart',
+      testMatch: 'container-restart.spec.ts',
+      dependencies: ['chromium'],
       use: { ...devices['Desktop Chrome'], storageState: firstUserSession },
     },
   ],

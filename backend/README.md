@@ -92,6 +92,7 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 - `FirstSignUpFilter` wraps `/api/register`: it rejects every sign-up once a User exists with 403 and makes the first User Admin. A transaction with an advisory lock makes simultaneous sign-ups wait for each other.
 - `/api/login` returns tokens unless it is called with `?useCookies=true`, which sets the 30-day session cookie. The web app always does that.
+- `SessionKeys` keeps the Data Protection keys that encrypt this cookie in the `DataProtectionKeys` table, so sessions survive a new container and every container on the database accepts them. `FirstSessionKey` takes an advisory lock at startup, so containers that start together on a new database create one key, not one each.
 
 ## Health
 

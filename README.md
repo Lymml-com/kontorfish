@@ -33,6 +33,12 @@ A new instance has no User and no default password. Open `/sign-up` and create t
 
 Sessions last 30 days and are renewed while you use Kontorfish. A forgotten password can't be reset yet.
 
+### Restarts, upgrades and backups
+
+PostgreSQL is the only thing that holds data. You can restart the container or replace it with a newer image, and Users stay signed in: the keys that encrypt the session cookies are in the database too, so the container needs no volume.
+
+**Keep database backups as safe as a password.** They contain those keys, and whoever has them can forge a session and get in without a password.
+
 ## Container image and end-to-end tests
 
 Needs Docker with buildx, the .NET SDK from `backend/global.json` and Node 24. On Windows, run the commands in WSL. Run from the repository root.
@@ -61,7 +67,7 @@ The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, 
 | Run the tests against a running app (default `http://localhost:8080`) | `BASE_URL=<url> npm test` |
 | Against the Aspire stack | Start the AppHost (see `backend/README.md`), then `BASE_URL=<url of the web resource from the dashboard> npm test` |
 
-Every run needs an empty database, because its first step is the first sign-up and the other tests reuse that session: restart the stack (`npm run image:down && npm run image:up`, or the AppHost) before running the tests against it again.
+Every run needs an empty database, because its first step is the first sign-up and the other tests reuse that session: restart the stack (`npm run image:down && npm run image:up`, or the AppHost) before running the tests against it again. The last test restarts and recreates the app's container; it is skipped when `BASE_URL` is set.
 
 `KONTORFISH_IMAGE` and `KONTORFISH_PORT` change the image and host port that `npm run test:image` uses.
 
