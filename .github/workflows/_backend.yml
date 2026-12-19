@@ -75,4 +75,4 @@ jobs:
           test-results: backend/TestResults/*.trx
           reporter: dotnet-trx
           coverage: backend/TestResults/coverage.cobertura.xml
-          min-coverage: '60'
+          min-coverage: '80'
