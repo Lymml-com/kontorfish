@@ -56,8 +56,12 @@ public sealed class ServiceDefaultsTests
             using var response = await http.GetAsync(new Uri(path, UriKind.Relative), ct);
         }
 
-        // A span can end just after its response arrives; disposing the API stops all requests first.
-        await api.DisposeAsync();
+        // A span can end just after its response arrives, and disposing the API doesn't wait for it.
+        for (var attempt = 0; attempt < 500 && !spans.ServerPaths.Contains("/api/traced"); attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), ct);
+        }
+
         Assert.Contains("/api/traced", spans.ServerPaths);
         Assert.DoesNotContain("/health", spans.ServerPaths);
         Assert.DoesNotContain("/alive", spans.ServerPaths);
