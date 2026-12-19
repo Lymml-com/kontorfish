@@ -21,15 +21,15 @@ The `Dockerfile` at the root builds the single image from the output of `build/a
 
 Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 0004](docs/adr/0004-single-container-image.md)). Everything runs from that image without extra manual setup.
 
-The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080.
+The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080; `/` redirects it to the sign-up or sign-in page.
 
 Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;` (for example `AllowedHosts=finance.example.com`). The API and the SSR server then reject requests for any other `Host` with 400. Unset, every host is accepted, which is fine for trying it out but not behind a public domain. `127.0.0.1` is always accepted, because the health check and the SSR server's own API calls use it.
 
 ### First sign-up
 
-A new instance has no User and no default password. Open `/sign-up` and create the first User with an email address and a password of 15 to 128 characters; spaces and any other characters are allowed. That User becomes Admin and is signed in right away, and sign-up closes for everyone else. It needs no mail server: Kontorfish sends no email and doesn't verify the address.
+A new instance has no User and no default password. Open any page, which leads to the sign-up form, and create the first User with an email address and a password of 15 to 128 characters; spaces and any other characters are allowed. That User becomes Admin and is signed in right away, and sign-up closes for everyone else. It needs no mail server: Kontorfish sends no email and doesn't verify the address.
 
-**Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If `/sign-up` already shows a sign-in form and it wasn't you, someone else was first: start over with an empty database.
+**Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If you find a sign-in form instead and it wasn't you, someone else was first: start over with an empty database.
 
 Sessions last 30 days and are renewed while you use Kontorfish. The sign-out button ends the session in that browser only. A forgotten password can't be reset yet.
 
@@ -79,7 +79,7 @@ The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, 
 | Run the tests against a running app (default `http://localhost:8080`) | `BASE_URL=<url> npm test` |
 | Against the Aspire stack | Start the AppHost (see `backend/README.md`), then `BASE_URL=<url of the web resource from the dashboard> npm test` |
 
-Every run needs an empty database, because its first step is the first sign-up and the other tests reuse that session: restart the stack (`npm run image:down && npm run image:up`, or the AppHost) before running the tests against it again.
+The tests run one after another, because they share the one User there can be. Every run needs an empty database, because its first step is the first sign-up and the other tests reuse that session: restart the stack (`npm run image:down && npm run image:up`, or the AppHost) before running the tests against it again.
 
 `KONTORFISH_IMAGE` and `KONTORFISH_PORT` change the image and host port that `npm run test:image` uses.
 

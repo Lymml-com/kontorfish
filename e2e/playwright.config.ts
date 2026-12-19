@@ -3,6 +3,9 @@ import { firstUserSession } from './first-user';
 
 export default defineConfig({
   testDir: './tests',
+  // All tests sign in as the one User there can be. After a failed attempt, the API rejects all but one of several
+  // simultaneous sign-ins, because each of them resets the failure count.
+  workers: 1,
   forbidOnly: !!process.env['CI'],
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {

@@ -78,13 +78,14 @@ export const SignedOut = meta.story({
   },
 });
 
+/** Only visible until the page the visitor opened has loaded. */
 export const SignedIn = meta.story({
   decorators: [withFakeStore(fakeStore('signedIn'))],
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent(
       "You're signed in.",
     );
-    await expect(canvas.getByRole('link')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Continue' })).toBeVisible();
   },
 });
 

@@ -1,14 +1,16 @@
 import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
-import { computed, inject } from '@angular/core';
+import { computed, inject, makeStateKey, TransferState } from '@angular/core';
 import {
   AuthenticationService,
   getApiManageInfoResource,
   getUserExistsResource,
+  InfoResponse,
 } from '@kontorfish/authentication/api-client';
 import {
   patchState,
   signalStore,
   withComputed,
+  withHooks,
   withMethods,
   withProps,
   withState,
@@ -39,6 +41,13 @@ const unreachable = "Kontorfish couldn't be reached. Try again in a moment.";
 // The API doesn't say which of these it was, so that nobody learns which addresses exist.
 const wrongCredentials =
   'The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes.';
+
+// Angular hands API responses over to the browser itself, but not errors such as the 401 for signed-out visitors.
+// Starting as `loading` instead would replace the server-rendered page, including a half-filled form.
+const RENDERED = makeStateKey<{
+  userExists: boolean;
+  signedInUser: InfoResponse | null;
+} | null>('AuthenticationStore');
 
 /** `noUser` is a new instance, where sign-up is still open. */
 export type AuthenticationStatus =
@@ -157,6 +166,27 @@ export const AuthenticationStore = signalStore(
         return signedOut;
       },
     };
+  }),
+  withHooks({
+    onInit: ({ status, _userExists, _signedInUser }) => {
+      const transferState = inject(TransferState);
+      const rendered = transferState.get(RENDERED, null);
+      if (rendered) {
+        _userExists.set({ userExists: rendered.userExists });
+        _signedInUser.set(rendered.signedInUser ?? undefined);
+      }
+      // Only the server serializes.
+      transferState.onSerialize(RENDERED, () =>
+        status() === 'loading' || status() === 'unreachable'
+          ? null
+          : {
+              userExists: status() !== 'noUser',
+              signedInUser: _signedInUser.hasValue()
+                ? _signedInUser.value()
+                : null,
+            },
+      );
+    },
   }),
 );
 

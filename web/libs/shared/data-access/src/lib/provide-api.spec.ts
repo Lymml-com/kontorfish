@@ -2,7 +2,12 @@ import {
   HTTP_TRANSFER_CACHE_ORIGIN_MAP,
   HttpClient,
 } from '@angular/common/http';
-import { EnvironmentProviders, Provider, REQUEST } from '@angular/core';
+import {
+  EnvironmentProviders,
+  Provider,
+  REQUEST,
+  RESPONSE_INIT,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { provideApi, provideServerApi } from './provide-api';
@@ -79,5 +84,102 @@ describe('provideServerApi', () => {
     });
 
     expect(TestBed.inject(HTTP_TRANSFER_CACHE_ORIGIN_MAP)).toEqual({});
+  });
+});
+
+describe('provideServerApi, rendering a page for a visitor', () => {
+  /** Renders the page for one visitor; `answers` are the API's, in order. */
+  async function render(
+    pageUrl: string,
+    { cookie, url = '/api/health' }: { cookie?: string; url?: string } = {},
+    answers: Response[] = [Response.json({})],
+  ) {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    answers.forEach((answer) => fetch.mockResolvedValueOnce(answer));
+    vi.stubGlobal('fetch', fetch);
+    const page: ResponseInit = { headers: new Headers() };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideApi(),
+        provideServerApi('http://api:8080'),
+        {
+          provide: REQUEST,
+          // Browsers forbid setting Cookie on a Request; on the server it is set.
+          useValue: {
+            url: pageUrl,
+            headers: new Map(cookie ? [['cookie', cookie]] : []),
+          },
+        },
+        { provide: RESPONSE_INIT, useValue: page },
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    for (let i = 0; i < answers.length; i++) {
+      await firstValueFrom(http.get(url)).catch(() => undefined);
+    }
+    const sent = new Map(
+      Object.entries(
+        (fetch.mock.calls[0][1]?.headers ?? {}) as Record<string, string>,
+      ).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    return { sent, setCookies: (page.headers as Headers).getSetCookie() };
+  }
+
+  const renewing = (...cookies: string[]) => {
+    const response = Response.json({});
+    vi.spyOn(response, 'headers', 'get').mockReturnValue(
+      new Headers(cookies.map((cookie) => ['set-cookie', cookie])),
+    );
+    return response;
+  };
+
+  it("sends the visitor's own cookie and the page's protocol to the API", async () => {
+    const first = await render('https://finance.example/', {
+      cookie: 'session=first',
+    });
+    const second = await render('http://finance.example/', {
+      cookie: 'session=second',
+    });
+    const signedOut = await render('http://finance.example/');
+
+    expect(first.sent.get('cookie')).toBe('session=first');
+    expect(first.sent.get('x-forwarded-proto')).toBe('https');
+    expect(second.sent.get('cookie')).toBe('session=second');
+    expect(second.sent.get('x-forwarded-proto')).toBe('http');
+    expect(signedOut.sent.has('cookie')).toBe(false);
+  });
+
+  it.each(['https://example.com/api/health', '/assets/logo.svg'])(
+    'keeps the cookie from %s, which is not the API',
+    async (url) => {
+      const { sent, setCookies } = await render(
+        'https://finance.example/',
+        { cookie: 'session=first', url },
+        [renewing('tracker=1')],
+      );
+
+      expect(sent.has('cookie')).toBe(false);
+      expect(setCookies).toEqual([]);
+    },
+  );
+
+  it('hands the last version of every cookie the API renews to the visitor, also from errors', async () => {
+    const unauthorized = new Response(null, { status: 401 });
+    vi.spyOn(unauthorized, 'headers', 'get').mockReturnValue(
+      new Headers([['set-cookie', 'session=3; path=/']]),
+    );
+
+    const { setCookies } = await render(
+      'https://finance.example/',
+      { cookie: 'session=first' },
+      [
+        renewing('session=1; path=/', 'other=1; path=/'),
+        renewing('session=2; path=/'),
+        unauthorized,
+      ],
+    );
+
+    expect(setCookies).toEqual(['other=1; path=/', 'session=3; path=/']);
   });
 });

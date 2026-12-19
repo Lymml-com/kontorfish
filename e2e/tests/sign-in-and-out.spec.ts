@@ -8,7 +8,7 @@ const wrongCredentials = /^The email address or password is wrong\./;
 
 async function signIn(page: Page, { email, password }: typeof firstUser) {
   const button = page.getByRole('button', { name: 'Sign in' });
-  // Enabled once the app runs in the browser, which replaces the server-rendered form.
+  // Enabled once the app runs in the browser.
   await expect(button).toBeEnabled();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
@@ -34,10 +34,13 @@ test('a User signs in, stays signed in after reopening the browser, and signs ou
   await reopenedPage.goto('/');
   await expect(signedInUser(reopenedPage)).toHaveText(`Signed in as ${firstUser.email}`);
 
+  await reopenedPage.evaluate(() => Object.assign(window, { heldInMemory: 'data of the User' }));
   await reopenedPage.getByRole('button', { name: 'Sign out' }).click();
   await expect(reopenedPage).toHaveURL('/sign-in');
   await expect(reopenedPage.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await reopenedPage.reload();
+  expect(await reopenedPage.evaluate(() => 'heldInMemory' in window)).toBe(false);
+  await reopenedPage.goBack();
+  await expect(reopenedPage).toHaveURL('/sign-in');
   await expect(reopenedPage.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   await expect(signedInUser(reopenedPage)).toHaveCount(0);
 

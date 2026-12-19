@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthenticationStore } from './authentication.store';
 
@@ -296,6 +296,75 @@ describe('AuthenticationStore', () => {
 
       expect(store.status()).toBe('signedIn');
     });
+  });
+});
+
+describe('AuthenticationStore after server-side rendering', () => {
+  /** Renders on the server with these answers, then starts the app in the browser with what the page carries. */
+  async function renderThenStart(
+    answer: (http: HttpTestingController) => void,
+  ) {
+    const start = () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          AuthenticationStore,
+        ],
+      });
+      return TestBed.inject(HttpTestingController);
+    };
+    let http = start();
+    TestBed.inject(AuthenticationStore);
+    TestBed.tick();
+    answer(http);
+    await TestBed.inject(ApplicationRef).whenStable();
+    const page: object = JSON.parse(TestBed.inject(TransferState).toJson());
+
+    TestBed.resetTestingModule();
+    http = start();
+    const transferState = TestBed.inject(TransferState);
+    for (const [key, value] of Object.entries(page)) {
+      transferState.set(key as never, value);
+    }
+    const store = TestBed.inject(AuthenticationStore);
+    return { http, store };
+  }
+
+  it.each([
+    ['noUser', false, null],
+    ['signedOut', true, null],
+    ['signedIn', true, 'first@example.com'],
+  ] as const)(
+    'is %s at once, without asking the API again',
+    async (status, userExists, email) => {
+      const { store, http } = await renderThenStart((http) => {
+        http.expectOne('/api/users/exists').flush({ userExists });
+        http
+          .expectOne('/api/manage/info')
+          .flush(
+            email && { email, isEmailConfirmed: false },
+            email ? undefined : unauthorized,
+          );
+      });
+
+      expect(store.status()).toBe(status);
+      expect(store.email()).toBe(email);
+      TestBed.tick();
+      http.verify();
+    },
+  );
+
+  it('asks the API itself when the server could not reach it', async () => {
+    const { store, http } = await renderThenStart((http) => {
+      http.expectOne('/api/users/exists').flush({ userExists: true });
+      http.expectOne('/api/manage/info').error(new ProgressEvent('error'));
+    });
+
+    expect(store.status()).toBe('loading');
+    TestBed.tick();
+    http.expectOne('/api/users/exists');
+    http.expectOne('/api/manage/info');
   });
 });
 
