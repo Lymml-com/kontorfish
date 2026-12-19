@@ -5,10 +5,8 @@ using IPNetwork = System.Net.IPNetwork;
 namespace Kontorfish.Api.Common.Web;
 
 /// <summary>
-/// Behind a reverse proxy that terminates TLS, <c>X-Forwarded-Proto</c> tells that the browser uses HTTPS, which
-/// makes the session cookie <c>Secure</c> (ADR 0010). It is accepted from loopback and from private networks,
-/// or instead of those from the proxies in <c>Kontorfish:TrustedProxies</c> (addresses and CIDR ranges, separated by
-/// <c>;</c>) if that is set.
+/// Takes the request's scheme from the <c>X-Forwarded-Proto</c> header of a trusted reverse proxy, so that the session
+/// cookie is <c>Secure</c> behind one that terminates TLS (ADR 0011).
 /// </summary>
 public static class ForwardedProtocol
 {

@@ -2,7 +2,6 @@ using System.Data.Common;
 using System.Security.Cryptography;
 using Kontorfish.Api.Common.Database;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Common.Authentication;
 
@@ -12,17 +11,13 @@ namespace Kontorfish.Api.Common.Authentication;
 /// </summary>
 internal sealed class FirstSessionKey(IServiceScopeFactory scopes, IDataProtectionProvider dataProtection) : IHostedService
 {
-    // Any constant works, as long as it differs from MigrationLock.Key and FirstSignUpFilter's.
-    private const long LockKey = 0x53657373696F6E;
-
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<KontorfishDbContext>();
         try
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockKey})", cancellationToken);
+            await using var transaction = await db.BeginLockedTransactionAsync(AdvisoryLocks.FirstSessionKey, cancellationToken);
             // The first use loads the keys, and creates one if there is none.
             dataProtection.CreateProtector(nameof(FirstSessionKey)).Protect([]);
         }

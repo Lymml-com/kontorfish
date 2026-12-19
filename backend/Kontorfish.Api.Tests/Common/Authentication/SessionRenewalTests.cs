@@ -1,5 +1,5 @@
-using System.Globalization;
 using Kontorfish.Api.Tests.Testing;
+using Microsoft.Net.Http.Headers;
 
 namespace Kontorfish.Api.Tests.Common.Authentication;
 
@@ -16,8 +16,8 @@ public sealed class SessionRenewalTests
 
         using var response = await http.SendAsync(request, TestContext.Current.CancellationToken);
 
-        var setCookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
-        var expires = setCookie.Split("; ").Single(part => part.StartsWith("expires=", StringComparison.Ordinal))["expires=".Length..];
-        Assert.Equal(now.AddDays(30), DateTimeOffset.Parse(expires, CultureInfo.InvariantCulture), TimeSpan.FromMinutes(1));
+        var cookie = SetCookieHeaderValue.Parse(Assert.Single(response.Headers.GetValues("Set-Cookie")));
+        Assert.NotNull(cookie.Expires);
+        Assert.Equal(now.AddDays(30), cookie.Expires.Value, TimeSpan.FromMinutes(1));
     }
 }

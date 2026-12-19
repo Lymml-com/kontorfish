@@ -9,17 +9,13 @@ namespace Kontorfish.Api.Common.Authentication;
 /// </summary>
 internal sealed class FirstSignUpFilter : IEndpointFilter
 {
-    // Any constant works, as long as it differs from MigrationLock.Key.
-    private const long LockKey = 0x5369676E5570;
-
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var ct = context.HttpContext.RequestAborted;
         var db = context.HttpContext.RequestServices.GetRequiredService<KontorfishDbContext>();
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        // Held until the transaction ends, so simultaneous sign-ups check and create one after the other.
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockKey})", ct);
+        // Simultaneous sign-ups check and create one after the other.
+        await using var transaction = await db.BeginLockedTransactionAsync(AdvisoryLocks.FirstSignUp, ct);
         if (await db.Users.AnyAsync(ct))
         {
             return TypedResults.Problem(

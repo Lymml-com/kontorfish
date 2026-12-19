@@ -28,9 +28,9 @@ public sealed class AdvisoryLockHistoryRepository(HistoryRepositoryDependencies 
         return NewLock();
     }
 
-    private IRelationalCommand LockCommand() => Command($"SELECT pg_advisory_lock({MigrationLock.Key})");
+    private IRelationalCommand LockCommand() => Command($"SELECT pg_advisory_lock({AdvisoryLocks.Migrations})");
 
-    private AdvisoryLock NewLock() => new(this, Command($"SELECT pg_advisory_unlock({MigrationLock.Key})"), Parameters());
+    private AdvisoryLock NewLock() => new(this, Command($"SELECT pg_advisory_unlock({AdvisoryLocks.Migrations})"), Parameters());
 
     private IRelationalCommand Command(string sql) => Dependencies.RawSqlCommandBuilder.Build(sql);
 
