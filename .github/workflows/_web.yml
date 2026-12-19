@@ -1,8 +1,6 @@
 # Web checks (lint, format, build, Vitest, Storybook interaction tests) and the API contract check.
 # They are separate jobs, so a backend-only PR can run the contract check alone.
-# Test results are published as a check (EnricoMi/publish-unit-test-result-action); Vitest's coverage
-# goes to GitHub code coverage, where the repo's ruleset enforces the minimum. Callers grant
-# `checks: write`, `code-quality: write` and `pull-requests: read`.
+# .github/actions/test-report reports the test results and Vitest's coverage.
 name: Web
 
 on:
@@ -35,11 +33,6 @@ jobs:
     name: Lint, build and test
     if: inputs.checks
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-      code-quality: write
-      pull-requests: read
     defaults:
       run:
         working-directory: web
@@ -84,28 +77,22 @@ jobs:
         id: unit
         run: npm run test:coverage
 
-      # Skipped on fork PRs by the action itself, which can't write there.
-      - name: Upload coverage to GitHub
-        if: ${{ !cancelled() && steps.unit.outcome == 'success' }}
-        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
-        with:
-          file: web/coverage/cobertura-coverage.xml
-          language: TypeScript
-          label: code-coverage/web
-
-      # Runs even if the unit tests failed, so the published results show both suites.
+      # Runs even if the unit tests failed, so the report shows both suites.
       - name: Storybook interaction tests
         if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
         run: npm run test:storybook
 
-      # A fork PR's token can't create checks; its results stay in the step logs.
-      - name: Publish test results
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: EnricoMi/publish-unit-test-result-action/linux@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+      # `min-coverage` is the coverage gate; raise it as coverage grows.
+      - name: Test report
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        uses: ./.github/actions/test-report
         with:
-          check_name: Web test results
-          files: web/test-results/*.junit.xml
-          comment_mode: off
+          name: web
+          title: Web
+          test-results: web/test-results/*.junit.xml
+          reporter: jest-junit
+          coverage: web/coverage/cobertura-coverage.xml
+          min-coverage: '30'
 
   contract:
     name: API contract up to date

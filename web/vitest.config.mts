@@ -10,14 +10,18 @@ export default defineConfig({
       '!vitest.config.{mjs,js,ts,mts}',
       '!vite.config.{mjs,js,ts,mts}',
     ],
-    // In GitHub Actions: JUnit results, which CI publishes as a check.
+    // In GitHub Actions: failed tests as annotations, and JUnit results for CI's test report.
     reporters: process.env['GITHUB_ACTIONS']
-      ? ['default', ['junit', { outputFile: 'test-results/vitest.junit.xml' }]]
+      ? [
+          'default',
+          ['github-actions', { jobSummary: { enabled: false } }],
+          ['junit', { outputFile: 'test-results/vitest.junit.xml' }],
+        ]
       : ['default'],
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',
-      // Cobertura is what CI uploads to GitHub code coverage.
+      // Cobertura is what CI's test report reads.
       reporter: ['text-summary', 'html', 'cobertura'],
       include: ['apps/*/src/**/*.ts', 'libs/*/*/src/**/*.ts'],
       exclude: [

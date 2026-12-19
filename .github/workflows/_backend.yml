@@ -1,8 +1,6 @@
 # Backend checks: build (warnings are errors via Directory.Build.props), format, unit, architecture
 # and integration tests. Integration tests start Postgres through Aspire, so they need Docker.
-# Test results are published as a check (EnricoMi/publish-unit-test-result-action); the unit tests'
-# coverage goes to GitHub code coverage, where the repo's ruleset enforces the minimum. Callers grant
-# `checks: write`, `code-quality: write` and `pull-requests: read`.
+# .github/actions/test-report reports the test results and the unit tests' coverage.
 name: Backend
 
 on:
@@ -20,11 +18,6 @@ jobs:
   backend:
     name: Build, format and test
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-      code-quality: write
-      pull-requests: read
     env:
       MinVerVersionOverride: ${{ inputs.version }}
       DOTNET_COVERAGE_TELEMETRY_OPTOUT: '1'
@@ -62,30 +55,24 @@ jobs:
         run: >-
           dotnet test --project Kontorfish.Api.Tests --no-build --
           --coverage --coverage-settings "$PWD/coverage.config.xml" --coverage-output-format cobertura
-          --coverage-output coverage.cobertura.xml --report-xunit-junit --report-xunit-junit-filename unit.junit.xml
+          --coverage-output coverage.cobertura.xml --report-xunit-trx --report-xunit-trx-filename unit.trx
           --results-directory "$RESULTS"
 
-      # Skipped on fork PRs by the action itself, which can't write there.
-      - name: Upload coverage to GitHub
-        if: ${{ !cancelled() && steps.unit.outcome == 'success' }}
-        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
-        with:
-          file: backend/TestResults/coverage.cobertura.xml
-          language: C#
-          label: code-coverage/backend
-
-      # Runs even if the unit tests failed, so the published results show both suites.
+      # Runs even if the unit tests failed, so the report shows both suites.
       - name: Integration tests
         if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
         run: >-
           dotnet test --project Kontorfish.Api.IntegrationTests --no-build --
-          --report-xunit-junit --report-xunit-junit-filename integration.junit.xml --results-directory "$RESULTS"
+          --report-xunit-trx --report-xunit-trx-filename integration.trx --results-directory "$RESULTS"
 
-      # A fork PR's token can't create checks; its results stay in the step logs.
-      - name: Publish test results
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: EnricoMi/publish-unit-test-result-action/linux@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+      # `min-coverage` is the coverage gate; raise it as unit tests are added (today's are architecture rules).
+      - name: Test report
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        uses: ./.github/actions/test-report
         with:
-          check_name: Backend test results
-          files: backend/TestResults/*.junit.xml
-          comment_mode: off
+          name: backend
+          title: Backend
+          test-results: backend/TestResults/*.trx
+          reporter: dotnet-trx
+          coverage: backend/TestResults/coverage.cobertura.xml
+          min-coverage: '0'

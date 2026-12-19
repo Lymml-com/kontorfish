@@ -41,7 +41,7 @@ Run from `backend/`.
 
 ## Test results and code coverage
 
-CI publishes the results of both test suites as the check "Backend test results" (EnricoMi/publish-unit-test-result-action), with failed tests as annotations. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage: CI uploads their Cobertura report to GitHub code coverage (`actions/upload-code-coverage`), whose bot comments the coverage on each PR. The minimum is a rule in the repository's ruleset, not in this repo.
+CI shows the results of both test suites and the line coverage in the job summary and, on PRs, in a comment. The HTML coverage report is in the run's `test-report-backend` artifact. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage. The backend job fails if it is below `min-coverage` in `.github/workflows/_backend.yml`, the only place the minimum is set.
 
 `Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`.
 
