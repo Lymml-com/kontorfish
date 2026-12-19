@@ -33,6 +33,11 @@ var api = builder.AddDotnetProject(KontorfishResources.Api, "../Kontorfish.Api/K
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/api/health");
 
+// Both build the API, which writes the OpenAPI document, and one can fail if they do so at the same time.
+// AddDotnetProject adds this build resource.
+var apiBuild = builder.Resources.Single(resource => resource.Name == "__dotnet-project-build");
+migrationsBundle.WaitForCompletion(builder.CreateResourceBuilder(apiBuild));
+
 // The Angular SSR dev server from web/ (`npm start`), on the port Aspire passes in $PORT.
 // Aspire serves it on http://localhost:4200, or on a random port if 4200 is taken.
 // Integration tests set IncludeWebKey to false so they never start Node (ADR 0006).
