@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddOpenApi();
 builder.Services.AddKontorfishDatabase(builder.Configuration);
+builder.Services.AddSessionKeys(builder.Configuration);
 builder.Services.AddKontorfishAuthentication();
 builder.Services.AddSsrForwarding();
 
