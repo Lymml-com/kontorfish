@@ -75,6 +75,16 @@ describe('transactionsRoutes', () => {
         });
       await settle();
     };
+    const answerTransaction = async (transaction: { id: string }) => {
+      TestBed.tick();
+      http
+        .expectOne({
+          method: 'GET',
+          url: `${origin}/api/transactions/${transaction.id}`,
+        })
+        .flush({ ...transaction, account: wallet, description: null });
+      await settle();
+    };
     const expectSave = () =>
       http.expectOne({ method: 'POST', url: '/api/accounts/1/transactions' });
     await answerForm(wallet);
@@ -86,7 +96,9 @@ describe('transactionsRoutes', () => {
       settle,
       answerForm,
       answerList,
+      answerTransaction,
       expectSave,
+      http,
     };
   }
 
@@ -122,6 +134,39 @@ describe('transactionsRoutes', () => {
     TestBed.tick();
     expect(page().textContent).not.toContain('Coffee');
     await answerList(wallet, 0);
+  });
+
+  it("leads back to the Account's page after editing a transaction", async () => {
+    const { router, page, http, submit, answerList, answerTransaction } =
+      await openForm();
+    await router.navigateByUrl('/accounts/1/transactions/a/edit');
+    await answerTransaction(coffee);
+
+    submit('Espresso');
+    http
+      .expectOne({ method: 'PUT', url: '/api/transactions/a' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => expect(router.url).toBe('/accounts/1'));
+    await answerList(wallet, -350);
+
+    expect(page().querySelector('tbody')?.textContent).toContain('Coffee');
+  });
+
+  it("leaves a User alone who has opened another transaction's form while one was being saved", async () => {
+    const { router, http, title, submit, settle, answerTransaction } =
+      await openForm();
+    await router.navigateByUrl('/accounts/1/transactions/a/edit');
+    await answerTransaction(coffee);
+    submit('Espresso');
+    const save = http.expectOne({ method: 'PUT', url: '/api/transactions/a' });
+    await router.navigateByUrl('/accounts/1/transactions/b/edit');
+    await answerTransaction({ ...coffee, id: 'b', title: 'Tea' });
+    expect(title()?.value).toBe('Tea');
+
+    save.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    expect(router.url).toBe('/accounts/1/transactions/b/edit');
   });
 
   it('keeps what was entered when the transaction is rejected', async () => {

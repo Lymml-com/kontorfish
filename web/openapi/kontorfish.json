@@ -105,6 +105,119 @@
         }
       }
     },
+    "/api/transactions/{transactionId}": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTransactionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "EditTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTransactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "DeleteTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/preferences": {
       "put": {
         "tags": [
@@ -978,6 +1091,59 @@
           }
         }
       },
+      "EditTransactionRequest": {
+        "required": [
+          "amount",
+          "date",
+          "title",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the transaction\nkeeps the time zone it was recorded with."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wants to remember."
+          }
+        },
+        "description": "Replaces everything that a User can change, so what is left out is removed."
+      },
       "ForgotPasswordRequest": {
         "required": [
           "email"
@@ -1065,6 +1231,80 @@
           "timeZone": {
             "type": "string",
             "description": "An IANA name, such as `Europe/Berlin`, or `automatic`."
+          }
+        }
+      },
+      "GetTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
+      },
+      "GetTransactionResponse": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "date",
+          "title",
+          "payee",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it belongs to.",
+            "$ref": "#/components/schemas/GetTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wanted to remember."
           }
         }
       },

@@ -3,6 +3,7 @@ import { loadTranslations } from '@kontorfish/shared/ui';
 import { TransactionsStore } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { AccountPage } from './account-page/account-page';
+import { EditTransactionPage } from './edit-transaction-page/edit-transaction-page';
 import { NewTransactionPage } from './new-transaction-page/new-transaction-page';
 
 // The pages share one store, so that an Account's page shows what a form has saved. The route provides it, not a page:
@@ -17,6 +18,10 @@ export const transactionsRoutes: Route[] = [
       {
         path: 'accounts/:accountId/transactions/new',
         component: NewTransactionPage,
+      },
+      {
+        path: 'accounts/:accountId/transactions/:transactionId/edit',
+        component: EditTransactionPage,
       },
     ],
   },

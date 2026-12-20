@@ -14,7 +14,7 @@ import {
   ChosenPreferences,
   Preferences,
 } from '@kontorfish/shared/data-access';
-import { NewTransaction, TransactionsStore } from './transactions.store';
+import { TransactionInput, TransactionsStore } from './transactions.store';
 
 const url = '/api/accounts/1/transactions';
 const origin = document.location.origin;
@@ -37,7 +37,17 @@ const groceries = {
   payee: null,
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
-const coffee: NewTransaction = {
+const transactionUrl = '/api/transactions/a';
+const loadedTransaction = {
+  id: 'a',
+  account: { id: '1', name: 'Wallet', currency: 'EUR' },
+  amount: -1250,
+  date: '2026-12-01',
+  title: 'Groceries',
+  payee: null,
+  description: null,
+};
+const coffee: TransactionInput = {
   amount: -350,
   date: '2026-12-02',
   title: 'Coffee',
@@ -173,24 +183,27 @@ describe('TransactionsStore', () => {
     expect(store.transactions()).toEqual([]);
   });
 
-  it('asks only for an Account, whatever the address of the page contains', async () => {
+  it('asks only for an Account or a transaction, whatever the address of the page contains', async () => {
     const { store, http } = setup();
 
     store.load('../health');
     store.openForm('../health');
+    store.openTransaction('../health');
     TestBed.tick();
 
     for (const path of [
-      '..%2Fhealth/transactions?timeZone=America/New_York',
-      '..%2Fhealth',
+      'accounts/..%2Fhealth/transactions?timeZone=America/New_York',
+      'accounts/..%2Fhealth',
+      'transactions/..%2Fhealth',
     ]) {
       http
-        .expectOne(`${origin}/api/accounts/${path}`)
+        .expectOne(`${origin}/api/${path}`)
         .flush(null, { status: 404, statusText: 'Not Found' });
     }
     await stable();
     expect(store.status()).toBe('missing');
     expect(store.formStatus()).toBe('missing');
+    expect(store.openedStatus()).toBe('missing');
   });
 
   it("loads the form's Account each time, without the one before", async () => {
@@ -301,6 +314,102 @@ describe('TransactionsStore', () => {
       .expectOne({ method: 'GET', url: listUrl })
       .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
     await stable();
+  });
+
+  it('loads the transaction to edit each time, without the one before', async () => {
+    const { store, http } = setup();
+    store.openTransaction('a');
+    TestBed.tick();
+    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+    await stable();
+    expect(store.openedStatus()).toBe('loaded');
+    expect(store.opened()).toEqual(loadedTransaction);
+
+    store.openTransaction('a');
+    expect(store.openedStatus()).toBe('loading');
+    expect(store.opened()).toBeUndefined();
+    TestBed.tick();
+    http
+      .expectOne(`${origin}${transactionUrl}`)
+      .flush({ ...loadedTransaction, title: 'Bread' });
+    await stable();
+    expect(store.opened()?.title).toBe('Bread');
+  });
+
+  it("edits a transaction with the User's time zone, and loads an open list again", async () => {
+    const { store, http } = await setupLoaded();
+
+    const edited = store.edit('a', coffee);
+    expect(store.saving()).toBe(true);
+    const request = http.expectOne({ method: 'PUT', url: transactionUrl });
+    expect(request.request.body).toEqual({
+      ...coffee,
+      timeZone: 'America/New_York',
+    });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(await edited).toBe(true);
+    expect(store.saving()).toBe(false);
+    TestBed.tick();
+    http
+      .expectOne({ method: 'GET', url: listUrl })
+      .flush({ account: wallet, transactions: [] });
+    await stable();
+  });
+
+  it('says that a transaction to edit has been deleted in the meantime', async () => {
+    const { store, http } = setup();
+
+    const edited = store.edit('a', coffee);
+    http
+      .expectOne(transactionUrl)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+
+    expect(await edited).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'missing' }]);
+  });
+
+  it('deletes a transaction and loads an open list again', async () => {
+    const { store, http } = await setupLoaded();
+
+    const deleted = store.delete('a');
+    expect(store.saving()).toBe(true);
+    http
+      .expectOne({ method: 'DELETE', url: transactionUrl })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(await deleted).toBe(true);
+    expect(store.saving()).toBe(false);
+    TestBed.tick();
+    http
+      .expectOne({ method: 'GET', url: listUrl })
+      .flush({ account: wallet, transactions: [] });
+    await stable();
+  });
+
+  it('tells a failed deletion apart from one without an answer, after which trying again succeeds', async () => {
+    const { store, http } = setup();
+
+    const failed = store.delete('a');
+    http
+      .expectOne(transactionUrl)
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    expect(await failed).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
+
+    const unanswered = store.delete('a');
+    http
+      .expectOne(transactionUrl)
+      .error(new ProgressEvent('error'), { status: 0, statusText: '-' });
+    expect(await unanswered).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
+
+    const again = store.delete('a');
+    http
+      .expectOne(transactionUrl)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    expect(await again).toBe(true);
+    expect(store.errors()).toEqual([]);
   });
 
   it("doesn't show in a form opened since why an earlier transaction failed", async () => {

@@ -14,6 +14,8 @@ import type { Observable } from 'rxjs';
 import type {
   CreateTransactionRequest,
   CreateTransactionResponse,
+  EditTransactionRequest,
+  GetTransactionResponse,
   ListTransactionsParams,
   ListTransactionsResponse,
 } from '../model';
@@ -173,9 +175,44 @@ export class TransactionsService {
       },
     );
   }
+  getTransaction<TData = GetTransactionResponse>(
+    transactionId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.get<TData>(`/api/transactions/${transactionId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  editTransaction<TData = void>(
+    transactionId: string,
+    editTransactionRequest: EditTransactionRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.put<TData>(
+      `/api/transactions/${transactionId}`,
+      editTransactionRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  deleteTransaction<TData = void>(
+    transactionId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.delete<TData>(`/api/transactions/${transactionId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
 }
 
 export type ListTransactionsClientResult =
   NonNullable<ListTransactionsResponse>;
 export type CreateTransactionClientResult =
   NonNullable<CreateTransactionResponse>;
+export type GetTransactionClientResult = NonNullable<GetTransactionResponse>;
+export type EditTransactionClientResult = NonNullable<void>;
+export type DeleteTransactionClientResult = NonNullable<void>;

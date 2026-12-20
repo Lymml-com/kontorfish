@@ -41,6 +41,11 @@
   max-width: 100%;
 }
 
+// Inside, because the row would cut it off.
+a.transactions__title:focus-visible {
+  outline-offset: -2px;
+}
+
 .transactions__payee {
   color: #59636e;
 }

@@ -29,6 +29,7 @@
     <h3 id="account-upcoming">{{ t('upcoming') }}</h3>
     <kf-transaction-list
       labelledBy="account-upcoming"
+      [accountId]="account().id"
       [transactions]="upcoming()"
       [currency]="account().currency"
       [format]="format()"
@@ -39,6 +40,7 @@
     <h3 id="account-transactions">{{ t('transactions') }}</h3>
     <kf-transaction-list
       labelledBy="account-transactions"
+      [accountId]="account().id"
       [transactions]="transactions()"
       [currency]="account().currency"
       [format]="format()"

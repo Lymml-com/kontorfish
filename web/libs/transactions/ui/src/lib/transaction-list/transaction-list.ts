@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   DateFormat,
   formatDay,
@@ -21,15 +22,17 @@ export interface TransactionView {
   payee: string | null;
 }
 
-/** Transactions of one Account, in the order given. */
+/** Transactions of one Account, in the order given. Each expense and income leads to its form. */
 @Component({
   selector: 'kf-transaction-list',
+  imports: [RouterLink],
   templateUrl: './transaction-list.html',
   styleUrl: './transaction-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionList {
   readonly transactions = input.required<readonly TransactionView[]>();
+  readonly accountId = input.required<string>();
   /** ISO 4217 code of the Account's currency. */
   readonly currency = input.required<string>();
   readonly format = input.required<MoneyFormat>();

@@ -87,6 +87,13 @@ export const WithTransactions = meta.story({
       ['01.12.2026', 'Groceries', '-€ 112.50'],
       ['01.12.2026', 'Starting balance', '€ 100.00'],
     ]);
+    await expect(canvas.getByRole('link', { name: 'Salary' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/transactions\/c\/edit$/),
+    );
+    await expect(
+      canvas.queryByRole('link', { name: 'Starting balance' }),
+    ).toBeNull();
     await expect(
       canvas.getByRole('link', { name: 'Record a transaction' }),
     ).toHaveAttribute(
@@ -144,6 +151,10 @@ export const WithUpcoming = meta.story({
       upcoming.getByRole('row', { name: /^01\.01\.2027 Rent -€\s2,987\.50$/ }),
     ).toBeVisible();
     await expect(upcoming.queryByText('Salary')).toBeNull();
+    await expect(upcoming.getByRole('link', { name: 'Rent' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/transactions\/r\/edit$/),
+    );
     const others = within(canvas.getByRole('table', { name: 'Transactions' }));
     await expect(others.getByText('Salary')).toBeVisible();
   },

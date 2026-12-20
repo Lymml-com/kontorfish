@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. Each Account has a page where you can record expenses and income and see its transactions, with upcoming ones in a section of their own; you can't edit or delete them yet. The start page shows the balances and the total, and what they will be after the upcoming transactions. Kontorfish is available in English and German, and you can choose the language, the formats and the time zone in your Preferences.
+> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. Each Account has a page where you can record, edit and delete expenses and income and see its transactions, with upcoming ones in a section of their own; you can't edit or delete the starting balance yet. The start page shows the balances and the total, and what they will be after the upcoming transactions. Kontorfish is available in English and German, and you can choose the language, the formats and the time zone in your Preferences.
 
 ## Repository layout
 
