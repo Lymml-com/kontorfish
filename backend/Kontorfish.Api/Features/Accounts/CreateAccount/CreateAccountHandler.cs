@@ -1,6 +1,5 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
-using Kontorfish.Api.Common.Endpoints;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -9,17 +8,12 @@ namespace Kontorfish.Api.Features.Accounts.CreateAccount;
 public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider time)
 {
     public async Task<Results<Created<CreateAccountResponse>, ValidationProblem, NotFound>> HandleAsync(
-        Guid userId, Guid? workspaceId, JsonBody<CreateAccountRequest> body, CancellationToken cancellationToken)
+        Guid userId, Guid? workspaceId, CreateAccountRequest request, CancellationToken cancellationToken)
     {
         // Before the input, so that nobody learns from an error that the Workspace exists.
         if (await db.FindWorkspaceAsync(userId, workspaceId, cancellationToken) is not { } foundWorkspaceId)
         {
             return TypedResults.NotFound();
-        }
-
-        if (await body.ReadAsync(cancellationToken) is not { } request)
-        {
-            return TypedResults.ValidationProblem(body.Errors);
         }
 
         var errors = new Dictionary<string, string[]>();

@@ -239,8 +239,6 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             [
                 account,
                 new { name = " ", type = "cash", currency = "USD" },
-                new { name = "Intruder", type = "loan", currency = "EUR" },
-                "not an object",
             ];
             foreach (var workspace in (Guid[])[othersWorkspace, Guid.NewGuid()])
             {

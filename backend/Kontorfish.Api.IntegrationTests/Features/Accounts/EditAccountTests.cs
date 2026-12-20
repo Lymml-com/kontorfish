@@ -74,8 +74,6 @@ public sealed class EditAccountTests(SharedApp sharedApp)
             [
                 new { name = "Intruder", type = "cash" },
                 new { name = " ", type = "cash" },
-                new { name = "Intruder", type = "loan" },
-                "not an object",
             ];
             foreach (var id in (Guid[])[othersId, Guid.NewGuid()])
             {

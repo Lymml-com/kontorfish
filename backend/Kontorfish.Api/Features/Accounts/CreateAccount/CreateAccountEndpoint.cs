@@ -11,12 +11,12 @@ public sealed class CreateAccountEndpoint : IEndpoint
     {
         app.MapPost("/accounts", (
                 Guid? workspaceId,
-                JsonBody<CreateAccountRequest> body,
+                CreateAccountRequest request,
                 ClaimsPrincipal user,
                 KontorfishDbContext db,
                 TimeProvider time,
                 CancellationToken cancellationToken) =>
-                new CreateAccountHandler(db, time).HandleAsync(user.GetUserId(), workspaceId, body, cancellationToken))
+                new CreateAccountHandler(db, time).HandleAsync(user.GetUserId(), workspaceId, request, cancellationToken))
             .WithName("CreateAccount")
             .WithTags("Accounts")
             .Produces(StatusCodes.Status401Unauthorized);
