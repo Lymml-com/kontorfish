@@ -14,12 +14,12 @@ public sealed class EditAccountTests(SharedApp sharedApp)
         {
             await AccountsApi.CreateAccountAsync(browser, "Savings", ct);
             await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
-            var id = await FindIdAsync(browser, "Wallet", ct);
+            var id = await AccountsApi.FindIdAsync(browser, "Wallet", ct);
 
             using var response = await PutAccountAsync(browser, id, new { name = "  Visa ", type = "creditCard", currency = "USD" }, ct);
 
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-            var account = await ReadAccountAsync(browser, id, ct);
+            var account = await AccountsApi.ReadAccountAsync(browser, id, ct);
             Assert.Equal(id, account.GetProperty("id").GetGuid());
             Assert.Equal("Visa", account.GetProperty("name").GetString());
             Assert.Equal("creditCard", account.GetProperty("type").GetString());
@@ -36,7 +36,7 @@ public sealed class EditAccountTests(SharedApp sharedApp)
         using (browser)
         {
             await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
-            var id = await FindIdAsync(browser, "Wallet", ct);
+            var id = await AccountsApi.FindIdAsync(browser, "Wallet", ct);
 
             foreach (var name in (string?[])[null, " \t ", new string('a', 101)])
             {
@@ -52,7 +52,7 @@ public sealed class EditAccountTests(SharedApp sharedApp)
                 Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             }
 
-            var unchanged = await ReadAccountAsync(browser, id, ct);
+            var unchanged = await AccountsApi.ReadAccountAsync(browser, id, ct);
             Assert.Equal("Wallet", unchanged.GetProperty("name").GetString());
             Assert.Equal("checking", unchanged.GetProperty("type").GetString());
         }
@@ -68,35 +68,30 @@ public sealed class EditAccountTests(SharedApp sharedApp)
         using (other)
         {
             await AccountsApi.CreateAccountAsync(other, "Other's", ct);
-            var othersId = await FindIdAsync(other, "Other's", ct);
+            var othersId = await AccountsApi.FindIdAsync(other, "Other's", ct);
 
+            object[] attempts =
+            [
+                new { name = "Intruder", type = "cash" },
+                new { name = " ", type = "cash" },
+                new { name = "Intruder", type = "loan" },
+                "not an object",
+            ];
             foreach (var id in (Guid[])[othersId, Guid.NewGuid()])
             {
-                using var read = await GetAccountAsync(admin, id, ct);
-                Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
-                using var saved = await PutAccountAsync(admin, id, new { name = "Intruder", type = "cash" }, ct);
-                Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
+                // Invalid input gets no other answer, so that nobody learns what exists.
+                foreach (var account in attempts)
+                {
+                    using var saved = await PutAccountAsync(admin, id, account, ct);
+                    Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
+                }
             }
 
-            var unchanged = await ReadAccountAsync(other, othersId, ct);
+            var unchanged = await AccountsApi.ReadAccountAsync(other, othersId, ct);
             Assert.Equal("Other's", unchanged.GetProperty("name").GetString());
         }
     }
 
-    private static async Task<Guid> FindIdAsync(HttpClient browser, string name, CancellationToken ct) =>
-        (await AccountsApi.ListAccountsAsync(browser, ct))
-            .Single(account => account.GetProperty("name").GetString() == name).GetProperty("id").GetGuid();
-
-    private static Task<HttpResponseMessage> GetAccountAsync(HttpClient browser, Guid id, CancellationToken ct) =>
-        browser.GetAsync(new Uri($"/api/accounts/{id}", UriKind.Relative), ct);
-
     private static Task<HttpResponseMessage> PutAccountAsync(HttpClient browser, Guid id, object account, CancellationToken ct) =>
         browser.PutAsJsonAsync($"/api/accounts/{id}", account, ct);
-
-    private static async Task<JsonElement> ReadAccountAsync(HttpClient browser, Guid id, CancellationToken ct)
-    {
-        using var response = await GetAccountAsync(browser, id, ct);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-    }
 }

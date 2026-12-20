@@ -40,6 +40,20 @@ internal static class AccountsApi
     public static async Task<IEnumerable<string?>> ListNamesAsync(HttpClient browser, CancellationToken ct) =>
         (await ListAccountsAsync(browser, ct)).Select(account => account.GetProperty("name").GetString());
 
+    public static async Task<Guid> FindIdAsync(HttpClient browser, string name, CancellationToken ct) =>
+        (await ListAccountsAsync(browser, ct))
+            .Single(account => account.GetProperty("name").GetString() == name).GetProperty("id").GetGuid();
+
+    public static Task<HttpResponseMessage> GetAccountAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        browser.GetAsync(new Uri($"/api/accounts/{id}", UriKind.Relative), ct);
+
+    public static async Task<JsonElement> ReadAccountAsync(HttpClient browser, Guid id, CancellationToken ct)
+    {
+        using var response = await GetAccountAsync(browser, id, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
     private static string Path(Guid? workspaceId) =>
         workspaceId is null ? "/api/accounts" : $"/api/accounts?workspaceId={workspaceId}";
 }

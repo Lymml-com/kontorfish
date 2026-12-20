@@ -8,7 +8,6 @@ import {
 import {
   getGetAccountMockHandler,
   getGetAccountMockHandler404,
-  getListAccountsMockHandler,
 } from '@kontorfish/accounts/api-client/mocks';
 import {
   AccountsStore,
@@ -90,10 +89,7 @@ export const Failed = meta.story({
 export const LoadedFromApi = meta.story({
   decorators: [moduleMetadata({ providers: [AccountsStore] })],
   beforeEach: ({ msw }) => {
-    msw.use(
-      getListAccountsMockHandler({ accounts: [{ ...wallet, balance: 0 }] }),
-      getGetAccountMockHandler(wallet),
-    );
+    msw.use(getGetAccountMockHandler(wallet));
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText('Name')).toHaveValue('Wallet');
@@ -104,10 +100,7 @@ export const LoadedFromApi = meta.story({
 export const MissingFromApi = meta.story({
   decorators: [moduleMetadata({ providers: [AccountsStore] })],
   beforeEach: ({ msw }) => {
-    msw.use(
-      getListAccountsMockHandler({ accounts: [] }),
-      getGetAccountMockHandler404(),
-    );
+    msw.use(getGetAccountMockHandler404());
   },
   play: async ({ canvas }) => {
     await expect(

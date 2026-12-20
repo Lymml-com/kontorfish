@@ -1,10 +1,7 @@
 import preview from '#storybook/preview';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import {
-  getCreateAccountMockHandler400,
-  getListAccountsMockHandler,
-} from '@kontorfish/accounts/api-client/mocks';
+import { getCreateAccountMockHandler400 } from '@kontorfish/accounts/api-client/mocks';
 import { AccountsStore } from '@kontorfish/accounts/data-access';
 import { provideApi } from '@kontorfish/shared/data-access';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
@@ -54,7 +51,6 @@ export const RejectedByApi = meta.story({
   ],
   beforeEach: ({ msw }) => {
     msw.use(
-      getListAccountsMockHandler({ accounts: [] }),
       getCreateAccountMockHandler400({ errors: { name: ['Enter a name.'] } }),
     );
   },

@@ -23,6 +23,8 @@ const savings: NewAccount = {
 };
 const notSaved =
   "Your Account couldn't be saved. Check your connection and try again.";
+const maybeSaved =
+  'Kontorfish got no answer, so your Account may have been saved or not. Check the overview before you try again.';
 
 describe('AccountsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -42,6 +44,8 @@ describe('AccountsStore', () => {
 
   async function setupLoaded() {
     const { store, http } = setup();
+    store.load();
+    TestBed.tick();
     http.expectOne(url).flush({ accounts: [wallet] });
     await stable();
     return { store, http };
@@ -54,6 +58,8 @@ describe('AccountsStore', () => {
 
   it("is loading until the API has answered with the User's Accounts", async () => {
     const { store, http } = setup();
+    store.load();
+    TestBed.tick();
     expect(store.status()).toBe('loading');
     expect(store.accounts()).toEqual([]);
 
@@ -66,6 +72,8 @@ describe('AccountsStore', () => {
 
   it('says that loading failed instead of showing no Accounts, and recovers on a retry', async () => {
     const { store, http } = setup();
+    store.load();
+    TestBed.tick();
     http
       .expectOne(url)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
@@ -80,6 +88,77 @@ describe('AccountsStore', () => {
 
     expect(store.status()).toBe('loaded');
   });
+
+  it('never shows the list from before it was loaded again or unloaded', async () => {
+    const { store, http } = await setupLoaded();
+
+    store.load();
+    expect(store.status()).toBe('loading');
+    expect(store.accounts()).toEqual([]);
+    TestBed.tick();
+    http.expectOne(url).flush({ accounts: [] });
+    await stable();
+    expect(store.accounts()).toEqual([]);
+
+    store.load();
+    TestBed.tick();
+    http.expectOne(url).flush({ accounts: [wallet] });
+    await stable();
+    store.unload();
+    expect(store.status()).toBe('loading');
+    expect(store.accounts()).toEqual([]);
+  });
+
+  it('drops a list requested before a save, which lacks the new Account', async () => {
+    const { store, http } = setup();
+    store.load();
+    TestBed.tick();
+    const before = http.expectOne(url);
+
+    const created = store.create(savings);
+    http.expectOne({ method: 'POST', url }).flush({ id: '1' });
+    await created;
+    TestBed.tick();
+
+    expect(before.cancelled).toBe(true);
+    http.expectOne({ method: 'GET', url }).flush({ accounts: [wallet] });
+    await stable();
+    expect(store.accounts()).toEqual([wallet]);
+  });
+
+  it("doesn't load the list after a save while no page shows it", async () => {
+    const { store, http } = setup();
+
+    const created = store.create(savings);
+    http.expectOne({ method: 'POST', url }).flush({ id: '1' });
+    expect(await created).toBe(true);
+    TestBed.tick();
+
+    http.expectNone({ method: 'GET', url });
+  });
+
+  it.each([
+    ['no response', 0],
+    ['an unreadable one', 200],
+    ["a proxy's error for a lost one", 502],
+    ["a proxy's error for a late one", 504],
+  ])(
+    'says that the Account may have been saved after %s, and loads the list again',
+    async (_, status) => {
+      const { store, http } = await setupLoaded();
+
+      const created = store.create(savings);
+      const request = http.expectOne({ method: 'POST', url });
+      request.error(new ProgressEvent('error'), { status, statusText: '-' });
+
+      expect(await created).toBe(false);
+      expect(store.errors()).toEqual([maybeSaved]);
+      expect(store.status()).toBe('loading');
+      TestBed.tick();
+      http.expectOne({ method: 'GET', url }).flush({ accounts: [wallet] });
+      await stable();
+    },
+  );
 
   it('creates an Account and then loads the list again, without showing the old one', async () => {
     const { store, http } = await setupLoaded();
@@ -121,7 +200,7 @@ describe('AccountsStore', () => {
         ...savings,
         startingBalance: { amount: -1250, date: '2026-01-02' },
       });
-      request.error(new ProgressEvent('error'));
+      request.flush(null, { status: 500, statusText: '-' });
       await created;
     },
   );
@@ -143,7 +222,9 @@ describe('AccountsStore', () => {
 
     const failed = store.create(savings);
     expect(store.errors()).toEqual([]);
-    http.expectOne(url).error(new ProgressEvent('error'));
+    http
+      .expectOne(url)
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
     expect(await failed).toBe(false);
     expect(store.errors()).toEqual([notSaved]);
 
@@ -189,6 +270,21 @@ describe('AccountsStore', () => {
       http.expectOne(`${url}/1`).flush({ ...wallet, name: 'Purse' });
       await stable();
 
+      expect(store.opened()?.name).toBe('Purse');
+    });
+
+    it('drops an answer from before the Account was opened again', async () => {
+      const { store, http } = await setupLoaded();
+      store.open('1');
+      TestBed.tick();
+      const before = http.expectOne(`${url}/1`);
+
+      store.open('1');
+      TestBed.tick();
+
+      expect(before.cancelled).toBe(true);
+      http.expectOne(`${url}/1`).flush({ ...wallet, name: 'Purse' });
+      await stable();
       expect(store.opened()?.name).toBe('Purse');
     });
 
@@ -247,7 +343,9 @@ describe('AccountsStore', () => {
       store.open('2');
       TestBed.tick();
       http.expectOne(`${url}/2`).flush(visa);
-      http.expectOne(`${url}/1`).error(new ProgressEvent('error'));
+      http
+        .expectOne({ method: 'PUT', url: `${url}/1` })
+        .flush(null, { status: 500, statusText: '-' });
 
       expect(await failed).toBe(false);
       expect(store.errors()).toEqual([]);
@@ -280,6 +378,7 @@ describe('AccountsStore against an API that never answers', () => {
       providers: [provideHttpClient(withFetch()), AccountsStore],
     });
     const store = TestBed.inject(AccountsStore);
+    store.load();
     TestBed.tick();
     const created = store.create(savings);
 
@@ -292,6 +391,6 @@ describe('AccountsStore against an API that never answers', () => {
     expect(store.saving()).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
     expect(await created).toBe(false);
-    expect(store.errors()).toEqual([notSaved]);
+    expect(store.errors()).toEqual([maybeSaved]);
   });
 });

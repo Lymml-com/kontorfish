@@ -11,7 +11,8 @@ import { accountsRoutes } from './accounts.routes';
 const url = '/api/accounts';
 
 describe('accountsRoutes', () => {
-  async function open(path: string, openedAccount?: { id: string }) {
+  /** Opens the page, which loads its data from this answer of the API. */
+  async function open(path: string, answer?: { url: string; body: object }) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -22,10 +23,7 @@ describe('accountsRoutes', () => {
     const harness = await RouterTestingHarness.create(path);
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
-    http.expectOne(url).flush({ accounts: [] });
-    if (openedAccount) {
-      http.expectOne(`${url}/${openedAccount.id}`).flush(openedAccount);
-    }
+    if (answer) http.expectOne(answer.url).flush(answer.body);
     const page = () => harness.fixture.nativeElement as HTMLElement;
     const submit = (name: string) => {
       (page().querySelector('input[name=name]') as HTMLInputElement).value =
@@ -61,6 +59,26 @@ describe('accountsRoutes', () => {
     expect(page().querySelector('tbody')?.textContent).toContain('Wallet');
   });
 
+  it("never shows an earlier visit's Accounts when the overview is opened again", async () => {
+    const wallet = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
+    const { http, router, page, settle } = await open('/', {
+      url,
+      body: { accounts: [{ ...wallet, balance: 12345 }] },
+    });
+    expect(page().textContent).toContain('Wallet');
+
+    await router.navigateByUrl('/accounts/new');
+    await router.navigateByUrl('/');
+    TestBed.tick();
+    expect(page().textContent).toContain('Loading');
+    expect(page().textContent).not.toContain('Wallet');
+
+    // Another User has signed in since.
+    http.expectOne(url).flush({ accounts: [] });
+    await settle();
+    expect(page().textContent).toContain("You don't have any Accounts yet.");
+  });
+
   it('stays on the form when the Account is rejected, and forgets why once it is opened again', async () => {
     const { http, router, page, submit, settle } = await open('/accounts/new');
     const alert = () => page().querySelector('[role=alert]')?.textContent;
@@ -77,6 +95,8 @@ describe('accountsRoutes', () => {
     expect(alert()).toContain('Enter a name.');
 
     await router.navigateByUrl('/');
+    TestBed.tick();
+    http.expectOne(url).flush({ accounts: [] });
     await router.navigateByUrl('/accounts/new');
     await settle();
     expect(alert()).toBeUndefined();
@@ -85,14 +105,13 @@ describe('accountsRoutes', () => {
   it('leaves a User alone who has moved on while the Account was being saved', async () => {
     const { http, router, submit, settle } = await open('/accounts/new');
     submit('Wallet');
+    const save = http.expectOne({ method: 'POST', url });
     await router.navigateByUrl('/');
+    TestBed.tick();
+    http.expectOne(url).flush({ accounts: [] });
     await router.navigateByUrl('/accounts/new');
 
-    http.expectOne({ method: 'POST', url }).flush({ id: '1' });
-    await vi.waitFor(() => {
-      TestBed.tick();
-      http.expectOne({ method: 'GET', url }).flush({ accounts: [] });
-    });
+    save.flush({ id: '1' });
     await settle();
 
     expect(router.url).toBe('/accounts/new');
@@ -103,7 +122,10 @@ describe('accountsRoutes', () => {
     const visa = { id: '2', name: 'Visa', type: 'creditCard', currency: 'EUR' };
 
     async function openWallet() {
-      const opened = await open('/accounts/1/edit', wallet);
+      const opened = await open('/accounts/1/edit', {
+        url: `${url}/1`,
+        body: wallet,
+      });
       const { page } = opened;
       const name = () =>
         page().querySelector<HTMLInputElement>('input[name=name]')?.value;
@@ -159,10 +181,6 @@ describe('accountsRoutes', () => {
       http.expectOne(`${url}/2`).flush(visa);
 
       http.expectOne({ method: 'PUT', url: `${url}/1` }).flush(null);
-      await vi.waitFor(() => {
-        TestBed.tick();
-        http.expectOne(url).flush({ accounts: [] });
-      });
       await settle();
 
       expect(router.url).toBe('/accounts/2/edit');

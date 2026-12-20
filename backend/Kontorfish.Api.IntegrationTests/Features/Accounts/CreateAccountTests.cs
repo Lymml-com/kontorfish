@@ -213,10 +213,21 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         using (other)
         {
             var account = new { name = "Intruder", type = "cash", currency = "EUR" };
+            object[] attempts =
+            [
+                account,
+                new { name = " ", type = "cash", currency = "USD" },
+                new { name = "Intruder", type = "loan", currency = "EUR" },
+                "not an object",
+            ];
             foreach (var workspace in (Guid[])[othersWorkspace, Guid.NewGuid()])
             {
-                using var response = await AccountsApi.PostAccountAsync(admin, account, ct, workspace);
-                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                // Invalid input gets no other answer, so that nobody learns what exists.
+                foreach (var attempt in attempts)
+                {
+                    using var response = await AccountsApi.PostAccountAsync(admin, attempt, ct, workspace);
+                    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                }
             }
 
             Assert.Empty(await AccountsApi.ListAccountsAsync(other, ct));

@@ -1,4 +1,5 @@
 using Kontorfish.Api.Common.Authentication;
+using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace Kontorfish.Api.IntegrationTests.Common.Workspaces;
 public sealed class WorkspaceMembershipTests(SharedApp sharedApp)
 {
     [Fact]
-    public async Task Only_members_of_a_Workspace_pass_not_even_an_Admin()
+    public async Task Only_members_reach_a_Workspace_not_even_an_Admin()
     {
         var ct = TestContext.Current.CancellationToken;
         var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
@@ -22,11 +23,8 @@ public sealed class WorkspaceMembershipTests(SharedApp sharedApp)
         var othersWorkspace = AddWorkspace(db, other);
         await db.SaveChangesAsync(ct);
 
-        Assert.True(await db.IsWorkspaceMemberAsync(admin.Id, adminsWorkspace.Id, ct));
-        Assert.True(await db.IsWorkspaceMemberAsync(other.Id, othersWorkspace.Id, ct));
-        Assert.False(await db.IsWorkspaceMemberAsync(admin.Id, othersWorkspace.Id, ct));
-        Assert.False(await db.IsWorkspaceMemberAsync(other.Id, adminsWorkspace.Id, ct));
-        Assert.False(await db.IsWorkspaceMemberAsync(admin.Id, Guid.NewGuid(), ct));
+        Assert.Equal([adminsWorkspace.Id], await WorkspaceIdsOfAsync(db, admin, ct));
+        Assert.Equal([othersWorkspace.Id], await WorkspaceIdsOfAsync(db, other, ct));
     }
 
     [Fact]
@@ -40,8 +38,8 @@ public sealed class WorkspaceMembershipTests(SharedApp sharedApp)
         var shared = AddWorkspace(db, first, second);
         await db.SaveChangesAsync(ct);
 
-        Assert.True(await db.IsWorkspaceMemberAsync(first.Id, shared.Id, ct));
-        Assert.True(await db.IsWorkspaceMemberAsync(second.Id, shared.Id, ct));
+        Assert.Equal([shared.Id], await WorkspaceIdsOfAsync(db, first, ct));
+        Assert.Equal([shared.Id], await WorkspaceIdsOfAsync(db, second, ct));
     }
 
     [Fact]
@@ -61,6 +59,9 @@ public sealed class WorkspaceMembershipTests(SharedApp sharedApp)
         Assert.Null(await db.FindWorkspaceAsync(first.Id, null, ct));
         Assert.Null(await db.FindWorkspaceAsync(second.Id, own.Id, ct));
     }
+
+    private static Task<List<Guid>> WorkspaceIdsOfAsync(KontorfishDbContext db, User user, CancellationToken ct) =>
+        db.WorkspacesOf(user.Id).Select(workspace => workspace.Id).ToListAsync(ct);
 
     // Sign-up allows only one User, and no endpoint adds a member.
     private static User AddUser(DbContext db, string email) =>

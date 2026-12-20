@@ -9,13 +9,13 @@ public sealed class ListAccountsHandler(KontorfishDbContext db)
     /// <summary>Returns <c>null</c> if the User can't reach the Workspace.</summary>
     public async Task<ListAccountsResponse?> HandleAsync(Guid userId, Guid? workspaceId, CancellationToken cancellationToken)
     {
-        if (await db.FindWorkspaceAsync(userId, workspaceId, cancellationToken) is not { } workspace)
+        if (await db.FindWorkspaceAsync(userId, workspaceId, cancellationToken) is not { } foundWorkspaceId)
         {
             return null;
         }
 
         var accounts = await db.Accounts
-            .Where(account => account.WorkspaceId == workspace)
+            .Where(account => account.WorkspaceId == foundWorkspaceId)
             .Select(account => new ListedAccount(
                 account.Id, account.Name, account.Type, account.Currency, account.Transactions.Sum(transaction => transaction.Amount)))
             .ToListAsync(cancellationToken);

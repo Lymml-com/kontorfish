@@ -32,7 +32,7 @@
                 </th>
                 <td>{{ typeLabels[account.type] }}</td>
                 <td class="accounts__amount">
-                  {{ format(account.balance, account.currency) }}
+                  {{ format(balanceOf(account)) }}
                 </td>
               </tr>
             }
@@ -42,7 +42,7 @@
               <tr>
                 <th scope="row" colspan="2">Total</th>
                 <td class="accounts__amount">
-                  {{ format(total.amount, total.currency) }}
+                  {{ format(total) }}
                 </td>
               </tr>
             }
