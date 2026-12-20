@@ -23,7 +23,11 @@ const meta = preview.meta({
   ],
   args: {
     errors: [],
-    format: { numbers: 'commaPoint', language: 'en-US' },
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
     saving: false,
     submitted: fn(),
   },
@@ -106,7 +110,11 @@ export const InvalidStartingBalance = meta.story({
 /** In English with German numbers: the hint, what is typed, and every amount in a message. */
 export const OtherNumberFormat = meta.story({
   args: {
-    format: { numbers: 'pointComma', language: 'en-US' },
+    format: {
+      numbers: 'pointComma',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
     errors: [
       {
         reason: 'invalidInput',
@@ -122,7 +130,7 @@ export const OtherNumberFormat = meta.story({
       /for example 1\.234,56,/,
     );
     await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'can be at most €10.000.000.000,00, positive',
+      'can be at most € 10.000.000.000,00, positive',
     );
 
     await userEvent.type(startingBalance, '12.50');
@@ -195,11 +203,13 @@ export const Rejected = meta.story({
   },
   play: async ({ canvas }) => {
     const messages = canvas.getAllByRole('listitem');
-    await expect(messages.map((item) => item.textContent?.trim())).toEqual([
+    await expect(
+      messages.map((item) => item.textContent?.trim().replace(/\s/g, ' ')),
+    ).toEqual([
       'Enter a name.',
       'The name can have at most 100 characters.',
       'Choose one of these currencies: EUR, CHF.',
-      'The starting balance can be at most €10,000,000,000.00, positive or negative.',
+      'The starting balance can be at most € 10,000,000,000.00, positive or negative.',
       "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
     ]);
     await expect(

@@ -757,6 +757,22 @@
           }
         }
       },
+      "CurrencyDisplayPreference": {
+        "enum": [
+          "automatic",
+          "symbol",
+          "code"
+        ],
+        "description": "How a currency is shown next to an amount."
+      },
+      "CurrencyPositionPreference": {
+        "enum": [
+          "automatic",
+          "before",
+          "after"
+        ],
+        "description": "Where the currency stands, seen from the amount."
+      },
       "EditAccountRequest": {
         "required": [
           "name",
@@ -833,7 +849,9 @@
       "GetPreferencesResponse": {
         "required": [
           "language",
-          "numberFormat"
+          "numberFormat",
+          "currencyPosition",
+          "currencyDisplay"
         ],
         "type": "object",
         "properties": {
@@ -842,6 +860,12 @@
           },
           "numberFormat": {
             "$ref": "#/components/schemas/NumberFormatPreference"
+          },
+          "currencyPosition": {
+            "$ref": "#/components/schemas/CurrencyPositionPreference"
+          },
+          "currencyDisplay": {
+            "$ref": "#/components/schemas/CurrencyDisplayPreference"
           }
         }
       },
@@ -1212,7 +1236,9 @@
       "SavePreferencesRequest": {
         "required": [
           "language",
-          "numberFormat"
+          "numberFormat",
+          "currencyPosition",
+          "currencyDisplay"
         ],
         "type": "object",
         "properties": {
@@ -1221,6 +1247,12 @@
           },
           "numberFormat": {
             "$ref": "#/components/schemas/NumberFormatPreference"
+          },
+          "currencyPosition": {
+            "$ref": "#/components/schemas/CurrencyPositionPreference"
+          },
+          "currencyDisplay": {
+            "$ref": "#/components/schemas/CurrencyDisplayPreference"
           }
         },
         "description": "Replaces all Preferences of the User."

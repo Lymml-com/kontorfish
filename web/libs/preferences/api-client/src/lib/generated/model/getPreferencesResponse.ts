@@ -4,10 +4,14 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { CurrencyDisplayPreference } from './currencyDisplayPreference';
+import type { CurrencyPositionPreference } from './currencyPositionPreference';
 import type { LanguagePreference } from './languagePreference';
 import type { NumberFormatPreference } from './numberFormatPreference';
 
 export interface GetPreferencesResponse {
   language: LanguagePreference;
   numberFormat: NumberFormatPreference;
+  currencyPosition: CurrencyPositionPreference;
+  currencyDisplay: CurrencyDisplayPreference;
 }

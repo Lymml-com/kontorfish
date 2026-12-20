@@ -15,6 +15,8 @@ public sealed class SavePreferencesHandler(KontorfishDbContext db)
         var preferences = await db.UserPreferences.SingleAsync(preferences => preferences.UserId == userId, cancellationToken);
         preferences.Language = request.Language;
         preferences.NumberFormat = request.NumberFormat;
+        preferences.CurrencyPosition = request.CurrencyPosition;
+        preferences.CurrencyDisplay = request.CurrencyDisplay;
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
     }

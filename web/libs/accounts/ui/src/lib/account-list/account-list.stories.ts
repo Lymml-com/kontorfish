@@ -24,7 +24,11 @@ const meta = preview.meta({
   args: {
     status: 'loaded',
     accounts: [],
-    format: { numbers: 'commaPoint', language: 'en-US' },
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
     retry: fn(),
   },
 });
@@ -61,15 +65,17 @@ export const EveryType = meta.story({
     const [, ...rows] = canvas.getAllByRole('row');
     await expect(
       rows.map((row) =>
-        [...row.children].map((cell) => cell.textContent?.trim()),
+        [...row.children].map((cell) =>
+          cell.textContent?.trim().replace(/\s/g, ' '),
+        ),
       ),
     ).toEqual([
-      ['Main', 'Checking', '€1,234.56'],
-      ['Rainy day', 'Savings', '€10,000.00'],
-      ['Visa', 'Credit card', '-€500.05'],
-      ['Wallet', 'Cash', '€0.00'],
-      ['PayPal', 'Other', '€0.99'],
-      ['Total', '€10,735.50'],
+      ['Main', 'Checking', '€ 1,234.56'],
+      ['Rainy day', 'Savings', '€ 10,000.00'],
+      ['Visa', 'Credit card', '-€ 500.05'],
+      ['Wallet', 'Cash', '€ 0.00'],
+      ['PayPal', 'Other', '€ 0.99'],
+      ['Total', '€ 10,735.50'],
     ]);
     await expect(canvas.getByRole('link', { name: 'Visa' })).toHaveAttribute(
       'href',
@@ -83,7 +89,11 @@ export const EveryType = meta.story({
 
 export const SeveralCurrencies = meta.story({
   args: {
-    format: { numbers: 'pointComma', language: 'de-DE' },
+    format: {
+      numbers: 'pointComma',
+      currencyPosition: 'after',
+      currencyDisplay: 'symbol',
+    },
     accounts: [
       { id: '1', name: 'A', type: 'cash', currency: 'EUR', balance: -123456 },
       { id: '2', name: 'B', type: 'cash', currency: 'JPY', balance: 5000 },

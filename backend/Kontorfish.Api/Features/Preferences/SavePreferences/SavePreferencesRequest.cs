@@ -7,4 +7,6 @@ namespace Kontorfish.Api.Features.Preferences.SavePreferences;
 // Without JsonRequired, a missing Preference would be reset to automatic.
 public sealed record SavePreferencesRequest(
     [property: JsonRequired] LanguagePreference Language,
-    [property: JsonRequired] NumberFormatPreference NumberFormat);
+    [property: JsonRequired] NumberFormatPreference NumberFormat,
+    [property: JsonRequired] CurrencyPositionPreference CurrencyPosition,
+    [property: JsonRequired] CurrencyDisplayPreference CurrencyDisplay);

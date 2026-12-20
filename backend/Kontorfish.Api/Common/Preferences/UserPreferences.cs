@@ -11,4 +11,8 @@ public sealed class UserPreferences
     public LanguagePreference Language { get; set; }
 
     public NumberFormatPreference NumberFormat { get; set; }
+
+    public CurrencyPositionPreference CurrencyPosition { get; set; }
+
+    public CurrencyDisplayPreference CurrencyDisplay { get; set; }
 }

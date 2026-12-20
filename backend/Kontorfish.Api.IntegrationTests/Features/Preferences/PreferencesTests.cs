@@ -6,8 +6,8 @@ namespace Kontorfish.Api.IntegrationTests.Features.Preferences;
 
 public sealed class PreferencesTests(SharedApp sharedApp)
 {
-    private static readonly Preferences Automatic = new("automatic", "automatic");
-    private static readonly Preferences German = new("de", "pointComma");
+    private static readonly Preferences Automatic = new("automatic", "automatic", "automatic", "automatic");
+    private static readonly Preferences German = new("de", "pointComma", "after", "code");
 
     [Fact]
     public async Task Are_automatic_until_the_User_saves_others_and_can_go_back()
@@ -21,9 +21,9 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         foreach (var preferences in (Preferences[])
             [
                 German,
-                new("en", "commaPoint"),
-                new("en", "spaceComma"),
-                new("automatic", "apostrophePoint"),
+                new("en", "commaPoint", "before", "symbol"),
+                new("en", "spaceComma", "after", "symbol"),
+                new("automatic", "apostrophePoint", "before", "code"),
                 Automatic,
             ])
         {
@@ -49,7 +49,7 @@ public sealed class PreferencesTests(SharedApp sharedApp)
             Assert.Equal(German, await ReadAsync(secondBrowser, ct));
             Assert.Equal(Automatic, await ReadAsync(other, ct));
 
-            var others = new Preferences("en", "commaPoint");
+            var others = new Preferences("en", "commaPoint", "before", "symbol");
             await SaveAsync(other, others, ct);
             Assert.Equal(German, await ReadAsync(browser, ct));
             Assert.Equal(others, await ReadAsync(other, ct));
@@ -65,7 +65,7 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         await FirstUser.SignInAsync(browser, ct);
         await SaveAsync(browser, German, ct);
 
-        foreach (var name in (string[])["language", "numberFormat"])
+        foreach (var name in (string[])["language", "numberFormat", "currencyPosition", "currencyDisplay"])
         {
             foreach (var value in (JsonNode?[])["fr", 1, null])
             {
@@ -118,5 +118,5 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         return await response.Content.ReadFromJsonAsync<Preferences>(ct);
     }
 
-    private sealed record Preferences(string Language, string NumberFormat);
+    private sealed record Preferences(string Language, string NumberFormat, string CurrencyPosition, string CurrencyDisplay);
 }

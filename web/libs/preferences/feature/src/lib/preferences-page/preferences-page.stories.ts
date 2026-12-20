@@ -12,6 +12,8 @@ import {
 } from '@kontorfish/preferences/data-access';
 import { preferencesTranslations } from '@kontorfish/preferences/ui';
 import {
+  AUTOMATIC_CURRENCY_DISPLAY,
+  AUTOMATIC_CURRENCY_POSITION,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
   LOAD_PAGE,
@@ -52,6 +54,8 @@ const meta = preview.meta({
         ),
         { provide: AUTOMATIC_LANGUAGE, useValue: 'de' },
         { provide: AUTOMATIC_NUMBER_FORMAT, useValue: 'apostrophePoint' },
+        { provide: AUTOMATIC_CURRENCY_POSITION, useValue: 'after' },
+        { provide: AUTOMATIC_CURRENCY_DISPLAY, useValue: 'code' },
         { provide: LOAD_PAGE, useValue: loadPage },
       ],
     }),
@@ -93,6 +97,8 @@ export const Saved = meta.story({
       getGetPreferencesMockHandler({
         language: 'en',
         numberFormat: 'spaceComma',
+        currencyPosition: 'before',
+        currencyDisplay: 'symbol',
       }),
       getSavePreferencesMockHandler204(),
     );
@@ -103,6 +109,15 @@ export const Saved = meta.story({
     const numberFormat = canvas.getByLabelText('Number format');
     await expect(numberFormat).toHaveValue('spaceComma');
     await userEvent.selectOptions(numberFormat, "Automatic (1'234.56)");
+    const currencyPosition = canvas.getByLabelText('Currency position');
+    await expect(currencyPosition).toHaveValue('before');
+    await userEvent.selectOptions(
+      currencyPosition,
+      'Automatic (After the amount)',
+    );
+    const currencyDisplay = canvas.getByLabelText('Show currency as');
+    await expect(currencyDisplay).toHaveValue('symbol');
+    await userEvent.selectOptions(currencyDisplay, 'Automatic (Code: EUR)');
 
     await userEvent.selectOptions(language, 'Automatic (Deutsch)');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
@@ -118,6 +133,8 @@ export const SaveFailed = meta.story({
       getGetPreferencesMockHandler({
         language: 'automatic',
         numberFormat: 'automatic',
+        currencyPosition: 'automatic',
+        currencyDisplay: 'automatic',
       }),
       getSavePreferencesMockHandler400(),
     );

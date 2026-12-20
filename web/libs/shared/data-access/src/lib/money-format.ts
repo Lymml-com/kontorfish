@@ -1,12 +1,17 @@
 import { inject, InjectionToken } from '@angular/core';
-import { FORMAT_LANGUAGE } from './language';
+import {
+  CURRENCY_DISPLAY,
+  CURRENCY_POSITION,
+  CurrencyDisplay,
+  CurrencyPosition,
+} from './currency-format';
 import { NUMBER_FORMAT, NumberFormat } from './number-format';
 
 /** Everything that decides how amounts are shown and read. */
 export interface MoneyFormat {
   numbers: NumberFormat;
-  /** The language whose usual places for the sign and the currency are used. */
-  language: string;
+  currencyPosition: CurrencyPosition;
+  currencyDisplay: CurrencyDisplay;
 }
 
 /** For the pages that show or read amounts. */
@@ -14,6 +19,7 @@ export const MONEY_FORMAT = new InjectionToken<MoneyFormat>('MONEY_FORMAT', {
   providedIn: 'root',
   factory: () => ({
     numbers: inject(NUMBER_FORMAT),
-    language: inject(FORMAT_LANGUAGE),
+    currencyPosition: inject(CURRENCY_POSITION),
+    currencyDisplay: inject(CURRENCY_DISPLAY),
   }),
 });
