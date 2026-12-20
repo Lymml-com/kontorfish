@@ -1,14 +1,36 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { accountsTranslations } from '../translations/accounts.translations';
 import { AccountForm } from './account-form';
 
 const meta = preview.meta({
   title: 'Accounts/AccountForm',
   component: AccountForm,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
-  args: { errors: [], saving: false, submitted: fn() },
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    errors: [],
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
+    saving: false,
+    submitted: fn(),
+  },
 });
 
 const optionsOf = (select: HTMLElement) =>
@@ -28,7 +50,10 @@ export const New = meta.story({
 
     await userEvent.type(canvas.getByLabelText('Name'), 'Visa');
     await userEvent.selectOptions(type, 'Credit card');
-    await userEvent.type(canvas.getByLabelText('Starting balance'), '-12,50');
+    await userEvent.type(
+      canvas.getByLabelText('Starting balance'),
+      '-1,212.50',
+    );
     await userEvent.click(
       canvas.getByRole('button', { name: 'Create Account' }),
     );
@@ -37,7 +62,7 @@ export const New = meta.story({
       name: 'Visa',
       type: 'creditCard',
       currency: 'EUR',
-      startingBalance: -1250,
+      startingBalance: -121250,
     });
   },
 });
@@ -56,18 +81,15 @@ export const WithoutStartingBalance = meta.story({
 
 /** An amount that can't be read is never submitted. */
 export const InvalidStartingBalance = meta.story({
-  args: { errors: ['Enter a name.'] },
+  args: { errors: [{ reason: 'invalidInput', code: 'name.missing' }] },
   play: async ({ args, canvas, userEvent }) => {
     const startingBalance = canvas.getByLabelText('Starting balance');
     const submit = canvas.getByRole('button', { name: 'Create Account' });
     for (const [text, error] of [
+      ['abc', 'Enter the starting balance as a number like 1,234.56.'],
       [
-        'abc',
-        'Enter the starting balance as a number without thousands separators.',
-      ],
-      [
-        '1,234',
-        'The starting balance can have at most 2 decimal places. Leave out thousands separators.',
+        '1.234',
+        'The starting balance can have at most 2 decimal places. Enter it like 1,234.56.',
       ],
       ['99999999999999999', 'The starting balance is too large.'],
     ]) {
@@ -82,6 +104,48 @@ export const InvalidStartingBalance = meta.story({
     await userEvent.click(submit);
     await expect(args.submitted).toHaveBeenCalledOnce();
     await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');
+  },
+});
+
+/** In English with German numbers: the hint, what is typed, and every amount in a message. */
+export const OtherNumberFormat = meta.story({
+  args: {
+    format: {
+      numbers: 'pointComma',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
+    errors: [
+      {
+        reason: 'invalidInput',
+        code: 'startingBalance.tooLarge',
+        params: { max: 1_000_000_000_000, currency: 'EUR' },
+      },
+    ],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const startingBalance = canvas.getByLabelText('Starting balance');
+    const submit = canvas.getByRole('button', { name: 'Create Account' });
+    await expect(startingBalance).toHaveAccessibleDescription(
+      /for example 1\.234,56,/,
+    );
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'can be at most € 10.000.000.000,00, positive',
+    );
+
+    await userEvent.type(startingBalance, '12.50');
+    await userEvent.click(submit);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Enter the starting balance as a number like 1.234,56.',
+    );
+    await expect(args.submitted).not.toHaveBeenCalled();
+
+    await userEvent.clear(startingBalance);
+    await userEvent.type(startingBalance, '1.234');
+    await userEvent.click(submit);
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ startingBalance: 123400 }),
+    );
   },
 });
 
@@ -118,12 +182,62 @@ export const Saving = meta.story({
   },
 });
 
+/** What the API rejects, with the values it sends for the messages. */
 export const Rejected = meta.story({
-  args: { errors: ['Enter a name.'] },
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'name.missing', params: {} },
+      { reason: 'invalidInput', code: 'name.tooLong', params: { max: 100 } },
+      {
+        reason: 'invalidInput',
+        code: 'currency.unsupported',
+        params: { supported: ['EUR', 'CHF'] },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'startingBalance.tooLarge',
+        params: { max: 1_000_000_000_000, currency: 'JPY' },
+      },
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
+    ],
+  },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');
+    const messages = canvas.getAllByRole('listitem');
+    await expect(
+      messages.map((item) => item.textContent?.trim().replace(/\s/g, ' ')),
+    ).toEqual([
+      'Enter a name.',
+      'The name can have at most 100 characters.',
+      'Choose one of these currencies: EUR, CHF.',
+      'The starting balance can be at most ¥ 1,000,000,000,000, positive or negative.',
+      "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
+    ]);
     await expect(
       canvas.getByRole('button', { name: 'Create Account' }),
     ).toBeEnabled();
+  },
+});
+
+/**
+ * Codes this version doesn't know, a malformed request, for which the API sends none, and a limit without a currency,
+ * because the request had none.
+ */
+export const RejectedForUnknownReasons = meta.story({
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'name.profane', params: { word: '?' } },
+      { reason: 'invalidInput', code: 'constructor', params: {} },
+      { reason: 'invalidInput' },
+      {
+        reason: 'invalidInput',
+        code: 'startingBalance.tooLarge',
+        params: { max: 1_000_000_000_000, currency: null },
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert').textContent?.trim()).toBe(
+      'Kontorfish rejected your input. Check it and try again.',
+    );
   },
 });

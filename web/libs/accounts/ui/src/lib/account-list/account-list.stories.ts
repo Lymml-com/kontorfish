@@ -1,14 +1,36 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { accountsTranslations } from '../translations/accounts.translations';
 import { AccountList } from './account-list';
 
 const meta = preview.meta({
   title: 'Accounts/AccountList',
   component: AccountList,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
-  args: { status: 'loaded', accounts: [], language: 'en-US', retry: fn() },
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    status: 'loaded',
+    accounts: [],
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
+    retry: fn(),
+  },
 });
 
 export const EveryType = meta.story({
@@ -43,15 +65,17 @@ export const EveryType = meta.story({
     const [, ...rows] = canvas.getAllByRole('row');
     await expect(
       rows.map((row) =>
-        [...row.children].map((cell) => cell.textContent?.trim()),
+        [...row.children].map((cell) =>
+          cell.textContent?.trim().replace(/\s/g, ' '),
+        ),
       ),
     ).toEqual([
-      ['Main', 'Checking', '€1,234.56'],
-      ['Rainy day', 'Savings', '€10,000.00'],
-      ['Visa', 'Credit card', '-€500.05'],
-      ['Wallet', 'Cash', '€0.00'],
-      ['PayPal', 'Other', '€0.99'],
-      ['Total', '€10,735.50'],
+      ['Main', 'Checking', '€ 1,234.56'],
+      ['Rainy day', 'Savings', '€ 10,000.00'],
+      ['Visa', 'Credit card', '-€ 500.05'],
+      ['Wallet', 'Cash', '€ 0.00'],
+      ['PayPal', 'Other', '€ 0.99'],
+      ['Total', '€ 10,735.50'],
     ]);
     await expect(canvas.getByRole('link', { name: 'Visa' })).toHaveAttribute(
       'href',
@@ -65,7 +89,11 @@ export const EveryType = meta.story({
 
 export const SeveralCurrencies = meta.story({
   args: {
-    language: 'de-DE',
+    format: {
+      numbers: 'pointComma',
+      currencyPosition: 'after',
+      currencyDisplay: 'symbol',
+    },
     accounts: [
       { id: '1', name: 'A', type: 'cash', currency: 'EUR', balance: -123456 },
       { id: '2', name: 'B', type: 'cash', currency: 'JPY', balance: 5000 },

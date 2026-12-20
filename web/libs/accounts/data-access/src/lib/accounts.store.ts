@@ -11,6 +11,11 @@ import {
   listAccountsResource,
 } from '@kontorfish/accounts/api-client';
 import {
+  injectRenderedAddress,
+  InputError,
+  readInputErrors,
+} from '@kontorfish/shared/data-access';
+import {
   patchState,
   signalStore,
   withComputed,
@@ -25,12 +30,6 @@ const loadTimeoutMs = 5_000;
 // For requests a User is waiting for.
 const saveTimeoutMs = 10_000;
 
-const notSaved =
-  "Your Account couldn't be saved. Check your connection and try again.";
-// Trying again right away could create the Account twice.
-const maybeSaved =
-  'Kontorfish got no answer, so your Account may have been saved or not. Check the overview before you try again.';
-
 export type AccountsStatus = 'loading' | 'failed' | 'loaded';
 
 export type Account = ListedAccount;
@@ -39,6 +38,11 @@ export type NewAccount = Omit<CreateAccountRequest, 'startingBalance'> & {
   /** In the currency's minor unit, or `null` if none was entered. */
   startingBalance: number | null;
 };
+
+/** Why an Account wasn't saved. */
+export type AccountsError =
+  /** `maybeSaved`: no answer came. Trying again right away could create the Account twice. */
+  { reason: 'notSaved' | 'maybeSaved' } | InputError;
 
 export type OpenedAccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
@@ -50,26 +54,32 @@ export const AccountsStore = signalStore(
   withState({
     /** An Account is being saved; `errors` says why the last attempt failed. */
     saving: false,
-    errors: [] as string[],
+    errors: [] as AccountsError[],
     // A new object is a new request. Unlike `reload()`, that drops the old value and an answer still to come.
     _listParams: undefined as ListAccountsParams | undefined,
     _openedId: undefined as string | undefined,
     // Counts up, so that opening the same Account again is a new request too.
     _openings: 0,
   }),
-  withProps(({ _listParams, _openedId, _openings }) => ({
-    _api: inject(AccountsService),
-    // The resource keeps server-side rendering waiting until the API has answered.
-    _list: listAccountsResource(_listParams, {
-      request: (request) => ({ ...request, timeout: loadTimeoutMs }),
-    }),
-    _opened: getAccountResource(_openedId, {
-      request: (request) => {
-        _openings();
-        return { ...request, timeout: loadTimeoutMs };
-      },
-    }),
-  })),
+  withProps(({ _listParams, _openedId, _openings }) => {
+    const atRenderedAddress = injectRenderedAddress();
+    return {
+      _api: inject(AccountsService),
+      // The resource keeps server-side rendering waiting until the API has answered.
+      _list: listAccountsResource(_listParams, {
+        request: (request) => ({
+          ...atRenderedAddress(request),
+          timeout: loadTimeoutMs,
+        }),
+      }),
+      _opened: getAccountResource(_openedId, {
+        request: (request) => {
+          _openings();
+          return { ...atRenderedAddress(request), timeout: loadTimeoutMs };
+        },
+      }),
+    };
+  }),
   withComputed(({ _list, _opened }) => ({
     status: computed((): AccountsStatus => {
       if (_list.isLoading() || _list.status() === 'idle') return 'loading';
@@ -97,7 +107,7 @@ export const AccountsStore = signalStore(
 
     /** Resolves to whether the request succeeded. */
     const save = async (request: Observable<unknown>): Promise<boolean> => {
-      const errors: string[] = [];
+      const errors: AccountsError[] = [];
       patchState(store, { saving: true, errors });
       try {
         await firstValueFrom(request);
@@ -109,7 +119,9 @@ export const AccountsStore = signalStore(
         // Opening a form replaces the array, and that form must not show why an earlier one failed.
         if (store.errors() === errors) {
           patchState(store, {
-            errors: unknown ? [maybeSaved] : toErrors(error),
+            errors: unknown
+              ? [{ reason: 'maybeSaved' }]
+              : (readInputErrors(error) ?? [{ reason: 'notSaved' }]),
           });
         }
         return false;
@@ -171,13 +183,4 @@ function isOutcomeUnknown(error: unknown): boolean {
     error instanceof HttpErrorResponse &&
     (error.status < 400 || error.status === 502 || error.status === 504)
   );
-}
-
-/** The API explains invalid input itself. */
-function toErrors(error: unknown): string[] {
-  const errors =
-    error instanceof HttpErrorResponse && error.status === 400
-      ? error.error?.errors
-      : undefined;
-  return errors ? Object.values<string[]>(errors).flat() : [notSaved];
 }

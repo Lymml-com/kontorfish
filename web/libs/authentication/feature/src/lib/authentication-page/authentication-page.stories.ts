@@ -7,10 +7,13 @@ import {
   getPostApiRegisterMockHandler400,
 } from '@kontorfish/authentication/api-client/mocks';
 import {
+  AuthenticationError,
   AuthenticationStatus,
   AuthenticationStore,
 } from '@kontorfish/authentication/data-access';
+import { authenticationTranslations } from '@kontorfish/authentication/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { AuthenticationPage } from './authentication-page';
@@ -18,7 +21,7 @@ import { AuthenticationPage } from './authentication-page';
 /** Stands in for AuthenticationStore, so the page renders a fixed state without calling the API. */
 function fakeStore(
   status: AuthenticationStatus,
-  { errors = [] as string[] } = {},
+  { errors = [] as AuthenticationError[] } = {},
 ) {
   return {
     status: signal(status).asReadonly(),
@@ -38,7 +41,18 @@ const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
 const meta = preview.meta({
   title: 'Authentication/AuthenticationPage',
   component: AuthenticationPage,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
+      ],
+    }),
+  ],
 });
 
 const newInstanceStore = fakeStore('noUser');
@@ -58,7 +72,7 @@ export const NewInstance = meta.story({
 });
 
 const signedOutStore = fakeStore('signedOut', {
-  errors: ["You're signed up, but signing in failed."],
+  errors: [{ reason: 'signInFailed' }],
 });
 
 export const SignedOut = meta.story({
@@ -110,7 +124,7 @@ export const Unreachable = meta.story({
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const RejectedByApi = meta.story({
   decorators: [
-    applicationConfig({ providers: [provideRouter([]), provideApi()] }),
+    applicationConfig({ providers: [provideApi()] }),
     moduleMetadata({ providers: [AuthenticationStore] }),
   ],
   beforeEach: ({ msw }) => {
@@ -118,9 +132,14 @@ export const RejectedByApi = meta.story({
       getGetUserExistsMockHandler({ userExists: false }),
       getGetApiManageInfoMockHandler404(),
       getPostApiRegisterMockHandler400({
-        errors: {
-          PasswordTooShort: ['Passwords must be at least 15 characters.'],
-        },
+        errors: [
+          {
+            pointer: '#/password',
+            code: 'PasswordTooShort',
+            params: { min: 15 },
+            detail: 'Passwords must be at least 15 characters.',
+          },
+        ],
       }),
     );
   },
@@ -130,7 +149,7 @@ export const RejectedByApi = meta.story({
     );
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      'Passwords must be at least 15 characters.',
+      'The password needs at least 15 characters.',
     );
   },
 });

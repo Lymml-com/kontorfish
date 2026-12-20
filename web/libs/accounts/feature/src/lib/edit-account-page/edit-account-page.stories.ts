@@ -10,11 +10,14 @@ import {
   getGetAccountMockHandler404,
 } from '@kontorfish/accounts/api-client/mocks';
 import {
+  AccountsError,
   AccountsStore,
   OpenedAccount,
   OpenedAccountStatus,
 } from '@kontorfish/accounts/data-access';
+import { accountsTranslations } from '@kontorfish/accounts/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { of } from 'rxjs';
 import { expect, fn } from 'storybook/test';
@@ -32,7 +35,7 @@ function fakeStore(status: OpenedAccountStatus, account?: OpenedAccount) {
   return {
     openedStatus: signal(status).asReadonly(),
     opened: signal(account).asReadonly(),
-    errors: signal<string[]>([]).asReadonly(),
+    errors: signal<AccountsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     open: fn(),
     edit: fn(async () => true),
@@ -52,7 +55,18 @@ const meta = preview.meta({
   title: 'Accounts/EditAccountPage',
   component: EditAccountPage,
   decorators: [
-    applicationConfig({ providers: [provideRouter([]), provideApi(), route] }),
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+        provideApi(),
+        route,
+      ],
+    }),
   ],
 });
 

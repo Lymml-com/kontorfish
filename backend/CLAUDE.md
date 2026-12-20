@@ -24,3 +24,16 @@ Copy the reference slice `Kontorfish.Api/Features/Health/GetHealth/`.
 7. If the slice needs a schema change, add a migration (command in the README).
 8. The build rewrites the OpenAPI document in `web/openapi/`. From `web/`, run `npm run contract:generate` and commit the document and the generated client with the slice. The tag decides which web domain's client gets the endpoint; a new tag needs its own entry in `web/orval.config.ts` (see `web/CLAUDE.md`).
 9. From `backend/`: `dotnet build Kontorfish.slnx`, `dotnet format Kontorfish.slnx --verify-no-changes`, `dotnet test --solution Kontorfish.slnx`.
+
+## Reporting invalid input
+
+A slice answers invalid input with 400 and a list of errors, each with a code ([ADR 0014](../docs/adr/0014-api-errors.md)); `CreateAccount` is the reference.
+
+1. In the handler, return `new InvalidInput(errors)` (`Common/Errors/`) and add `InvalidInput` to the `Results<...>` of the return type, which also puts the 400 into the OpenAPI document. Collect every `InputError` before answering, so that the User can fix them all at once.
+2. An `InputError` has a JSON Pointer to the field (`#/startingBalance/amount`), a code such as `name.tooLong`, the values its message needs (limits, allowed values) and an English `detail` for developers. Never change what a code means.
+3. In the integration test, check pointer, code and values with `InputErrors.ReadAsync`.
+4. Add the message as `inputError.<code>` to `en.json` and `de.json` of the web domain that shows it; see "Messages for invalid input" in [`web/CLAUDE.md`](../web/CLAUDE.md#messages-for-invalid-input). Until then, the web app shows a general message.
+
+Sign-up's errors come from ASP.NET Core Identity and keep its codes, such as `PasswordTooShort`; `Common/Authentication/SignUpErrors.cs` adds the field and the values.
+
+A body that can't be read, for example without a required property, gets ASP.NET Core's own 400 without codes. Don't rebuild that; the web app shows the general message for it.

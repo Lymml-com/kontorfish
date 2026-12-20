@@ -6,8 +6,16 @@ import {
   output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { accountTypeLabels, AccountTypeView } from '../account-types';
-import { formatMoney, Money, totalPerCurrency } from '../money';
+import {
+  formatMoney,
+  injectTranslate,
+  Money,
+  MoneyFormat,
+  sharedTranslations,
+  totalPerCurrency,
+} from '@kontorfish/shared/ui';
+import { AccountTypeView } from '../account-types';
+import { accountsTranslations } from '../translations/accounts.translations';
 
 export interface AccountView {
   id: string;
@@ -29,18 +37,19 @@ export interface AccountView {
 export class AccountList {
   readonly status = input.required<'loading' | 'failed' | 'loaded'>();
   readonly accounts = input.required<readonly AccountView[]>();
-  /** The language the amounts are formatted for. */
-  readonly language = input.required<string>();
+  readonly format = input.required<MoneyFormat>();
   readonly retry = output();
 
-  protected readonly typeLabels = accountTypeLabels;
+  protected readonly t = injectTranslate(accountsTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
+
   protected readonly totals = computed(() =>
     totalPerCurrency(this.accounts().map(balanceOf)),
   );
   protected readonly balanceOf = balanceOf;
 
-  protected format(money: Money): string {
-    return formatMoney(money, this.language());
+  protected show(money: Money): string {
+    return formatMoney(money, this.format());
   }
 }
 

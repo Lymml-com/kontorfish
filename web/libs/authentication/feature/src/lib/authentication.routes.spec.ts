@@ -3,13 +3,15 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { ApplicationInitStatus, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
+import { authenticationTranslations } from '@kontorfish/authentication/ui';
+import { LOAD_PAGE } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { authenticationRoutes } from './authentication.routes';
 import { requireSignIn } from './require-sign-in';
-import { LOAD_PAGE } from './load-page';
 import { UserSession } from './user-session/user-session';
 
 const unauthorized = { status: 401, statusText: 'Unauthorized' };
@@ -51,8 +53,14 @@ describe('signing up, in and out', () => {
         ]),
         AuthenticationStore,
         { provide: LOAD_PAGE, useValue: loadPage },
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
       ],
     });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(TestApp);
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
@@ -177,12 +185,10 @@ describe('signing up, in and out', () => {
     ['sign-up while no User exists', false, '/sign-up'],
     ['sign-in once a User exists', true, '/sign-in'],
   ])(
-    'a signed-out visitor is led to %s and then back to the page they opened',
+    'a signed-out visitor is led to %s, and then back by loading the page they opened',
     async (_, userExists, form) => {
-      const { http, page, router, submit, settle, answerSession } = await open(
-        '/accounts/1?tab=all&q=a%26b#latest',
-        { userExists },
-      );
+      const { http, page, router, loadPage, submit, settle, answerSession } =
+        await open('/accounts/1?tab=all&q=a%26b#latest', { userExists });
       expect(
         router.parseUrl(router.url).root.children['primary'].toString(),
       ).toBe(form.slice(1));
@@ -195,8 +201,10 @@ describe('signing up, in and out', () => {
       answerSession(true);
       await settle();
 
-      expect(router.url).toBe('/accounts/1?tab=all&q=a%26b#latest');
-      expect(page.textContent).toContain('Finances');
+      expect(loadPage).toHaveBeenCalledExactlyOnceWith(
+        '/accounts/1?tab=all&q=a%26b#latest',
+        { replace: true },
+      );
     },
   );
 
@@ -282,7 +290,7 @@ describe('signing up, in and out', () => {
   });
 
   it('a page opens after all once the API can be reached again', async () => {
-    const { http, page, router, click, settle, answerSession } = await open(
+    const { http, page, loadPage, click, settle, answerSession } = await open(
       '/accounts/1',
       { userExists: true, reachable: false },
     );
@@ -295,7 +303,9 @@ describe('signing up, in and out', () => {
     answerSession(true);
     await settle();
 
-    expect(router.url).toBe('/accounts/1');
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith('/accounts/1', {
+      replace: true,
+    });
   });
 
   it.each([
@@ -309,11 +319,27 @@ describe('signing up, in and out', () => {
     'accounts/1',
     '/%',
   ])('ignores %j as the page to return to', async (returnTo) => {
-    const { router } = await open(
-      `/sign-in?returnTo=${encodeURIComponent(returnTo)}`,
-      { userExists: true, signedIn: true },
-    );
+    const url = `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+    const { router } = await open(url, { userExists: true, signedIn: true });
 
     expect(router.url).toBe('/');
   });
+
+  it.each(['https://evil.example/', '//evil.example/', '/(//evil.example)'])(
+    "doesn't load %j after signing in",
+    async (returnTo) => {
+      const { http, loadPage, submit, settle, answerSession } = await open(
+        `/sign-in?returnTo=${encodeURIComponent(returnTo)}`,
+        { userExists: true },
+      );
+
+      submit('Sign in');
+      http.expectOne('/api/login?useCookies=true').flush(null);
+      TestBed.tick();
+      answerSession(true);
+      await settle();
+
+      expect(loadPage).toHaveBeenCalledExactlyOnceWith('/', { replace: true });
+    },
+  );
 });

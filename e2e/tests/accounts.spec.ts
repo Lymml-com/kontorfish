@@ -4,18 +4,22 @@ import { Browser, expect, Page, test } from '@playwright/test';
 const account = (page: Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
 
+const english = { create: 'Create Account', name: 'Name', type: 'Type', startingBalance: 'Starting balance' };
+const german = { create: 'Konto anlegen', name: 'Name', type: 'Art', startingBalance: 'Anfangsbestand' };
+
 async function createAccount(
   page: Page,
   name: string,
   type: string,
   startingBalance = '',
+  texts = english,
 ): Promise<void> {
-  const button = page.getByRole('button', { name: 'Create Account' });
+  const button = page.getByRole('button', { name: texts.create });
   // Enabled once the app runs in the browser.
   await expect(button).toBeEnabled();
-  await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Type').selectOption(type);
-  await page.getByLabel('Starting balance').fill(startingBalance);
+  await page.getByLabel(texts.name).fill(name);
+  await page.getByLabel(texts.type).selectOption(type);
+  await page.getByLabel(texts.startingBalance).fill(startingBalance);
   await button.click();
 }
 
@@ -53,28 +57,34 @@ test('a User creates an Account and finds it on the overview', async ({ page, br
 test.describe('in a German browser far ahead of UTC', () => {
   test.use({ locale: 'de-DE', timezoneId: 'Pacific/Kiritimati' });
 
-  test('starting balances show up in the balances and the total, also without JavaScript', async ({
+  test('the overview is in German and shows starting balances and the total, also without JavaScript', async ({
     page,
     browser,
   }) => {
-    const total = (on: Page) => on.getByRole('row').filter({ hasText: 'Total' }).getByRole('cell');
+    const total = (on: Page) => on.getByRole('row').filter({ hasText: 'Gesamt' }).getByRole('cell');
     await page.goto('/accounts/new');
-    await createAccount(page, 'Without a balance', 'Other');
+    await createAccount(page, 'Without a balance', 'Sonstiges', '', german);
     await expect(account(page, 'Without a balance')).toContainText(/\s0,00\s€/);
     const cents = async () => Number((await total(page).innerText()).replace(/[^\d-]/g, ''));
     const before = await cents();
 
     await page.goto('/accounts/new');
-    await createAccount(page, 'Ambiguous', 'Checking', '1.234');
-    await expect(page.getByRole('alert')).toContainText('at most 2 decimal places');
-    await createAccount(page, 'Girokonto', 'Checking', '1234,56');
-    await expect(account(page, 'Girokonto')).toContainText(/\s1\.234,56\s€/);
+    await createAccount(page, 'Savings', 'Sparkonto', '12.50', german);
+    await expect(page.getByRole('alert')).toContainText('als Zahl wie 1.234,56');
+    await createAccount(page, 'Savings', 'Sparkonto', '1234,56', german);
+    // The type is translated, but not the name.
+    await expect(account(page, 'Savings')).toContainText(/Sparkonto\s1\.234,56\s€/);
     await page.goto('/accounts/new');
-    await createAccount(page, 'Overdrawn', 'Credit card', '-2500.5');
+    await createAccount(page, 'Overdrawn', 'Kreditkarte', '-2.500,5', german);
     await expect(account(page, 'Overdrawn')).toContainText(/\s-2\.500,50\s€/);
-    expect(await cents()).toBe(before + 123456 - 250050);
+    await page.goto('/accounts/new');
+    await createAccount(page, 'Whole thousands', 'Bargeld', '1.234', german);
+    await expect(account(page, 'Whole thousands')).toContainText(/\s1\.234,00\s€/);
+    expect(await cents()).toBe(before + 123456 - 250050 + 123400);
 
-    const rowsInBrowser = await page.getByRole('row').allInnerTexts();
+    await expect(page.getByRole('heading', { name: 'Konten' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Konto anlegen' })).toBeVisible();
+    const textInBrowser = await page.locator('main').innerText();
     const withoutJavaScript = await browser.newContext({
       javaScriptEnabled: false,
       locale: 'de-DE',
@@ -82,7 +92,8 @@ test.describe('in a German browser far ahead of UTC', () => {
     });
     const rendered = await withoutJavaScript.newPage();
     await rendered.goto('/');
-    expect(await rendered.getByRole('row').allInnerTexts()).toEqual(rowsInBrowser);
+    await expect(rendered.locator('html')).toHaveAttribute('lang', 'de');
+    expect(await rendered.locator('main').innerText()).toBe(textInBrowser);
     await withoutJavaScript.close();
   });
 
@@ -91,7 +102,7 @@ test.describe('in a German browser far ahead of UTC', () => {
     await page.route('**/api/accounts', (route) => route.abort());
     const request = page.waitForRequest((sent) => sent.method() === 'POST');
 
-    await createAccount(page, 'Never saved', 'Cash', '-5');
+    await createAccount(page, 'Never saved', 'Bargeld', '-5', german);
 
     expect((await request).postDataJSON()).toMatchObject({
       startingBalance: { amount: -500, timeZone: 'Pacific/Kiritimati' },
@@ -156,9 +167,11 @@ test('a User whose Account was saved without an answer finds it on the overview'
 });
 
 test('a User is told when the Accounts cannot be loaded, and can try again', async ({ page }) => {
-  await page.goto('/no/such/page');
+  await page.goto('/accounts/new');
+  // Enabled once the app runs in the browser. Before that, the server would load the overview, out of reach of `route`.
+  await expect(page.getByRole('button', { name: 'Create Account' })).toBeEnabled();
   await page.route('**/api/accounts', (route) => route.abort());
-  await page.getByRole('link', { name: 'Go to the start page' }).click();
+  await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page.getByRole('alert')).toHaveText("Your Accounts couldn't be loaded.");
 
   await page.unroute('**/api/accounts');

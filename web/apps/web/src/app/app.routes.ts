@@ -3,6 +3,8 @@ import {
   authenticationRoutes,
   requireSignIn,
 } from '@kontorfish/authentication/feature';
+import { loadTranslations } from '@kontorfish/shared/ui';
+import { appTranslations } from './translations/app.translations';
 
 export const appRoutes: Route[] = [
   ...authenticationRoutes,
@@ -17,6 +19,13 @@ export const appRoutes: Route[] = [
           import('@kontorfish/health/feature').then((m) => m.healthRoutes),
       },
       {
+        path: 'user/preferences',
+        loadChildren: () =>
+          import('@kontorfish/preferences/feature').then(
+            (m) => m.preferencesRoutes,
+          ),
+      },
+      {
         // The overview at / and the pages below /accounts.
         path: '',
         loadChildren: () =>
@@ -25,6 +34,7 @@ export const appRoutes: Route[] = [
       {
         path: '**',
         loadComponent: () => import('./not-found').then((m) => m.NotFound),
+        resolve: { translations: loadTranslations(appTranslations) },
       },
     ],
   },

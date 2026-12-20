@@ -102,7 +102,7 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 ## Workspaces
 
-Every User is a member of a Workspace named "Personal". `FirstSignUpFilter` creates it in the same transaction as the User, and the `Workspaces` migration did it for existing Users. A Workspace can have several members, but no endpoint adds one.
+Every User is a member of a Workspace. `FirstSignUpFilter` creates it in the same transaction as the User, and the `Workspaces` migration did it for existing Users. It has no stored name ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)), and no page shows or changes it yet. A Workspace can have several members, but no endpoint adds one.
 
 `Common/Workspaces/WorkspaceMembership.cs` is the only place that decides who can reach a Workspace; being an Admin makes no difference. Everything that belongs to a Workspace must go through it: `db.WorkspacesOf(userId)` filters a query (`db.AccountsOf(userId)` in `Common/Accounts/AccountAccess.cs` is built on it), and `db.FindWorkspaceAsync(userId, workspaceId, ct)` picks the one a request is about. Answer 404 if it fails, before validating the input, so that nobody learns what exists. Only a body that ASP.NET Core can't read gets its 400 first, whether or not the Workspace or Account exists. `user.GetUserId()` (`Common/Authentication/CurrentUser.cs`) gives the signed-in User's ID.
 
@@ -110,9 +110,13 @@ Endpoints that list or create something take the Workspace as the optional query
 
 ## Accounts
 
-`Common/Accounts/` holds what the slices in `Features/Accounts/` share: the `Account` and `Transaction` entities, the Account types, the Accounts a User can reach (`AccountAccess`), the rules for its name (`AccountName`) and the supported currencies (`Currencies`, only EUR so far). `GET /api/accounts` lists the Accounts of a Workspace with their balances, sorted by name, and `POST /api/accounts` creates one. `GET /api/accounts/{accountId}` reads one, and `PUT` on the same path changes its name and type, the only things that can change; both answer 404 if the User can't reach the Account's Workspace. Invalid input is answered with 400 and a message per field under `errors`, which the web app shows as it is.
+`Common/Accounts/` holds what the slices in `Features/Accounts/` share: the `Account` and `Transaction` entities, the Account types, the Accounts a User can reach (`AccountAccess`), the rules for its name (`AccountName`) and the supported currencies (`Currencies`, only EUR so far). `GET /api/accounts` lists the Accounts of a Workspace with their balances, sorted by name, and `POST /api/accounts` creates one. `GET /api/accounts/{accountId}` reads one, and `PUT` on the same path changes its name and type, the only things that can change; both answer 404 if the User can't reach the Account's Workspace. Invalid input is answered with 400 and a list of errors with codes; [CLAUDE.md](CLAUDE.md#reporting-invalid-input) explains how.
 
 A balance is the sum of the Account's `Transaction`s, calculated when read and never stored ([ADR 0012](../docs/adr/0012-balances-from-transactions.md)). Amounts are integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). `POST` takes an optional `startingBalance` with an `amount` and the IANA name of the User's `timeZone`; the API works out from its own clock which day it is there. Unless the amount is 0, it is saved with the Account as a transaction of type `Opening`, of which the database allows one per Account. Every transaction has the `Date` it counts for and, separately, when (`CreatedAt`, UTC) and in which `TimeZone` it was entered.
+
+## Preferences
+
+`GET /api/preferences` reads the signed-in User's Preferences ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)) and `PUT` replaces all of them; unknown or missing values are answered with 400. `Common/Preferences/` holds the entity and one enum per Preference. They have a table of their own, and a User without a row has everything on `Automatic`. The API only stores them: the web app applies them and works out what "Automatic" means. To add one, see [`web/CLAUDE.md`](../web/CLAUDE.md#adding-a-preference).
 
 ## Health
 

@@ -1,4 +1,4 @@
-# Web checks (lint, format, build, Vitest, Storybook interaction tests) and the API contract check.
+# Web checks (lint, format, translations, build, Vitest, Storybook interaction tests) and the API contract check.
 # They are separate jobs, so a backend-only PR can run the contract check alone.
 # .github/actions/test-report reports the test results and Vitest's coverage.
 name: Web
@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       checks:
-        description: Run lint, format check, build, Vitest and the Storybook tests.
+        description: Run lint, format check, translation check, build, Vitest and the Storybook tests.
         type: boolean
         default: true
 
@@ -69,6 +69,9 @@ jobs:
       # --all: without it Nx checks only files changed against a local `main`, which a CI checkout lacks.
       - name: Check formatting
         run: npm run format:check -- --all
+
+      - name: Check that every translation exists
+        run: npm run translations:check
 
       - name: Build
         run: npm run build

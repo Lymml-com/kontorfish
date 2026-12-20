@@ -1,0 +1,22 @@
+{
+  "signUp": "Registrieren",
+  "signIn": "Anmelden",
+  "signOut": "Abmelden",
+  "newInstance": "Dieses Kontorfish ist neu. Wer sich zuerst registriert, wird Admin. Danach ist keine Registrierung mehr möglich.",
+  "email": "E-Mail-Adresse",
+  "password": "Passwort",
+  "passwordHint": "15 bis 128 Zeichen. Alle Zeichen sind erlaubt, auch Leerzeichen.",
+  "signedInAs": "Angemeldet als {{ email }}",
+  "signedIn": "Du bist angemeldet.",
+  "continue": "Weiter",
+  "unreachable": "Kontorfish ist nicht erreichbar.",
+  "signOutFailed": "Das Abmelden hat nicht geklappt, du bist also noch angemeldet. Versuche es gleich noch einmal.",
+  "error.signInFailed": "Du bist registriert, aber das Anmelden hat nicht geklappt.",
+  "error.signUpClosed": "Die Registrierung ist geschlossen, weil dieses Kontorfish schon einen Benutzer hat.",
+  "error.unreachable": "Kontorfish ist nicht erreichbar. Versuche es gleich noch einmal.",
+  "error.wrongCredentials": "Die E-Mail-Adresse oder das Passwort ist falsch. Nach fünf Fehlversuchen ist das Anmelden für fünf Minuten gesperrt.",
+  "inputError.InvalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+  "inputError.EmailTooLong": "Die E-Mail-Adresse darf höchstens {{ max }} Zeichen haben.",
+  "inputError.PasswordTooShort": "Das Passwort muss mindestens {{ min }} Zeichen haben.",
+  "inputError.PasswordTooLong": "Das Passwort darf höchstens {{ max }} Zeichen haben."
+}

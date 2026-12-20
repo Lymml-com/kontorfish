@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { firstUser, signedInUser, signIn } from '../first-user';
+import { recordShownTexts } from '../shown-texts';
 
 test.describe('a signed-out visitor', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -87,18 +88,13 @@ test.describe('a signed-out visitor', () => {
 });
 
 test('a User never sees the sign-in form while a page loads', async ({ page }) => {
-  await page.addInitScript(() => {
-    const seen = ((window as unknown as { seen: string[] }).seen = []) as string[];
-    new MutationObserver(() => {
-      for (const heading of document.querySelectorAll('h2')) seen.push(heading.textContent ?? '');
-    }).observe(document, { childList: true, subtree: true });
-  });
+  const shownHeadings = await recordShownTexts(page, 'h2');
 
   await page.goto('/');
   await page.waitForLoadState('networkidle');
 
   await expect(signedInUser(page)).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).not.toContain('Sign in');
+  expect(await shownHeadings()).not.toContain('Sign in');
 });
 
 test.describe('a User without JavaScript', () => {

@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { AccountsStore, NewAccount } from './accounts.store';
 
 const url = '/api/accounts';
+const loadUrl = `${document.location.origin}${url}`;
 const wallet = {
   id: '1',
   name: 'Wallet',
@@ -21,10 +22,6 @@ const savings: NewAccount = {
   currency: 'EUR',
   startingBalance: null,
 };
-const notSaved =
-  "Your Account couldn't be saved. Check your connection and try again.";
-const maybeSaved =
-  'Kontorfish got no answer, so your Account may have been saved or not. Check the overview before you try again.';
 
 describe('AccountsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -46,7 +43,7 @@ describe('AccountsStore', () => {
     const { store, http } = setup();
     store.load();
     TestBed.tick();
-    http.expectOne(url).flush({ accounts: [wallet] });
+    http.expectOne(loadUrl).flush({ accounts: [wallet] });
     await stable();
     return { store, http };
   }
@@ -63,7 +60,7 @@ describe('AccountsStore', () => {
     expect(store.status()).toBe('loading');
     expect(store.accounts()).toEqual([]);
 
-    http.expectOne(url).flush({ accounts: [wallet] });
+    http.expectOne(loadUrl).flush({ accounts: [wallet] });
     await stable();
 
     expect(store.status()).toBe('loaded');
@@ -75,7 +72,7 @@ describe('AccountsStore', () => {
     store.load();
     TestBed.tick();
     http
-      .expectOne(url)
+      .expectOne(loadUrl)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     await stable();
     expect(store.status()).toBe('failed');
@@ -83,7 +80,7 @@ describe('AccountsStore', () => {
     store.load();
     TestBed.tick();
     expect(store.status()).toBe('loading');
-    http.expectOne(url).flush({ accounts: [wallet] });
+    http.expectOne(loadUrl).flush({ accounts: [wallet] });
     await stable();
 
     expect(store.status()).toBe('loaded');
@@ -96,13 +93,13 @@ describe('AccountsStore', () => {
     expect(store.status()).toBe('loading');
     expect(store.accounts()).toEqual([]);
     TestBed.tick();
-    http.expectOne(url).flush({ accounts: [] });
+    http.expectOne(loadUrl).flush({ accounts: [] });
     await stable();
     expect(store.accounts()).toEqual([]);
 
     store.load();
     TestBed.tick();
-    http.expectOne(url).flush({ accounts: [wallet] });
+    http.expectOne(loadUrl).flush({ accounts: [wallet] });
     await stable();
     store.unload();
     expect(store.status()).toBe('loading');
@@ -113,7 +110,7 @@ describe('AccountsStore', () => {
     const { store, http } = setup();
     store.load();
     TestBed.tick();
-    const before = http.expectOne(url);
+    const before = http.expectOne(loadUrl);
 
     const created = store.create(savings);
     http.expectOne({ method: 'POST', url }).flush({ id: '1' });
@@ -121,7 +118,9 @@ describe('AccountsStore', () => {
     TestBed.tick();
 
     expect(before.cancelled).toBe(true);
-    http.expectOne({ method: 'GET', url }).flush({ accounts: [wallet] });
+    http
+      .expectOne({ method: 'GET', url: loadUrl })
+      .flush({ accounts: [wallet] });
     await stable();
     expect(store.accounts()).toEqual([wallet]);
   });
@@ -134,7 +133,7 @@ describe('AccountsStore', () => {
     expect(await created).toBe(true);
     TestBed.tick();
 
-    http.expectNone({ method: 'GET', url });
+    http.expectNone({ method: 'GET', url: loadUrl });
   });
 
   it.each([
@@ -152,10 +151,12 @@ describe('AccountsStore', () => {
       request.error(new ProgressEvent('error'), { status, statusText: '-' });
 
       expect(await created).toBe(false);
-      expect(store.errors()).toEqual([maybeSaved]);
+      expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
       expect(store.status()).toBe('loading');
       TestBed.tick();
-      http.expectOne({ method: 'GET', url }).flush({ accounts: [wallet] });
+      http
+        .expectOne({ method: 'GET', url: loadUrl })
+        .flush({ accounts: [wallet] });
       await stable();
     },
   );
@@ -174,7 +175,7 @@ describe('AccountsStore', () => {
     expect(store.status()).toBe('loading');
     TestBed.tick();
     http
-      .expectOne({ method: 'GET', url })
+      .expectOne({ method: 'GET', url: loadUrl })
       .flush({ accounts: [{ ...wallet, id: '2', name: 'Savings' }, wallet] });
     await stable();
     expect(store.accounts().map(({ name }) => name)).toEqual([
@@ -206,16 +207,32 @@ describe('AccountsStore', () => {
     const { store, http } = await setupLoaded();
 
     const rejected = store.create({ ...savings, name: '' });
-    http
-      .expectOne(url)
-      .flush(
-        { errors: { name: ['Enter a name.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+    http.expectOne(url).flush(
+      {
+        errors: [
+          {
+            pointer: '#/name',
+            code: 'name.tooLong',
+            params: { max: 100 },
+            detail: 'The name can have at most 100 characters.',
+          },
+          {
+            pointer: '#/startingBalance/timeZone',
+            code: 'timeZone.unknown',
+            params: {},
+            detail: "The time zone isn't known.",
+          },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
 
     expect(await rejected).toBe(false);
     expect(store.saving()).toBe(false);
-    expect(store.errors()).toEqual(['Enter a name.']);
+    expect(store.errors()).toEqual([
+      { reason: 'invalidInput', code: 'name.tooLong', params: { max: 100 } },
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
+    ]);
 
     const failed = store.create(savings);
     expect(store.errors()).toEqual([]);
@@ -223,11 +240,31 @@ describe('AccountsStore', () => {
       .expectOne(url)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     expect(await failed).toBe(false);
-    expect(store.errors()).toEqual([notSaved]);
+    expect(store.errors()).toEqual([{ reason: 'notSaved' }]);
 
     store.clearErrors();
     expect(store.errors()).toEqual([]);
   });
+
+  it.each([
+    ['no body', null],
+    ['no list of errors', { title: 'Bad Request', status: 400 }],
+    ['an empty list', { errors: [] }],
+    ['something else', '<h1>Bad Request</h1>'],
+  ])(
+    'says that the input was rejected if the API explains it with %s',
+    async (_, body) => {
+      const { store, http } = await setupLoaded();
+
+      const rejected = store.create(savings);
+      http
+        .expectOne(url)
+        .flush(body, { status: 400, statusText: 'Bad Request' });
+
+      expect(await rejected).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'invalidInput' }]);
+    },
+  );
 
   describe('editing an Account', () => {
     const visa = { id: '2', name: 'Visa', type: 'creditCard', currency: 'EUR' };
@@ -237,7 +274,7 @@ describe('AccountsStore', () => {
       const { store, http } = await setupLoaded();
       store.open('1');
       TestBed.tick();
-      http.expectOne(`${url}/1`).flush(wallet);
+      http.expectOne(`${loadUrl}/1`).flush(wallet);
       await stable();
       return { store, http };
     }
@@ -251,7 +288,7 @@ describe('AccountsStore', () => {
       expect(store.openedStatus()).toBe('loading');
       expect(store.opened()).toBeUndefined();
       TestBed.tick();
-      http.expectOne(`${url}/2`).flush(visa);
+      http.expectOne(`${loadUrl}/2`).flush(visa);
       await stable();
 
       expect(store.opened()).toEqual(visa);
@@ -264,7 +301,7 @@ describe('AccountsStore', () => {
       expect(store.openedStatus()).toBe('loading');
       expect(store.opened()).toBeUndefined();
       TestBed.tick();
-      http.expectOne(`${url}/1`).flush({ ...wallet, name: 'Purse' });
+      http.expectOne(`${loadUrl}/1`).flush({ ...wallet, name: 'Purse' });
       await stable();
 
       expect(store.opened()?.name).toBe('Purse');
@@ -274,13 +311,13 @@ describe('AccountsStore', () => {
       const { store, http } = await setupLoaded();
       store.open('1');
       TestBed.tick();
-      const before = http.expectOne(`${url}/1`);
+      const before = http.expectOne(`${loadUrl}/1`);
 
       store.open('1');
       TestBed.tick();
 
       expect(before.cancelled).toBe(true);
-      http.expectOne(`${url}/1`).flush({ ...wallet, name: 'Purse' });
+      http.expectOne(`${loadUrl}/1`).flush({ ...wallet, name: 'Purse' });
       await stable();
       expect(store.opened()?.name).toBe('Purse');
     });
@@ -291,14 +328,14 @@ describe('AccountsStore', () => {
       store.open('1');
       TestBed.tick();
       http
-        .expectOne(`${url}/1`)
+        .expectOne(`${loadUrl}/1`)
         .flush(null, { status: 404, statusText: 'Not Found' });
       await stable();
       expect(store.openedStatus()).toBe('missing');
 
       store.open('1');
       TestBed.tick();
-      http.expectOne(`${url}/1`).error(new ProgressEvent('error'));
+      http.expectOne(`${loadUrl}/1`).error(new ProgressEvent('error'));
       await stable();
       expect(store.openedStatus()).toBe('failed');
     });
@@ -310,7 +347,7 @@ describe('AccountsStore', () => {
       TestBed.tick();
 
       http
-        .expectOne(`${url}/..%2Fhealth`)
+        .expectOne(`${loadUrl}/..%2Fhealth`)
         .flush(null, { status: 404, statusText: 'Not Found' });
       await stable();
       expect(store.openedStatus()).toBe('missing');
@@ -329,7 +366,7 @@ describe('AccountsStore', () => {
       expect(store.saving()).toBe(false);
       expect(store.status()).toBe('loading');
       TestBed.tick();
-      http.expectOne({ method: 'GET', url }).flush({ accounts: [] });
+      http.expectOne({ method: 'GET', url: loadUrl }).flush({ accounts: [] });
       await stable();
     });
 
@@ -339,7 +376,7 @@ describe('AccountsStore', () => {
 
       store.open('2');
       TestBed.tick();
-      http.expectOne(`${url}/2`).flush(visa);
+      http.expectOne(`${loadUrl}/2`).flush(visa);
       http
         .expectOne({ method: 'PUT', url: `${url}/1` })
         .flush(null, { status: 500, statusText: '-' });
@@ -388,6 +425,6 @@ describe('AccountsStore against an API that never answers', () => {
     expect(store.saving()).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
     expect(await created).toBe(false);
-    expect(store.errors()).toEqual([maybeSaved]);
+    expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
   });
 });

@@ -1,0 +1,36 @@
+<form
+  #form
+  class="preferences"
+  autocomplete="off"
+  (change)="readChoices()"
+  (submit)="$event.preventDefault(); submit()"
+>
+  <p class="preferences__hint">{{ t('hint') }}</p>
+
+  @if (saveFailed()) {
+    <p class="preferences__error" role="alert">{{ t('saveFailed') }}</p>
+  }
+
+  @for (field of fields(); track field.name) {
+    <label [for]="'preferences-' + field.name">{{ t(field.name) }}</label>
+    <select [id]="'preferences-' + field.name" [name]="field.name">
+      @for (option of field.options; track option.value) {
+        <!-- An attribute, because a property would replace what was chosen before the app runs in the browser. -->
+        <!-- prettier-ignore -->
+        <option [value]="option.value" [attr.selected]="preferences()[field.name] === option.value ? '' : null">{{ option.text }}</option>
+      }
+    </select>
+  }
+
+  <p class="preferences__example">
+    {{ t('example') }}
+    <output
+      for="preferences-numberFormat preferences-currencyPosition preferences-currencyDisplay"
+      >{{ example() }}</output
+    >
+  </p>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ shared('save') }}
+  </button>
+</form>

@@ -3,12 +3,15 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { accountsRoutes } from './accounts.routes';
 
 const url = '/api/accounts';
+const loadUrl = `${document.location.origin}${url}`;
 
 describe('accountsRoutes', () => {
   /** Opens the page, which loads its data from this answer of the API. */
@@ -18,8 +21,10 @@ describe('accountsRoutes', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(accountsRoutes),
+        provideTranslations(() => 'en', sharedTranslations),
       ],
     });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     const harness = await RouterTestingHarness.create(path);
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
@@ -49,7 +54,7 @@ describe('accountsRoutes', () => {
     http.expectOne({ method: 'POST', url }).flush({ id: '1' });
     await vi.waitFor(() => expect(router.url).toBe('/'));
     TestBed.tick();
-    http.expectOne({ method: 'GET', url }).flush({
+    http.expectOne({ method: 'GET', url: loadUrl }).flush({
       accounts: [
         { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
       ],
@@ -62,7 +67,7 @@ describe('accountsRoutes', () => {
   it("never shows an earlier visit's Accounts when the overview is opened again", async () => {
     const wallet = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
     const { http, router, page, settle } = await open('/', {
-      url,
+      url: loadUrl,
       body: { accounts: [{ ...wallet, balance: 12345 }] },
     });
     expect(page().textContent).toContain('Wallet');
@@ -74,7 +79,7 @@ describe('accountsRoutes', () => {
     expect(page().textContent).not.toContain('Wallet');
 
     // Another User has signed in since.
-    http.expectOne(url).flush({ accounts: [] });
+    http.expectOne(loadUrl).flush({ accounts: [] });
     await settle();
     expect(page().textContent).toContain("You don't have any Accounts yet.");
   });
@@ -87,7 +92,7 @@ describe('accountsRoutes', () => {
     http
       .expectOne(url)
       .flush(
-        { errors: { name: ['Enter a name.'] } },
+        { errors: [{ pointer: '#/name', code: 'name.missing', params: {} }] },
         { status: 400, statusText: 'Bad Request' },
       );
     await settle();
@@ -96,7 +101,7 @@ describe('accountsRoutes', () => {
 
     await router.navigateByUrl('/');
     TestBed.tick();
-    http.expectOne(url).flush({ accounts: [] });
+    http.expectOne(loadUrl).flush({ accounts: [] });
     await router.navigateByUrl('/accounts/new');
     await settle();
     expect(alert()).toBeUndefined();
@@ -108,7 +113,7 @@ describe('accountsRoutes', () => {
     const save = http.expectOne({ method: 'POST', url });
     await router.navigateByUrl('/');
     TestBed.tick();
-    http.expectOne(url).flush({ accounts: [] });
+    http.expectOne(loadUrl).flush({ accounts: [] });
     await router.navigateByUrl('/accounts/new');
 
     save.flush({ id: '1' });
@@ -123,7 +128,7 @@ describe('accountsRoutes', () => {
 
     async function openWallet() {
       const opened = await open('/accounts/1/edit', {
-        url: `${url}/1`,
+        url: `${loadUrl}/1`,
         body: wallet,
       });
       const { page } = opened;
@@ -142,7 +147,7 @@ describe('accountsRoutes', () => {
       await vi.waitFor(() => expect(router.url).toBe('/'));
       TestBed.tick();
       http
-        .expectOne(url)
+        .expectOne(loadUrl)
         .flush({ accounts: [{ ...wallet, name: 'Purse', balance: 0 }] });
       await settle();
 
@@ -157,7 +162,7 @@ describe('accountsRoutes', () => {
       await router.navigateByUrl('/accounts/2/edit');
       TestBed.tick();
       expect(name()).toBeUndefined();
-      http.expectOne(`${url}/2`).flush(visa);
+      http.expectOne(`${loadUrl}/2`).flush(visa);
       await settle();
       expect(name()).toBe('Visa');
 
@@ -178,7 +183,7 @@ describe('accountsRoutes', () => {
       submit('Purse');
       await router.navigateByUrl('/accounts/2/edit');
       TestBed.tick();
-      http.expectOne(`${url}/2`).flush(visa);
+      http.expectOne(`${loadUrl}/2`).flush(visa);
 
       http.expectOne({ method: 'PUT', url: `${url}/1` }).flush(null);
       await settle();

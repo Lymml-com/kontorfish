@@ -75,10 +75,13 @@ public sealed class SignUpTests(SharedApp sharedApp)
         using var browser = KontorfishApp.CreateBrowser(app);
 
         using var tooShort = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, new string('a', 14), ct);
-        await AssertRejectedAsync(tooShort, "PasswordTooShort", "Passwords must be at least 15 characters.", ct);
+        Assert.Equal(["""#/password PasswordTooShort {"min":15}"""], await InputErrors.ReadAsync(tooShort, ct));
+
+        using var empty = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, "", ct);
+        Assert.Equal(["""#/password PasswordTooShort {"min":15}"""], await InputErrors.ReadAsync(empty, ct));
 
         using var tooLong = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, new string('a', 129), ct);
-        await AssertRejectedAsync(tooLong, "PasswordTooLong", "Passwords must be at most 128 characters.", ct);
+        Assert.Equal(["""#/password PasswordTooLong {"max":128}"""], await InputErrors.ReadAsync(tooLong, ct));
         Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
 
         var longestWithSpaces = string.Concat(Enumerable.Repeat("a b ", 32));
@@ -86,13 +89,37 @@ public sealed class SignUpTests(SharedApp sharedApp)
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 
-    private static async Task AssertRejectedAsync(HttpResponseMessage response, string code, string message, CancellationToken ct)
+    [Theory]
+    [InlineData("")]
+    [InlineData("first.example.com")]
+    public async Task An_invalid_email_address_is_rejected(string email)
     {
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
-        Assert.Equal(code, error.Name);
-        Assert.Equal(message, Assert.Single(error.Value.EnumerateArray()).GetString());
+        var ct = TestContext.Current.CancellationToken;
+        var app = await sharedApp.GetNewInstanceAsync(ct);
+        using var browser = KontorfishApp.CreateBrowser(app);
+
+        using var signUp = await FirstUser.PostSignUpAsync(browser, email, LowercasePassword, ct);
+
+        Assert.Equal(["#/email InvalidEmail {}"], await InputErrors.ReadAsync(signUp, ct));
+        Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
+    }
+
+    [Fact]
+    public async Task Email_addresses_have_at_most_256_characters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var app = await sharedApp.GetNewInstanceAsync(ct);
+        using var browser = KontorfishApp.CreateBrowser(app);
+        const string domain = "@example.com";
+
+        using var tooLong = await FirstUser.PostSignUpAsync(
+            browser, new string('a', 257 - domain.Length) + domain, LowercasePassword, ct);
+        Assert.Equal(["""#/email EmailTooLong {"max":256}"""], await InputErrors.ReadAsync(tooLong, ct));
+        Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
+
+        using var accepted = await FirstUser.PostSignUpAsync(
+            browser, new string('a', 256 - domain.Length) + domain, LowercasePassword, ct);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 
     private static void AssertLastsThirtyDays(string setCookie)

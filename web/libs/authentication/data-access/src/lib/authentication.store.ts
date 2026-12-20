@@ -6,6 +6,7 @@ import {
   getUserExistsResource,
   InfoResponse,
 } from '@kontorfish/authentication/api-client';
+import { InputError, readInputErrors } from '@kontorfish/shared/data-access';
 import {
   patchState,
   signalStore,
@@ -37,11 +38,6 @@ const request = (base: HttpResourceRequest): HttpResourceRequest => ({
 // For requests a User is waiting for. Checking a password takes a while on slow hardware.
 const timeout = 10_000;
 
-const unreachable = "Kontorfish couldn't be reached. Try again in a moment.";
-// The API doesn't say which of these it was, so that nobody learns which addresses exist.
-const wrongCredentials =
-  'The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes.';
-
 // Angular hands API responses over to the browser itself, but not errors such as the 401 for signed-out visitors.
 // Starting as `loading` instead would replace the server-rendered page, including a half-filled form.
 const RENDERED = makeStateKey<{
@@ -57,6 +53,14 @@ export type AuthenticationStatus =
   | 'signedOut'
   | 'signedIn';
 
+/** Why signing up or in failed. */
+export type AuthenticationError =
+  /** `signInFailed`: the sign-up itself worked. */
+  | { reason: 'signInFailed' | 'signUpClosed' | 'unreachable' }
+  /** Or sign-in is locked: the API doesn't say which, so that nobody learns which addresses exist. */
+  | { reason: 'wrongCredentials' }
+  | InputError;
+
 export interface Credentials {
   email: string;
   password: string;
@@ -66,7 +70,7 @@ export const AuthenticationStore = signalStore(
   withState({
     /** A sign-up or sign-in is being sent; `errors` says why the last one failed. */
     submitting: false,
-    errors: [] as string[],
+    errors: [] as AuthenticationError[],
     signingOut: false,
     signOutFailed: false,
   }),
@@ -122,7 +126,7 @@ export const AuthenticationStore = signalStore(
               signIn(credentials).pipe(
                 catchError(() => {
                   patchState(store, {
-                    errors: ["You're signed up, but signing in failed."],
+                    errors: [{ reason: 'signInFailed' }],
                   });
                   return EMPTY;
                 }),
@@ -144,7 +148,11 @@ export const AuthenticationStore = signalStore(
             catchError((error: unknown) => {
               patchState(store, {
                 errors: [
-                  hasStatus(error, 401) ? wrongCredentials : unreachable,
+                  {
+                    reason: hasStatus(error, 401)
+                      ? 'wrongCredentials'
+                      : 'unreachable',
+                  },
                 ],
               });
               return EMPTY;
@@ -204,11 +212,9 @@ function hasStatus(error: unknown, status: number): error is HttpErrorResponse {
   return error instanceof HttpErrorResponse && error.status === status;
 }
 
-/** The API explains a rejected email address or password itself. */
-function toSignUpErrors(error: unknown): string[] {
+function toSignUpErrors(error: unknown): AuthenticationError[] {
   if (hasStatus(error, 403)) {
-    return ['Sign-up is closed, because this Kontorfish already has a User.'];
+    return [{ reason: 'signUpClosed' }];
   }
-  const errors = hasStatus(error, 400) ? error.error?.errors : undefined;
-  return errors ? Object.values<string[]>(errors).flat() : [unreachable];
+  return readInputErrors(error) ?? [{ reason: 'unreachable' }];
 }

@@ -31,9 +31,9 @@ public sealed class StartingBalanceTests
     [InlineData("/usr/share/zoneinfo/Europe/Berlin")]
     public void Only_IANA_time_zones_are_accepted(string? timeZone)
     {
-        Assert.False(new StartingBalance(100, timeZone!).TryCreateOpening(Now, "EUR", out _, out var error));
+        Assert.False(new StartingBalance(100, timeZone!).TryCreateOpening(Now, "EUR", out _, out var errors));
 
-        Assert.Contains("time zone", error, StringComparison.Ordinal);
+        Assert.Equal("timeZone.unknown", Assert.Single(errors).Code);
     }
 
     [Theory]

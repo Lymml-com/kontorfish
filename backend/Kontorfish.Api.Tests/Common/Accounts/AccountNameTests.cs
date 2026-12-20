@@ -22,7 +22,7 @@ public sealed class AccountNameTests
     {
         Assert.False(AccountName.TryParse(input, out _, out var error));
 
-        Assert.Equal("Enter a name.", error);
+        Assert.Equal("name.missing", error.Code);
     }
 
     [Fact]
@@ -30,6 +30,6 @@ public sealed class AccountNameTests
     {
         Assert.False(AccountName.TryParse(new string('a', 101), out _, out var error));
 
-        Assert.Equal("The name can have at most 100 characters.", error);
+        Assert.Equal("name.tooLong", error.Code);
     }
 }

@@ -1,12 +1,15 @@
 import preview from '#storybook/preview';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import {
   AuthenticationStatus,
   AuthenticationStore,
 } from '@kontorfish/authentication/data-access';
-import { moduleMetadata } from '@storybook/angular-vite';
+import { authenticationTranslations } from '@kontorfish/authentication/ui';
+import { LOAD_PAGE } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn, waitFor } from 'storybook/test';
-import { LOAD_PAGE } from '../load-page';
 import { UserSession } from './user-session';
 
 /** Stands in for AuthenticationStore; `signsOut` is whether signing out works. */
@@ -35,6 +38,18 @@ function setup(status: AuthenticationStatus, { signsOut = true } = {}) {
 const meta = preview.meta({
   title: 'Authentication/UserSession',
   component: UserSession,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
+      ],
+    }),
+  ],
 });
 
 const signedIn = setup('signedIn');

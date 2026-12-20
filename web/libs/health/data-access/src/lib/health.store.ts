@@ -4,6 +4,7 @@ import {
   GetHealthResponse,
   getHealthResource,
 } from '@kontorfish/health/api-client';
+import { injectRenderedAddress } from '@kontorfish/shared/data-access';
 import {
   signalStore,
   withComputed,
@@ -25,11 +26,17 @@ export interface HealthReport {
 
 export const HealthStore = signalStore(
   // The resource keeps server-side rendering waiting until the API has answered.
-  withProps(() => ({
-    _health: getHealthResource({
-      request: (request) => ({ ...request, timeout: requestTimeoutMs }),
-    }),
-  })),
+  withProps(() => {
+    const atRenderedAddress = injectRenderedAddress();
+    return {
+      _health: getHealthResource({
+        request: (request) => ({
+          ...atRenderedAddress(request),
+          timeout: requestTimeoutMs,
+        }),
+      }),
+    };
+  }),
   withComputed(({ _health }) => ({
     loading: _health.isLoading,
     report: computed((): HealthReport | null => {

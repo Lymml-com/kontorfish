@@ -10,7 +10,9 @@ import {
   AccountsStatus,
   AccountsStore,
 } from '@kontorfish/accounts/data-access';
-import { LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
+import { accountsTranslations } from '@kontorfish/accounts/ui';
+import { FORMAT_LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { OverviewPage } from './overview-page';
@@ -41,7 +43,15 @@ const meta = preview.meta({
   component: OverviewPage,
   decorators: [
     applicationConfig({
-      providers: [provideRouter([]), { provide: LANGUAGE, useValue: 'en-US' }],
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+        { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
+      ],
     }),
   ],
 });
@@ -50,7 +60,7 @@ export const WithAccounts = meta.story({
   decorators: [withFakeStore(fakeStore('loaded', [wallet]))],
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('row', { name: 'Wallet Cash €12.50' }),
+      canvas.getByRole('row', { name: /^Wallet Cash €\s12\.50$/ }),
     ).toBeVisible();
   },
 });
@@ -94,7 +104,7 @@ export const RecoversFromApiFailure = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
 
     await expect(
-      await canvas.findByRole('row', { name: 'Wallet Cash €12.50' }),
+      await canvas.findByRole('row', { name: /^Wallet Cash €\s12\.50$/ }),
     ).toBeVisible();
   },
 });

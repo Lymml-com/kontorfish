@@ -1,10 +1,24 @@
 import preview from '#storybook/preview';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { authenticationTranslations } from '../translations/authentication.translations';
 import { CredentialsForm } from './credentials-form';
 
 const meta = preview.meta({
   title: 'Authentication/CredentialsForm',
   component: CredentialsForm,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
+      ],
+    }),
+  ],
   args: { action: 'signIn', errors: [], submitting: false, submitted: fn() },
 });
 
@@ -60,11 +74,62 @@ export const Submitting = meta.story({
 });
 
 export const Rejected = meta.story({
-  args: { errors: ['The email address or password is wrong.'] },
+  args: { errors: [{ reason: 'wrongCredentials' }] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       'The email address or password is wrong.',
     );
     await expect(canvas.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  },
+});
+
+export const SignUpRejected = meta.story({
+  args: {
+    action: 'signUp',
+    errors: [
+      { reason: 'invalidInput', code: 'InvalidEmail', params: {} },
+      { reason: 'invalidInput', code: 'EmailTooLong', params: { max: 256 } },
+      { reason: 'invalidInput', code: 'PasswordTooShort', params: { min: 15 } },
+      { reason: 'invalidInput', code: 'PasswordTooLong', params: { max: 128 } },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const alert = canvas.getByRole('alert');
+    await expect(alert).toHaveTextContent('Enter a valid email address.');
+    await expect(alert).toHaveTextContent(
+      'The email address can have at most 256 characters.',
+    );
+    await expect(alert).toHaveTextContent(
+      'The password needs at least 15 characters.',
+    );
+    await expect(alert).toHaveTextContent(
+      'The password can have at most 128 characters.',
+    );
+  },
+});
+
+/** Such as codes that a newer API added, and a malformed request, which has none. */
+export const SignUpRejectedForUnknownReasons = meta.story({
+  args: {
+    action: 'signUp',
+    errors: [
+      { reason: 'invalidInput', code: 'PasswordFromTheFuture', params: {} },
+      { reason: 'invalidInput' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Kontorfish rejected your input. Check it and try again.',
+    );
+  },
+});
+
+export const SignUpClosed = meta.story({
+  args: { errors: [{ reason: 'signUpClosed' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Sign-up is closed, because this Kontorfish already has a User.',
+    );
   },
 });

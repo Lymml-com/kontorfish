@@ -15,12 +15,50 @@ The health feature (`libs/health/*`) is the reference: copy its shape. For a for
    npx nx g @nx/angular:library --directory=libs/<name>/feature     --name=<name>-feature     --tags=type:feature,scope:<name> --prefix=kf
    ```
    Check that each got a `@kontorfish/<name>/<type>` path in `tsconfig.base.json`. For the api-client, replace the generated sources with an `src/index.ts` and `src/mocks.ts` like `libs/health/api-client`, add a `@kontorfish/<name>/api-client/mocks` path, and add an entry `<name>: domain('<Feature>', 'libs/<name>/api-client')` to `orval.config.ts`. Then run `npm run contract:generate`.
-3. **Store (data-access).** An NgRx SignalStore that wraps the generated client and turns its responses and errors into the state the page shows, like `HealthStore`. Features use the API only through their store; stores are the only importers of `@kontorfish/<name>/api-client`, and only of their own domain's (lint enforces the scope). Read data through the generated `httpResource` functions (`get<Op>Resource`, default): the resource keeps server-side rendering waiting until it has answered, and its request options set things like a `timeout`. Use the generated service's Observable methods only when the store needs RxJS (combining or cancelling streams) or writes; wrap such loads that SSR must wait for in `PendingTasks`. Test the store with Vitest and `HttpTestingController` (`health.store.spec.ts`); call `TestBed.tick()` after injecting it so the resource sends its request. `HttpTestingController` never times out, so test a timeout through `withFetch()` and a stubbed `fetch` (the last test there).
+3. **Store (data-access).** An NgRx SignalStore that wraps the generated client and turns its responses and errors into the state the page shows, like `HealthStore`. Features use the API only through their store; stores are the only importers of `@kontorfish/<name>/api-client`, and only of their own domain's (lint enforces the scope). The one exception is `loadPreferences`, which runs before the app starts and so before any store. Read data through the generated `httpResource` functions (`get<Op>Resource`, default): the resource keeps server-side rendering waiting until it has answered, and its request options set things like a `timeout`. Pass each request through `injectRenderedAddress()`, like `HealthStore`; otherwise the app replaces the server-rendered page with "Loading…" for a moment when it starts. Use the generated service's Observable methods only when the store needs RxJS (combining or cancelling streams) or writes; wrap such loads that SSR must wait for in `PendingTasks`. Test the store with Vitest and `HttpTestingController` (`health.store.spec.ts`); call `TestBed.tick()` after injecting it so the resource sends its request. `HttpTestingController` never times out, so test a timeout through `withFetch()` and a stubbed `fetch` (the last test there).
 4. **ui component.** Inputs and outputs only: no store, no services, no HTTP, like `HealthStatus`. It declares its own view type instead of importing the store's.
 5. **Feature component.** Reads the store and passes its signals to the ui component, like `HealthPage`. **Provide the store on the route** (`providers: [XStore]` in the feature's routes), never in the component's own `providers`: a component's own providers win over the fake a story or test supplies. The store then outlives the page, so a page that shows a User's data loads it anew in its constructor and never shows an earlier visit's, like `OverviewPage`: give the resource new parameters, because `reload()` keeps the old value and does nothing while a request is running. The exception to providing it on the route is `AuthenticationStore`: the app provides it, because the session matters on every route.
 6. **Route.** Add a lazy `loadChildren` entry in `apps/web/src/app/app.routes.ts`, among the children of the route that spreads `requireSignIn` and before `**`. A page outside it is visible without signing in. Authentication's routes load their page lazily themselves, because the app imports that library for the session bar anyway.
 7. **Stories.** Next to each component, `<component>.stories.ts` (see below).
-8. **Checks.** Lint, format check, unit tests, story tests and build all pass (commands in `README.md`).
+8. **Texts.** In English and German, see [Translations](#translations).
+9. **Checks.** Lint, format check, translation check, unit tests, story tests and build all pass (commands in `README.md`).
+
+## Translations
+
+Every text a User reads comes from translation files, in English and German; `libs/authentication/*` is the reference. Use the German terms from [`GLOSSARY.md`](../GLOSSARY.md) and address the User as "du".
+
+To add a domain's translations:
+
+1. Create `en.json` and `de.json` in `libs/<name>/ui/src/lib/translations/`: one flat object each, with keys like `signIn` or `error.unreachable` and placeholders like `{{ email }}`.
+2. Next to them, add `<name>.translations.ts` like `authentication.translations.ts`, and export it from the ui library's `index.ts`.
+3. Load them in the domain's routes, on the route that has its pages as `children` or on the page's own route: `resolve: { translations: loadTranslations(<name>Translations) }`. They are then there before the page is, which keeps the server-rendered page unchanged in the browser. Only shared and authentication's translations are loaded by the app itself, because the session bar is on every page.
+4. In a ui or feature component, `protected readonly t = injectTranslate(<name>Translations)`, then `{{ t('signedInAs', { email: email() }) }}` in the template. A key that doesn't exist fails the build.
+
+Rules:
+
+- The texts of the app's own pages, such as the one for unknown addresses, are in `apps/web/src/app/translations/`.
+- A text that several domains use goes into `libs/shared/ui` (`sharedTranslations`). Lint rejects another domain's translations and `@jsverse/transloco` itself.
+- Stores and the inputs of ui components hold what happened, such as `{ reason: 'unreachable' }`, never a finished sentence. The ui component picks the text.
+- Pass what a User entered as a value for a placeholder. It is shown as it is.
+- `npm run translations:check` names every text that is missing in a language. CI runs it.
+- Tests and stories run in English: add `provideTranslations(() => 'en', <name>Translations)` to their providers (in stories through `applicationConfig` in the meta). Unit tests then wait for `TestBed.inject(ApplicationInitStatus).donePromise` before they render.
+
+### Messages for invalid input
+
+The API rejects invalid input with codes and the values for their messages ([ADR 0014](../docs/adr/0014-api-errors.md)); `AccountsStore` and `AccountForm` are the reference.
+
+- The store turns a failed request into errors with `readInputErrors(error)` from `@kontorfish/shared/data-access`. It returns `null` if the request failed for another reason than its input.
+- The ui component gets the message from `injectInputErrorMessage(<name>Translations)`: the text `inputError.<code>` of its domain, in which the placeholders are the API's values. Lists are joined with commas. Format amounts with `formatMoney` before passing them on.
+- For a code without a text, and for a malformed request, which has no code, it returns a general message.
+
+## Adding a Preference
+
+`language` and `numberFormat` are the reference; a new Preference goes through the same places.
+
+1. **API:** an enum like `NumberFormatPreference` in `backend/Kontorfish.Api/Common/Preferences/` with `Automatic` first, a property on `UserPreferences`, its `HasConversion` and `HasDefaultValue` in `KontorfishDbContext` (existing rows get the default), a migration, and the field in the request (with `JsonRequired`), the response and both handlers. Extend `PreferencesTests`, then run `npm run contract:generate`.
+2. **What applies:** in `libs/shared/data-access`, add it to `Preferences` and `allAutomatic`, and add two tokens like `AUTOMATIC_LANGUAGE` (what "Automatic" results in, handed from the server to the browser) and `LANGUAGE` (the User's choice, otherwise the automatic one, with `injectAppliedPreference`). Pages use only the second; neither may be derived from another Preference. What changes how amounts look also goes into `MONEY_FORMAT`, which pages use for them, and into `MoneyFormat` and `formatMoney` in `libs/shared/ui`. `loadPreferences` resolves `MONEY_FORMAT` on every page, so that the server always hands the results over; do the same there for a token that isn't part of it.
+3. **Page:** in `libs/preferences`, add it to `AutomaticPreferencesView`, the form with its translations and example amount, and to `automatic` in `PreferencesPage`.
+4. **Tests:** the stories of the form, `load-preferences.spec.ts`, and the reset after each test in `e2e/tests/preferences.spec.ts`, which has to send every Preference. Other e2e tests never save Preferences, because they run at the same time with the same User.
 
 ## Stories
 

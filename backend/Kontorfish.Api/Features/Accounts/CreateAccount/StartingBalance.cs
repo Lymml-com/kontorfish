@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Errors;
 
 namespace Kontorfish.Api.Features.Accounts.CreateAccount;
 
@@ -10,21 +11,30 @@ public sealed record StartingBalance(
     [property: JsonRequired, JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     [property: JsonRequired] string TimeZone)
 {
-    /// <summary>Creates the opening transaction, or says why the starting balance is rejected.</summary>
+    /// <summary>Creates the opening transaction, or says everything that is wrong with the starting balance.</summary>
     public bool TryCreateOpening(
-        DateTimeOffset now, string currency, [NotNullWhen(true)] out Transaction? opening, [NotNullWhen(false)] out string? error)
+        DateTimeOffset now, string currency, [NotNullWhen(true)] out Transaction? opening, out IReadOnlyList<InputError> errors)
     {
         opening = null;
-        error = null;
+        var found = new List<InputError>();
+        errors = found;
         if (Amount is < -Transaction.MaxAmount or > Transaction.MaxAmount)
         {
-            error = "The starting balance is too large.";
-            return false;
+            found.Add(new InputError(
+                "#/startingBalance/amount",
+                "startingBalance.tooLarge",
+                new Dictionary<string, object> { ["max"] = Transaction.MaxAmount, ["currency"] = currency },
+                $"The starting balance can be at most {Transaction.MaxAmount} in the currency's minor unit, positive or negative."));
         }
 
         if (!TryFindTimeZone(out var timeZone))
         {
-            error = "Kontorfish doesn't know your device's time zone. Check its date and time settings.";
+            found.Add(new InputError(
+                "#/startingBalance/timeZone", "timeZone.unknown", "The time zone isn't a known IANA name, such as Europe/Berlin."));
+        }
+
+        if (timeZone is null || found.Count > 0)
+        {
             return false;
         }
 

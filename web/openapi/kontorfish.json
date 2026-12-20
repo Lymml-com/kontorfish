@@ -5,6 +5,56 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/preferences": {
+      "put": {
+        "tags": [
+          "Preferences"
+        ],
+        "operationId": "SavePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Preferences"
+        ],
+        "operationId": "GetPreferences",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -160,7 +210,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/InvalidInputProblem"
                 }
               }
             }
@@ -245,7 +295,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/InvalidInputProblem"
                 }
               }
             }
@@ -283,7 +333,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/InvalidInputProblem"
                 }
               }
             }
@@ -707,6 +757,22 @@
           }
         }
       },
+      "CurrencyDisplayPreference": {
+        "enum": [
+          "automatic",
+          "symbol",
+          "code"
+        ],
+        "description": "How a currency is shown next to an amount."
+      },
+      "CurrencyPositionPreference": {
+        "enum": [
+          "automatic",
+          "before",
+          "after"
+        ],
+        "description": "Where the currency stands, seen from the amount."
+      },
       "EditAccountRequest": {
         "required": [
           "name",
@@ -777,6 +843,29 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "GetPreferencesResponse": {
+        "required": [
+          "language",
+          "numberFormat",
+          "currencyPosition",
+          "currencyDisplay"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          },
+          "numberFormat": {
+            "$ref": "#/components/schemas/NumberFormatPreference"
+          },
+          "currencyPosition": {
+            "$ref": "#/components/schemas/CurrencyPositionPreference"
+          },
+          "currencyDisplay": {
+            "$ref": "#/components/schemas/CurrencyDisplayPreference"
           }
         }
       },
@@ -884,6 +973,90 @@
           }
         }
       },
+      "InputError": {
+        "required": [
+          "pointer",
+          "code",
+          "params",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "pointer": {
+            "type": "string",
+            "description": "JSON Pointer to the field in the request's body, such as `#/name`."
+          },
+          "code": {
+            "type": "string",
+            "description": "Identifies the error and never changes its meaning, such as `name.tooLong`."
+          },
+          "params": {
+            "type": "object",
+            "description": "The values a message about this error needs, such as the maximum length."
+          },
+          "detail": {
+            "type": "string",
+            "description": "A description in English. Its wording may change at any time."
+          }
+        },
+        "description": "Why a value in the request was rejected."
+      },
+      "InvalidInputProblem": {
+        "required": [
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputError"
+            }
+          }
+        },
+        "description": "The body of a 400 for invalid input: Problem Details (RFC 9457) with a list of errors."
+      },
+      "LanguagePreference": {
+        "enum": [
+          "automatic",
+          "en",
+          "de"
+        ],
+        "description": "The language of the web app's texts. The translated ones are named by their language code."
+      },
       "ListAccountsResponse": {
         "required": [
           "accounts"
@@ -955,6 +1128,16 @@
             ]
           }
         }
+      },
+      "NumberFormatPreference": {
+        "enum": [
+          "automatic",
+          "pointComma",
+          "commaPoint",
+          "spaceComma",
+          "apostrophePoint"
+        ],
+        "description": "How numbers are written, named by the separators of the thousands and of the decimal places."
       },
       "ProblemDetails": {
         "type": "object",
@@ -1049,6 +1232,30 @@
             "type": "string"
           }
         }
+      },
+      "SavePreferencesRequest": {
+        "required": [
+          "language",
+          "numberFormat",
+          "currencyPosition",
+          "currencyDisplay"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          },
+          "numberFormat": {
+            "$ref": "#/components/schemas/NumberFormatPreference"
+          },
+          "currencyPosition": {
+            "$ref": "#/components/schemas/CurrencyPositionPreference"
+          },
+          "currencyDisplay": {
+            "$ref": "#/components/schemas/CurrencyDisplayPreference"
+          }
+        },
+        "description": "Replaces all Preferences of the User."
       },
       "SignOutRequest": {
         "type": "object",
@@ -1146,6 +1353,9 @@
     },
     {
       "name": "Health"
+    },
+    {
+      "name": "Preferences"
     }
   ]
 }

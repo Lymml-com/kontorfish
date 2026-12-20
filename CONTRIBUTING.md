@@ -23,6 +23,12 @@ Don't report security vulnerabilities in a public issue.
 
 Pull requests are squash-merged and need one approving review. The PR title becomes the commit title on `main`, so make it a short description of the change.
 
+### Texts and translations
+
+Kontorfish is available in English and German, so a change that adds or changes a text does it in both languages; CI fails if one is missing. The German terms are in the [glossary](GLOSSARY.md), and German text addresses the User as "du". [`web/CLAUDE.md`](web/CLAUDE.md#translations) explains where the texts go.
+
+You don't speak German? A machine translation is welcome if you say so in the PR. A maintainer reviews the German either way.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

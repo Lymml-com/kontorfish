@@ -1,0 +1,17 @@
+{
+  "hint": "„Automatisch“ richtet sich nach deinem Browser. Deine Einstellungen gelten auf allen deinen Geräten.",
+  "automatic": "Automatisch ({{ result }})",
+  "language": "Sprache",
+  "language.en": "English",
+  "language.de": "Deutsch",
+  "numberFormat": "Zahlenformat",
+  "currencyPosition": "Position der Währung",
+  "currencyPosition.before": "Vor dem Betrag",
+  "currencyPosition.after": "Nach dem Betrag",
+  "currencyDisplay": "Währung anzeigen als",
+  "currencyDisplay.symbol": "Symbol: €",
+  "currencyDisplay.code": "Code: EUR",
+  "example": "Beispielbetrag:",
+  "loadFailed": "Deine Einstellungen konnten nicht geladen werden.",
+  "saveFailed": "Deine Einstellungen konnten nicht gespeichert werden. Versuche es gleich noch einmal."
+}

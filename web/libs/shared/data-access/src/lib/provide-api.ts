@@ -1,9 +1,10 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, isPlatformServer } from '@angular/common';
 import {
   HTTP_TRANSFER_CACHE_ORIGIN_MAP,
   HttpErrorResponse,
   HttpHeaders,
   HttpInterceptorFn,
+  HttpResourceRequest,
   HttpResponse,
   provideHttpClient,
   withFetch,
@@ -14,6 +15,7 @@ import {
   inject,
   InjectionToken,
   makeEnvironmentProviders,
+  PLATFORM_ID,
   REQUEST,
   RESPONSE_INIT,
 } from '@angular/core';
@@ -81,6 +83,19 @@ function setCookies(response: ResponseInit, cookies: string[] | null): void {
       headers.append('Set-Cookie', value);
     }
   }
+}
+
+/**
+ * For the `request` option of a resource that loads as soon as it is created. In the browser, it then starts with the
+ * answer the server has rendered instead of loading for a moment: Angular looks for it under the absolute address, and
+ * before any interceptor runs.
+ */
+export function injectRenderedAddress(): (
+  request: HttpResourceRequest,
+) => HttpResourceRequest {
+  if (isPlatformServer(inject(PLATFORM_ID))) return (request) => request;
+  const baseUrl = inject(API_BASE_URL);
+  return (request) => ({ ...request, url: `${baseUrl}${request.url}` });
 }
 
 /**

@@ -52,9 +52,23 @@
       ],
       "@kontorfish/health/ui": ["./libs/health/ui/src/index.ts"],
       "@kontorfish/health/feature": ["./libs/health/feature/src/index.ts"],
+      "@kontorfish/preferences/api-client": [
+        "./libs/preferences/api-client/src/index.ts"
+      ],
+      "@kontorfish/preferences/api-client/mocks": [
+        "./libs/preferences/api-client/src/mocks.ts"
+      ],
+      "@kontorfish/preferences/data-access": [
+        "./libs/preferences/data-access/src/index.ts"
+      ],
+      "@kontorfish/preferences/ui": ["./libs/preferences/ui/src/index.ts"],
+      "@kontorfish/preferences/feature": [
+        "./libs/preferences/feature/src/index.ts"
+      ],
       "@kontorfish/shared/data-access": [
         "./libs/shared/data-access/src/index.ts"
-      ]
+      ],
+      "@kontorfish/shared/ui": ["./libs/shared/ui/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
