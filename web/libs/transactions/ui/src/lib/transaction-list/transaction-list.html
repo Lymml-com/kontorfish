@@ -12,11 +12,23 @@
         <td class="transactions__date">{{ day(transaction) }}</td>
         <th scope="row" class="transactions__what">
           <div>
-            <span class="transactions__title">{{
-              transaction.type === 'opening'
-                ? shared('startingBalance')
-                : transaction.title
-            }}</span>
+            @if (transaction.type === 'opening') {
+              <span class="transactions__title">{{
+                shared('startingBalance')
+              }}</span>
+            } @else {
+              <a
+                class="transactions__title"
+                [routerLink]="[
+                  '/accounts',
+                  accountId(),
+                  'transactions',
+                  transaction.id,
+                  'edit',
+                ]"
+                >{{ transaction.title }}</a
+              >
+            }
             @if (transaction.payee) {
               <span class="transactions__payee">{{ transaction.payee }}</span>
             }

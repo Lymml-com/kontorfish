@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import {
   ChosenPreferences,
@@ -11,8 +11,11 @@ import {
 } from '@kontorfish/shared/data-access';
 import {
   CreateTransactionRequest,
+  EditTransactionRequest,
   getAccountResource,
   GetAccountResponse,
+  getTransactionResource,
+  GetTransactionResponse,
   ListedTransaction,
   listTransactionsResource,
   TransactionsAccount,
@@ -26,14 +29,23 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { defer, firstValueFrom, from, Observable, switchMap } from 'rxjs';
+import {
+  catchError,
+  defer,
+  firstValueFrom,
+  from,
+  Observable,
+  of,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
 // A hung API must not hold up server-side rendering.
 const loadTimeoutMs = 5_000;
 // For requests a User is waiting for.
 const saveTimeoutMs = 10_000;
 
-/** `missing`: the Account doesn't exist, or the User can't reach it. */
+/** `missing`: the Account or transaction doesn't exist, or the User can't reach it. */
 export type AccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
 export type Transaction = ListedTransaction;
@@ -41,31 +53,42 @@ export type Transaction = ListedTransaction;
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
 
-/** Why a transaction wasn't saved. */
+/** An expense or income that can be edited, with its Account. */
+export type OpenedTransaction = GetTransactionResponse;
+
+/** Replaces everything that was saved. The amount is as in `NewTransaction`. */
+export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
+
+/** Why a transaction wasn't saved or deleted. */
 export type TransactionsError =
   /** `maybeSaved`: no answer came. Trying again right away could record the transaction twice. */
-  { reason: 'notSaved' | 'maybeSaved' } | InputError;
+  | { reason: 'notSaved' | 'maybeSaved' }
+  | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** The transaction to edit has been deleted in the meantime. */
+  | { reason: 'missing' }
+  | InputError;
 
-/** An Account to load. A new object is a new request, which drops the old answer and one still to come. */
+/** An Account or a transaction to load. A new object is a new request, which drops the old answer and one still to come. */
 interface Opened {
-  accountId: string;
+  id: string;
 }
 
 export const TransactionsStore = signalStore(
   withState({
-    /** A transaction is being saved; `errors` says why the last attempt failed. */
+    /** A transaction is being saved or deleted; `errors` says why the last attempt failed. */
     saving: false,
     errors: [] as TransactionsError[],
     _listed: undefined as Opened | undefined,
     _form: undefined as Opened | undefined,
+    _opened: undefined as Opened | undefined,
   }),
-  withProps(({ _listed, _form }) => {
+  withProps(({ _listed, _form, _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
-    /** For the `request` option of the resource that loads this Account. */
+    /** For the `request` option of the resource that loads this Account or transaction. */
     const requestOf =
       (opened: () => Opened | undefined) =>
       (request: Parameters<typeof atRenderedAddress>[0]) => {
-        // Read here, because the Account's ID alone stays the same when it is loaded again.
+        // Read here, because the ID alone stays the same when it is loaded again.
         opened();
         return { ...atRenderedAddress(request), timeout: loadTimeoutMs };
       };
@@ -76,16 +99,20 @@ export const TransactionsStore = signalStore(
       _deviceTimeZone: inject(DeviceTimeZone),
       // The resources keep server-side rendering waiting until the API has answered.
       _list: listTransactionsResource(
-        computed(() => _listed()?.accountId),
+        computed(() => _listed()?.id),
         { request: requestOf(_listed) },
       ),
       _formAccount: getAccountResource(
-        computed(() => _form()?.accountId),
+        computed(() => _form()?.id),
         { request: requestOf(_form) },
+      ),
+      _transaction: getTransactionResource(
+        computed(() => _opened()?.id),
+        { request: requestOf(_opened) },
       ),
     };
   }),
-  withComputed(({ _list, _formAccount }) => ({
+  withComputed(({ _list, _formAccount, _transaction }) => ({
     /** Of the Account's page. */
     status: computed(() => statusOf(_list)),
     /** The Account whose page is open, with its balance. */
@@ -100,6 +127,11 @@ export const TransactionsStore = signalStore(
     formAccount: computed((): GetAccountResponse | undefined =>
       currentValueOf(_formAccount),
     ),
+    openedStatus: computed(() => statusOf(_transaction)),
+    /** The transaction whose form is open. */
+    opened: computed((): OpenedTransaction | undefined =>
+      currentValueOf(_transaction),
+    ),
   })),
   withMethods((store) => {
     /** For a page that was opened before the save was finished. */
@@ -108,8 +140,12 @@ export const TransactionsStore = signalStore(
       if (listed) patchState(store, { _listed: { ...listed } });
     };
 
-    /** Resolves to whether the request succeeded. */
-    const save = async (request: Observable<unknown>): Promise<boolean> => {
+    /** Resolves to whether the request succeeded. `errorsOf` says why it was rejected. */
+    const send = async (
+      request: Observable<unknown>,
+      unanswered: TransactionsError,
+      errorsOf: (error: unknown) => TransactionsError[],
+    ): Promise<boolean> => {
       const errors: TransactionsError[] = [];
       patchState(store, { saving: true, errors });
       try {
@@ -122,9 +158,7 @@ export const TransactionsStore = signalStore(
         // Opening a form replaces the array, and that form must not show why an earlier one failed.
         if (store.errors() === errors) {
           patchState(store, {
-            errors: unknown
-              ? [{ reason: 'maybeSaved' }]
-              : (readInputErrors(error) ?? [{ reason: 'notSaved' }]),
+            errors: unknown ? [unanswered] : errorsOf(error),
           });
         }
         return false;
@@ -132,6 +166,11 @@ export const TransactionsStore = signalStore(
         patchState(store, { saving: false });
       }
     };
+
+    const save = (
+      request: Observable<unknown>,
+      errorsOf = saveErrorsOf,
+    ): Promise<boolean> => send(request, { reason: 'maybeSaved' }, errorsOf);
 
     /** Otherwise the device's time zone would decide which day is today, although the User may have chosen another. */
     const withTimeZone = (
@@ -169,13 +208,50 @@ export const TransactionsStore = signalStore(
             ),
           ),
         ),
+      /** Loads a transaction for its form, which must not show why an earlier one failed. */
+      openTransaction: (id: string) =>
+        patchState(store, { _opened: toOpened(id), errors: [] }),
+      /** Resolves to whether the changes were saved. */
+      edit: (id: string, changes: TransactionChanges): Promise<boolean> =>
+        save(
+          withTimeZone((timeZone) =>
+            store._api.editTransaction(
+              id,
+              { ...changes, timeZone },
+              { timeout: saveTimeoutMs },
+            ),
+          ),
+          (error) =>
+            isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error),
+        ),
+      /** Resolves to whether the transaction is gone, also if it already was. */
+      delete: (id: string): Promise<boolean> =>
+        send(
+          store._api
+            .deleteTransaction(id, { timeout: saveTimeoutMs })
+            .pipe(
+              catchError((error) =>
+                isNotFound(error) ? of(null) : throwError(() => error),
+              ),
+            ),
+          { reason: 'maybeDeleted' },
+          () => [{ reason: 'notDeleted' }],
+        ),
     };
   }),
 );
 
-/** The ID comes from the page's address and must not lead to another endpoint. */
-function toOpened(accountId: string): Opened {
-  return { accountId: encodeURIComponent(accountId) };
+/** It comes from the page's address and must not lead to another endpoint. */
+function toOpened(id: string): Opened {
+  return { id: encodeURIComponent(id) };
+}
+
+function saveErrorsOf(error: unknown): TransactionsError[] {
+  return readInputErrors(error) ?? [{ reason: 'notSaved' }];
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
 }
 
 function statusOf(resource: HttpResourceRef<unknown>): AccountStatus {

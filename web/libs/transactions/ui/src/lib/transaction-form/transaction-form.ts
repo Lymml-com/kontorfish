@@ -15,6 +15,7 @@ import {
   exampleAmount,
   formatDay,
   formatMoney,
+  formatUnsigned,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -23,6 +24,7 @@ import {
   parseMoney,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
+import { Confirmation } from '../confirmation/confirmation';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 export interface FormAccountView {
@@ -40,9 +42,19 @@ export interface TransactionFormValue {
   description: string;
 }
 
-/** Why the transaction wasn't saved. */
+/** What was saved of a transaction, as in `TransactionFormValue`. */
+export interface EditedTransactionView {
+  amount: number;
+  date: string;
+  title: string;
+  payee: string | null;
+  description: string | null;
+}
+
+/** Why the transaction wasn't saved or deleted. */
 export type TransactionFormError =
-  | { reason: 'notSaved' | 'maybeSaved' }
+  | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
+  | { reason: 'notDeleted' | 'maybeDeleted' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 interface Entered {
@@ -59,17 +71,18 @@ type AmountError =
   | Extract<ParsedMoney, { error: string }>['error']
   | 'negative';
 
-/** The form for a new transaction. */
+/** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
 @Component({
   selector: 'kf-transaction-form',
-  imports: [RouterLink],
+  imports: [Confirmation, RouterLink],
   templateUrl: './transaction-form.html',
   styleUrl: './transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionForm {
   readonly account = input.required<FormAccountView>();
-  /** What the date starts as. If it changes, it never replaces a date that was entered. */
+  readonly transaction = input<EditedTransactionView>();
+  /** What the date of a new transaction starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
   readonly errors = input<readonly TransactionFormError[]>([]);
   readonly format = input.required<MoneyFormat>();
@@ -78,6 +91,8 @@ export class TransactionForm {
   /** The page that cancelling leads to. */
   readonly returnTo = input.required<string>();
   readonly submitted = output<TransactionFormValue>();
+  /** The User has confirmed it. */
+  readonly deleted = output();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -88,6 +103,33 @@ export class TransactionForm {
   protected readonly example = computed(() =>
     exampleAmount(this.account().currency, this.format().numbers),
   );
+
+  /** What the fields start with. */
+  protected readonly initial = computed((): Entered => {
+    const transaction = this.transaction();
+    if (!transaction) {
+      return {
+        isExpense: true,
+        amount: '',
+        date: this.today() ?? '',
+        title: '',
+        payee: '',
+        description: '',
+      };
+    }
+    const { amount, date, title, payee, description } = transaction;
+    const { currency } = this.account();
+    return {
+      isExpense: amount < 0,
+      amount: formatUnsigned({ amount, currency }, this.format().numbers),
+      date,
+      title,
+      payee: payee ?? '',
+      description: description ?? '',
+    };
+  });
+
+  protected readonly confirmsDeletion = signal(false);
 
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
@@ -114,6 +156,11 @@ export class TransactionForm {
       date: date || null,
       ...texts,
     });
+  }
+
+  protected answerDeletion(confirmed: boolean): void {
+    this.confirmsDeletion.set(false);
+    if (confirmed) this.deleted.emit();
   }
 
   private parse(text: string): ParsedMoney | { error: 'negative' } {

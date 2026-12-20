@@ -44,4 +44,22 @@ internal static class TransactionsApi
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
         return (body.GetProperty("account"), [.. body.GetProperty("transactions").EnumerateArray()]);
     }
+
+    public static Task<HttpResponseMessage> GetTransactionAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        browser.GetAsync(TransactionPath(id), ct);
+
+    public static async Task<JsonElement> ReadTransactionAsync(HttpClient browser, Guid id, CancellationToken ct)
+    {
+        using var response = await GetTransactionAsync(browser, id, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
+    public static Task<HttpResponseMessage> PutAsync(HttpClient browser, Guid id, object transaction, CancellationToken ct) =>
+        browser.PutAsJsonAsync(TransactionPath(id), transaction, ct);
+
+    public static Task<HttpResponseMessage> DeleteAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        browser.DeleteAsync(TransactionPath(id), ct);
+
+    private static Uri TransactionPath(Guid id) => new($"/api/transactions/{id}", UriKind.Relative);
 }

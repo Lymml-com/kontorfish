@@ -94,6 +94,69 @@ test('a User sees everything that is wrong with a transaction at once and keeps 
   expect(await rows(page)).toEqual(['12/01/2026 Corrected -€ 1.23']);
 });
 
+test('a User turns an expense into income and then deletes it', async ({ page, browser }) => {
+  const address = await createAccount(page, 'Corrections', 10000);
+  await page.goto(`${address}/transactions/new`);
+  await page.getByLabel('Date').fill('2026-12-01');
+  // The first line break would be lost if the rendered page left it to the HTML parser.
+  await page.getByLabel('Description').fill('\nStale\nbread');
+  await record(page, '1,012.50', 'Groceries', 'Corner shop');
+
+  await page.getByRole('link', { name: 'Groceries' }).click();
+  await expect(page.getByLabel('Expense')).toBeChecked();
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
+  const form = page.url();
+
+  const rendered = await openWithoutJavaScript(browser, page);
+  await rendered.goto(form);
+  await expect(rendered.getByLabel('Expense')).toBeChecked();
+  await expect(rendered.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
+  await expect(rendered.getByLabel('Description')).toHaveValue(/Stale\nbread$/);
+  await rendered.context().close();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await expect(page.getByLabel('Date')).toHaveValue('2026-12-01');
+  await expect(page.getByLabel('Title')).toHaveValue('Groceries');
+  await expect(page.getByLabel('Payee')).toHaveValue('Corner shop');
+  await expect(page.getByLabel('Description')).toHaveValue('\nStale\nbread');
+  await page.getByLabel('Income').check();
+  await record(page, '3', 'Refund');
+
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole('definition')).toHaveText(/^€\s103\.00$/);
+  expect(await rows(page)).toContain('12/01/2026 Refund € 3.00');
+
+  await page.getByRole('link', { name: 'Refund' }).click();
+  await page.getByRole('button', { name: 'Delete transaction' }).click();
+  await expect(page.getByRole('dialog', { name: 'Delete “Refund”?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Delete transaction' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole('definition')).toHaveText(/^€\s100\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Refund' })).toHaveCount(0);
+  await page.goto(form);
+  await expect(page.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+});
+
+test('a User is told that a transaction does not exist', async ({ page, browser }) => {
+  const address = await createAccount(page, 'No such transaction', 500);
+  const listed = await page.request.get(`/api${address}/transactions`);
+  const [opening] = (await listed.json()).transactions;
+  const rendered = await openWithoutJavaScript(browser, page);
+
+  // The starting balance is not an expense or income that this form could change.
+  for (const id of [crypto.randomUUID(), 'not-an-id', opening.id]) {
+    const response = await rendered.goto(`${address}/transactions/${id}/edit`);
+    expect(response?.status()).toBe(404);
+    await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+  }
+  await rendered.context().close();
+});
+
 test.describe('in a German browser far ahead of UTC', () => {
   test.use({ locale: 'de-DE', timezoneId: 'Pacific/Kiritimati' });
 
