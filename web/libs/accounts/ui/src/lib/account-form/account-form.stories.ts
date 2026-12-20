@@ -119,7 +119,7 @@ export const OtherNumberFormat = meta.story({
       {
         reason: 'invalidInput',
         code: 'startingBalance.tooLarge',
-        params: { max: 1_000_000_000_000 },
+        params: { max: 1_000_000_000_000, currency: 'EUR' },
       },
     ],
   },
@@ -196,7 +196,7 @@ export const Rejected = meta.story({
       {
         reason: 'invalidInput',
         code: 'startingBalance.tooLarge',
-        params: { max: 1_000_000_000_000 },
+        params: { max: 1_000_000_000_000, currency: 'JPY' },
       },
       { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
     ],
@@ -209,7 +209,7 @@ export const Rejected = meta.story({
       'Enter a name.',
       'The name can have at most 100 characters.',
       'Choose one of these currencies: EUR, CHF.',
-      'The starting balance can be at most € 10,000,000,000.00, positive or negative.',
+      'The starting balance can be at most ¥ 1,000,000,000,000, positive or negative.',
       "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
     ]);
     await expect(
@@ -218,13 +218,21 @@ export const Rejected = meta.story({
   },
 });
 
-/** Codes this version doesn't know, and a malformed request, for which the API sends none. */
+/**
+ * Codes this version doesn't know, a malformed request, for which the API sends none, and a limit without a currency,
+ * because the request had none.
+ */
 export const RejectedForUnknownReasons = meta.story({
   args: {
     errors: [
       { reason: 'invalidInput', code: 'name.profane', params: { word: '?' } },
       { reason: 'invalidInput', code: 'constructor', params: {} },
       { reason: 'invalidInput' },
+      {
+        reason: 'invalidInput',
+        code: 'startingBalance.tooLarge',
+        params: { max: 1_000_000_000_000, currency: null },
+      },
     ],
   },
   play: async ({ canvas }) => {

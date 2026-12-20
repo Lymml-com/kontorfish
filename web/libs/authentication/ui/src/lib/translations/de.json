@@ -16,6 +16,7 @@
   "error.unreachable": "Kontorfish ist nicht erreichbar. Versuche es gleich noch einmal.",
   "error.wrongCredentials": "Die E-Mail-Adresse oder das Passwort ist falsch. Nach fünf Fehlversuchen ist das Anmelden für fünf Minuten gesperrt.",
   "inputError.InvalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+  "inputError.EmailTooLong": "Die E-Mail-Adresse darf höchstens {{ max }} Zeichen haben.",
   "inputError.PasswordTooShort": "Das Passwort muss mindestens {{ min }} Zeichen haben.",
   "inputError.PasswordTooLong": "Das Passwort darf höchstens {{ max }} Zeichen haben."
 }

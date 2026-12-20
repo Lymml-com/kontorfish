@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, makeStateKey, TransferState } from '@angular/core';
 import type { CurrencyDisplay, CurrencyPosition } from './currency-format';
 import type { Language } from './language';
@@ -34,13 +35,25 @@ export class ChosenPreferences {
   }
 
   /**
-   * The server hands the result to the browser with the page, so that both show the same. If the request fails, such
-   * as for a visitor who isn't signed in, everything is automatic.
+   * The server hands the result to the browser with the page, so that both show the same. Everything is automatic for a
+   * visitor who isn't signed in, and also if the request fails. But then the User may have chosen something else, so
+   * the server hands over nothing and the browser asks again.
    */
   async load(request: () => Promise<Preferences>): Promise<void> {
-    this.chosen =
-      this.transferState.get(preferencesKey, null) ??
-      (await request().catch(() => allAutomatic));
+    const rendered = this.transferState.get(preferencesKey, null);
+    if (rendered) {
+      this.chosen = rendered;
+      return;
+    }
+    try {
+      this.chosen = await request();
+    } catch (error) {
+      if (!isSignedOut(error)) return;
+    }
     this.transferState.set(preferencesKey, this.chosen);
   }
+}
+
+function isSignedOut(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 401;
 }

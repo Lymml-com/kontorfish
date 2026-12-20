@@ -5,7 +5,7 @@ import {
   REQUEST,
   TransferState,
 } from '@angular/core';
-import { ChosenPreferences } from './preferences';
+import { injectAppliedPreference } from './applied-preference';
 
 /** The languages Kontorfish is translated into. English is the fallback. */
 const translated = ['en', 'de'] as const;
@@ -18,12 +18,11 @@ const formatLanguageKey = makeStateKey<string>('formatLanguage');
 /** The language of the texts: the one the User has chosen, otherwise `AUTOMATIC_LANGUAGE`. */
 export const LANGUAGE = new InjectionToken<Language>('LANGUAGE', {
   providedIn: 'root',
-  factory: () => {
-    // Always injected, so that the server hands it to the browser even if it isn't used.
-    const automatic = inject(AUTOMATIC_LANGUAGE);
-    const chosen = inject(ChosenPreferences).value.language;
-    return chosen === 'automatic' ? automatic : chosen;
-  },
+  factory: () =>
+    injectAppliedPreference(
+      AUTOMATIC_LANGUAGE,
+      (preferences) => preferences.language,
+    ),
 });
 
 /**

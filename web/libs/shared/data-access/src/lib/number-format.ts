@@ -1,6 +1,6 @@
-import { inject, InjectionToken, makeStateKey } from '@angular/core';
+import { InjectionToken, makeStateKey } from '@angular/core';
+import { injectAppliedPreference } from './applied-preference';
 import { injectAutomaticFormat } from './automatic-format';
-import { ChosenPreferences } from './preferences';
 
 /** How numbers are written, named by the separators of the thousands and of the decimal places. */
 export type NumberFormat =
@@ -16,12 +16,11 @@ const automaticNumberFormatKey = makeStateKey<NumberFormat>(
 /** How numbers are written: as the User has chosen, otherwise `AUTOMATIC_NUMBER_FORMAT`. */
 export const NUMBER_FORMAT = new InjectionToken<NumberFormat>('NUMBER_FORMAT', {
   providedIn: 'root',
-  factory: () => {
-    // Always injected, so that the server hands it to the browser even if it isn't used.
-    const automatic = inject(AUTOMATIC_NUMBER_FORMAT);
-    const chosen = inject(ChosenPreferences).value.numberFormat;
-    return chosen === 'automatic' ? automatic : chosen;
-  },
+  factory: () =>
+    injectAppliedPreference(
+      AUTOMATIC_NUMBER_FORMAT,
+      (preferences) => preferences.numberFormat,
+    ),
 });
 
 /** What "Automatic" results in: the usual format for the browser's language. */

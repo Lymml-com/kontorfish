@@ -50,6 +50,9 @@ const currencyDisplayNames = {
   code: 'currencyDisplay.code',
 } as const;
 
+const keysOf = <K extends string>(names: Record<K, unknown>) =>
+  Object.keys(names) as K[];
+
 @Component({
   selector: 'kf-preferences-form',
   templateUrl: './preferences-form.html',
@@ -65,18 +68,20 @@ export class PreferencesForm {
 
   protected readonly t = injectTranslate(preferencesTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
-  protected readonly languageNames = languageNames;
-  protected readonly languages = Object.keys(languageNames) as Language[];
-
-  protected readonly numberFormats = numberFormats;
-  protected readonly currencyPositionNames = currencyPositionNames;
-  protected readonly currencyPositions = Object.keys(
-    currencyPositionNames,
-  ) as CurrencyPosition[];
-  protected readonly currencyDisplayNames = currencyDisplayNames;
-  protected readonly currencyDisplays = Object.keys(
-    currencyDisplayNames,
-  ) as CurrencyDisplay[];
+  protected readonly fields = computed(() => [
+    this.field('language', keysOf(languageNames), (language) =>
+      this.t(languageNames[language]),
+    ),
+    this.field('numberFormat', numberFormats, (format) =>
+      exampleAmount('EUR', format),
+    ),
+    this.field('currencyPosition', keysOf(currencyPositionNames), (position) =>
+      this.t(currencyPositionNames[position]),
+    ),
+    this.field('currencyDisplay', keysOf(currencyDisplayNames), (display) =>
+      this.t(currencyDisplayNames[display]),
+    ),
+  ]);
 
   private readonly form =
     viewChild.required<ElementRef<HTMLFormElement>>('form');
@@ -104,10 +109,6 @@ export class PreferencesForm {
     });
   }
 
-  protected numberFormatName(format: NumberFormat): string {
-    return exampleAmount('EUR', format);
-  }
-
   /** Each select has the name of its Preference. */
   protected readChoices(): void {
     const choices = new FormData(this.form().nativeElement);
@@ -117,6 +118,22 @@ export class PreferencesForm {
   protected submit(): void {
     this.readChoices();
     this.submitted.emit(this.chosen());
+  }
+
+  /** A select with "Automatic" and what it results in, followed by the Preference's own options. */
+  private field<P extends keyof AutomaticPreferencesView>(
+    name: P,
+    options: readonly AutomaticPreferencesView[P][],
+    textOf: (option: AutomaticPreferencesView[P]) => string,
+  ) {
+    const result = textOf(this.automatic()[name]);
+    return {
+      name,
+      options: [
+        { value: 'automatic', text: this.t('automatic', { result }) },
+        ...options.map((value) => ({ value, text: textOf(value) })),
+      ],
+    };
   }
 
   private applied<P extends keyof AutomaticPreferencesView>(

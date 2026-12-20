@@ -167,9 +167,11 @@ test('a User whose Account was saved without an answer finds it on the overview'
 });
 
 test('a User is told when the Accounts cannot be loaded, and can try again', async ({ page }) => {
-  await page.goto('/no/such/page');
+  await page.goto('/accounts/new');
+  // Enabled once the app runs in the browser. Before that, the server would load the overview, out of reach of `route`.
+  await expect(page.getByRole('button', { name: 'Create Account' })).toBeEnabled();
   await page.route('**/api/accounts', (route) => route.abort());
-  await page.getByRole('link', { name: 'Go to the start page' }).click();
+  await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page.getByRole('alert')).toHaveText("Your Accounts couldn't be loaded.");
 
   await page.unroute('**/api/accounts');

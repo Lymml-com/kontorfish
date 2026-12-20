@@ -23,7 +23,7 @@ public sealed record StartingBalance(
             found.Add(new InputError(
                 "#/startingBalance/amount",
                 "startingBalance.tooLarge",
-                new Dictionary<string, object> { ["max"] = Transaction.MaxAmount },
+                new Dictionary<string, object> { ["max"] = Transaction.MaxAmount, ["currency"] = currency },
                 $"The starting balance can be at most {Transaction.MaxAmount} in the currency's minor unit, positive or negative."));
         }
 

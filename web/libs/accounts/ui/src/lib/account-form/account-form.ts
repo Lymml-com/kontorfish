@@ -117,7 +117,9 @@ export class AccountForm {
       return this.inputErrorMessage(error);
     }
     // The only value that isn't shown as it is: an amount in the currency's minor unit.
-    const [currency] = this.currencies;
+    const currency = params?.['currency'];
+    // The API repeats the request's currency, and a request can lack one. The limit then can't be shown.
+    if (typeof currency !== 'string') return this.inputErrorMessage({});
     const max = { amount: Number(params?.['max']), currency };
     return this.inputErrorMessage({
       code,
