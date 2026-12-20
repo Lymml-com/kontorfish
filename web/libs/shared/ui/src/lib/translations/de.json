@@ -1,4 +1,5 @@
 {
   "loading": "Wird geladen …",
-  "tryAgain": "Erneut versuchen"
+  "tryAgain": "Erneut versuchen",
+  "inputRejected": "Kontorfish hat deine Eingaben abgelehnt. Prüfe sie und versuche es noch einmal."
 }

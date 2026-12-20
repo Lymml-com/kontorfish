@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Accounts;
@@ -38,12 +37,16 @@ public sealed class EditAccountTests(SharedApp sharedApp)
             await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
             var id = await AccountsApi.FindIdAsync(browser, "Wallet", ct);
 
-            foreach (var name in (string?[])[null, " \t ", new string('a', 101)])
+            (string? Name, string Error)[] invalidNames =
+            [
+                (null, "#/name name.missing {}"),
+                (" \t ", "#/name name.missing {}"),
+                (new string('a', 101), """#/name name.tooLong {"max":100}"""),
+            ];
+            foreach (var (name, error) in invalidNames)
             {
                 using var response = await PutAccountAsync(browser, id, new { name, type = "cash" }, ct);
-                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-                var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-                Assert.Equal("name", Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
+                Assert.Equal([error], await InputErrors.ReadAsync(response, ct));
             }
 
             foreach (var account in (object[])[new { name = "Unknown", type = "loan" }, new { name = "Missing" }])

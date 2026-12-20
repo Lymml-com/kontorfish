@@ -202,17 +202,31 @@ describe('AccountsStore', () => {
     const { store, http } = await setupLoaded();
 
     const rejected = store.create({ ...savings, name: '' });
-    http
-      .expectOne(url)
-      .flush(
-        { errors: { name: ['Enter a name.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+    http.expectOne(url).flush(
+      {
+        errors: [
+          {
+            pointer: '#/name',
+            code: 'name.tooLong',
+            params: { max: 100 },
+            detail: 'The name can have at most 100 characters.',
+          },
+          {
+            pointer: '#/startingBalance/timeZone',
+            code: 'timeZone.unknown',
+            params: {},
+            detail: "The time zone isn't known.",
+          },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
 
     expect(await rejected).toBe(false);
     expect(store.saving()).toBe(false);
     expect(store.errors()).toEqual([
-      { reason: 'explained', explanation: 'Enter a name.' },
+      { reason: 'invalidInput', code: 'name.tooLong', params: { max: 100 } },
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
     ]);
 
     const failed = store.create(savings);
@@ -226,6 +240,26 @@ describe('AccountsStore', () => {
     store.clearErrors();
     expect(store.errors()).toEqual([]);
   });
+
+  it.each([
+    ['no body', null],
+    ['no list of errors', { title: 'Bad Request', status: 400 }],
+    ['an empty list', { errors: [] }],
+    ['something else', '<h1>Bad Request</h1>'],
+  ])(
+    'says that the input was rejected if the API explains it with %s',
+    async (_, body) => {
+      const { store, http } = await setupLoaded();
+
+      const rejected = store.create(savings);
+      http
+        .expectOne(url)
+        .flush(body, { status: 400, statusText: 'Bad Request' });
+
+      expect(await rejected).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'invalidInput' }]);
+    },
+  );
 
   describe('editing an Account', () => {
     const visa = { id: '2', name: 'Visa', type: 'creditCard', currency: 'EUR' };

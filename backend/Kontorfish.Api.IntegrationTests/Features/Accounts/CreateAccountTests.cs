@@ -55,13 +55,12 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         {
             await AccountsApi.CreateAccountAsync(browser, $" {new string('a', 100)} ", ct);
 
-            await AssertRejectedAsync(new { name = new string('a', 101), type = "cash", currency = "EUR" }, "name");
-            await AssertRejectedAsync(new { name = " \t ", type = "cash", currency = "EUR" }, "name");
-            await AssertRejectedAsync(new { type = "cash", currency = "EUR" }, "name");
+            await AssertRejectedAsync(
+                browser, new { name = new string('a', 101), type = "cash", currency = "EUR" }, ["""#/name name.tooLong {"max":100}"""], ct);
+            await AssertRejectedAsync(browser, new { name = " \t ", type = "cash", currency = "EUR" }, ["#/name name.missing {}"], ct);
+            await AssertRejectedAsync(browser, new { type = "cash", currency = "EUR" }, ["#/name name.missing {}"], ct);
             Assert.Single(await AccountsApi.ListAccountsAsync(browser, ct));
         }
-
-        Task AssertRejectedAsync(object account, string field) => AssertRejectedWithReasonAsync(browser, account, field, ct);
     }
 
     [Fact]
@@ -71,9 +70,10 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            await AssertRejectedWithReasonAsync(browser, new { name = "Dollars", type = "cash", currency = "USD" }, "currency", ct);
-            await AssertRejectedWithReasonAsync(browser, new { name = "Lower case", type = "cash", currency = "eur" }, "currency", ct);
-            await AssertRejectedWithReasonAsync(browser, new { name = "None", type = "cash" }, "currency", ct);
+            const string unsupported = """#/currency currency.unsupported {"supported":["EUR"]}""";
+            await AssertRejectedAsync(browser, new { name = "Dollars", type = "cash", currency = "USD" }, [unsupported], ct);
+            await AssertRejectedAsync(browser, new { name = "Lower case", type = "cash", currency = "eur" }, [unsupported], ct);
+            await AssertRejectedAsync(browser, new { name = "None", type = "cash" }, [unsupported], ct);
             Assert.Empty(await AccountsApi.ListAccountsAsync(browser, ct));
         }
     }
@@ -161,16 +161,18 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            object[] withReason =
+            const string tooLarge = """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000}""";
+            const string unknownTimeZone = "#/startingBalance/timeZone timeZone.unknown {}";
+            (object StartingBalance, string[] Errors)[] invalid =
             [
-                new { amount = 1_000_000_000_001, timeZone = "UTC" },
-                new { amount = -1_000_000_000_001, timeZone = "UTC" },
-                new { amount = long.MinValue, timeZone = "UTC" },
-                new { amount = 1, timeZone = "Mars/Olympus_Mons" },
+                (new { amount = 1_000_000_000_001, timeZone = "UTC" }, [tooLarge]),
+                (new { amount = -1_000_000_000_001, timeZone = "UTC" }, [tooLarge]),
+                (new { amount = long.MinValue, timeZone = "UTC" }, [tooLarge]),
+                (new { amount = 1, timeZone = "Mars/Olympus_Mons" }, [unknownTimeZone]),
             ];
-            foreach (var startingBalance in withReason)
+            foreach (var (startingBalance, errors) in invalid)
             {
-                await AssertRejectedWithReasonAsync(browser, WithStartingBalance(startingBalance), "startingBalance", ct);
+                await AssertRejectedAsync(browser, WithStartingBalance(startingBalance), errors, ct);
             }
 
             object[] malformed =
@@ -187,6 +189,26 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             }
 
             Assert.Empty(await AccountsApi.ListAccountsAsync(browser, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Everything_that_is_wrong_with_an_Account_is_reported_at_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await AssertRejectedAsync(
+                browser,
+                new { type = "cash", currency = "USD", startingBalance = new { amount = long.MaxValue, timeZone = "" } },
+                [
+                    "#/name name.missing {}",
+                    """#/currency currency.unsupported {"supported":["EUR"]}""",
+                    """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000}""",
+                    "#/startingBalance/timeZone timeZone.unknown {}",
+                ],
+                ct);
         }
     }
 
@@ -273,11 +295,9 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
     private static object WithStartingBalance(object? startingBalance) =>
         new { name = "Main", type = "checking", currency = "EUR", startingBalance };
 
-    private static async Task AssertRejectedWithReasonAsync(HttpClient browser, object account, string field, CancellationToken ct)
+    private static async Task AssertRejectedAsync(HttpClient browser, object account, string[] errors, CancellationToken ct)
     {
         using var response = await AccountsApi.PostAccountAsync(browser, account, ct);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        Assert.Equal(field, Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
+        Assert.Equal(errors, await InputErrors.ReadAsync(response, ct));
     }
 }

@@ -91,7 +91,7 @@ describe('accountsRoutes', () => {
     http
       .expectOne(url)
       .flush(
-        { errors: { name: ['Enter a name.'] } },
+        { errors: [{ pointer: '#/name', code: 'name.missing', params: {} }] },
         { status: 400, statusText: 'Bad Request' },
       );
     await settle();
