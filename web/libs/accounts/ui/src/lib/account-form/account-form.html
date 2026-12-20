@@ -1,0 +1,49 @@
+<!-- The API checks the values (novalidate), so there is one set of rules and messages. -->
+<form
+  class="account"
+  novalidate
+  aria-labelledby="account-title"
+  (submit)="
+    $event.preventDefault(); submit(name.value, type.value, currency.value)
+  "
+>
+  <h2 id="account-title">New Account</h2>
+
+  @if (errors().length > 0) {
+    <ul class="account__errors" role="alert">
+      @for (error of errors(); track error) {
+        <li>{{ error }}</li>
+      }
+    </ul>
+  }
+
+  <label for="account-name">Name</label>
+  <input #name id="account-name" name="name" type="text" autocomplete="off" />
+
+  <label for="account-type">Type</label>
+  <select #type id="account-type" name="type">
+    @for (option of types; track option.value) {
+      <option [value]="option.value">{{ option.label }}</option>
+    }
+  </select>
+
+  <label for="account-currency">Currency</label>
+  <select
+    #currency
+    id="account-currency"
+    name="currency"
+    aria-describedby="account-currency-hint"
+  >
+    @for (option of currencies; track option) {
+      <option [value]="option">{{ option }}</option>
+    }
+  </select>
+  <p id="account-currency-hint" class="account__hint">
+    The currency can't be changed later.
+  </p>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    Create Account
+  </button>
+  <a routerLink="/">Cancel</a>
+</form>

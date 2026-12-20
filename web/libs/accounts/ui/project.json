@@ -1,0 +1,10 @@
+{
+  "name": "accounts-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/accounts/ui/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:ui", "scope:accounts"],
+  "// targets": "to see all targets run: nx show project accounts-ui --web",
+  "targets": {}
+}

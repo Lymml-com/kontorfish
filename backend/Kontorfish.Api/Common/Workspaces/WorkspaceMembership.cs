@@ -16,4 +16,18 @@ public static class WorkspaceMembership
     public static Task<bool> IsWorkspaceMemberAsync(
         this KontorfishDbContext db, Guid userId, Guid workspaceId, CancellationToken cancellationToken) =>
         db.WorkspacesOf(userId).AnyAsync(workspace => workspace.Id == workspaceId, cancellationToken);
+
+    /// <summary>
+    /// The Workspace a request is about: the one it names, or the User's only one if it names none. <c>null</c>, to be
+    /// answered with 404, if the User isn't a member of it or is a member of several and has to name one.
+    /// </summary>
+    public static async Task<Guid?> FindWorkspaceAsync(
+        this KontorfishDbContext db, Guid userId, Guid? workspaceId, CancellationToken cancellationToken)
+    {
+        var candidates = await db.WorkspacesOf(userId)
+            .Where(workspace => workspaceId == null || workspace.Id == workspaceId)
+            .Select(workspace => workspace.Id)
+            .ToListAsync(cancellationToken);
+        return candidates is [var only] ? only : null;
+    }
 }

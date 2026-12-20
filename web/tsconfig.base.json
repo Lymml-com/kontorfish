@@ -15,6 +15,17 @@
     "skipDefaultLibCheck": true,
     "strict": true,
     "paths": {
+      "@kontorfish/accounts/api-client": [
+        "./libs/accounts/api-client/src/index.ts"
+      ],
+      "@kontorfish/accounts/api-client/mocks": [
+        "./libs/accounts/api-client/src/mocks.ts"
+      ],
+      "@kontorfish/accounts/data-access": [
+        "./libs/accounts/data-access/src/index.ts"
+      ],
+      "@kontorfish/accounts/ui": ["./libs/accounts/ui/src/index.ts"],
+      "@kontorfish/accounts/feature": ["./libs/accounts/feature/src/index.ts"],
       "@kontorfish/authentication/api-client": [
         "./libs/authentication/api-client/src/index.ts"
       ],

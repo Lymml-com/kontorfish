@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Authentication;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -17,6 +18,8 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
 
     public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
 
+    public DbSet<Account> Accounts => Set<Account>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -25,6 +28,13 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
         {
             member.HasKey(m => new { m.WorkspaceId, m.UserId });
             member.HasOne<User>().WithMany().HasForeignKey(m => m.UserId);
+        });
+        builder.Entity<Account>(account =>
+        {
+            account.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId);
+            account.Property(a => a.Name).HasMaxLength(AccountName.MaxLength);
+            account.Property(a => a.Type).HasConversion<string>();
+            account.Property(a => a.Currency).HasMaxLength(3);
         });
     }
 }

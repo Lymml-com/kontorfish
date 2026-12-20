@@ -22,7 +22,9 @@ test('the first sign-up creates a User and signs them in', async ({ page, reques
   await expect(signedInUser(page)).toHaveText(`Signed in as ${firstUser.email}`);
 
   await expect(page).toHaveURL('/?from=bookmark');
-  await expect(page.getByTestId('health-status')).toHaveText('Healthy');
+  // Only here is it certain that no other test has created an Account.
+  await expect(page.getByText("You don't have any Accounts yet.")).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create your first Account' })).toBeVisible();
 
   await page.reload();
   await expect(signedInUser(page)).toHaveText(`Signed in as ${firstUser.email}`);

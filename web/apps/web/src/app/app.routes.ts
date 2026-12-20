@@ -12,10 +12,15 @@ export const appRoutes: Route[] = [
     ...requireSignIn,
     children: [
       {
-        path: '',
-        pathMatch: 'full',
+        path: 'health',
         loadChildren: () =>
           import('@kontorfish/health/feature').then((m) => m.healthRoutes),
+      },
+      {
+        // The overview at / and the pages below /accounts.
+        path: '',
+        loadChildren: () =>
+          import('@kontorfish/accounts/feature').then((m) => m.accountsRoutes),
       },
       {
         path: '**',

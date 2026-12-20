@@ -2,7 +2,7 @@
 
 Angular SSR app in an Nx workspace. Layering and state follow [ADR 0005](../docs/adr/0005-code-structure.md); the generated API clients and tooling follow [ADR 0007](../docs/adr/0007-api-contract-and-web-tooling.md) and [ADR 0008](../docs/adr/0008-api-client-per-domain-and-signals.md). Commands, layout and the dependency rules between tags are in [`README.md`](README.md). Run everything from `web/`.
 
-The health feature (`libs/health/*`) is the reference: copy its shape.
+The health feature (`libs/health/*`) is the reference: copy its shape. For a form that saves something, copy `libs/accounts/*`.
 
 ## Adding a feature
 

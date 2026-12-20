@@ -104,7 +104,13 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 Every User is a member of a Workspace named "Personal". `FirstSignUpFilter` creates it in the same transaction as the User, and the `Workspaces` migration did it for existing Users. A Workspace can have several members, but no endpoint adds one.
 
-`Common/Workspaces/WorkspaceMembership.cs` is the only place that decides who can reach a Workspace; being an Admin makes no difference. Everything that belongs to a Workspace must go through it: `db.WorkspacesOf(userId)` filters a query, and `db.IsWorkspaceMemberAsync(userId, workspaceId, ct)` checks a single Workspace. Answer 404 if it fails, so that nobody learns what exists.
+`Common/Workspaces/WorkspaceMembership.cs` is the only place that decides who can reach a Workspace; being an Admin makes no difference. Everything that belongs to a Workspace must go through it: `db.WorkspacesOf(userId)` filters a query, `db.IsWorkspaceMemberAsync(userId, workspaceId, ct)` checks a single Workspace, and `db.FindWorkspaceAsync(userId, workspaceId, ct)` picks the one a request is about. Answer 404 if it fails, so that nobody learns what exists. `user.GetUserId()` (`Common/Authentication/CurrentUser.cs`) gives the signed-in User's ID.
+
+Endpoints that list or create something take the Workspace as the optional query parameter `workspaceId`. Without it, they use the User's only Workspace, so the web app doesn't need to know about Workspaces. A User in several has to name one; otherwise the answer is 404 too.
+
+## Accounts
+
+`Common/Accounts/` holds what the slices in `Features/Accounts/` share: the `Account` entity, its types, the rules for its name (`AccountName`) and the supported currencies (`Currencies`, only EUR so far). `GET /api/accounts` lists the Accounts of a Workspace sorted by name, and `POST /api/accounts` creates one. Invalid input is answered with 400 and a message per field under `errors`, which the web app shows as it is.
 
 ## Health
 

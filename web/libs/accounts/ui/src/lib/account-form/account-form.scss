@@ -1,0 +1,21 @@
+.account {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+.account input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.account__errors {
+  margin: 0;
+  color: #cf222e;
+}
+
+.account__hint {
+  margin: 0;
+  font-size: 0.875rem;
+}
