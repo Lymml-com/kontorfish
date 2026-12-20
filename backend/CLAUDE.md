@@ -7,6 +7,7 @@
 - One use case = one folder: `Kontorfish.Api/Features/<Feature>/<UseCase>/`. It holds the endpoint, the request and response types and the handler.
 - A slice never uses another slice's types, not even one in the same feature. Duplicate small things instead.
 - Code shared on purpose goes in `Kontorfish.Api/Common/` (not `Shared`: the analyzers reject that name). `Common` never uses a slice.
+- Read and save what belongs to a Workspace only through `Common/Workspaces/WorkspaceMembership.cs`, and answer 404 if the User isn't a member.
 - No mediator library (MediatR or similar). The endpoint calls its handler directly.
 - Architecture tests in `Kontorfish.Api.Tests/Architecture/` enforce all of this. If one fails, fix the code, not the test.
 

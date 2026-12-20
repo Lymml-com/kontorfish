@@ -1,11 +1,13 @@
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Workspaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Common.Authentication;
 
 /// <summary>
 /// Wraps Identity's register endpoint, which is always open: only the first sign-up gets through, and its User
-/// becomes Admin (ADR 0010). Identity's store saves through the same scoped DbContext, so it joins the transaction.
+/// becomes Admin (ADR 0010) and gets a Workspace. Identity's store saves through the same scoped DbContext, so it
+/// joins the transaction.
 /// </summary>
 internal sealed class FirstSignUpFilter : IEndpointFilter
 {
@@ -26,9 +28,14 @@ internal sealed class FirstSignUpFilter : IEndpointFilter
 
         var result = await next(context);
         // The only User there can be is the one just created; after a rejected sign-up there is none.
-        var created = await db.Users.ExecuteUpdateAsync(users => users.SetProperty(user => user.IsAdmin, true), ct);
-        if (created > 0)
+        if (await db.Users.SingleOrDefaultAsync(ct) is { } user)
         {
+            user.IsAdmin = true;
+            db.Workspaces.Add(new Workspace
+            {
+                Name = Workspace.DefaultName,
+                Members = { new WorkspaceMember { UserId = user.Id } },
+            });
             db.FirstSignUps.Add(new FirstSignUp { CompletedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(ct);
         }
