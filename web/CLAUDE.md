@@ -20,7 +20,27 @@ The health feature (`libs/health/*`) is the reference: copy its shape. For a for
 5. **Feature component.** Reads the store and passes its signals to the ui component, like `HealthPage`. **Provide the store on the route** (`providers: [XStore]` in the feature's routes), never in the component's own `providers`: a component's own providers win over the fake a story or test supplies. The store then outlives the page, so a page that shows a User's data loads it anew in its constructor and never shows an earlier visit's, like `OverviewPage`: give the resource new parameters, because `reload()` keeps the old value and does nothing while a request is running. The exception to providing it on the route is `AuthenticationStore`: the app provides it, because the session matters on every route.
 6. **Route.** Add a lazy `loadChildren` entry in `apps/web/src/app/app.routes.ts`, among the children of the route that spreads `requireSignIn` and before `**`. A page outside it is visible without signing in. Authentication's routes load their page lazily themselves, because the app imports that library for the session bar anyway.
 7. **Stories.** Next to each component, `<component>.stories.ts` (see below).
-8. **Checks.** Lint, format check, unit tests, story tests and build all pass (commands in `README.md`).
+8. **Texts.** In English and German, see [Translations](#translations).
+9. **Checks.** Lint, format check, translation check, unit tests, story tests and build all pass (commands in `README.md`).
+
+## Translations
+
+Every text a User reads comes from translation files, in English and German; `libs/authentication/*` is the reference. Use the German terms from [`GLOSSARY.md`](../GLOSSARY.md) and address the User as "du".
+
+To add a domain's translations:
+
+1. Create `en.json` and `de.json` in `libs/<name>/ui/src/lib/translations/`: one flat object each, with keys like `signIn` or `error.unreachable` and placeholders like `{{ email }}`.
+2. Next to them, add `<name>.translations.ts` like `authentication.translations.ts`, and export it from the ui library's `index.ts`.
+3. Load them in the domain's routes, on the route that has its pages as `children` or on the page's own route: `resolve: { translations: loadTranslations(<name>Translations) }`. They are then there before the page is, which keeps the server-rendered page unchanged in the browser. Only shared and authentication's translations are loaded by the app itself, because the session bar is on every page.
+4. In a ui or feature component, `protected readonly t = injectTranslate(<name>Translations)`, then `{{ t('signedInAs', { email: email() }) }}` in the template. A key that doesn't exist fails the build.
+
+Rules:
+
+- A text that several domains use goes into `libs/shared/ui` (`sharedTranslations`). Lint rejects another domain's translations and `@jsverse/transloco` itself.
+- Stores and the inputs of ui components hold what happened, such as `{ reason: 'unreachable' }`, never a finished sentence. The ui component picks the text.
+- Pass what a User entered as a value for a placeholder. It is shown as it is.
+- `npm run translations:check` names every text that is missing in a language. CI runs it.
+- Tests and stories run in English: add `provideTranslations(() => 'en', <name>Translations)` to their providers (in stories through `applicationConfig` in the meta). Unit tests then wait for `TestBed.inject(ApplicationInitStatus).donePromise` before they render.
 
 ## Stories
 

@@ -7,7 +7,7 @@ import {
 import { Router } from '@angular/router';
 import { AccountsStore, NewAccount } from '@kontorfish/accounts/data-access';
 import { AccountForm } from '@kontorfish/accounts/ui';
-import { LANGUAGE } from '@kontorfish/shared/data-access';
+import { FORMAT_LANGUAGE } from '@kontorfish/shared/data-access';
 
 @Component({
   selector: 'kf-create-account-page',
@@ -24,7 +24,7 @@ import { LANGUAGE } from '@kontorfish/shared/data-access';
 })
 export class CreateAccountPage {
   protected readonly store = inject(AccountsStore);
-  protected readonly language = inject(LANGUAGE);
+  protected readonly language = inject(FORMAT_LANGUAGE);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 

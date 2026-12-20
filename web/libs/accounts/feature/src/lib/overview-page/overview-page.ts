@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { AccountsStore } from '@kontorfish/accounts/data-access';
 import { AccountList } from '@kontorfish/accounts/ui';
-import { LANGUAGE } from '@kontorfish/shared/data-access';
+import { FORMAT_LANGUAGE } from '@kontorfish/shared/data-access';
 
 @Component({
   selector: 'kf-overview-page',
@@ -23,7 +23,7 @@ import { LANGUAGE } from '@kontorfish/shared/data-access';
 })
 export class OverviewPage {
   protected readonly store = inject(AccountsStore);
-  protected readonly language = inject(LANGUAGE);
+  protected readonly language = inject(FORMAT_LANGUAGE);
 
   constructor() {
     // The store outlives this page, so each visit loads the list again.

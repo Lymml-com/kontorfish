@@ -135,15 +135,16 @@ describe('AuthenticationStore', () => {
     expect(store.submitting()).toBe(false);
     expect(store.status()).toBe('noUser');
     expect(store.errors()).toEqual([
-      'Passwords must be at least 15 characters.',
+      {
+        reason: 'explained',
+        explanation: 'Passwords must be at least 15 characters.',
+      },
     ]);
 
     store.signUp(credentials);
     expect(store.errors()).toEqual([]);
     http.expectOne('/api/register').error(new ProgressEvent('error'));
-    expect(store.errors()).toEqual([
-      "Kontorfish couldn't be reached. Try again in a moment.",
-    ]);
+    expect(store.errors()).toEqual([{ reason: 'unreachable' }]);
   });
 
   it('closes sign-up when someone else signed up first', async () => {
@@ -158,9 +159,7 @@ describe('AuthenticationStore', () => {
       );
 
     expect(store.status()).toBe('signedOut');
-    expect(store.errors()).toEqual([
-      'Sign-up is closed, because this Kontorfish already has a User.',
-    ]);
+    expect(store.errors()).toEqual([{ reason: 'signUpClosed' }]);
   });
 
   it('says so when the User was created but could not be signed in', async () => {
@@ -172,9 +171,7 @@ describe('AuthenticationStore', () => {
 
     expect(store.submitting()).toBe(false);
     expect(store.status()).toBe('signedOut');
-    expect(store.errors()).toEqual([
-      "You're signed up, but signing in failed.",
-    ]);
+    expect(store.errors()).toEqual([{ reason: 'signInFailed' }]);
   });
 
   it('signs a User in with a cookie instead of tokens', async () => {
@@ -204,9 +201,7 @@ describe('AuthenticationStore', () => {
 
     expect(store.submitting()).toBe(false);
     expect(store.status()).toBe('signedOut');
-    expect(store.errors()).toEqual([
-      'The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes.',
-    ]);
+    expect(store.errors()).toEqual([{ reason: 'wrongCredentials' }]);
 
     store.signIn(credentials);
     expect(store.errors()).toEqual([]);
@@ -227,9 +222,7 @@ describe('AuthenticationStore', () => {
       else signIn.flush(null, failure);
 
       expect(store.status()).toBe('signedOut');
-      expect(store.errors()).toEqual([
-        "Kontorfish couldn't be reached. Try again in a moment.",
-      ]);
+      expect(store.errors()).toEqual([{ reason: 'unreachable' }]);
     },
   );
 
@@ -427,8 +420,6 @@ describe('AuthenticationStore against an API that stops answering', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(store.submitting()).toBe(false);
-    expect(store.errors()).toEqual([
-      "Kontorfish couldn't be reached. Try again in a moment.",
-    ]);
+    expect(store.errors()).toEqual([{ reason: 'unreachable' }]);
   });
 });

@@ -1,0 +1,18 @@
+{
+  "signUp": "Sign up",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "newInstance": "This Kontorfish is new. Whoever signs up first becomes its Admin, and sign-up then closes.",
+  "email": "Email address",
+  "password": "Password",
+  "passwordHint": "15 to 128 characters. Any character is allowed, including spaces.",
+  "signedInAs": "Signed in as {{ email }}",
+  "signedIn": "You're signed in.",
+  "continue": "Continue",
+  "unreachable": "Kontorfish couldn't be reached.",
+  "signOutFailed": "Signing out failed, so you're still signed in. Try again in a moment.",
+  "error.signInFailed": "You're signed up, but signing in failed.",
+  "error.signUpClosed": "Sign-up is closed, because this Kontorfish already has a User.",
+  "error.unreachable": "Kontorfish couldn't be reached. Try again in a moment.",
+  "error.wrongCredentials": "The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes."
+}

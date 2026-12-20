@@ -1,10 +1,18 @@
 import preview from '#storybook/preview';
+import { provideTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { authenticationTranslations } from '../translations/authentication.translations';
 import { CredentialsForm } from './credentials-form';
 
 const meta = preview.meta({
   title: 'Authentication/CredentialsForm',
   component: CredentialsForm,
+  decorators: [
+    applicationConfig({
+      providers: [provideTranslations(() => 'en', authenticationTranslations)],
+    }),
+  ],
   args: { action: 'signIn', errors: [], submitting: false, submitted: fn() },
 });
 
@@ -60,7 +68,7 @@ export const Submitting = meta.story({
 });
 
 export const Rejected = meta.story({
-  args: { errors: ['The email address or password is wrong.'] },
+  args: { errors: [{ reason: 'wrongCredentials' }] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       'The email address or password is wrong.',

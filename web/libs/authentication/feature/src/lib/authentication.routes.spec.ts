@@ -3,10 +3,12 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { ApplicationInitStatus, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
+import { authenticationTranslations } from '@kontorfish/authentication/ui';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { authenticationRoutes } from './authentication.routes';
 import { requireSignIn } from './require-sign-in';
 import { LOAD_PAGE } from './load-page';
@@ -51,8 +53,14 @@ describe('signing up, in and out', () => {
         ]),
         AuthenticationStore,
         { provide: LOAD_PAGE, useValue: loadPage },
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
       ],
     });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(TestApp);
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);

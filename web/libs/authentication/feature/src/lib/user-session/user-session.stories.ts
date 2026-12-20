@@ -4,7 +4,9 @@ import {
   AuthenticationStatus,
   AuthenticationStore,
 } from '@kontorfish/authentication/data-access';
-import { moduleMetadata } from '@storybook/angular-vite';
+import { authenticationTranslations } from '@kontorfish/authentication/ui';
+import { provideTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import { LOAD_PAGE } from '../load-page';
 import { UserSession } from './user-session';
@@ -35,6 +37,11 @@ function setup(status: AuthenticationStatus, { signsOut = true } = {}) {
 const meta = preview.meta({
   title: 'Authentication/UserSession',
   component: UserSession,
+  decorators: [
+    applicationConfig({
+      providers: [provideTranslations(() => 'en', authenticationTranslations)],
+    }),
+  ],
 });
 
 const signedIn = setup('signedIn');

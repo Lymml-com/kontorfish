@@ -1,8 +1,18 @@
+import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CredentialsForm } from './credentials-form';
+import { provideTranslations } from '@kontorfish/shared/ui';
+import { authenticationTranslations } from '../translations/authentication.translations';
+import { CredentialsError, CredentialsForm } from './credentials-form';
 
 describe('CredentialsForm', () => {
-  async function render(inputs: { errors?: string[]; submitting?: boolean }) {
+  async function render(inputs: {
+    errors?: CredentialsError[];
+    submitting?: boolean;
+  }) {
+    TestBed.configureTestingModule({
+      providers: [provideTranslations(() => 'en', authenticationTranslations)],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(CredentialsForm);
     fixture.componentRef.setInput('action', 'signIn');
     for (const [name, value] of Object.entries(inputs)) {
@@ -46,10 +56,17 @@ describe('CredentialsForm', () => {
   });
 
   it('announces why the credentials were rejected', async () => {
-    const { alert } = await render({ errors: ['Wrong.', 'Locked.'] });
+    const { alert } = await render({
+      errors: [
+        { reason: 'wrongCredentials' },
+        { reason: 'explained', explanation: 'Explained by the API.' },
+      ],
+    });
 
-    expect(alert()?.textContent).toContain('Wrong.');
-    expect(alert()?.textContent).toContain('Locked.');
+    expect(alert()?.textContent).toContain(
+      'The email address or password is wrong.',
+    );
+    expect(alert()?.textContent).toContain('Explained by the API.');
   });
 
   it('announces nothing without an error', async () => {
