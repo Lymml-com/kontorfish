@@ -10,7 +10,39 @@ import { HttpResponse, http } from 'msw';
 import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
 
 import { AccountType } from '../model';
-import type { GetAccountResponse } from '../model';
+import type { GetAccountResponse, ListAccountsResponse } from '../model';
+
+export const getListAccountsResponseMock = (
+  overrideResponse: Partial<Extract<ListAccountsResponse, object>> = {},
+): ListAccountsResponse => ({
+  accounts: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    type: faker.helpers.arrayElement(Object.values(AccountType)),
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    balance: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
+
+export const getListAccountsResponseMock200 = (
+  overrideResponse: Partial<Extract<ListAccountsResponse, object>> = {},
+): ListAccountsResponse => ({
+  accounts: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    type: faker.helpers.arrayElement(Object.values(AccountType)),
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    balance: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
 
 export const getGetAccountResponseMock = (
   overrideResponse: Partial<Extract<GetAccountResponse, object>> = {},
@@ -31,6 +63,92 @@ export const getGetAccountResponseMock200 = (
   currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });
+
+export const getListAccountsMockHandler = (
+  overrideResponse?:
+    | ListAccountsResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<ListAccountsResponse> | ListAccountsResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/accounts',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListAccountsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListAccountsMockHandler200 = (
+  overrideResponse?:
+    | ListAccountsResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<ListAccountsResponse> | ListAccountsResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/accounts',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListAccountsResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListAccountsMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/accounts',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getListAccountsMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/accounts',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
 
 export const getGetAccountMockHandler = (
   overrideResponse?:
@@ -129,4 +247,7 @@ export const getGetAccountMockHandler404 = (
     options,
   );
 };
-export const getAccountsMock = () => [getGetAccountMockHandler()];
+export const getAccountsMock = () => [
+  getListAccountsMockHandler(),
+  getGetAccountMockHandler(),
+];
