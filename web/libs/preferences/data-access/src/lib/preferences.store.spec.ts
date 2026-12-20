@@ -15,6 +15,7 @@ const choosing = (language: 'automatic' | 'en' | 'de') => ({
   numberFormat: 'pointComma' as const,
   currencyPosition: 'after' as const,
   currencyDisplay: 'code' as const,
+  dateFormat: 'yearMonthDay' as const,
   timeZone: 'Europe/Berlin',
 });
 

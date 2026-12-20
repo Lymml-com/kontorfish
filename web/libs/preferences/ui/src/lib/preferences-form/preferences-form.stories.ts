@@ -10,6 +10,7 @@ const allAutomatic: PreferencesView = {
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
+  dateFormat: 'automatic',
   timeZone: 'automatic',
 };
 
@@ -18,6 +19,7 @@ const chosen: PreferencesView = {
   numberFormat: 'pointComma',
   currencyPosition: 'before',
   currencyDisplay: 'code',
+  dateFormat: 'dayMonthYearPoint',
   timeZone: 'America/New_York',
 };
 
@@ -42,6 +44,7 @@ const meta = preview.meta({
       numberFormat: 'apostrophePoint',
       currencyPosition: 'after',
       currencyDisplay: 'symbol',
+      dateFormat: 'dayMonthYearSlash',
       timeZone: 'Africa/Lagos',
     },
     saving: false,
@@ -79,7 +82,15 @@ export const Chosen = meta.story({
     await expect(canvas.getByLabelText('Show currency as')).toHaveDisplayValue(
       'Code: EUR',
     );
-    await expect(canvas.getByRole('status')).toHaveTextContent('EUR 1.234,56');
+    await expect(canvas.getByText('Example amount:')).toHaveTextContent(
+      'EUR 1.234,56',
+    );
+    await expect(canvas.getByLabelText('Date format')).toHaveDisplayValue(
+      '31.12.2026',
+    );
+    await expect(canvas.getByText('Example date:')).toHaveTextContent(
+      '31.12.2026',
+    );
 
     await userEvent.selectOptions(language, 'Automatic (Deutsch)');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
@@ -97,7 +108,7 @@ export const Example = meta.story({
     const numberFormat = canvas.getByLabelText('Number format');
     const position = canvas.getByLabelText('Currency position');
     const display = canvas.getByLabelText('Show currency as');
-    const example = canvas.getByRole('status');
+    const example = canvas.getByText('Example amount:');
     await expect(numberFormat).toHaveDisplayValue("Automatic (1'234.56)");
     await expect(position).toHaveDisplayValue('Automatic (After the amount)');
     await expect(display).toHaveDisplayValue('Automatic (Symbol: €)');
@@ -125,6 +136,26 @@ export const Example = meta.story({
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       ...allAutomatic,
       currencyDisplay: 'code',
+    });
+  },
+});
+
+export const ExampleDate = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    const dateFormat = canvas.getByLabelText('Date format');
+    const example = canvas.getByText('Example date:');
+    await expect(dateFormat).toHaveDisplayValue('Automatic (31/12/2026)');
+    await expect(example).toHaveTextContent('31/12/2026');
+
+    for (const date of ['31.12.2026', '12/31/2026', '2026-12-31']) {
+      await userEvent.selectOptions(dateFormat, date);
+      await expect(example).toHaveTextContent(date);
+    }
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...allAutomatic,
+      dateFormat: 'yearMonthDay',
     });
   },
 });
@@ -228,6 +259,7 @@ export const TimeZoneOfTheDeviceNotKnownYet = meta.story({
       numberFormat: 'apostrophePoint',
       currencyPosition: 'after',
       currencyDisplay: 'symbol',
+      dateFormat: 'dayMonthYearSlash',
       timeZone: null,
     },
   },

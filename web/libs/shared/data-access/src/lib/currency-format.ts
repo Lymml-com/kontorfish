@@ -1,6 +1,6 @@
 import { InjectionToken, makeStateKey } from '@angular/core';
 import { injectAppliedPreference } from './applied-preference';
-import { injectAutomaticFormat } from './automatic-format';
+import { injectAutomaticFormat, usualAmount } from './automatic-format';
 
 /** Where the currency stands, seen from the amount. */
 export type CurrencyPosition = 'before' | 'after';
@@ -34,7 +34,8 @@ export const AUTOMATIC_CURRENCY_POSITION = new InjectionToken<CurrencyPosition>(
   {
     providedIn: 'root',
     factory: () =>
-      injectAutomaticFormat(automaticCurrencyPositionKey, (parts) => {
+      injectAutomaticFormat(automaticCurrencyPositionKey, (language) => {
+        const parts = usualAmount(language);
         const indexOf = (type: Intl.NumberFormatPartTypes) =>
           parts.findIndex((part) => part.type === type);
         return indexOf('currency') < indexOf('integer') ? 'before' : 'after';
@@ -61,8 +62,10 @@ export const AUTOMATIC_CURRENCY_DISPLAY = new InjectionToken<CurrencyDisplay>(
   {
     providedIn: 'root',
     factory: () =>
-      injectAutomaticFormat(automaticCurrencyDisplayKey, (parts) =>
-        parts.some(({ type, value }) => type === 'currency' && value === 'EUR')
+      injectAutomaticFormat(automaticCurrencyDisplayKey, (language) =>
+        usualAmount(language).some(
+          ({ type, value }) => type === 'currency' && value === 'EUR',
+        )
           ? 'code'
           : 'symbol',
       ),

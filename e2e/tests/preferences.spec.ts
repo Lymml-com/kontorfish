@@ -7,6 +7,7 @@ const automatic = {
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
+  dateFormat: 'automatic',
   timeZone: 'automatic',
 };
 
@@ -100,6 +101,46 @@ test('a User combines English with German numbers, and types and reads amounts i
   await expect(row(rendered)).toContainText('€ 9.876,54');
   expect(await rendered.locator('main').innerText()).toBe(await page.locator('main').innerText());
   await withoutJavaScript.close();
+});
+
+test.describe('in a Swedish browser', () => {
+  test.use({ locale: 'sv-SE' });
+
+  test('dates look as usual there until a User chooses another format, also in pages from the server', async ({ page, browser }) => {
+    const withoutJavaScript = await browser.newContext({
+      locale: 'sv-SE',
+      javaScriptEnabled: false,
+      storageState: firstUserSession,
+    });
+    const rendered = await withoutJavaScript.newPage();
+    const exampleDate = (on: Page) => on.getByText('Example date:');
+    await rendered.goto('/user/preferences');
+    await expect(exampleDate(rendered)).toContainText('2026-12-31');
+
+    const shownTexts = await recordShownTexts(page, 'output');
+    await page.goto('/user/preferences');
+    const save = page.getByRole('button', { name: 'Save' });
+    // Enabled once the app runs in the browser.
+    await expect(save).toBeEnabled();
+    const dateFormat = page.getByLabel('Date format');
+    await expect(dateFormat).toHaveValue('automatic');
+    await expect(dateFormat.getByRole('option', { name: 'Automatic (2026-12-31)' })).toBeAttached();
+    const texts = await rendered.locator('output').allTextContents();
+    expect(await shownTexts()).toEqual(new Set(texts.map((text) => text.trim())));
+
+    await dateFormat.selectOption('12/31/2026');
+    await expect(exampleDate(page)).toContainText('12/31/2026');
+    await Promise.all([page.waitForEvent('load'), save.click()]);
+    await expect(dateFormat).toHaveValue('monthDayYearSlash');
+    await expect(save).toBeEnabled();
+    const textsOnceSaved = await shownTexts();
+    expect(textsOnceSaved).toContain('12/31/2026');
+    expect(textsOnceSaved).not.toContain('2026-12-31');
+
+    await rendered.reload();
+    await expect(exampleDate(rendered)).toContainText('12/31/2026');
+    await withoutJavaScript.close();
+  });
 });
 
 test.describe('on a device in Lagos', () => {

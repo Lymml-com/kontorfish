@@ -239,6 +239,7 @@ describe('AccountsStore', () => {
         numberFormat: 'automatic',
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
         timeZone: 'America/New_York',
       }));
 

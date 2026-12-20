@@ -7,6 +7,7 @@
 
 export * from './currencyDisplayPreference';
 export * from './currencyPositionPreference';
+export * from './dateFormatPreference';
 export * from './getPreferencesResponse';
 export * from './inputError';
 export * from './inputErrorParams';

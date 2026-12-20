@@ -780,6 +780,16 @@
         ],
         "description": "Where the currency stands, seen from the amount."
       },
+      "DateFormatPreference": {
+        "enum": [
+          "automatic",
+          "dayMonthYearPoint",
+          "dayMonthYearSlash",
+          "monthDayYearSlash",
+          "yearMonthDay"
+        ],
+        "description": "How calendar days are written, named by the order of their parts and the separator between them."
+      },
       "EditAccountRequest": {
         "required": [
           "name",
@@ -859,6 +869,7 @@
           "numberFormat",
           "currencyPosition",
           "currencyDisplay",
+          "dateFormat",
           "timeZone"
         ],
         "type": "object",
@@ -874,6 +885,9 @@
           },
           "currencyDisplay": {
             "$ref": "#/components/schemas/CurrencyDisplayPreference"
+          },
+          "dateFormat": {
+            "$ref": "#/components/schemas/DateFormatPreference"
           },
           "timeZone": {
             "type": "string",
@@ -1251,6 +1265,7 @@
           "numberFormat",
           "currencyPosition",
           "currencyDisplay",
+          "dateFormat",
           "timeZone"
         ],
         "type": "object",
@@ -1266,6 +1281,9 @@
           },
           "currencyDisplay": {
             "$ref": "#/components/schemas/CurrencyDisplayPreference"
+          },
+          "dateFormat": {
+            "$ref": "#/components/schemas/DateFormatPreference"
           },
           "timeZone": {
             "type": "string",

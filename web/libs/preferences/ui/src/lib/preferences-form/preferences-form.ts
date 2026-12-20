@@ -13,8 +13,11 @@ import {
 import {
   CurrencyDisplay,
   CurrencyPosition,
+  DateFormat,
+  dateFormats,
   distinctMessages,
   exampleAmount,
+  formatDay,
   formatMoney,
   injectInputErrorMessage,
   injectTranslate,
@@ -33,6 +36,7 @@ interface SelectedPreferences {
   numberFormat: NumberFormat;
   currencyPosition: CurrencyPosition;
   currencyDisplay: CurrencyDisplay;
+  dateFormat: DateFormat;
 }
 
 /** What "Automatic" currently results in, for each Preference. */
@@ -67,6 +71,8 @@ const currencyDisplayNames = {
   symbol: 'currencyDisplay.symbol',
   code: 'currencyDisplay.code',
 } as const;
+
+const exampleDay = '2026-12-31';
 
 const keysOf = <K extends string>(names: Record<K, unknown>) =>
   Object.keys(names) as K[];
@@ -109,6 +115,9 @@ export class PreferencesForm {
     this.field('currencyDisplay', keysOf(currencyDisplayNames), (display) =>
       this.t(currencyDisplayNames[display]),
     ),
+    this.field('dateFormat', dateFormats, (format) =>
+      formatDay(exampleDay, format),
+    ),
   ]);
 
   /** Empty for "Automatic", so that typing searches right away. */
@@ -140,19 +149,24 @@ export class PreferencesForm {
     ),
   );
 
+  /** A day as it looks with what is chosen, also before it is saved. */
+  protected readonly exampleDate = computed(() =>
+    formatDay(exampleDay, this.applied('dateFormat')),
+  );
+
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
 
   constructor() {
     afterNextRender(() => {
       // It can have been changed before the app runs in the browser.
-      this.updateExample();
+      this.updateExamples();
       this.timeZones.set(knownTimeZones().map(showTimeZone));
       this.interactive.set(true);
     });
   }
 
-  protected updateExample(): void {
+  protected updateExamples(): void {
     this.chosen.set(this.readChoices());
   }
 

@@ -15,6 +15,7 @@ public sealed class GetPreferencesHandler(KontorfishDbContext db)
             preferences.NumberFormat,
             preferences.CurrencyPosition,
             preferences.CurrencyDisplay,
+            preferences.DateFormat,
             preferences.TimeZone);
     }
 }
