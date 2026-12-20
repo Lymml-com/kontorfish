@@ -25,7 +25,6 @@
   "startingBalance": "Starting balance",
   "startingBalanceHint": "Optional. What the Account held at the start of today, negative if you owe money.",
   "create": "Create Account",
-  "save": "Save",
   "cancel": "Cancel",
   "error.notSaved": "Your Account couldn't be saved. Check your connection and try again.",
   "error.maybeSaved": "Kontorfish got no answer, so your Account may have been saved or not. Check the overview before you try again.",

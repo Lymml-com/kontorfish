@@ -1,5 +1,5 @@
 import preview from '#storybook/preview';
-import { provideTranslations } from '@kontorfish/shared/ui';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { preferencesTranslations } from '../translations/preferences.translations';
@@ -10,7 +10,13 @@ const meta = preview.meta({
   component: PreferencesForm,
   decorators: [
     applicationConfig({
-      providers: [provideTranslations(() => 'en', preferencesTranslations)],
+      providers: [
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          preferencesTranslations,
+        ),
+      ],
     }),
   ],
   args: {

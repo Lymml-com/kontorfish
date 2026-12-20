@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { injectTranslate } from '@kontorfish/shared/ui';
+import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
 import { accountTypes, AccountTypeView } from '../account-types';
 import { decimalPlaces, ParsedMoney, parseMoney } from '../money';
 import { accountsTranslations } from '../translations/accounts.translations';
@@ -55,6 +55,7 @@ export class AccountForm {
   readonly submitted = output<AccountFormValue>();
 
   protected readonly t = injectTranslate(accountsTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
 
   protected readonly types = accountTypes;
   protected readonly currencies = ['EUR'];

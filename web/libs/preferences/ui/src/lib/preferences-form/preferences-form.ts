@@ -6,7 +6,11 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { injectTranslate, Language } from '@kontorfish/shared/ui';
+import {
+  injectTranslate,
+  Language,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import { preferencesTranslations } from '../translations/preferences.translations';
 
 /** What "Automatic" currently results in, for each Preference. */
@@ -37,6 +41,7 @@ export class PreferencesForm {
   readonly submitted = output<PreferencesView>();
 
   protected readonly t = injectTranslate(preferencesTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly languageNames = languageNames;
   protected readonly languages = Object.keys(languageNames) as Language[];
 

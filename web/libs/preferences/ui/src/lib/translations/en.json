@@ -4,7 +4,6 @@
   "language": "Language",
   "language.en": "English",
   "language.de": "Deutsch",
-  "save": "Save",
   "loadFailed": "Your Preferences couldn't be loaded.",
   "saveFailed": "Your Preferences couldn't be saved. Try again in a moment."
 }

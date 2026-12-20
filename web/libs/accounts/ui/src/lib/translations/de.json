@@ -25,7 +25,6 @@
   "startingBalance": "Anfangsbestand",
   "startingBalanceHint": "Optional. Wie viel zu Beginn des heutigen Tages auf dem Konto war, negativ bei Schulden.",
   "create": "Konto anlegen",
-  "save": "Speichern",
   "cancel": "Abbrechen",
   "error.notSaved": "Dein Konto konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "error.maybeSaved": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde dein Konto gespeichert, vielleicht auch nicht. Sieh in der Übersicht nach, bevor du es noch einmal versuchst.",
