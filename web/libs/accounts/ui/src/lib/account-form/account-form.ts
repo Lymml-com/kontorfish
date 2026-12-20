@@ -14,6 +14,7 @@ import {
   decimalPlaces,
   exampleAmount,
   formatMoney,
+  distinctMessages,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -21,6 +22,7 @@ import {
   ParsedMoney,
   parseMoney,
   sharedTranslations,
+  timeZoneWithSpaces,
 } from '@kontorfish/shared/ui';
 import { accountTypes, AccountTypeView } from '../account-types';
 import { accountsTranslations } from '../translations/accounts.translations';
@@ -77,9 +79,10 @@ export class AccountForm {
   );
 
   /** Where the User's time zone is, such as `New York` for `America/New_York`. */
-  protected readonly placeOnOtherDay = computed(() =>
-    this.timeZoneOnOtherDay()?.split('/').at(-1)?.replace(/_/g, ' '),
-  );
+  protected readonly placeOnOtherDay = computed(() => {
+    const place = this.timeZoneOnOtherDay()?.split('/').at(-1);
+    return place && timeZoneWithSpaces(place);
+  });
 
   // Missing when editing.
   private readonly startingBalance =
@@ -88,8 +91,7 @@ export class AccountForm {
   protected readonly messages = computed(() => {
     const amountError = this.amountError();
     if (amountError) return [this.amountMessage(amountError)];
-    // Several errors can have the same general message.
-    return [...new Set(this.errors().map((error) => this.message(error)))];
+    return distinctMessages(this.errors(), (error) => this.message(error));
   });
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
