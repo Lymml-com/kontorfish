@@ -17,6 +17,7 @@ internal static class SignUpErrors
     {
         nameof(IdentityErrorDescriber.PasswordTooShort) => new() { ["min"] = rules.RequiredLength },
         PasswordMaximumLengthValidator.ErrorCode => new() { ["max"] = PasswordMaximumLengthValidator.MaximumLength },
+        EmailMaximumLengthValidator.ErrorCode => new() { ["max"] = EmailMaximumLengthValidator.MaximumLength },
         _ => [],
     };
 }

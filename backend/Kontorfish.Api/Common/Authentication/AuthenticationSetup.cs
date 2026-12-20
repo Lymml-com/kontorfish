@@ -38,6 +38,7 @@ public static class AuthenticationSetup
             .AddEntityFrameworkStores<KontorfishDbContext>()
             .AddUserManager<AtomicLockoutUserManager>()
             .AddSignInManager<DiscreetSignInManager>()
+            .AddUserValidator<EmailMaximumLengthValidator>()
             .AddPasswordValidator<PasswordMaximumLengthValidator>();
         // OWASP's minimum for PBKDF2-HMAC-SHA512, the algorithm Identity uses; its default is 100,000.
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 220_000);

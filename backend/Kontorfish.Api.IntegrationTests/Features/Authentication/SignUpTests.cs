@@ -104,6 +104,24 @@ public sealed class SignUpTests(SharedApp sharedApp)
         Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
     }
 
+    [Fact]
+    public async Task Email_addresses_have_at_most_256_characters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var app = await sharedApp.GetNewInstanceAsync(ct);
+        using var browser = KontorfishApp.CreateBrowser(app);
+        const string domain = "@example.com";
+
+        using var tooLong = await FirstUser.PostSignUpAsync(
+            browser, new string('a', 257 - domain.Length) + domain, LowercasePassword, ct);
+        Assert.Equal(["""#/email EmailTooLong {"max":256}"""], await InputErrors.ReadAsync(tooLong, ct));
+        Assert.Equal("""{"userExists":false}""", await GetUserExistsAsync(browser, ct));
+
+        using var accepted = await FirstUser.PostSignUpAsync(
+            browser, new string('a', 256 - domain.Length) + domain, LowercasePassword, ct);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
     private static void AssertLastsThirtyDays(string setCookie)
     {
         var expires = setCookie.Split("; ").Single(part => part.StartsWith("expires=", StringComparison.Ordinal))["expires=".Length..];
