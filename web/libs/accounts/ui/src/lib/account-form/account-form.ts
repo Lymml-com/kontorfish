@@ -14,6 +14,7 @@ import {
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
+  sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { accountTypes, AccountTypeView } from '../account-types';
 import { decimalPlaces, formatMoney, ParsedMoney, parseMoney } from '../money';
@@ -59,6 +60,7 @@ export class AccountForm {
   readonly submitted = output<AccountFormValue>();
 
   protected readonly t = injectTranslate(accountsTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
   private readonly inputErrorMessage =
     injectInputErrorMessage(accountsTranslations);
 

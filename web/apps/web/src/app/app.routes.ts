@@ -19,6 +19,13 @@ export const appRoutes: Route[] = [
           import('@kontorfish/health/feature').then((m) => m.healthRoutes),
       },
       {
+        path: 'user/preferences',
+        loadChildren: () =>
+          import('@kontorfish/preferences/feature').then(
+            (m) => m.preferencesRoutes,
+          ),
+      },
+      {
         // The overview at / and the pages below /accounts.
         path: '',
         loadChildren: () =>

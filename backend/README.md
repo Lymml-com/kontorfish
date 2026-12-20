@@ -114,6 +114,10 @@ Endpoints that list or create something take the Workspace as the optional query
 
 A balance is the sum of the Account's `Transaction`s, calculated when read and never stored ([ADR 0012](../docs/adr/0012-balances-from-transactions.md)). Amounts are integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). `POST` takes an optional `startingBalance` with an `amount` and the IANA name of the User's `timeZone`; the API works out from its own clock which day it is there. Unless the amount is 0, it is saved with the Account as a transaction of type `Opening`, of which the database allows one per Account. Every transaction has the `Date` it counts for and, separately, when (`CreatedAt`, UTC) and in which `TimeZone` it was entered.
 
+## Preferences
+
+`GET /api/preferences` reads the signed-in User's Preferences ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)) and `PUT` replaces all of them; unknown or missing values are answered with 400. `Common/Preferences/` holds the entity and one enum per Preference. They have a table of their own, and a User without a row has everything on `Automatic`. The API only stores them: the web app applies them and works out what "Automatic" means. To add one, see [`web/CLAUDE.md`](../web/CLAUDE.md#adding-a-preference).
+
 ## Health
 
 `GET /api/health` returns 200 when the database is reachable and every migration is applied, and 503 otherwise, with the same body:

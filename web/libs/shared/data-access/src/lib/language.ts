@@ -5,33 +5,51 @@ import {
   REQUEST,
   TransferState,
 } from '@angular/core';
+import { ChosenPreferences } from './preferences';
 
 /** The languages Kontorfish is translated into. English is the fallback. */
 const translated = ['en', 'de'] as const;
 
 export type Language = (typeof translated)[number];
 
-const languageKey = makeStateKey<Language>('language');
+const automaticLanguageKey = makeStateKey<Language>('automaticLanguage');
 const formatLanguageKey = makeStateKey<string>('formatLanguage');
 
-/**
- * The language of the texts: the best match among the browser's languages. The server takes them from the request and
- * hands the result to the browser with the page, so that both show the same.
- */
+/** The language of the texts: the one the User has chosen, otherwise `AUTOMATIC_LANGUAGE`. */
 export const LANGUAGE = new InjectionToken<Language>('LANGUAGE', {
   providedIn: 'root',
   factory: () => {
-    const transferState = inject(TransferState);
-    const request = inject(REQUEST, { optional: true });
-    if (!request) {
-      return transferState.get(languageKey, bestMatch(navigator.languages));
-    }
-
-    const language = bestMatch(acceptedLanguages(request));
-    transferState.set(languageKey, language);
-    return language;
+    // Always injected, so that the server hands it to the browser even if it isn't used.
+    const automatic = inject(AUTOMATIC_LANGUAGE);
+    const chosen = inject(ChosenPreferences).value.language;
+    return chosen === 'automatic' ? automatic : chosen;
   },
 });
+
+/**
+ * What "Automatic" results in: the best match among the browser's languages. The server takes them from the request
+ * and hands the result to the browser with the page, so that both show the same.
+ */
+export const AUTOMATIC_LANGUAGE = new InjectionToken<Language>(
+  'AUTOMATIC_LANGUAGE',
+  {
+    providedIn: 'root',
+    factory: () => {
+      const transferState = inject(TransferState);
+      const request = inject(REQUEST, { optional: true });
+      if (!request) {
+        return transferState.get(
+          automaticLanguageKey,
+          bestMatch(navigator.languages),
+        );
+      }
+
+      const language = bestMatch(acceptedLanguages(request));
+      transferState.set(automaticLanguageKey, language);
+      return language;
+    },
+  },
+);
 
 /**
  * The browser's language, for formatting only, so it can be one without a translation. The server hands it to the

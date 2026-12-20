@@ -1,6 +1,7 @@
 import {
   ApplicationConfig,
   inject,
+  Injector,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
@@ -11,6 +12,7 @@ import {
 } from '@angular/platform-browser';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
 import { authenticationTranslations } from '@kontorfish/authentication/ui';
+import { loadPreferences } from '@kontorfish/preferences/data-access';
 import { LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { appRoutes } from './app.routes';
@@ -27,7 +29,12 @@ export const appConfig: ApplicationConfig = {
     provideApi(),
     // Authentication's too, because the session bar stands on every page.
     provideTranslations(
-      () => inject(LANGUAGE),
+      async () => {
+        const injector = inject(Injector);
+        // LANGUAGE depends on them.
+        await loadPreferences();
+        return injector.get(LANGUAGE);
+      },
       sharedTranslations,
       authenticationTranslations,
     ),

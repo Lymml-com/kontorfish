@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
 import { SessionBar } from '@kontorfish/authentication/ui';
-import { LOAD_PAGE } from '../load-page';
+import { LOAD_PAGE } from '@kontorfish/shared/data-access';
 
 /** Shown above every page while a User is signed in. */
 @Component({
