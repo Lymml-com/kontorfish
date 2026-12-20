@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Authentication;
+using Kontorfish.Api.Common.Preferences;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -14,6 +15,8 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
 
     public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
 
+    public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
+
     public DbSet<Workspace> Workspaces => Set<Workspace>();
 
     public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
@@ -26,6 +29,13 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     {
         base.OnModelCreating(builder);
         builder.Entity<FirstSignUp>().Property(signUp => signUp.Id).ValueGeneratedNever();
+        builder.Entity<UserPreferences>(preferences =>
+        {
+            preferences.HasKey(p => p.UserId);
+            preferences.HasOne<User>().WithOne().HasForeignKey<UserPreferences>(p => p.UserId);
+            // The defaults are needed for the row that SavePreferences adds, and for existing rows when a Preference is added.
+            preferences.Property(p => p.Language).HasConversion<string>().HasDefaultValue(LanguagePreference.Automatic);
+        });
         builder.Entity<WorkspaceMember>(member =>
         {
             member.HasKey(m => new { m.WorkspaceId, m.UserId });

@@ -5,6 +5,56 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/preferences": {
+      "put": {
+        "tags": [
+          "Preferences"
+        ],
+        "operationId": "SavePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Preferences"
+        ],
+        "operationId": "GetPreferences",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -780,6 +830,17 @@
           }
         }
       },
+      "GetPreferencesResponse": {
+        "required": [
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          }
+        }
+      },
       "GetUserExistsResponse": {
         "required": [
           "userExists"
@@ -883,6 +944,14 @@
             "type": "boolean"
           }
         }
+      },
+      "LanguagePreference": {
+        "enum": [
+          "automatic",
+          "en",
+          "de"
+        ],
+        "description": "The language of the web app's texts. The translated ones are named by their language code."
       },
       "ListAccountsResponse": {
         "required": [
@@ -1050,6 +1119,18 @@
           }
         }
       },
+      "SavePreferencesRequest": {
+        "required": [
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/LanguagePreference"
+          }
+        },
+        "description": "Replaces all Preferences of the User."
+      },
       "SignOutRequest": {
         "type": "object",
         "description": "Empty, but required as JSON: a page on another site can't send JSON without a CORS preflight, which the API\nnever allows. So only Kontorfish itself can sign its Users out."
@@ -1146,6 +1227,9 @@
     },
     {
       "name": "Health"
+    },
+    {
+      "name": "Preferences"
     }
   ]
 }

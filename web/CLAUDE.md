@@ -42,6 +42,15 @@ Rules:
 - `npm run translations:check` names every text that is missing in a language. CI runs it.
 - Tests and stories run in English: add `provideTranslations(() => 'en', <name>Translations)` to their providers (in stories through `applicationConfig` in the meta). Unit tests then wait for `TestBed.inject(ApplicationInitStatus).donePromise` before they render.
 
+## Adding a Preference
+
+`language` is the reference; a new Preference goes through the same places.
+
+1. **API:** an enum like `LanguagePreference` in `backend/Kontorfish.Api/Common/Preferences/` with `Automatic` first, a property on `UserPreferences`, its `HasConversion` and `HasDefaultValue` in `KontorfishDbContext` (existing rows get the default), a migration, and the field in the request (with `JsonRequired`), the response and both handlers. Extend `PreferencesTests`, then run `npm run contract:generate`.
+2. **What applies:** in `libs/shared/data-access`, add it to `Preferences` and `allAutomatic`, and add two tokens like `AUTOMATIC_LANGUAGE` (what "Automatic" results in, handed from the server to the browser) and `LANGUAGE` (the User's choice, otherwise the automatic one). Pages use only the second; neither may be derived from another Preference.
+3. **Page:** in `libs/preferences`, add it to `AutomaticPreferencesView`, the form and its translations, and to `automatic` in `PreferencesPage`.
+4. **Tests:** the stories of the form, `load-preferences.spec.ts`, and the reset after each test in `e2e/tests/preferences.spec.ts`, which has to send every Preference. Other e2e tests never save Preferences, because they run at the same time with the same User.
+
 ## Stories
 
 One Storybook for the workspace lives in `storybook/` and picks up every `libs/**/*.stories.ts`. Stories use CSF Next: `import preview from '#storybook/preview'`, then `preview.meta({...})` and `meta.story({...})`. Every story with a `play` function is a Vitest interaction test (`npm run test:storybook`, headless Chromium), so give each story a `play` that asserts what the user sees.

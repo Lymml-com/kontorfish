@@ -1,0 +1,26 @@
+<form
+  class="preferences"
+  autocomplete="off"
+  (submit)="$event.preventDefault(); submit(language.value)"
+>
+  <p class="preferences__hint">{{ t('hint') }}</p>
+
+  @if (saveFailed()) {
+    <p class="preferences__error" role="alert">{{ t('saveFailed') }}</p>
+  }
+
+  <label for="preferences-language">{{ t('language') }}</label>
+  <!-- Attributes, because properties would replace what was chosen before the app runs in the browser. -->
+  <select #language id="preferences-language" name="language">
+    <!-- prettier-ignore -->
+    <option value="automatic" [attr.selected]="preferences().language === 'automatic' ? '' : null">{{ t('automatic', { result: t(languageNames[automatic().language]) }) }}</option>
+    @for (option of languages; track option) {
+      <!-- prettier-ignore -->
+      <option [value]="option" [attr.selected]="preferences().language === option ? '' : null">{{ t(languageNames[option]) }}</option>
+    }
+  </select>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ t('save') }}
+  </button>
+</form>

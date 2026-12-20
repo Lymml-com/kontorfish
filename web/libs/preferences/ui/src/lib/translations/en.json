@@ -1,0 +1,10 @@
+{
+  "hint": "“Automatic” follows your browser. Your Preferences apply on all your devices.",
+  "automatic": "Automatic ({{ result }})",
+  "language": "Language",
+  "language.en": "English",
+  "language.de": "Deutsch",
+  "save": "Save",
+  "loadFailed": "Your Preferences couldn't be loaded.",
+  "saveFailed": "Your Preferences couldn't be saved. Try again in a moment."
+}

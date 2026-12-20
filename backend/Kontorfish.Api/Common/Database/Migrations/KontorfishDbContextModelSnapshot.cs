@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220124438_WorkspacesWithoutName";
+    public override string LastMigrationId => "20261220125413_Preferences";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -180,6 +180,22 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("Kontorfish.Api.Common.Preferences.UserPreferences", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("Automatic");
+
+                b.HasKey("UserId");
+
+                b.ToTable("UserPreferences");
+            });
+
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.Workspace", b =>
             {
                 b.Property<Guid>("Id")
@@ -307,6 +323,15 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .WithMany("Transactions")
                     .HasForeignKey("AccountId", "Currency")
                     .HasPrincipalKey("Id", "Currency")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Preferences.UserPreferences", b =>
+            {
+                b.HasOne("Kontorfish.Api.Common.Authentication.User", null)
+                    .WithOne()
+                    .HasForeignKey("Kontorfish.Api.Common.Preferences.UserPreferences", "UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
