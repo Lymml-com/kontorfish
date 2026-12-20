@@ -4,7 +4,12 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
-import { Provider, REQUEST, TransferState } from '@angular/core';
+import {
+  ApplicationRef,
+  Provider,
+  REQUEST,
+  TransferState,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   AUTOMATIC_CURRENCY_DISPLAY,
@@ -179,7 +184,7 @@ describe('what applies after loading the Preferences', () => {
     ['the chosen one', 'Asia/Calcutta', 'Asia/Calcutta'],
     ["the device's if it is automatic", 'automatic', 'Pacific/Kiritimati'],
   ])(
-    'is for the time zone %s, once the page runs in the browser',
+    'is for the time zone %s, once the app has taken over the page',
     async (_, chosen, timeZone) => {
       const page = await render('en', (request) =>
         request.flush({
@@ -198,6 +203,7 @@ describe('what applies after loading the Preferences', () => {
       ).mockReturnValue({ ...options, timeZone: 'Pacific/Kiritimati' });
 
       await start([page]);
+      await TestBed.inject(ApplicationRef).whenStable();
 
       expect(TestBed.inject(TIME_ZONE)()).toBe(timeZone);
       expect(TestBed.inject(AUTOMATIC_TIME_ZONE)()).toBe('Pacific/Kiritimati');

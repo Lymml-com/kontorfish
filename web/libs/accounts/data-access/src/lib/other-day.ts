@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  computed,
   DestroyRef,
   inject,
   signal,
@@ -11,30 +12,31 @@ const checkIntervalMs = 30_000;
 
 /**
  * The time zone the User has chosen, while it is on a different day than the device, otherwise `null`. Also `null`
- * until the page runs in the browser, because the server doesn't know the device's time zone.
+ * until the page runs in the browser.
  */
 export function injectTimeZoneOnOtherDay(): Signal<string | null> {
   const applied = inject(TIME_ZONE);
   const device = inject(AUTOMATIC_TIME_ZONE);
   const destroyRef = inject(DestroyRef);
-  const result = signal<string | null>(null);
+  const now = signal<Date | null>(null);
 
-  const check = () => {
-    const timeZone = applied();
-    result.set(onDifferentDays(timeZone, device()) ? timeZone : null);
-  };
   afterNextRender(() => {
-    check();
+    now.set(new Date());
     // Either day can change while the page is open.
-    const interval = setInterval(check, checkIntervalMs);
+    const interval = setInterval(() => now.set(new Date()), checkIntervalMs);
     destroyRef.onDestroy(() => clearInterval(interval));
   });
-  return result.asReadonly();
+  return computed(() => {
+    const moment = now();
+    const timeZone = applied();
+    return moment && onDifferentDays(moment, timeZone, device())
+      ? timeZone
+      : null;
+  });
 }
 
 /** `false` if this browser doesn't know one of the time zones. */
-function onDifferentDays(timeZone: string, other: string): boolean {
-  const now = new Date();
+function onDifferentDays(now: Date, timeZone: string, other: string): boolean {
   const dayIn = (zone: string) =>
     new Intl.DateTimeFormat('en', {
       timeZone: zone,

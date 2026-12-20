@@ -66,8 +66,11 @@ export const OnOtherDayThanDevice = meta.story({
     moduleMetadata({
       providers: [
         { provide: AccountsStore, useValue: store },
-        { provide: TIME_ZONE, useValue: () => 'Pacific/Midway' },
-        { provide: AUTOMATIC_TIME_ZONE, useValue: () => 'Pacific/Kiritimati' },
+        { provide: TIME_ZONE, useValue: signal('Pacific/Midway') },
+        {
+          provide: AUTOMATIC_TIME_ZONE,
+          useValue: signal('Pacific/Kiritimati'),
+        },
       ],
     }),
   ],

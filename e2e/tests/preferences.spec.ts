@@ -65,9 +65,7 @@ test('pages come from the server in the chosen language, and no text changes whi
   await expect(page.getByRole('button', { name: 'Speichern' })).toBeEnabled();
   await expect(signedInUser(page)).toBeVisible();
   const texts = await rendered.locator('h2, p, a, label, option, button').allTextContents();
-  // Only the browser knows the device's time zone.
-  const ofDevice = await page.getByText('Auf diesem Gerät ist').innerText();
-  expect(await shownTexts()).toEqual(new Set([...texts.map((text) => text.trim()), ofDevice]));
+  expect(await shownTexts()).toEqual(new Set(texts.map((text) => text.trim())));
 
   await withoutJavaScript.close();
 });
@@ -174,7 +172,6 @@ test.describe('on a device in Lagos', () => {
     const rendered = await withoutJavaScript.newPage();
     await rendered.goto('/user/preferences');
     await expect(rendered.getByLabel('Time zone')).toHaveValue('Asia/Tokyo (UTC+9)');
-    await expect(rendered.getByText('On this device')).toHaveCount(0);
     await withoutJavaScript.close();
 
     await page.goto('/accounts/new');

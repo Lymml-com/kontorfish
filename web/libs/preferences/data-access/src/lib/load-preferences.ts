@@ -4,6 +4,7 @@ import {
   ChosenPreferences,
   DATE_FORMAT,
   MONEY_FORMAT,
+  TIME_ZONE,
 } from '@kontorfish/shared/data-access';
 import { firstValueFrom } from 'rxjs';
 
@@ -14,6 +15,8 @@ const timeout = 5_000;
 export async function loadPreferences(): Promise<void> {
   const api = inject(PreferencesService);
   const injector = inject(Injector);
+  // First, so that the cookie with the device's time zone is there even if the API is slow.
+  inject(TIME_ZONE);
   await inject(ChosenPreferences).load(() =>
     firstValueFrom(api.getPreferences({ timeout })),
   );

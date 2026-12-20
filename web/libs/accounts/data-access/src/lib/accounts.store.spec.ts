@@ -213,6 +213,26 @@ describe('AccountsStore', () => {
     await created;
   });
 
+  it('sends the time zone the device is set to by then with a starting balance', async () => {
+    const { store, http } = await setupLoaded();
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...options,
+      timeZone: 'Pacific/Kiritimati',
+    });
+
+    const created = store.create({ ...savings, startingBalance: -1250 });
+
+    const request = http.expectOne({ method: 'POST', url });
+    expect(request.request.body.startingBalance.timeZone).toBe(
+      'Pacific/Kiritimati',
+    );
+    request.flush({ id: '1' });
+    await created;
+    TestBed.tick();
+    http.expectOne(loadUrl).flush({ accounts: [wallet] });
+  });
+
   describe("if the User's Preferences couldn't be loaded", () => {
     const withBalance = { ...savings, startingBalance: -1250 };
     const unreachable = () =>
