@@ -42,6 +42,7 @@ export const EveryType = meta.story({
         type: 'checking',
         currency: 'EUR',
         balance: 123456,
+        projectedBalance: null,
       },
       {
         id: '2',
@@ -49,6 +50,7 @@ export const EveryType = meta.story({
         type: 'savings',
         currency: 'EUR',
         balance: 1000000,
+        projectedBalance: null,
       },
       {
         id: '3',
@@ -56,9 +58,24 @@ export const EveryType = meta.story({
         type: 'creditCard',
         currency: 'EUR',
         balance: -50005,
+        projectedBalance: null,
       },
-      { id: '4', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
-      { id: '5', name: 'PayPal', type: 'other', currency: 'EUR', balance: 99 },
+      {
+        id: '4',
+        name: 'Wallet',
+        type: 'cash',
+        currency: 'EUR',
+        balance: 0,
+        projectedBalance: null,
+      },
+      {
+        id: '5',
+        name: 'PayPal',
+        type: 'other',
+        currency: 'EUR',
+        balance: 99,
+        projectedBalance: null,
+      },
     ],
   },
   play: async ({ canvas }) => {
@@ -87,6 +104,56 @@ export const EveryType = meta.story({
   },
 });
 
+/** The column for projected balances has no amount where nothing is upcoming, and the total counts the balance there. */
+export const WithUpcoming = meta.story({
+  args: {
+    accounts: [
+      {
+        id: '1',
+        name: 'Main',
+        type: 'checking',
+        currency: 'EUR',
+        balance: 100000,
+        projectedBalance: 0,
+      },
+      {
+        id: '2',
+        name: 'Wallet',
+        type: 'cash',
+        currency: 'EUR',
+        balance: 2500,
+        projectedBalance: null,
+      },
+      {
+        id: '3',
+        name: 'Yen',
+        type: 'cash',
+        currency: 'JPY',
+        balance: 5000,
+        projectedBalance: null,
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas
+        .getAllByRole('row')
+        .map((row) =>
+          [...row.children].map((cell) =>
+            cell.textContent?.trim().replace(/\s/g, ' '),
+          ),
+        ),
+    ).toEqual([
+      ['Name', 'Type', 'Balance', 'Projected balance'],
+      ['Main', 'Checking', '€ 1,000.00', '€ 0.00'],
+      ['Wallet', 'Cash', '€ 25.00', ''],
+      ['Yen', 'Cash', '¥ 5,000', ''],
+      ['Total', '€ 1,025.00', '€ 25.00'],
+      ['Total', '¥ 5,000', ''],
+    ]);
+  },
+});
+
 export const SeveralCurrencies = meta.story({
   args: {
     format: {
@@ -95,8 +162,22 @@ export const SeveralCurrencies = meta.story({
       currencyDisplay: 'symbol',
     },
     accounts: [
-      { id: '1', name: 'A', type: 'cash', currency: 'EUR', balance: -123456 },
-      { id: '2', name: 'B', type: 'cash', currency: 'JPY', balance: 5000 },
+      {
+        id: '1',
+        name: 'A',
+        type: 'cash',
+        currency: 'EUR',
+        balance: -123456,
+        projectedBalance: null,
+      },
+      {
+        id: '2',
+        name: 'B',
+        type: 'cash',
+        currency: 'JPY',
+        balance: 5000,
+        projectedBalance: null,
+      },
     ],
   },
   play: async ({ canvas }) => {

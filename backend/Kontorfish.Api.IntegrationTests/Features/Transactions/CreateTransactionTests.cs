@@ -138,7 +138,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task The_day_can_be_up_to_today_in_the_time_zone_of_the_request()
+    public async Task The_day_can_be_up_to_10_years_after_today_in_the_time_zone_of_the_request()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -146,16 +146,16 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
             // Both have the same offset from UTC all year. Midway is 25 hours behind, so the two are never on the same day.
-            var inKiritimati = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(14));
-            var inMidway = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-11));
+            var inKiritimati = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(14)).AddYears(10);
+            var inMidway = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-11)).AddYears(10);
 
             using var accepted = await TransactionsApi.PostAsync(
-                browser, account, new { amount = 1, date = inKiritimati, title = "Today", timeZone = "Pacific/Kiritimati" }, ct);
+                browser, account, new { amount = 1, date = inKiritimati, title = "Latest", timeZone = "Pacific/Kiritimati" }, ct);
             Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
             await AssertRejectedAsync(
                 browser,
                 account,
-                new { amount = 1, date = inKiritimati, title = "Not yet", timeZone = "Pacific/Midway" },
+                new { amount = 1, date = inMidway.AddDays(1), title = "Too late", timeZone = "Pacific/Midway" },
                 [$$"""#/date date.tooLate {"max":"{{inMidway:yyyy-MM-dd}}"}"""],
                 ct);
         }

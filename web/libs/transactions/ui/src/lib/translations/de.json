@@ -1,6 +1,7 @@
 {
   "account": "Konto",
   "transactions": "Transaktionen",
+  "upcoming": "Anstehende Transaktionen",
   "empty": "Dieses Konto hat noch keine Transaktionen.",
   "recordFirst": "Erste Transaktion erfassen",
   "recordAnother": "Transaktion erfassen",

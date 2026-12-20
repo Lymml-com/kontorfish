@@ -32,16 +32,25 @@ internal static class TransactionsApi
         return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
     }
 
-    public static Task<HttpResponseMessage> GetAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
-        browser.GetAsync(new Uri($"/api/accounts/{accountId}/transactions", UriKind.Relative), ct);
+    public static Task<HttpResponseMessage> GetAsync(
+        HttpClient browser, Guid accountId, CancellationToken ct, string timeZone = "UTC") =>
+        browser.GetAsync(
+            new Uri($"/api/accounts/{accountId}/transactions?timeZone={Uri.EscapeDataString(timeZone)}", UriKind.Relative), ct);
 
-    /// <summary>The Account with its balance, and its transactions in their order.</summary>
+    /// <summary>The Account with its balance, and its transactions up to today in their order.</summary>
     public static async Task<(JsonElement Account, List<JsonElement> Transactions)> ReadAsync(
         HttpClient browser, Guid accountId, CancellationToken ct)
     {
-        using var response = await GetAsync(browser, accountId, ct);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var body = await ReadPageAsync(browser, accountId, "UTC", ct);
         return (body.GetProperty("account"), [.. body.GetProperty("transactions").EnumerateArray()]);
+    }
+
+    /// <summary>Everything the API answers for an Account's page in this time zone.</summary>
+    public static async Task<JsonElement> ReadPageAsync(
+        HttpClient browser, Guid accountId, string timeZone, CancellationToken ct)
+    {
+        using var response = await GetAsync(browser, accountId, ct, timeZone);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 }

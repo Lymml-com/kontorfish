@@ -8,8 +8,10 @@ import type { ListedTransaction } from './listedTransaction';
 import type { TransactionsAccount } from './transactionsAccount';
 
 export interface ListTransactionsResponse {
-  /** The Account, whose balance belongs to exactly these transactions. */
+  /** The Account, whose balances belong to exactly these transactions. */
   account: TransactionsAccount;
-  /** The newest first. The opening transaction is the last of its day. */
+  /** The transactions after today, the nearest day first. Within a day, the order is the same as below. */
+  upcoming: ListedTransaction[];
+  /** Those up to today, the newest first. The opening transaction is the last of its day. */
   transactions: ListedTransaction[];
 }

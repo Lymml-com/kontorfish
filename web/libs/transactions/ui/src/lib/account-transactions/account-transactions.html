@@ -1,23 +1,42 @@
 <section aria-labelledby="account-name">
   <h2 id="account-name">{{ account().name }}</h2>
-  <dl class="account__balance">
-    <dt>{{ shared('balance') }}</dt>
-    <dd>{{ balance() }}</dd>
+  <dl class="account__balances">
+    <div>
+      <dt>{{ shared('balance') }}</dt>
+      <dd>{{ show(account().balance) }}</dd>
+    </div>
+    @let projectedBalance = account().projectedBalance;
+    @if (projectedBalance !== null) {
+      <div>
+        <dt>{{ shared('projectedBalance') }}</dt>
+        <dd>{{ show(projectedBalance) }}</dd>
+      </div>
+    }
   </dl>
   <a [routerLink]="['/accounts', account().id, 'edit']">{{
     shared('editAccount')
   }}</a>
 
-  <h3 id="account-transactions">{{ t('transactions') }}</h3>
-  @if (transactions().length === 0) {
+  @if (isEmpty()) {
     <p>{{ t('empty') }}</p>
   }
   <p>
     <a [routerLink]="['/accounts', account().id, 'transactions', 'new']">{{
-      t(transactions().length === 0 ? 'recordFirst' : 'recordAnother')
+      t(isEmpty() ? 'recordFirst' : 'recordAnother')
     }}</a>
   </p>
+  @if (upcoming().length > 0) {
+    <h3 id="account-upcoming">{{ t('upcoming') }}</h3>
+    <kf-transaction-list
+      labelledBy="account-upcoming"
+      [transactions]="upcoming()"
+      [currency]="account().currency"
+      [format]="format()"
+      [dateFormat]="dateFormat()"
+    />
+  }
   @if (transactions().length > 0) {
+    <h3 id="account-transactions">{{ t('transactions') }}</h3>
     <kf-transaction-list
       labelledBy="account-transactions"
       [transactions]="transactions()"

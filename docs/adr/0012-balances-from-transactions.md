@@ -7,7 +7,9 @@
 Every Account shows a balance. Users start tracking an Account that already holds money or debt and don't enter its full history, so the balance needs a starting point. It can also be stored or calculated, and a stored balance can drift from the transactions it stands for.
 
 ## Decision
-- **The transactions are the only source of truth.** An Account's balance is the sum of its transactions and is calculated when it is read.
+- **The transactions are the only source of truth.** An Account's balance is the sum of its transactions up to and including today and is calculated when it is read.
+- **A transaction dated after today is upcoming.** It counts towards the balance from its day on, without a confirmation. The **projected balance** is the sum of all transactions, including upcoming ones. It is calculated in the same place and shown only if there is something upcoming.
+- **"Today" belongs to the User.** The server works it out from its own clock and the time zone in the request, which is the one that applies to the User (ADR 0013).
 - **A starting balance is a transaction too**, the opening transaction. It is stored like any other and marked by its type. An Account has at most one, and none if it started at zero.
 - The opening transaction holds the balance at the **start** of its day, so other transactions on the same day count on top, as on a bank statement.
 - **A transaction's date is a calendar day** without a time or time zone, as on a bank statement, and is never converted. Balances and sorting use it.
@@ -22,7 +24,10 @@ Every Account shows a balance. Users start tracking an Account that already hold
 - **Only a moment in UTC, converted for display**: a transaction would change its day with the reader's time zone, and bank statements often give only a day.
 - **A UTC offset instead of the time zone's name**: doesn't name the time zone, and is right only for that moment, not after a change to or from daylight saving time.
 
+- **Balance with all transactions, including upcoming ones**: one number less, but it wouldn't match what the User has now, or their bank statement.
+
 ## Consequences
+- Balances change at midnight without anything being saved. A page that stays open shows this the next time it loads, and two members of a Workspace in different time zones can see different balances around midnight.
 - Reports on income and spending must leave out opening transactions.
 - A transaction can later be shown in the local time of the time zone that decided its day.
 - If that time zone isn't where the User is, because the device is set up wrongly or the chosen one is kept while travelling, the opening transaction's date can be off by a day. The stored time zone shows why.

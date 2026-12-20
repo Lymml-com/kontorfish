@@ -10,6 +10,7 @@
   "goToAccounts": "Zu deinen Konten",
   "editAccount": "Konto bearbeiten",
   "balance": "Kontostand",
+  "projectedBalance": "Voraussichtlicher Kontostand",
   "startingBalance": "Anfangsbestand",
   "cancel": "Abbrechen"
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Security.Claims;
 using Kontorfish.Api.Common.Authentication;
 using Kontorfish.Api.Common.Database;
@@ -11,9 +12,16 @@ public sealed class ListTransactionsEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapGet("/accounts/{accountId:guid}/transactions", async Task<Results<Ok<ListTransactionsResponse>, NotFound>> (
-                Guid accountId, ClaimsPrincipal user, KontorfishDbContext db, CancellationToken cancellationToken) =>
+                Guid accountId,
+                [Description("IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.")]
+                string? timeZone,
+                ClaimsPrincipal user,
+                KontorfishDbContext db,
+                TimeProvider time,
+                CancellationToken cancellationToken) =>
             {
-                var response = await new ListTransactionsHandler(db).HandleAsync(user.GetUserId(), accountId, cancellationToken);
+                var response = await new ListTransactionsHandler(db, time)
+                    .HandleAsync(user.GetUserId(), accountId, timeZone, cancellationToken);
                 return response is null ? TypedResults.NotFound() : TypedResults.Ok(response);
             })
             .WithName("ListTransactions")

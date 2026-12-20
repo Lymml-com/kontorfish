@@ -6,13 +6,20 @@
  */
 import type { AccountType } from './accountType';
 
-/**
- * An Account with its balance, the sum of its transactions in the minor unit of its currency.
- */
 export interface ListedAccount {
+  /** The Account's ID. */
   id: string;
+  /** The Account's name. */
   name: string;
+  /** What kind of Account it is. */
   type: AccountType;
+  /** ISO 4217 code. */
   currency: string;
+  /** The sum of its transactions up to and including today, in the currency's minor unit. */
   balance: number;
+  /**
+   * The sum of all its transactions, or `null` if none is upcoming.
+   * @nullable
+   */
+  projectedBalance: number | null;
 }
