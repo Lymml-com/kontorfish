@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { PreferencesStore } from '@kontorfish/preferences/data-access';
 import {
@@ -12,6 +18,7 @@ import {
   AUTOMATIC_CURRENCY_POSITION,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
+  AUTOMATIC_TIME_ZONE,
   LOAD_PAGE,
 } from '@kontorfish/shared/data-access';
 import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
@@ -24,9 +31,9 @@ import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
     @if (store.preferences(); as preferences) {
       <kf-preferences-form
         [preferences]="preferences"
-        [automatic]="automatic"
+        [automatic]="automatic()"
         [saving]="store.saving()"
-        [saveFailed]="store.saveFailed()"
+        [errors]="store.errors()"
         (submitted)="save($event)"
       />
     } @else if (store.status() === 'loading') {
@@ -44,17 +51,25 @@ export class PreferencesPage {
   protected readonly t = injectTranslate(preferencesTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly store = inject(PreferencesStore);
-  protected readonly automatic: AutomaticPreferencesView = {
+  protected readonly automatic = signal<AutomaticPreferencesView>({
     language: inject(AUTOMATIC_LANGUAGE),
     numberFormat: inject(AUTOMATIC_NUMBER_FORMAT),
     currencyPosition: inject(AUTOMATIC_CURRENCY_POSITION),
     currencyDisplay: inject(AUTOMATIC_CURRENCY_DISPLAY),
-  };
+    timeZone: null,
+  });
   private readonly router = inject(Router);
   private readonly loadPage = inject(LOAD_PAGE);
 
   constructor() {
     this.store.open();
+    const timeZone = inject(AUTOMATIC_TIME_ZONE);
+    afterNextRender(() =>
+      this.automatic.update((automatic) => ({
+        ...automatic,
+        timeZone: timeZone(),
+      })),
+    );
   }
 
   protected async save(preferences: PreferencesView): Promise<void> {

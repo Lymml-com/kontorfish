@@ -11,10 +11,12 @@ import {
   AUTOMATIC_CURRENCY_POSITION,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
+  AUTOMATIC_TIME_ZONE,
   CURRENCY_DISPLAY,
   CURRENCY_POSITION,
   LANGUAGE,
   NUMBER_FORMAT,
+  TIME_ZONE,
 } from '@kontorfish/shared/data-access';
 import { loadPreferences } from './load-preferences';
 
@@ -156,6 +158,34 @@ describe('what applies after loading the Preferences', () => {
       currencyDisplay: 'code',
     });
   });
+
+  it.each([
+    ['the chosen one', 'Asia/Calcutta', 'Asia/Calcutta'],
+    ["the device's if it is automatic", 'automatic', 'Pacific/Kiritimati'],
+  ])(
+    'is for the time zone %s, once the page runs in the browser',
+    async (_, chosen, timeZone) => {
+      const page = await render('en', (request) =>
+        request.flush({
+          language: 'automatic',
+          numberFormat: 'automatic',
+          currencyPosition: 'automatic',
+          currencyDisplay: 'automatic',
+          timeZone: chosen,
+        }),
+      );
+      const options = new Intl.DateTimeFormat().resolvedOptions();
+      vi.spyOn(
+        Intl.DateTimeFormat.prototype,
+        'resolvedOptions',
+      ).mockReturnValue({ ...options, timeZone: 'Pacific/Kiritimati' });
+
+      await start([page]);
+
+      expect(TestBed.inject(TIME_ZONE)()).toBe(timeZone);
+      expect(TestBed.inject(AUTOMATIC_TIME_ZONE)()).toBe('Pacific/Kiritimati');
+    },
+  );
 
   it('follows the browser if nobody is signed in', async () => {
     const page = await render('de', (request) =>

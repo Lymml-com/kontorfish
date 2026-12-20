@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ChosenPreferences } from '@kontorfish/shared/data-access';
 import { AccountsStore, NewAccount } from './accounts.store';
 
 const url = '/api/accounts';
@@ -26,11 +27,12 @@ const savings: NewAccount = {
 describe('AccountsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
 
-  function setup() {
+  function setup(timeZone = 'automatic') {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: ChosenPreferences, useValue: { value: { timeZone } } },
         AccountsStore,
       ],
     });
@@ -39,8 +41,8 @@ describe('AccountsStore', () => {
     return { store, http: TestBed.inject(HttpTestingController) };
   }
 
-  async function setupLoaded() {
-    const { store, http } = setup();
+  async function setupLoaded(timeZone = 'automatic') {
+    const { store, http } = setup(timeZone);
     store.load();
     TestBed.tick();
     http.expectOne(loadUrl).flush({ accounts: [wallet] });
@@ -184,20 +186,24 @@ describe('AccountsStore', () => {
     ]);
   });
 
-  it("sends the browser's time zone with a starting balance", async () => {
+  it.each([
+    ['the chosen time zone', 'America/New_York', 'America/New_York'],
+    ["one this browser doesn't know", 'Mars/Olympus_Mons', 'Mars/Olympus_Mons'],
+    ["the device's if it is automatic", 'automatic', 'Pacific/Kiritimati'],
+  ])('sends with a starting balance %s', async (_, chosen, timeZone) => {
     const options = new Intl.DateTimeFormat().resolvedOptions();
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
       ...options,
       timeZone: 'Pacific/Kiritimati',
     });
-    const { store, http } = await setupLoaded();
+    const { store, http } = await setupLoaded(chosen);
 
     const created = store.create({ ...savings, startingBalance: -1250 });
 
     const request = http.expectOne({ method: 'POST', url });
     expect(request.request.body).toEqual({
       ...savings,
-      startingBalance: { amount: -1250, timeZone: 'Pacific/Kiritimati' },
+      startingBalance: { amount: -1250, timeZone },
     });
     request.flush(null, { status: 500, statusText: '-' });
     await created;

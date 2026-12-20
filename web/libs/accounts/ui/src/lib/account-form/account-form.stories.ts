@@ -210,7 +210,7 @@ export const Rejected = meta.story({
       'The name can have at most 100 characters.',
       'Choose one of these currencies: EUR, CHF.',
       'The starting balance can be at most ¥ 1,000,000,000,000, positive or negative.',
-      "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
+      "Kontorfish doesn't know your time zone. Choose another one in your Preferences.",
     ]);
     await expect(
       canvas.getByRole('button', { name: 'Create Account' }),
