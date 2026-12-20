@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220102829_Workspaces";
+    public override string LastMigrationId => "20261220103516_Accounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,36 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Account", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("WorkspaceId");
+
+                b.ToTable("Accounts");
+            });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Authentication.FirstSignUp", b =>
             {
@@ -219,6 +249,15 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Account", b =>
+            {
+                b.HasOne("Kontorfish.Api.Common.Workspaces.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.WorkspaceMember", b =>

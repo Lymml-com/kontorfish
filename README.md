@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User, sign in and sign out; there are no finance features yet.
+> Status: early development. You can sign up as the first User, sign in and out, and create Accounts; they don't have balances yet.
 
 ## Repository layout
 
@@ -21,7 +21,7 @@ The `Dockerfile` at the root builds the single image from the output of `build/a
 
 Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 0004](docs/adr/0004-single-container-image.md)). Everything runs from that image without extra manual setup.
 
-The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080; `/` redirects it to the sign-up or sign-in page.
+The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080; `/` redirects it to the sign-up or sign-in page. Once signed in, you can see the instance's health and version on the page `/health`.
 
 Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;` (for example `AllowedHosts=finance.example.com`). The API and the SSR server then reject requests for any other `Host` with 400. Unset, every host is accepted, which is fine for trying it out but not behind a public domain. `127.0.0.1` is always accepted, because the health check and the SSR server's own API calls use it.
 

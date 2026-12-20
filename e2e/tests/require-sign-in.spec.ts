@@ -4,7 +4,7 @@ import { firstUser, signedInUser, signIn } from '../first-user';
 test.describe('a signed-out visitor', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  for (const path of ['/?from=bookmark', '/no/such/page?tab=all']) {
+  for (const path of ['/?from=bookmark', '/health', '/accounts/new', '/no/such/page?tab=all']) {
     test(`is redirected from ${path} to sign-in and returns there afterwards`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(`/sign-in?returnTo=${encodeURIComponent(path)}`);
@@ -49,7 +49,7 @@ test.describe('a signed-out visitor', () => {
     await page.goto('/sign-in?returnTo=%2Fno%2Fsuch%2Fpage');
     await signIn(page);
     await page.getByRole('link', { name: 'Go to the start page' }).click();
-    await expect(page.getByTestId('health-status')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
     const otherTab = await context.newPage();
     await otherTab.goto('/');
     await otherTab.getByRole('button', { name: 'Sign out' }).click();

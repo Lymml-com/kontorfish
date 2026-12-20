@@ -5,7 +5,7 @@ test.describe('health page without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
   test('the server-rendered page shows a healthy installation', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/health');
 
     await expect(page.getByTestId('health-status')).toHaveText('Healthy');
     await expect(page.getByTestId('api-reachable')).toHaveText('Reachable');

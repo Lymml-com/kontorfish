@@ -1,0 +1,37 @@
+<section aria-labelledby="accounts-title">
+  <h2 id="accounts-title">Accounts</h2>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p role="status">Loading…</p>
+    }
+    @case ('failed') {
+      <p role="alert">Your Accounts couldn't be loaded.</p>
+      <button type="button" (click)="retry.emit()">Try again</button>
+    }
+    @case ('loaded') {
+      @if (accounts().length === 0) {
+        <p>You don't have any Accounts yet.</p>
+        <a routerLink="/accounts/new">Create your first Account</a>
+      } @else {
+        <table class="accounts" aria-labelledby="accounts-title">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (account of accounts(); track account.id) {
+              <tr>
+                <th scope="row">{{ account.name }}</th>
+                <td>{{ typeLabels[account.type] }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <a routerLink="/accounts/new">Create an Account</a>
+      }
+    }
+  }
+</section>

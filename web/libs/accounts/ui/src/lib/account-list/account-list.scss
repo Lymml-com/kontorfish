@@ -1,0 +1,18 @@
+.accounts {
+  margin-bottom: 1rem;
+}
+
+.accounts th,
+.accounts td {
+  padding: 0.25rem 1rem 0.25rem 0;
+  text-align: start;
+}
+
+.accounts tbody th {
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+[role='alert'] {
+  color: #cf222e;
+}
