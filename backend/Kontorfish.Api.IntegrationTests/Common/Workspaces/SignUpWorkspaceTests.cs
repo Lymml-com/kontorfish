@@ -6,7 +6,7 @@ namespace Kontorfish.Api.IntegrationTests.Common.Workspaces;
 public sealed class SignUpWorkspaceTests(SharedApp sharedApp)
 {
     [Fact]
-    public async Task Signing_up_creates_a_Workspace_named_Personal_with_the_User_as_its_only_member()
+    public async Task Signing_up_creates_a_Workspace_without_a_name_with_the_User_as_its_only_member()
     {
         var ct = TestContext.Current.CancellationToken;
         var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
@@ -14,7 +14,7 @@ public sealed class SignUpWorkspaceTests(SharedApp sharedApp)
         await using var db = await Database.OpenAsync(app, ct);
         var user = await db.Users.SingleAsync(ct);
         var workspace = await db.Workspaces.Include(w => w.Members).SingleAsync(ct);
-        Assert.Equal("Personal", workspace.Name);
+        Assert.Null(workspace.Name);
         Assert.Equal(user.Id, Assert.Single(workspace.Members).UserId);
     }
 

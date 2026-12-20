@@ -31,11 +31,7 @@ internal sealed class FirstSignUpFilter : IEndpointFilter
         if (await db.Users.SingleOrDefaultAsync(ct) is { } user)
         {
             user.IsAdmin = true;
-            db.Workspaces.Add(new Workspace
-            {
-                Name = Workspace.DefaultName,
-                Members = { new WorkspaceMember { UserId = user.Id } },
-            });
+            db.Workspaces.Add(new Workspace { Members = { new WorkspaceMember { UserId = user.Id } } });
             db.FirstSignUps.Add(new FirstSignUp { CompletedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(ct);
         }

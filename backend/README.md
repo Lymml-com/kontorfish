@@ -102,7 +102,7 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 ## Workspaces
 
-Every User is a member of a Workspace named "Personal". `FirstSignUpFilter` creates it in the same transaction as the User, and the `Workspaces` migration did it for existing Users. A Workspace can have several members, but no endpoint adds one.
+Every User is a member of a Workspace. `FirstSignUpFilter` creates it in the same transaction as the User, and the `Workspaces` migration did it for existing Users. It has no stored name, so that the web app can show one in the reader's language ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)). A Workspace can have several members, but no endpoint adds one.
 
 `Common/Workspaces/WorkspaceMembership.cs` is the only place that decides who can reach a Workspace; being an Admin makes no difference. Everything that belongs to a Workspace must go through it: `db.WorkspacesOf(userId)` filters a query (`db.AccountsOf(userId)` in `Common/Accounts/AccountAccess.cs` is built on it), and `db.FindWorkspaceAsync(userId, workspaceId, ct)` picks the one a request is about. Answer 404 if it fails, before validating the input, so that nobody learns what exists. Only a body that ASP.NET Core can't read gets its 400 first, whether or not the Workspace or Account exists. `user.GetUserId()` (`Common/Authentication/CurrentUser.cs`) gives the signed-in User's ID.
 
