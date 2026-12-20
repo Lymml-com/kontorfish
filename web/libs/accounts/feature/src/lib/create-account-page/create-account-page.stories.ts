@@ -2,8 +2,10 @@ import preview from '#storybook/preview';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { getCreateAccountMockHandler400 } from '@kontorfish/accounts/api-client/mocks';
-import { AccountsStore } from '@kontorfish/accounts/data-access';
+import { AccountsError, AccountsStore } from '@kontorfish/accounts/data-access';
+import { accountsTranslations } from '@kontorfish/accounts/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { CreateAccountPage } from './create-account-page';
@@ -11,11 +13,22 @@ import { CreateAccountPage } from './create-account-page';
 const meta = preview.meta({
   title: 'Accounts/CreateAccountPage',
   component: CreateAccountPage,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+      ],
+    }),
+  ],
 });
 
 const store = {
-  errors: signal<string[]>([]).asReadonly(),
+  errors: signal<AccountsError[]>([]).asReadonly(),
   saving: signal(false).asReadonly(),
   clearErrors: fn(),
   create: fn(async () => true),

@@ -1,15 +1,10 @@
-export type AccountTypeView =
-  | 'checking'
-  | 'savings'
-  | 'creditCard'
-  | 'cash'
-  | 'other';
+/** In the order the form offers them. */
+export const accountTypes = [
+  'checking',
+  'savings',
+  'creditCard',
+  'cash',
+  'other',
+] as const;
 
-/** What the User reads for each type, in the order the form offers them. */
-export const accountTypeLabels: Record<AccountTypeView, string> = {
-  checking: 'Checking',
-  savings: 'Savings',
-  creditCard: 'Credit card',
-  cash: 'Cash',
-  other: 'Other',
-};
+export type AccountTypeView = (typeof accountTypes)[number];

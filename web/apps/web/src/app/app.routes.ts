@@ -3,6 +3,8 @@ import {
   authenticationRoutes,
   requireSignIn,
 } from '@kontorfish/authentication/feature';
+import { loadTranslations } from '@kontorfish/shared/ui';
+import { appTranslations } from './translations/app.translations';
 
 export const appRoutes: Route[] = [
   ...authenticationRoutes,
@@ -25,6 +27,7 @@ export const appRoutes: Route[] = [
       {
         path: '**',
         loadComponent: () => import('./not-found').then((m) => m.NotFound),
+        resolve: { translations: loadTranslations(appTranslations) },
       },
     ],
   },

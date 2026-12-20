@@ -1,13 +1,26 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { accountsTranslations } from '../translations/accounts.translations';
 import { AccountList } from './account-list';
 
 const meta = preview.meta({
   title: 'Accounts/AccountList',
   component: AccountList,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+      ],
+    }),
+  ],
   args: { status: 'loaded', accounts: [], language: 'en-US', retry: fn() },
 });
 

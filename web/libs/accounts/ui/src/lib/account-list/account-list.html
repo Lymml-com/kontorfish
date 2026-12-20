@@ -1,25 +1,27 @@
 <section aria-labelledby="accounts-title">
-  <h2 id="accounts-title">Accounts</h2>
+  <h2 id="accounts-title">{{ t('accounts') }}</h2>
 
   @switch (status()) {
     @case ('loading') {
-      <p role="status">Loading…</p>
+      <p role="status">{{ shared('loading') }}</p>
     }
     @case ('failed') {
-      <p role="alert">Your Accounts couldn't be loaded.</p>
-      <button type="button" (click)="retry.emit()">Try again</button>
+      <p role="alert">{{ t('loadFailed') }}</p>
+      <button type="button" (click)="retry.emit()">
+        {{ shared('tryAgain') }}
+      </button>
     }
     @case ('loaded') {
       @if (accounts().length === 0) {
-        <p>You don't have any Accounts yet.</p>
-        <a routerLink="/accounts/new">Create your first Account</a>
+        <p>{{ t('empty') }}</p>
+        <a routerLink="/accounts/new">{{ t('createFirst') }}</a>
       } @else {
         <table class="accounts" aria-labelledby="accounts-title">
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Type</th>
-              <th scope="col" class="accounts__amount">Balance</th>
+              <th scope="col">{{ t('name') }}</th>
+              <th scope="col">{{ t('type') }}</th>
+              <th scope="col" class="accounts__amount">{{ t('balance') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -30,7 +32,7 @@
                     account.name
                   }}</a>
                 </th>
-                <td>{{ typeLabels[account.type] }}</td>
+                <td>{{ t(`type.${account.type}`) }}</td>
                 <td class="accounts__amount">
                   {{ format(balanceOf(account)) }}
                 </td>
@@ -40,7 +42,7 @@
           <tfoot>
             @for (total of totals(); track total.currency) {
               <tr>
-                <th scope="row" colspan="2">Total</th>
+                <th scope="row" colspan="2">{{ t('total') }}</th>
                 <td class="accounts__amount">
                   {{ format(total) }}
                 </td>
@@ -48,7 +50,7 @@
             }
           </tfoot>
         </table>
-        <a routerLink="/accounts/new">Create an Account</a>
+        <a routerLink="/accounts/new">{{ t('createAnother') }}</a>
       }
     }
   }
