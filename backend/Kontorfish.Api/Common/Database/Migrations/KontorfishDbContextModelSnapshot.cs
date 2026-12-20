@@ -69,6 +69,11 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("Amount")
                     .HasColumnType("bigint");
 
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
                 b.Property<DateOnly>("Date")
                     .HasColumnType("date");
 
@@ -78,7 +83,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("AccountId");
+                b.HasIndex("AccountId", "Currency");
 
                 b.HasIndex(new[] { "AccountId" }, "IX_Transactions_AccountId_Opening")
                     .IsUnique()
@@ -294,7 +299,8 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
                     .WithMany("Transactions")
-                    .HasForeignKey("AccountId")
+                    .HasForeignKey("AccountId", "Currency")
+                    .HasPrincipalKey("Id", "Currency")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

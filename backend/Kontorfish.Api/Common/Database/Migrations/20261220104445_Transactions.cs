@@ -11,6 +11,11 @@ public partial class _20261220104445_Transactions : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddUniqueConstraint(
+            name: "AK_Accounts_Id_Currency",
+            table: "Accounts",
+            columns: new[] { "Id", "Currency" });
+
         migrationBuilder.CreateTable(
             name: "Transactions",
             columns: table => new
@@ -19,23 +24,24 @@ public partial class _20261220104445_Transactions : Migration
                 AccountId = table.Column<Guid>(type: "uuid", nullable: false),
                 Type = table.Column<string>(type: "text", nullable: false),
                 Date = table.Column<DateOnly>(type: "date", nullable: false),
-                Amount = table.Column<long>(type: "bigint", nullable: false)
+                Amount = table.Column<long>(type: "bigint", nullable: false),
+                Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false)
             },
             constraints: table =>
             {
                 table.PrimaryKey("PK_Transactions", x => x.Id);
                 table.ForeignKey(
-                    name: "FK_Transactions_Accounts_AccountId",
-                    column: x => x.AccountId,
+                    name: "FK_Transactions_Accounts_AccountId_Currency",
+                    columns: x => new { x.AccountId, x.Currency },
                     principalTable: "Accounts",
-                    principalColumn: "Id",
+                    principalColumns: new[] { "Id", "Currency" },
                     onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_Transactions_AccountId",
+            name: "IX_Transactions_AccountId_Currency",
             table: "Transactions",
-            column: "AccountId");
+            columns: new[] { "AccountId", "Currency" });
 
         migrationBuilder.CreateIndex(
             name: "IX_Transactions_AccountId_Opening",
@@ -50,5 +56,9 @@ public partial class _20261220104445_Transactions : Migration
     {
         migrationBuilder.DropTable(
             name: "Transactions");
+
+        migrationBuilder.DropUniqueConstraint(
+            name: "AK_Accounts_Id_Currency",
+            table: "Accounts");
     }
 }

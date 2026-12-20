@@ -40,8 +40,13 @@ public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider ti
         var account = new Account { WorkspaceId = workspace, Name = name!, Type = request.Type, Currency = request.Currency };
         if (startingBalance is not null)
         {
-            account.Transactions.Add(
-                new Transaction { Type = TransactionType.Opening, Date = startingBalance.Date, Amount = startingBalance.Amount });
+            account.Transactions.Add(new Transaction
+            {
+                Type = TransactionType.Opening,
+                Date = startingBalance.Date,
+                Amount = startingBalance.Amount,
+                Currency = account.Currency,
+            });
         }
 
         db.Accounts.Add(account);
