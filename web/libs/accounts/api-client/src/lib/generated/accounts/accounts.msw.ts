@@ -19,7 +19,7 @@ import type {
   CreateAccountResponse,
   EditAccountRequest,
   GetAccountResponse,
-  HttpValidationProblemDetails,
+  InvalidInputProblem,
   ListAccountsResponse,
 } from '../model';
 
@@ -64,8 +64,8 @@ export const getCreateAccountResponseMock201 = (
 ): CreateAccountResponse => ({ id: faker.string.uuid(), ...overrideResponse });
 
 export const getCreateAccountResponseMock400 = (
-  overrideResponse: Partial<Extract<HttpValidationProblemDetails, object>> = {},
-): HttpValidationProblemDetails => ({
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
@@ -87,15 +87,15 @@ export const getCreateAccountResponseMock400 = (
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
   ]),
-  errors: faker.helpers.arrayElement([
-    {
-      [faker.string.alphanumeric(5)]: Array.from(
-        { length: faker.number.int({ min: 1, max: 10 }) },
-        (_, i) => i + 1,
-      ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
-    },
-    undefined,
-  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 
@@ -120,8 +120,8 @@ export const getGetAccountResponseMock200 = (
 });
 
 export const getEditAccountResponseMock400 = (
-  overrideResponse: Partial<Extract<HttpValidationProblemDetails, object>> = {},
-): HttpValidationProblemDetails => ({
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
@@ -143,15 +143,15 @@ export const getEditAccountResponseMock400 = (
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
   ]),
-  errors: faker.helpers.arrayElement([
-    {
-      [faker.string.alphanumeric(5)]: Array.from(
-        { length: faker.number.int({ min: 1, max: 10 }) },
-        (_, i) => i + 1,
-      ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
-    },
-    undefined,
-  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 
@@ -303,14 +303,12 @@ export const getCreateAccountMockHandler201 = (
 
 export const getCreateAccountMockHandler400 = (
   overrideResponse?:
-    | HttpValidationProblemDetails
+    | InvalidInputProblem
     | ((
         info: Parameters<
           HttpResponseResolver<PathParams, CreateAccountRequest>
         >[0],
-      ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, CreateAccountRequest>(
@@ -544,14 +542,12 @@ export const getEditAccountMockHandler204 = (
 
 export const getEditAccountMockHandler400 = (
   overrideResponse?:
-    | HttpValidationProblemDetails
+    | InvalidInputProblem
     | ((
         info: Parameters<
           HttpResponseResolver<{ accountId: string }, EditAccountRequest>
         >[0],
-      ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
   options?: RequestHandlerOptions,
 ) => {
   return http.put<{ accountId: string }, EditAccountRequest>(

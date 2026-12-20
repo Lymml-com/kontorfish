@@ -30,7 +30,7 @@ const meta = preview.meta({
 });
 
 export const Loaded = meta.story({
-  args: { errors: [{ reason: 'explained', explanation: 'Enter a name.' }] },
+  args: { errors: [{ reason: 'invalidInput', code: 'name.missing' }] },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByLabelText('Name')).toHaveValue('Wallet');
     await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');

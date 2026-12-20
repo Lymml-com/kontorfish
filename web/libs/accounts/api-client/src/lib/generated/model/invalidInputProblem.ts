@@ -4,9 +4,12 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
-import type { HttpValidationProblemDetailsErrors } from './httpValidationProblemDetailsErrors';
+import type { InputError } from './inputError';
 
-export interface HttpValidationProblemDetails {
+/**
+ * The body of a 400 for invalid input: Problem Details (RFC 9457) with a list of errors.
+ */
+export interface InvalidInputProblem {
   /** @nullable */
   type?: string | null;
   /** @nullable */
@@ -20,5 +23,5 @@ export interface HttpValidationProblemDetails {
   detail?: string | null;
   /** @nullable */
   instance?: string | null;
-  errors?: HttpValidationProblemDetailsErrors;
+  errors: InputError[];
 }

@@ -1,4 +1,5 @@
 {
   "loading": "Loading…",
-  "tryAgain": "Try again"
+  "tryAgain": "Try again",
+  "inputRejected": "Kontorfish rejected your input. Check it and try again."
 }
