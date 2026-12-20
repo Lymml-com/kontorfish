@@ -13,7 +13,6 @@ public sealed class StartingBalanceTests
     [InlineData("UTC", "2027-01-01")]
     [InlineData("Europe/Berlin", "2027-01-01")]
     [InlineData("Pacific/Kiritimati", "2027-01-02")]
-    [InlineData("Asia/Calcutta", "2027-01-01")] // Chromium still reports this old name.
     public void The_opening_transaction_counts_from_the_day_it_is_in_the_time_zone(string timeZone, string date)
     {
         Assert.True(new StartingBalance(100, timeZone).TryCreateOpening(Now, "EUR", out var opening, out _));

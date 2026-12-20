@@ -99,6 +99,22 @@ test.describe('in a German browser far ahead of UTC', () => {
   });
 });
 
+test.describe('in a browser that reports an old time zone name', () => {
+  test.use({ timezoneId: 'Asia/Calcutta' });
+
+  // Whether the API knows such names depends on the time zone data in the image.
+  test('a User creates an Account with a starting balance', async ({ page }) => {
+    await page.goto('/accounts/new');
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(
+      'Asia/Calcutta',
+    );
+
+    await createAccount(page, 'Old time zone name', 'Savings', '10');
+
+    await expect(account(page, 'Old time zone name')).toContainText('10.00');
+  });
+});
+
 test('the overview reuses the Accounts the page was rendered with', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
