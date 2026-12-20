@@ -11,9 +11,12 @@ import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
 
 import { TransactionType } from '../model';
 import type {
+  AddStartingBalanceRequest,
   CreateTransactionRequest,
   CreateTransactionResponse,
+  EditStartingBalanceRequest,
   EditTransactionRequest,
+  GetStartingBalanceResponse,
   GetTransactionResponse,
   InvalidInputProblem,
   ListTransactionsResponse,
@@ -27,6 +30,7 @@ export const getListTransactionsResponseMock = (
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
     currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
     balance: faker.number.int(),
+    hasStartingBalance: faker.datatype.boolean(),
   },
   transactions: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
@@ -56,6 +60,7 @@ export const getListTransactionsResponseMock200 = (
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
     currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
     balance: faker.number.int(),
+    hasStartingBalance: faker.datatype.boolean(),
   },
   transactions: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
@@ -174,6 +179,104 @@ export const getGetTransactionResponseMock200 = (
 });
 
 export const getEditTransactionResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getGetStartingBalanceResponseMock = (
+  overrideResponse: Partial<Extract<GetStartingBalanceResponse, object>> = {},
+): GetStartingBalanceResponse => ({
+  account: {
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  amount: faker.number.int(),
+  date: faker.date.past().toISOString().slice(0, 10),
+  ...overrideResponse,
+});
+
+export const getGetStartingBalanceResponseMock200 = (
+  overrideResponse: Partial<Extract<GetStartingBalanceResponse, object>> = {},
+): GetStartingBalanceResponse => ({
+  account: {
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  amount: faker.number.int(),
+  date: faker.date.past().toISOString().slice(0, 10),
+  ...overrideResponse,
+});
+
+export const getEditStartingBalanceResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getAddStartingBalanceResponseMock400 = (
   overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
 ): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
@@ -799,10 +902,501 @@ export const getDeleteTransactionMockHandler404 = (
     options,
   );
 };
+
+export const getGetStartingBalanceMockHandler = (
+  overrideResponse?:
+    | GetStartingBalanceResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<GetStartingBalanceResponse> | GetStartingBalanceResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetStartingBalanceResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetStartingBalanceMockHandler200 = (
+  overrideResponse?:
+    | GetStartingBalanceResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<GetStartingBalanceResponse> | GetStartingBalanceResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetStartingBalanceResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetStartingBalanceMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getGetStartingBalanceMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getEditStartingBalanceMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { accountId: string },
+            EditStartingBalanceRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ accountId: string }, EditStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, EditStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getEditStartingBalanceMockHandler204 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { accountId: string },
+            EditStartingBalanceRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ accountId: string }, EditStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, EditStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getEditStartingBalanceMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { accountId: string },
+            EditStartingBalanceRequest
+          >
+        >[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ accountId: string }, EditStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, EditStartingBalanceRequest>
+      >[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditStartingBalanceResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditStartingBalanceMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { accountId: string },
+            EditStartingBalanceRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ accountId: string }, EditStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, EditStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getEditStartingBalanceMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { accountId: string },
+            EditStartingBalanceRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ accountId: string }, EditStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, EditStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getDeleteStartingBalanceMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getDeleteStartingBalanceMockHandler204 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getDeleteStartingBalanceMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getDeleteStartingBalanceMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ accountId: string }>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getAddStartingBalanceMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ accountId: string }, AddStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 201 });
+    },
+    options,
+  );
+};
+
+export const getAddStartingBalanceMockHandler201 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ accountId: string }, AddStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 201 });
+    },
+    options,
+  );
+};
+
+export const getAddStartingBalanceMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+        >[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ accountId: string }, AddStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+      >[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddStartingBalanceResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
+export const getAddStartingBalanceMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ accountId: string }, AddStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getAddStartingBalanceMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ accountId: string }, AddStartingBalanceRequest>(
+    '*/api/accounts/:accountId/starting-balance',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, AddStartingBalanceRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
 export const getTransactionsMock = () => [
   getListTransactionsMockHandler(),
   getCreateTransactionMockHandler(),
   getGetTransactionMockHandler(),
   getEditTransactionMockHandler(),
   getDeleteTransactionMockHandler(),
+  getGetStartingBalanceMockHandler(),
+  getEditStartingBalanceMockHandler(),
+  getDeleteStartingBalanceMockHandler(),
+  getAddStartingBalanceMockHandler(),
 ];

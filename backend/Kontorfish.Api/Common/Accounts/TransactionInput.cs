@@ -72,7 +72,7 @@ public static class TransactionInput
         return details is not null;
     }
 
-    private static InputError? CheckAmount(long? amount, string currency) => amount switch
+    internal static InputError? CheckAmount(long? amount, string currency) => amount switch
     {
         null => new InputError("#/amount", "amount.missing", "The amount is missing."),
         0 => new InputError("#/amount", "amount.zero", "The amount can't be 0."),
@@ -84,7 +84,7 @@ public static class TransactionInput
         _ => null,
     };
 
-    private static InputError? CheckDate(DateOnly? date, DateOnly? today)
+    internal static InputError? CheckDate(DateOnly? date, DateOnly? today)
     {
         if (date is null)
         {

@@ -12,9 +12,12 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  AddStartingBalanceRequest,
   CreateTransactionRequest,
   CreateTransactionResponse,
+  EditStartingBalanceRequest,
   EditTransactionRequest,
+  GetStartingBalanceResponse,
   GetTransactionResponse,
   ListTransactionsResponse,
 } from '../model';
@@ -107,6 +110,55 @@ export class TransactionsService {
       observe: 'body',
     });
   }
+  getStartingBalance<TData = GetStartingBalanceResponse>(
+    accountId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.get<TData>(`/api/accounts/${accountId}/starting-balance`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  editStartingBalance<TData = void>(
+    accountId: string,
+    editStartingBalanceRequest: EditStartingBalanceRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.put<TData>(
+      `/api/accounts/${accountId}/starting-balance`,
+      editStartingBalanceRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  deleteStartingBalance<TData = void>(
+    accountId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.delete<TData>(
+      `/api/accounts/${accountId}/starting-balance`,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  addStartingBalance<TData = void>(
+    accountId: string,
+    addStartingBalanceRequest: AddStartingBalanceRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.post<TData>(
+      `/api/accounts/${accountId}/starting-balance`,
+      addStartingBalanceRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
 }
 
 export type ListTransactionsClientResult =
@@ -116,3 +168,8 @@ export type CreateTransactionClientResult =
 export type GetTransactionClientResult = NonNullable<GetTransactionResponse>;
 export type EditTransactionClientResult = NonNullable<void>;
 export type DeleteTransactionClientResult = NonNullable<void>;
+export type GetStartingBalanceClientResult =
+  NonNullable<GetStartingBalanceResponse>;
+export type EditStartingBalanceClientResult = NonNullable<void>;
+export type DeleteStartingBalanceClientResult = NonNullable<void>;
+export type AddStartingBalanceClientResult = NonNullable<void>;

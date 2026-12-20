@@ -11,8 +11,13 @@ public sealed record ListTransactionsResponse(TransactionsAccount Account, IRead
 /// <param name="Name">The Account's name.</param>
 /// <param name="Currency">ISO 4217 code of the currency of every amount.</param>
 /// <param name="Balance">In the currency's minor unit.</param>
+/// <param name="HasStartingBalance">Whether it has an opening transaction. Without one, it started at zero.</param>
 public sealed record TransactionsAccount(
-    Guid Id, string Name, string Currency, [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Balance);
+    Guid Id,
+    string Name,
+    string Currency,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Balance,
+    bool HasStartingBalance);
 
 /// <param name="Id">The transaction's ID.</param>
 /// <param name="Type">Whether it is the opening transaction, which has no title.</param>

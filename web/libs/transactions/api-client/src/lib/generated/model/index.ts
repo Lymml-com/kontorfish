@@ -6,10 +6,14 @@
  */
 
 export * from './accountType';
+export * from './addStartingBalanceRequest';
 export * from './createTransactionRequest';
 export * from './createTransactionResponse';
+export * from './editStartingBalanceRequest';
 export * from './editTransactionRequest';
 export * from './getAccountResponse';
+export * from './getStartingBalanceAccount';
+export * from './getStartingBalanceResponse';
 export * from './getTransactionAccount';
 export * from './getTransactionResponse';
 export * from './inputError';

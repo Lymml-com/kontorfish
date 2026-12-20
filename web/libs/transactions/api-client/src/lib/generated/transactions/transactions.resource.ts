@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetStartingBalanceResponse,
   GetTransactionResponse,
   ListTransactionsResponse,
 } from '../model';
@@ -160,9 +161,40 @@ export function getTransactionResource(
   );
 }
 
+/**
+ * @remarks httpResource is available in Angular 19.2 and later.
+ */
+export function getStartingBalanceResource(
+  accountId: Signal<string | undefined>,
+  options: OrvalHttpResourceOptions<GetStartingBalanceResponse, unknown> & {
+    defaultValue: NoInfer<GetStartingBalanceResponse>;
+  },
+): HttpResourceRef<GetStartingBalanceResponse>;
+export function getStartingBalanceResource(
+  accountId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetStartingBalanceResponse, unknown>,
+): HttpResourceRef<GetStartingBalanceResponse | undefined>;
+export function getStartingBalanceResource(
+  accountId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetStartingBalanceResponse, unknown>,
+): HttpResourceRef<GetStartingBalanceResponse | undefined> {
+  return httpResource<GetStartingBalanceResponse>(
+    () =>
+      accountId() === undefined
+        ? undefined
+        : applyOrvalRequestExtension(
+            `/api/accounts/${accountId()}/starting-balance`,
+            options,
+          ),
+    options,
+  );
+}
+
 export type ListTransactionsResourceResult =
   NonNullable<ListTransactionsResponse>;
 export type GetTransactionResourceResult = NonNullable<GetTransactionResponse>;
+export type GetStartingBalanceResourceResult =
+  NonNullable<GetStartingBalanceResponse>;
 
 /**
  * Utility type for httpResource results with status tracking.

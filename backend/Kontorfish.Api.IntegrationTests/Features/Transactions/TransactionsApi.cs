@@ -61,5 +61,21 @@ internal static class TransactionsApi
     public static Task<HttpResponseMessage> DeleteAsync(HttpClient browser, Guid id, CancellationToken ct) =>
         browser.DeleteAsync(TransactionPath(id), ct);
 
+    public static Task<HttpResponseMessage> GetStartingBalanceAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
+        browser.GetAsync(StartingBalancePath(accountId), ct);
+
+    public static Task<HttpResponseMessage> AddStartingBalanceAsync(
+        HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct) =>
+        browser.PostAsJsonAsync(StartingBalancePath(accountId), startingBalance, ct);
+
+    public static Task<HttpResponseMessage> EditStartingBalanceAsync(
+        HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct) =>
+        browser.PutAsJsonAsync(StartingBalancePath(accountId), startingBalance, ct);
+
+    public static Task<HttpResponseMessage> DeleteStartingBalanceAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
+        browser.DeleteAsync(StartingBalancePath(accountId), ct);
+
+    private static Uri StartingBalancePath(Guid accountId) => new($"/api/accounts/{accountId}/starting-balance", UriKind.Relative);
+
     private static Uri TransactionPath(Guid id) => new($"/api/transactions/{id}", UriKind.Relative);
 }

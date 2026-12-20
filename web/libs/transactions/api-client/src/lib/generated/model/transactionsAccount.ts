@@ -14,4 +14,6 @@ export interface TransactionsAccount {
   currency: string;
   /** In the currency's minor unit. */
   balance: number;
+  /** Whether it has an opening transaction. Without one, it started at zero. */
+  hasStartingBalance: boolean;
 }
