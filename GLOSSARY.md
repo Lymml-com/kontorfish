@@ -13,9 +13,17 @@ A User who manages the instance's Users. Being an Admin gives no access to other
 _Avoid_: Owner, superuser
 
 **Workspace**:
-A separate set of finances, such as personal or business. A User can have several.
+A separate set of finances, such as personal or business. A User can have several, and several Users can share one.
 _Avoid_: Account, profile, household
 
 **Account**:
-A place that holds money and has transactions in one currency, such as a checking account, a credit card or cash. It belongs to exactly one Workspace.
+Anything with a balance of its own in one currency, such as a checking account, a credit card or cash. A card that spends directly from another Account, such as a debit card, is not an Account. Every Account belongs to exactly one Workspace.
 _Avoid_: Identity, wallet
+
+**Opening transaction**:
+The transaction that brings an Account to its starting balance: what it held at the start of the day the User began tracking it. An Account that started at zero has none.
+_Avoid_: Initial transaction, first transaction
+
+**Archived**:
+Said of an Account its User has put away: it is no longer among the Accounts in use, but it keeps its data and can be restored.
+_Avoid_: Deleted, closed, inactive
