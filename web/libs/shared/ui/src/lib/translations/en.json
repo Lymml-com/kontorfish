@@ -1,5 +1,7 @@
 {
   "loading": "Loading…",
+  "preferences": "Preferences",
+  "save": "Save",
   "tryAgain": "Try again",
   "inputRejected": "Kontorfish rejected your input. Check it and try again."
 }

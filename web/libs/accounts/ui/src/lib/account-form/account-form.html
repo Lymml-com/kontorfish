@@ -72,7 +72,7 @@
   }
 
   <button type="submit" [disabled]="saving() || !interactive()">
-    {{ t(account() ? 'save' : 'create') }}
+    {{ account() ? shared('save') : t('create') }}
   </button>
   <a routerLink="/">{{ t('cancel') }}</a>
 </form>

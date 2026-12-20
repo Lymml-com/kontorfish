@@ -1,5 +1,6 @@
 import preview from '#storybook/preview';
-import { provideTranslations } from '@kontorfish/shared/ui';
+import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { authenticationTranslations } from '../translations/authentication.translations';
@@ -10,7 +11,14 @@ const meta = preview.meta({
   component: SessionBar,
   decorators: [
     applicationConfig({
-      providers: [provideTranslations(() => 'en', authenticationTranslations)],
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
+      ],
     }),
   ],
   args: {
@@ -27,6 +35,9 @@ export const SignedIn = meta.story({
       canvas.getByText('Signed in as first@example.com'),
     ).toBeVisible();
     await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(
+      canvas.getByRole('link', { name: 'Preferences' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/user\/preferences$/));
 
     await userEvent.click(canvas.getByRole('button', { name: 'Sign out' }));
 

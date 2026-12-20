@@ -3,8 +3,10 @@ import {
   EnvironmentProviders,
   inject,
   Injectable,
+  Injector,
   makeEnvironmentProviders,
   provideAppInitializer,
+  runInInjectionContext,
 } from '@angular/core';
 import {
   provideTransloco,
@@ -77,9 +79,12 @@ export const loadTranslations =
     );
   };
 
-/** Sets up Transloco, and loads the translations that every page needs before the app starts. */
+/**
+ * Sets up Transloco, and loads the translations that every page needs before the app starts. `language` is called in an
+ * injection context.
+ */
 export function provideTranslations(
-  language: () => Language,
+  language: () => Language | Promise<Language>,
   ...translations: Translations[]
 ): EnvironmentProviders {
   return makeEnvironmentProviders([
@@ -87,11 +92,12 @@ export function provideTranslations(
       config: { availableLangs: ['en', 'de'] satisfies Language[] },
     }),
     provideTranslocoTranspiler(PlaceholderTranspiler),
-    provideAppInitializer(() => {
-      const active = language();
-      inject(DOCUMENT).documentElement.lang = active;
-      inject(TranslocoService).setActiveLang(active);
-      return loadTranslations(...translations)();
+    provideAppInitializer(async () => {
+      const injector = inject(Injector);
+      const active = await language();
+      injector.get(DOCUMENT).documentElement.lang = active;
+      injector.get(TranslocoService).setActiveLang(active);
+      await runInInjectionContext(injector, loadTranslations(...translations));
     }),
   ]);
 }

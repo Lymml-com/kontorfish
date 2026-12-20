@@ -1,0 +1,16 @@
+.preferences {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+.preferences__error {
+  margin: 0;
+  color: #cf222e;
+}
+
+.preferences__hint {
+  margin: 0;
+  font-size: 0.875rem;
+}

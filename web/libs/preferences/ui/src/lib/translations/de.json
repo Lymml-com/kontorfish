@@ -1,0 +1,9 @@
+{
+  "hint": "„Automatisch“ richtet sich nach deinem Browser. Deine Einstellungen gelten auf allen deinen Geräten.",
+  "automatic": "Automatisch ({{ result }})",
+  "language": "Sprache",
+  "language.en": "English",
+  "language.de": "Deutsch",
+  "loadFailed": "Deine Einstellungen konnten nicht geladen werden.",
+  "saveFailed": "Deine Einstellungen konnten nicht gespeichert werden. Versuche es gleich noch einmal."
+}

@@ -2,9 +2,9 @@ import { computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { CanActivateFn, Route, Router } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
+import { LOAD_PAGE } from '@kontorfish/shared/data-access';
 import { filter, map, take } from 'rxjs';
 import { authenticationRoutes } from './authentication.routes';
-import { LOAD_PAGE } from './load-page';
 import { RETURN_TO } from './return-address';
 
 const onlyWithSession: CanActivateFn = (_, { url }) => {

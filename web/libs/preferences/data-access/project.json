@@ -1,0 +1,10 @@
+{
+  "name": "preferences-data-access",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/preferences/data-access/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:data-access", "scope:preferences"],
+  "// targets": "to see all targets run: nx show project preferences-data-access --web",
+  "targets": {}
+}
