@@ -28,6 +28,10 @@ public sealed class StartingBalanceTests
     [InlineData("+01:00")]
     [InlineData("Europe/Berlin\0")]
     [InlineData("W. Europe Standard Time")] // Windows' name, which a later reader might not know.
+    [InlineData("utc")]
+    [InlineData("localtime")]
+    [InlineData("posixrules")]
+    [InlineData("right/Europe/Berlin")]
     [InlineData("../zoneinfo/Europe/Berlin")]
     [InlineData("/usr/share/zoneinfo/Europe/Berlin")]
     public void Only_IANA_time_zones_are_accepted(string? timeZone)

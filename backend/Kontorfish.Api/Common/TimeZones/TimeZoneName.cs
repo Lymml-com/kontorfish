@@ -15,10 +15,19 @@ public static class TimeZoneName
         string? name, string field, [NotNullWhen(true)] out TimeZoneInfo? timeZone, [NotNullWhen(false)] out InputError? error)
     {
         timeZone = null;
-        var known = !string.IsNullOrEmpty(name) && TimeZoneInfo.TryFindSystemTimeZoneById(name, out timeZone) && timeZone.HasIanaId;
+        var known = !string.IsNullOrEmpty(name)
+            && !IsOtherFile(name)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(name, out timeZone)
+            && timeZone.HasIanaId
+            // .NET finds a time zone it has already loaded in any case, but a browser or a later reader may not.
+            && timeZone.Id == name;
         error = known
             ? null
             : new InputError(field, "timeZone.unknown", "The time zone isn't a known IANA name, such as Europe/Berlin.");
         return known;
     }
+
+    /// <summary>Linux keeps more files next to its time zones, and .NET finds them as if they were some.</summary>
+    private static bool IsOtherFile(string name) =>
+        name is "localtime" or "posixrules" || name.StartsWith("right/", StringComparison.Ordinal);
 }
