@@ -36,6 +36,7 @@ const wallet: Account = {
   type: 'cash',
   currency: 'EUR',
   balance: 1250,
+  projectedBalance: null,
 };
 
 const meta = preview.meta({

@@ -66,18 +66,26 @@ export const AccountsStore = signalStore(
   }),
   withProps(({ _listParams, _openedId, _openings }) => {
     const atRenderedAddress = injectRenderedAddress();
+    const timeZone = inject(TIME_ZONE);
     return {
       _api: inject(AccountsService),
       _preferences: inject(ChosenPreferences),
-      _timeZone: inject(TIME_ZONE),
+      _timeZone: timeZone,
       _deviceTimeZone: inject(DeviceTimeZone),
       // The resource keeps server-side rendering waiting until the API has answered.
-      _list: listAccountsResource(_listParams, {
-        request: (request) => ({
-          ...atRenderedAddress(request),
-          timeout: loadTimeoutMs,
+      _list: listAccountsResource(
+        computed(() => {
+          const params = _listParams();
+          // It decides which day is today, so the list is loaded again when it changes.
+          return params && { ...params, timeZone: timeZone() };
         }),
-      }),
+        {
+          request: (request) => ({
+            ...atRenderedAddress(request),
+            timeout: loadTimeoutMs,
+          }),
+        },
+      ),
       _opened: getAccountResource(_openedId, {
         request: (request) => {
           _openings();

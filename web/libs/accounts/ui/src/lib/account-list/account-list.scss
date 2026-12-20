@@ -14,6 +14,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Their names are longer than the amounts, which matters on a phone.
+.accounts thead .accounts__amount {
+  white-space: normal;
+  hyphens: auto;
+}
+
 .accounts tbody th {
   font-weight: normal;
   overflow-wrap: anywhere;

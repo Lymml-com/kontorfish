@@ -170,11 +170,11 @@ test('a User is told when the Accounts cannot be loaded, and can try again', asy
   await page.goto('/accounts/new');
   // Enabled once the app runs in the browser. Before that, the server would load the overview, out of reach of `route`.
   await expect(page.getByRole('button', { name: 'Create Account' })).toBeEnabled();
-  await page.route('**/api/accounts', (route) => route.abort());
+  await page.route('**/api/accounts?**', (route) => route.abort());
   await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page.getByRole('alert')).toHaveText("Your Accounts couldn't be loaded.");
 
-  await page.unroute('**/api/accounts');
+  await page.unroute('**/api/accounts?**');
   await page.getByRole('button', { name: 'Try again' }).click();
 
   await expect(page.getByRole('link', { name: /^Create (an|your first) Account$/ })).toBeVisible();

@@ -16,6 +16,7 @@ export * from './inputError';
 export * from './inputErrorParams';
 export * from './invalidInputProblem';
 export * from './listedTransaction';
+export * from './listTransactionsParams';
 export * from './listTransactionsResponse';
 export * from './transactionsAccount';
 export * from './transactionType';

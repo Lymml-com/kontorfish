@@ -7,15 +7,27 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ChosenPreferences, Preferences } from '@kontorfish/shared/data-access';
+import {
+  AUTOMATIC_TIME_ZONE,
+  ChosenPreferences,
+  Preferences,
+} from '@kontorfish/shared/data-access';
 import { TransactionInput, TransactionsStore } from './transactions.store';
 
 const url = '/api/accounts/1/transactions';
 const origin = document.location.origin;
-const listUrl = `${origin}${url}`;
-const wallet = { id: '1', name: 'Wallet', currency: 'EUR', balance: -1250 };
+/** The address of the list on the day it is in this time zone. */
+const listIn = (timeZone: string) => `${origin}${url}?timeZone=${timeZone}`;
+const listUrl = listIn('America/New_York');
+const wallet = {
+  id: '1',
+  name: 'Wallet',
+  currency: 'EUR',
+  balance: -1250,
+  projectedBalance: -121250,
+};
 const groceries = {
   id: 'a',
   type: 'ordinary',
@@ -24,6 +36,7 @@ const groceries = {
   title: 'Groceries',
   payee: null,
 };
+const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
 const loadedTransaction = {
   id: 'a',
@@ -69,7 +82,7 @@ describe('TransactionsStore', () => {
     TestBed.tick();
     http
       .expectOne(listUrl)
-      .flush({ account: wallet, transactions: [groceries] });
+      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
     await stable();
     return { store, http };
   }
@@ -85,15 +98,17 @@ describe('TransactionsStore', () => {
     TestBed.tick();
     expect(store.status()).toBe('loading');
     expect(store.account()).toBeUndefined();
+    expect(store.upcoming()).toEqual([]);
     expect(store.transactions()).toEqual([]);
 
     http
       .expectOne(listUrl)
-      .flush({ account: wallet, transactions: [groceries] });
+      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
     await stable();
 
     expect(store.status()).toBe('loaded');
     expect(store.account()).toEqual(wallet);
+    expect(store.upcoming()).toEqual([rent]);
     expect(store.transactions()).toEqual([groceries]);
   });
 
@@ -116,7 +131,9 @@ describe('TransactionsStore', () => {
 
     store.load('1');
     TestBed.tick();
-    http.expectOne(listUrl).flush({ account: wallet, transactions: [] });
+    http
+      .expectOne(listUrl)
+      .flush({ account: wallet, upcoming: [], transactions: [] });
     await stable();
     expect(store.status()).toBe('loaded');
   });
@@ -127,16 +144,42 @@ describe('TransactionsStore', () => {
     store.load('1');
     expect(store.status()).toBe('loading');
     expect(store.account()).toBeUndefined();
+    expect(store.upcoming()).toEqual([]);
     expect(store.transactions()).toEqual([]);
     TestBed.tick();
     http
       .expectOne(listUrl)
-      .flush({ account: wallet, transactions: [groceries] });
+      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
     await stable();
 
     store.unload();
     expect(store.status()).toBe('loading');
     expect(store.account()).toBeUndefined();
+    expect(store.upcoming()).toEqual([]);
+    expect(store.transactions()).toEqual([]);
+  });
+
+  it('loads an open page again when the time zone changes, which can change what counts', async () => {
+    const device = signal('Pacific/Kiritimati');
+    TestBed.overrideProvider(AUTOMATIC_TIME_ZONE, { useValue: device });
+    const { store, http } = setup('automatic');
+    store.load('1');
+    TestBed.tick();
+    http
+      .expectOne(listIn('Pacific/Kiritimati'))
+      .flush({ account: wallet, upcoming: [], transactions: [rent] });
+    await stable();
+
+    // The sign has to arrive as one: a plain + would be read as a space.
+    device.set('Etc/GMT+5');
+    TestBed.tick();
+    expect(store.status()).toBe('loading');
+    http
+      .expectOne(listIn('Etc/GMT%2B5'))
+      .flush({ account: wallet, upcoming: [rent], transactions: [] });
+    await stable();
+
+    expect(store.upcoming()).toEqual([rent]);
     expect(store.transactions()).toEqual([]);
   });
 
@@ -149,7 +192,7 @@ describe('TransactionsStore', () => {
     TestBed.tick();
 
     for (const path of [
-      'accounts/..%2Fhealth/transactions',
+      'accounts/..%2Fhealth/transactions?timeZone=America/New_York',
       'accounts/..%2Fhealth',
       'transactions/..%2Fhealth',
     ]) {
@@ -200,7 +243,7 @@ describe('TransactionsStore', () => {
     TestBed.tick();
     http
       .expectOne({ method: 'GET', url: listUrl })
-      .flush({ account: wallet, transactions: [] });
+      .flush({ account: wallet, upcoming: [], transactions: [] });
     await stable();
   });
 
@@ -269,7 +312,7 @@ describe('TransactionsStore', () => {
     TestBed.tick();
     http
       .expectOne({ method: 'GET', url: listUrl })
-      .flush({ account: wallet, transactions: [groceries] });
+      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
     await stable();
   });
 

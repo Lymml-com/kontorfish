@@ -22,11 +22,13 @@ export interface AccountView {
   id: string;
   name: string;
   currency: string;
-  /** In the currency's minor unit. */
+  /** What counts up to today, in the currency's minor unit. */
   balance: number;
+  /** Including the upcoming transactions, or `null` if there are none. */
+  projectedBalance: number | null;
 }
 
-/** An Account with its balance and its transactions. */
+/** An Account with its balances and its transactions. */
 @Component({
   selector: 'kf-account-transactions',
   imports: [RouterLink, TransactionList],
@@ -36,14 +38,21 @@ export interface AccountView {
 })
 export class AccountTransactions {
   readonly account = input.required<AccountView>();
+  /** The nearest first. */
+  readonly upcoming = input.required<readonly TransactionView[]>();
+  /** Those up to today, the newest first. */
   readonly transactions = input.required<readonly TransactionView[]>();
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
-  protected readonly balance = computed(() => {
-    const { balance, currency } = this.account();
-    return formatMoney({ amount: balance, currency }, this.format());
-  });
+  protected readonly isEmpty = computed(
+    () => this.upcoming().length + this.transactions().length === 0,
+  );
+
+  protected show(amount: number): string {
+    const { currency } = this.account();
+    return formatMoney({ amount, currency }, this.format());
+  }
 }

@@ -1,6 +1,7 @@
 {
   "account": "Account",
   "transactions": "Transactions",
+  "upcoming": "Upcoming transactions",
   "empty": "This Account doesn't have any transactions yet.",
   "recordFirst": "Record the first transaction",
   "recordAnother": "Record a transaction",

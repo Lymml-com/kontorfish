@@ -3,15 +3,17 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { TIME_ZONE } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { accountsRoutes } from './accounts.routes';
 
 const url = '/api/accounts';
-const loadUrl = `${document.location.origin}${url}`;
+const loadUrl = `${document.location.origin}${url}?timeZone=Asia/Tokyo`;
+const accountUrl = `${document.location.origin}${url}/1`;
 
 describe('accountsRoutes', () => {
   /** Opens the page, which loads its data from this answer of the API. */
@@ -21,6 +23,7 @@ describe('accountsRoutes', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(accountsRoutes),
+        { provide: TIME_ZONE, useValue: signal('Asia/Tokyo') },
         provideTranslations(() => 'en', sharedTranslations),
       ],
     });
@@ -56,7 +59,14 @@ describe('accountsRoutes', () => {
     TestBed.tick();
     http.expectOne({ method: 'GET', url: loadUrl }).flush({
       accounts: [
-        { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
+        {
+          id: '1',
+          name: 'Wallet',
+          type: 'cash',
+          currency: 'EUR',
+          balance: 0,
+          projectedBalance: null,
+        },
       ],
     });
     await settle();
@@ -68,7 +78,9 @@ describe('accountsRoutes', () => {
     const wallet = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
     const { http, router, page, settle } = await open('/', {
       url: loadUrl,
-      body: { accounts: [{ ...wallet, balance: 12345 }] },
+      body: {
+        accounts: [{ ...wallet, balance: 12345, projectedBalance: null }],
+      },
     });
     expect(page().textContent).toContain('Wallet');
 
@@ -128,7 +140,7 @@ describe('accountsRoutes', () => {
 
     async function openWallet() {
       const opened = await open('/accounts/1/edit', {
-        url: `${loadUrl}/1`,
+        url: accountUrl,
         body: wallet,
       });
       const { page } = opened;
@@ -146,9 +158,11 @@ describe('accountsRoutes', () => {
       request.flush(null);
       await vi.waitFor(() => expect(router.url).toBe('/'));
       TestBed.tick();
-      http
-        .expectOne(loadUrl)
-        .flush({ accounts: [{ ...wallet, name: 'Purse', balance: 0 }] });
+      http.expectOne(loadUrl).flush({
+        accounts: [
+          { ...wallet, name: 'Purse', balance: 0, projectedBalance: null },
+        ],
+      });
       await settle();
 
       expect(page().querySelector('tbody')?.textContent).toContain('Purse');
@@ -162,7 +176,7 @@ describe('accountsRoutes', () => {
       await router.navigateByUrl('/accounts/2/edit');
       TestBed.tick();
       expect(name()).toBeUndefined();
-      http.expectOne(`${loadUrl}/2`).flush(visa);
+      http.expectOne(`${document.location.origin}${url}/2`).flush(visa);
       await settle();
       expect(name()).toBe('Visa');
 
@@ -183,7 +197,7 @@ describe('accountsRoutes', () => {
       submit('Purse');
       await router.navigateByUrl('/accounts/2/edit');
       TestBed.tick();
-      http.expectOne(`${loadUrl}/2`).flush(visa);
+      http.expectOne(`${document.location.origin}${url}/2`).flush(visa);
 
       http.expectOne({ method: 'PUT', url: `${url}/1` }).flush(null);
       await settle();

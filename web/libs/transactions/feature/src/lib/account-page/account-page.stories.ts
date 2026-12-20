@@ -54,7 +54,23 @@ const meta = preview.meta({
 });
 
 const loaded = getListTransactionsMockHandler({
-  account: { id: '1', name: 'Wallet', currency: 'EUR', balance: -350 },
+  account: {
+    id: '1',
+    name: 'Wallet',
+    currency: 'EUR',
+    balance: -350,
+    projectedBalance: -120350,
+  },
+  upcoming: [
+    {
+      id: 'r',
+      type: 'ordinary',
+      date: '2027-01-01',
+      amount: -120000,
+      title: 'Rent',
+      payee: null,
+    },
+  ],
   transactions: [
     {
       id: 'a',
@@ -77,6 +93,10 @@ export const Loaded = meta.story({
         name: /^2026-12-31 Coffee ?Corner shop -€\s3\.50$/,
       }),
     ).toBeVisible();
+    await expect(
+      canvas.getByRole('row', { name: /^2027-01-01 Rent -€\s1,200\.00$/ }),
+    ).toBeVisible();
+    await expect(canvas.getByText(/^-€\s1,203\.50$/)).toBeVisible();
   },
 });
 

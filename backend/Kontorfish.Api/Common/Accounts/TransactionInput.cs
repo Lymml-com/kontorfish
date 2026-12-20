@@ -34,6 +34,9 @@ public static class TransactionInput
     public const int MaxPayeeLength = 100;
     public const int MaxDescriptionLength = 5_000;
 
+    /// <summary>How far after today a transaction can be. Like <see cref="MinDate"/>, it catches typos in the year.</summary>
+    public const int MaxYearsAhead = 10;
+
     /// <summary>Catches typos in the year, such as 0226.</summary>
     public static readonly DateOnly MinDate = new(1900, 1, 1);
 
@@ -100,12 +103,13 @@ public static class TransactionInput
                 string.Create(CultureInfo.InvariantCulture, $"The date can't be before {MinDate:yyyy-MM-dd}."));
         }
 
-        return date > today
+        var max = today?.AddYears(MaxYearsAhead);
+        return date > max
             ? new InputError(
                 "#/date",
                 "date.tooLate",
-                new Dictionary<string, object> { ["max"] = today },
-                string.Create(CultureInfo.InvariantCulture, $"The date can't be after {today:yyyy-MM-dd}."))
+                new Dictionary<string, object> { ["max"] = max },
+                string.Create(CultureInfo.InvariantCulture, $"The date can't be after {max:yyyy-MM-dd}."))
             : null;
     }
 
