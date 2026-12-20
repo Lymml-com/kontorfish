@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
-import { REQUEST, TransferState } from '@angular/core';
+import { Provider, REQUEST, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   AUTOMATIC_CURRENCY_DISPLAY,
@@ -18,48 +18,53 @@ import {
 } from '@kontorfish/shared/data-access';
 import { loadPreferences } from './load-preferences';
 
-/** Renders a page on the server, then starts the app in the browser with what the page carries. */
-async function renderThenStart(
-  acceptLanguage: string,
-  answer: (request: TestRequest) => void,
-) {
-  const providers = [provideHttpClient(), provideHttpClientTesting()];
-  const applied = () => ({
-    language: TestBed.inject(LANGUAGE),
-    automaticLanguage: TestBed.inject(AUTOMATIC_LANGUAGE),
-    numberFormat: TestBed.inject(NUMBER_FORMAT),
-    automaticNumberFormat: TestBed.inject(AUTOMATIC_NUMBER_FORMAT),
-    currencyPosition: TestBed.inject(CURRENCY_POSITION),
-    automaticCurrencyPosition: TestBed.inject(AUTOMATIC_CURRENCY_POSITION),
-    currencyDisplay: TestBed.inject(CURRENCY_DISPLAY),
-    automaticCurrencyDisplay: TestBed.inject(AUTOMATIC_CURRENCY_DISPLAY),
-  });
-  TestBed.configureTestingModule({
-    providers: [
-      ...providers,
-      {
-        provide: REQUEST,
-        useValue: { headers: new Map([['accept-language', acceptLanguage]]) },
-      },
-    ],
-  });
-  const loaded = TestBed.runInInjectionContext(loadPreferences);
-  answer(TestBed.inject(HttpTestingController).expectOne('/api/preferences'));
-  await loaded;
-  const server = applied();
-  const transferred = TestBed.inject(TransferState);
+type Answer = (request: TestRequest) => void;
 
+/** Starts the app with what the API answers, or without asking it if there is no answer. */
+async function start(providers: Provider[], answer?: Answer) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [
-      ...providers,
-      { provide: TransferState, useValue: transferred },
-    ],
+    providers: [provideHttpClient(), provideHttpClientTesting(), ...providers],
   });
-  await TestBed.runInInjectionContext(loadPreferences);
-  TestBed.inject(HttpTestingController).verify();
-  return { server, browser: applied() };
+  const loaded = TestBed.runInInjectionContext(loadPreferences);
+  const http = TestBed.inject(HttpTestingController);
+  if (answer) answer(http.expectOne('/api/preferences'));
+  await loaded;
+  http.verify();
 }
+
+/** Renders a page on the server and returns what it hands to the browser. */
+async function render(acceptLanguage: string, answer: Answer) {
+  const headers = new Map([['accept-language', acceptLanguage]]);
+  await start([{ provide: REQUEST, useValue: { headers } }], answer);
+  return { provide: TransferState, useValue: TestBed.inject(TransferState) };
+}
+
+const applied = () => ({
+  language: TestBed.inject(LANGUAGE),
+  automaticLanguage: TestBed.inject(AUTOMATIC_LANGUAGE),
+  numberFormat: TestBed.inject(NUMBER_FORMAT),
+  automaticNumberFormat: TestBed.inject(AUTOMATIC_NUMBER_FORMAT),
+  currencyPosition: TestBed.inject(CURRENCY_POSITION),
+  automaticCurrencyPosition: TestBed.inject(AUTOMATIC_CURRENCY_POSITION),
+  currencyDisplay: TestBed.inject(CURRENCY_DISPLAY),
+  automaticCurrencyDisplay: TestBed.inject(AUTOMATIC_CURRENCY_DISPLAY),
+});
+
+const germanFormats = {
+  language: 'de',
+  numberFormat: 'pointComma',
+  currencyPosition: 'after',
+  currencyDisplay: 'symbol',
+};
+
+// The browser's own language differs from the one in the requests, so a result that the server didn't hand over shows.
+beforeEach(() => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
+});
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('what applies after loading the Preferences', () => {
   it.each([
@@ -71,7 +76,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'after',
         currencyDisplay: 'automatic',
       },
-      applied: {
+      expected: {
         language: 'de',
         automaticLanguage: 'en',
         numberFormat: 'commaPoint',
@@ -90,7 +95,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'automatic',
         currencyDisplay: 'code',
       },
-      applied: {
+      expected: {
         language: 'en',
         automaticLanguage: 'de',
         numberFormat: 'spaceComma',
@@ -109,7 +114,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
       },
-      applied: {
+      expected: {
         language: 'de',
         automaticLanguage: 'de',
         numberFormat: 'apostrophePoint',
@@ -121,37 +126,87 @@ describe('what applies after loading the Preferences', () => {
       },
     },
   ])(
-    'is $applied for a browser in $acceptLanguage and the choice $chosen, in the rendered page and in the browser',
-    async ({ acceptLanguage, chosen, applied }) => {
-      const { server, browser } = await renderThenStart(
-        acceptLanguage,
-        (request) => request.flush(chosen),
+    'is $expected for a browser in $acceptLanguage and the choice $chosen, in the rendered page and in the browser',
+    async ({ acceptLanguage, chosen, expected }) => {
+      const page = await render(acceptLanguage, (request) =>
+        request.flush(chosen),
       );
+      expect(applied()).toEqual(expected);
 
-      expect(server).toEqual(applied);
-      expect(browser).toEqual(applied);
+      await start([page]);
+      expect(applied()).toEqual(expected);
     },
   );
 
-  it.each<[string, (request: TestRequest) => void]>([
-    [
-      'nobody is signed in',
-      (request) =>
-        request.flush(null, { status: 401, statusText: 'Unauthorized' }),
-    ],
+  it('is handed to the browser even if the rendered page shows no amounts', async () => {
+    const page = await render('de-CH', (request) =>
+      request.flush({
+        language: 'automatic',
+        numberFormat: 'automatic',
+        currencyPosition: 'automatic',
+        currencyDisplay: 'automatic',
+      }),
+    );
+
+    await start([page]);
+
+    expect(applied()).toMatchObject({
+      numberFormat: 'apostrophePoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'code',
+    });
+  });
+
+  it('follows the browser if nobody is signed in', async () => {
+    const page = await render('de', (request) =>
+      request.flush(null, { status: 401, statusText: 'Unauthorized' }),
+    );
+    expect(applied()).toMatchObject(germanFormats);
+
+    await start([page]);
+    expect(applied()).toMatchObject(germanFormats);
+  });
+
+  describe.each<[string, Answer]>([
     [
       'the API is unreachable',
       (request) => request.error(new ProgressEvent('error')),
     ],
-  ])('follows the browser if %s', async (_, answer) => {
-    const { server, browser } = await renderThenStart('de', answer);
+    [
+      'the API fails',
+      (request) =>
+        request.flush(null, { status: 500, statusText: 'Server Error' }),
+    ],
+  ])('if %s while the page is rendered', (_, fail) => {
+    it('follows the browser in the page, and is what the API answers once the app starts there', async () => {
+      const page = await render('en', fail);
+      expect(applied()).toMatchObject({
+        language: 'en',
+        numberFormat: 'commaPoint',
+      });
 
-    expect(server).toMatchObject({
-      language: 'de',
-      numberFormat: 'pointComma',
-      currencyPosition: 'after',
-      currencyDisplay: 'symbol',
+      await start([page], (request) =>
+        request.flush({
+          language: 'automatic',
+          numberFormat: 'pointComma',
+          currencyPosition: 'after',
+          currencyDisplay: 'automatic',
+        }),
+      );
+      expect(applied()).toMatchObject({
+        language: 'en',
+        numberFormat: 'pointComma',
+        currencyPosition: 'after',
+      });
     });
-    expect(browser).toEqual(server);
+
+    it('follows the browser if it fails there too', async () => {
+      const page = await render('de', fail);
+      expect(applied()).toMatchObject(germanFormats);
+
+      await start([page], fail);
+
+      expect(applied()).toMatchObject(germanFormats);
+    });
   });
 });
