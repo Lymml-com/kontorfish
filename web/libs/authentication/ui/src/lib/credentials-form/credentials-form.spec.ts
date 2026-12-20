@@ -1,6 +1,6 @@
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslations } from '@kontorfish/shared/ui';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { authenticationTranslations } from '../translations/authentication.translations';
 import { CredentialsError, CredentialsForm } from './credentials-form';
 
@@ -10,7 +10,13 @@ describe('CredentialsForm', () => {
     submitting?: boolean;
   }) {
     TestBed.configureTestingModule({
-      providers: [provideTranslations(() => 'en', authenticationTranslations)],
+      providers: [
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          authenticationTranslations,
+        ),
+      ],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(CredentialsForm);
@@ -59,14 +65,20 @@ describe('CredentialsForm', () => {
     const { alert } = await render({
       errors: [
         { reason: 'wrongCredentials' },
-        { reason: 'explained', explanation: 'Explained by the API.' },
+        {
+          reason: 'invalidInput',
+          code: 'PasswordTooShort',
+          params: { min: 15 },
+        },
       ],
     });
 
     expect(alert()?.textContent).toContain(
       'The email address or password is wrong.',
     );
-    expect(alert()?.textContent).toContain('Explained by the API.');
+    expect(alert()?.textContent).toContain(
+      'The password needs at least 15 characters.',
+    );
   });
 
   it('announces nothing without an error', async () => {

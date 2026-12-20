@@ -20,6 +20,7 @@ import type {
   HttpValidationProblemDetails,
   InfoRequest,
   InfoResponse,
+  InvalidInputProblem,
   LoginRequest,
   ProblemDetails,
   RefreshRequest,
@@ -46,8 +47,8 @@ export const getGetUserExistsResponseMock200 = (
 });
 
 export const getPostApiRegisterResponseMock400 = (
-  overrideResponse: Partial<Extract<HttpValidationProblemDetails, object>> = {},
-): HttpValidationProblemDetails => ({
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
@@ -69,15 +70,15 @@ export const getPostApiRegisterResponseMock400 = (
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
   ]),
-  errors: faker.helpers.arrayElement([
-    {
-      [faker.string.alphanumeric(5)]: Array.from(
-        { length: faker.number.int({ min: 1, max: 10 }) },
-        (_, i) => i + 1,
-      ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
-    },
-    undefined,
-  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 
@@ -648,12 +649,10 @@ export const getPostApiRegisterMockHandler200 = (
 
 export const getPostApiRegisterMockHandler400 = (
   overrideResponse?:
-    | HttpValidationProblemDetails
+    | InvalidInputProblem
     | ((
         info: Parameters<HttpResponseResolver<PathParams, RegisterRequest>>[0],
-      ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, RegisterRequest>(

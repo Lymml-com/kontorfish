@@ -34,4 +34,6 @@ A slice answers invalid input with 400 and a list of errors, each with a code ([
 3. In the integration test, check pointer, code and values with `InputErrors.ReadAsync`.
 4. Add the message as `inputError.<code>` to `en.json` and `de.json` of the web domain that shows it; see "Messages for invalid input" in [`web/CLAUDE.md`](../web/CLAUDE.md#messages-for-invalid-input). Until then, the web app shows a general message.
 
+Sign-up's errors come from ASP.NET Core Identity and keep its codes, such as `PasswordTooShort`; `Common/Authentication/SignUpErrors.cs` adds the field and the values.
+
 A body that can't be read, for example without a required property, gets ASP.NET Core's own 400 without codes. Don't rebuild that; the web app shows the general message for it.
