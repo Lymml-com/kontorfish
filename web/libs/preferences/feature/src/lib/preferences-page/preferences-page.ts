@@ -7,7 +7,12 @@ import {
   preferencesTranslations,
   PreferencesView,
 } from '@kontorfish/preferences/ui';
-import { AUTOMATIC_LANGUAGE, LOAD_PAGE } from '@kontorfish/shared/data-access';
+import {
+  AUTOMATIC_LANGUAGE,
+  AUTOMATIC_NUMBER_FORMAT,
+  FORMAT_LANGUAGE,
+  LOAD_PAGE,
+} from '@kontorfish/shared/data-access';
 import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
 
 @Component({
@@ -19,6 +24,7 @@ import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
       <kf-preferences-form
         [preferences]="preferences"
         [automatic]="automatic"
+        [formatLanguage]="formatLanguage"
         [saving]="store.saving()"
         [saveFailed]="store.saveFailed()"
         (submitted)="save($event)"
@@ -40,7 +46,9 @@ export class PreferencesPage {
   protected readonly store = inject(PreferencesStore);
   protected readonly automatic: AutomaticPreferencesView = {
     language: inject(AUTOMATIC_LANGUAGE),
+    numberFormat: inject(AUTOMATIC_NUMBER_FORMAT),
   };
+  protected readonly formatLanguage = inject(FORMAT_LANGUAGE);
   private readonly router = inject(Router);
   private readonly loadPage = inject(LOAD_PAGE);
 

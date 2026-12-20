@@ -4,6 +4,8 @@
   "language": "Language",
   "language.en": "English",
   "language.de": "Deutsch",
+  "numberFormat": "Number format",
+  "example": "Example amount:",
   "loadFailed": "Your Preferences couldn't be loaded.",
   "saveFailed": "Your Preferences couldn't be saved. Try again in a moment."
 }

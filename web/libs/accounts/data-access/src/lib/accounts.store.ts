@@ -10,7 +10,11 @@ import {
   ListedAccount,
   listAccountsResource,
 } from '@kontorfish/accounts/api-client';
-import { InputError, readInputErrors } from '@kontorfish/shared/data-access';
+import {
+  injectRenderedAddress,
+  InputError,
+  readInputErrors,
+} from '@kontorfish/shared/data-access';
 import {
   patchState,
   signalStore,
@@ -57,19 +61,25 @@ export const AccountsStore = signalStore(
     // Counts up, so that opening the same Account again is a new request too.
     _openings: 0,
   }),
-  withProps(({ _listParams, _openedId, _openings }) => ({
-    _api: inject(AccountsService),
-    // The resource keeps server-side rendering waiting until the API has answered.
-    _list: listAccountsResource(_listParams, {
-      request: (request) => ({ ...request, timeout: loadTimeoutMs }),
-    }),
-    _opened: getAccountResource(_openedId, {
-      request: (request) => {
-        _openings();
-        return { ...request, timeout: loadTimeoutMs };
-      },
-    }),
-  })),
+  withProps(({ _listParams, _openedId, _openings }) => {
+    const atRenderedAddress = injectRenderedAddress();
+    return {
+      _api: inject(AccountsService),
+      // The resource keeps server-side rendering waiting until the API has answered.
+      _list: listAccountsResource(_listParams, {
+        request: (request) => ({
+          ...atRenderedAddress(request),
+          timeout: loadTimeoutMs,
+        }),
+      }),
+      _opened: getAccountResource(_openedId, {
+        request: (request) => {
+          _openings();
+          return { ...atRenderedAddress(request), timeout: loadTimeoutMs };
+        },
+      }),
+    };
+  }),
   withComputed(({ _list, _opened }) => ({
     status: computed((): AccountsStatus => {
       if (_list.isLoading() || _list.status() === 'idle') return 'loading';

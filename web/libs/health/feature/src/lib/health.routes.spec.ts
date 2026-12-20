@@ -10,6 +10,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { healthRoutes } from './health.routes';
 
+const url = `${document.location.origin}/api/health`;
 const healthy = {
   status: 'healthy',
   databaseReachable: true,
@@ -45,7 +46,7 @@ describe('healthRoutes', () => {
     expect(status()).toBe('Checking…');
     expect(button.disabled).toBe(true);
 
-    http.expectOne('/api/health').flush(healthy);
+    http.expectOne(url).flush(healthy);
     await harness.fixture.whenStable();
     harness.detectChanges();
 
@@ -55,14 +56,14 @@ describe('healthRoutes', () => {
 
   it('asks the API again on "Check again" and shows the new answer', async () => {
     const { harness, http, button, status } = await openHealthPage();
-    http.expectOne('/api/health').error(new ProgressEvent('error'));
+    http.expectOne(url).error(new ProgressEvent('error'));
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(status()).toBe('Unhealthy');
 
     button.click();
     harness.detectChanges();
-    http.expectOne('/api/health').flush(healthy);
+    http.expectOne(url).flush(healthy);
     await harness.fixture.whenStable();
     harness.detectChanges();
 

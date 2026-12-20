@@ -11,13 +11,18 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  decimalPlaces,
+  exampleAmount,
+  formatMoney,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
+  MoneyFormat,
+  ParsedMoney,
+  parseMoney,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { accountTypes, AccountTypeView } from '../account-types';
-import { decimalPlaces, formatMoney, ParsedMoney, parseMoney } from '../money';
 import { accountsTranslations } from '../translations/accounts.translations';
 
 export interface EditedAccountView {
@@ -36,10 +41,10 @@ export type AccountFormError =
   | { reason: 'notSaved' | 'maybeSaved' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
-/** Why the starting balance can't be read, and how many decimal places its currency has. */
+/** Why the starting balance can't be read. */
 interface AmountError {
   reason: Extract<ParsedMoney, { error: string }>['error'];
-  places: number;
+  currency: string;
 }
 
 /** The form for a new Account, or for editing the one it is given. */
@@ -54,8 +59,7 @@ export class AccountForm {
   /** The Account to edit. Its currency is shown but can't be changed. */
   readonly account = input<EditedAccountView>();
   readonly errors = input<readonly AccountFormError[]>([]);
-  /** The browser's language, which decides how an ambiguous amount is read and how amounts are shown. */
-  readonly language = input('en');
+  readonly format = input.required<MoneyFormat>();
   readonly saving = input(false);
   readonly submitted = output<AccountFormValue>();
 
@@ -66,6 +70,9 @@ export class AccountForm {
 
   protected readonly types = accountTypes;
   protected readonly currencies = ['EUR'];
+  protected readonly startingBalanceExample = computed(() =>
+    exampleAmount(this.currencies[0], this.format().numbers),
+  );
 
   // Missing when editing.
   private readonly startingBalance =
@@ -87,12 +94,9 @@ export class AccountForm {
 
   protected submit(name: string, type: string, currency: string): void {
     const startingBalance = this.startingBalance()?.nativeElement.value ?? '';
-    const parsed = parseMoney(startingBalance, currency, this.language());
+    const parsed = parseMoney(startingBalance, currency, this.format().numbers);
     if ('error' in parsed) {
-      this.amountError.set({
-        reason: parsed.error,
-        places: decimalPlaces(currency),
-      });
+      this.amountError.set({ reason: parsed.error, currency });
       return;
     }
 
@@ -117,13 +121,15 @@ export class AccountForm {
     const max = { amount: Number(params?.['max']), currency };
     return this.inputErrorMessage({
       code,
-      params: { max: formatMoney(max, this.language()) },
+      params: { max: formatMoney(max, this.format()) },
     });
   }
 
-  private amountMessage({ reason, places }: AmountError): string {
+  private amountMessage({ reason, currency }: AmountError): string {
+    const places = decimalPlaces(currency);
+    const example = exampleAmount(currency, this.format().numbers);
     return reason === 'tooManyDecimals' && places === 0
-      ? this.t('amountError.noDecimals')
-      : this.t(`amountError.${reason}`, { places });
+      ? this.t('amountError.noDecimals', { example })
+      : this.t(`amountError.${reason}`, { places, example });
   }
 }

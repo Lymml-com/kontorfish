@@ -10,6 +10,7 @@ import { HealthStore } from './health.store';
 // Server-side rendering waits for the app to be stable, so the report must be in place by then.
 const stable = () => TestBed.inject(ApplicationRef).whenStable();
 
+const url = `${document.location.origin}/api/health`;
 const healthy = {
   status: 'healthy',
   databaseReachable: true,
@@ -32,7 +33,7 @@ describe('HealthStore', () => {
   it('reports healthy when the API answers 200', async () => {
     const { store, http } = setup();
 
-    http.expectOne('/api/health').flush(healthy);
+    http.expectOne(url).flush(healthy);
     await stable();
 
     expect(store.loading()).toBe(false);
@@ -56,7 +57,7 @@ describe('HealthStore', () => {
     expect(store.report()).toBeNull();
     expect(isStable).toBe(false);
 
-    http.expectOne('/api/health').flush(healthy);
+    http.expectOne(url).flush(healthy);
     await stable();
 
     expect(isStable).toBe(true);
@@ -66,7 +67,7 @@ describe('HealthStore', () => {
   it("reports the API's unhealthy answer when it answers 503", async () => {
     const { store, http } = setup();
 
-    http.expectOne('/api/health').flush(
+    http.expectOne(url).flush(
       {
         status: 'unhealthy',
         databaseReachable: true,
@@ -89,7 +90,7 @@ describe('HealthStore', () => {
   it('reports unhealthy and the API unreachable when the request fails', async () => {
     const { store, http } = setup();
 
-    http.expectOne('/api/health').error(new ProgressEvent('error'));
+    http.expectOne(url).error(new ProgressEvent('error'));
     await stable();
 
     expect(store.report()).toEqual({
@@ -104,7 +105,7 @@ describe('HealthStore', () => {
   it('reports the API unreachable when something else answers with an error', async () => {
     const { store, http } = setup();
 
-    http.expectOne('/api/health').flush('<html>Bad Gateway</html>', {
+    http.expectOne(url).flush('<html>Bad Gateway</html>', {
       status: 502,
       statusText: 'Bad Gateway',
     });
@@ -116,12 +117,12 @@ describe('HealthStore', () => {
 
   it('asks the API again when told to load', async () => {
     const { store, http } = setup();
-    http.expectOne('/api/health').error(new ProgressEvent('error'));
+    http.expectOne(url).error(new ProgressEvent('error'));
     await stable();
 
     store.load();
     TestBed.tick();
-    http.expectOne('/api/health').flush(healthy);
+    http.expectOne(url).flush(healthy);
     await stable();
 
     expect(store.report()?.status).toBe('healthy');

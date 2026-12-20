@@ -7,4 +7,5 @@
 
 export * from './getPreferencesResponse';
 export * from './languagePreference';
+export * from './numberFormatPreference';
 export * from './savePreferencesRequest';

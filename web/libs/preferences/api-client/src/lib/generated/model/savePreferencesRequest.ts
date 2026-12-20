@@ -5,10 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { LanguagePreference } from './languagePreference';
+import type { NumberFormatPreference } from './numberFormatPreference';
 
 /**
  * Replaces all Preferences of the User.
  */
 export interface SavePreferencesRequest {
   language: LanguagePreference;
+  numberFormat: NumberFormatPreference;
 }

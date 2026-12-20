@@ -832,12 +832,16 @@
       },
       "GetPreferencesResponse": {
         "required": [
-          "language"
+          "language",
+          "numberFormat"
         ],
         "type": "object",
         "properties": {
           "language": {
             "$ref": "#/components/schemas/LanguagePreference"
+          },
+          "numberFormat": {
+            "$ref": "#/components/schemas/NumberFormatPreference"
           }
         }
       },
@@ -1101,6 +1105,16 @@
           }
         }
       },
+      "NumberFormatPreference": {
+        "enum": [
+          "automatic",
+          "pointComma",
+          "commaPoint",
+          "spaceComma",
+          "apostrophePoint"
+        ],
+        "description": "How numbers are written, named by the separators of the thousands and of the decimal places."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -1197,12 +1211,16 @@
       },
       "SavePreferencesRequest": {
         "required": [
-          "language"
+          "language",
+          "numberFormat"
         ],
         "type": "object",
         "properties": {
           "language": {
             "$ref": "#/components/schemas/LanguagePreference"
+          },
+          "numberFormat": {
+            "$ref": "#/components/schemas/NumberFormatPreference"
           }
         },
         "description": "Replaces all Preferences of the User."

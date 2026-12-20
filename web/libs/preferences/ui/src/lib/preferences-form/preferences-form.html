@@ -20,6 +20,26 @@
     }
   </select>
 
+  <label for="preferences-number-format">{{ t('numberFormat') }}</label>
+  <select
+    #numberFormatField
+    id="preferences-number-format"
+    name="numberFormat"
+    (change)="chooseNumberFormat(numberFormatField.value)"
+  >
+    <!-- prettier-ignore -->
+    <option value="automatic" [attr.selected]="preferences().numberFormat === 'automatic' ? '' : null">{{ t('automatic', { result: numberFormatName(automatic().numberFormat) }) }}</option>
+    @for (option of numberFormats; track option) {
+      <!-- prettier-ignore -->
+      <option [value]="option" [attr.selected]="preferences().numberFormat === option ? '' : null">{{ numberFormatName(option) }}</option>
+    }
+  </select>
+
+  <p class="preferences__example">
+    {{ t('example') }}
+    <output for="preferences-number-format">{{ example() }}</output>
+  </p>
+
   <button type="submit" [disabled]="saving() || !interactive()">
     {{ shared('save') }}
   </button>

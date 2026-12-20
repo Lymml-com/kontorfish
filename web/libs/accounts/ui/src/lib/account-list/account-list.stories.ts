@@ -21,7 +21,12 @@ const meta = preview.meta({
       ],
     }),
   ],
-  args: { status: 'loaded', accounts: [], language: 'en-US', retry: fn() },
+  args: {
+    status: 'loaded',
+    accounts: [],
+    format: { numbers: 'commaPoint', language: 'en-US' },
+    retry: fn(),
+  },
 });
 
 export const EveryType = meta.story({
@@ -78,7 +83,7 @@ export const EveryType = meta.story({
 
 export const SeveralCurrencies = meta.story({
   args: {
-    language: 'de-DE',
+    format: { numbers: 'pointComma', language: 'de-DE' },
     accounts: [
       { id: '1', name: 'A', type: 'cash', currency: 'EUR', balance: -123456 },
       { id: '2', name: 'B', type: 'cash', currency: 'JPY', balance: 5000 },
