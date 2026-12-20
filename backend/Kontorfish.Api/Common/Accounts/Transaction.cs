@@ -27,6 +27,6 @@ public sealed class Transaction
     /// <summary>When it was entered, in UTC.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
-    /// <summary>IANA name of the time zone it was entered in, which gives <see cref="CreatedAt"/> its local time.</summary>
+    /// <summary>IANA name of the time zone that applied to the User when it was entered.</summary>
     public required string TimeZone { get; init; }
 }

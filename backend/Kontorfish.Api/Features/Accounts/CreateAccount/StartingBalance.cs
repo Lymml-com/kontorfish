@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Errors;
+using Kontorfish.Api.Common.TimeZones;
 
 namespace Kontorfish.Api.Features.Accounts.CreateAccount;
 
@@ -27,10 +28,9 @@ public sealed record StartingBalance(
                 $"The starting balance can be at most {Transaction.MaxAmount} in the currency's minor unit, positive or negative."));
         }
 
-        if (!TryFindTimeZone(out var timeZone))
+        if (!TimeZoneName.TryFind(TimeZone, "#/startingBalance/timeZone", out var timeZone, out var timeZoneError))
         {
-            found.Add(new InputError(
-                "#/startingBalance/timeZone", "timeZone.unknown", "The time zone isn't a known IANA name, such as Europe/Berlin."));
+            found.Add(timeZoneError);
         }
 
         if (timeZone is null || found.Count > 0)
@@ -48,13 +48,5 @@ public sealed record StartingBalance(
             TimeZone = TimeZone,
         };
         return true;
-    }
-
-    private bool TryFindTimeZone([NotNullWhen(true)] out TimeZoneInfo? timeZone)
-    {
-        timeZone = null;
-        return !string.IsNullOrEmpty(TimeZone)
-            && TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out timeZone)
-            && timeZone.HasIanaId;
     }
 }

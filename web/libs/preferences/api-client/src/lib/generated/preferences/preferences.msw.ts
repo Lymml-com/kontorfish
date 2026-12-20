@@ -19,7 +19,47 @@ import {
   LanguagePreference,
   NumberFormatPreference,
 } from '../model';
-import type { GetPreferencesResponse, SavePreferencesRequest } from '../model';
+import type {
+  GetPreferencesResponse,
+  InvalidInputProblem,
+  SavePreferencesRequest,
+} from '../model';
+
+export const getSavePreferencesResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
 
 export const getGetPreferencesResponseMock = (
   overrideResponse: Partial<Extract<GetPreferencesResponse, object>> = {},
@@ -34,6 +74,7 @@ export const getGetPreferencesResponseMock = (
   currencyDisplay: faker.helpers.arrayElement(
     Object.values(CurrencyDisplayPreference),
   ),
+  timeZone: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });
 
@@ -50,6 +91,7 @@ export const getGetPreferencesResponseMock200 = (
   currencyDisplay: faker.helpers.arrayElement(
     Object.values(CurrencyDisplayPreference),
   ),
+  timeZone: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });
 
@@ -109,12 +151,12 @@ export const getSavePreferencesMockHandler204 = (
 
 export const getSavePreferencesMockHandler400 = (
   overrideResponse?:
-    | void
+    | InvalidInputProblem
     | ((
         info: Parameters<
           HttpResponseResolver<PathParams, SavePreferencesRequest>
         >[0],
-      ) => Promise<void> | void),
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
   options?: RequestHandlerOptions,
 ) => {
   return http.put<PathParams, SavePreferencesRequest>(
@@ -124,11 +166,17 @@ export const getSavePreferencesMockHandler400 = (
         HttpResponseResolver<PathParams, SavePreferencesRequest>
       >[0],
     ) => {
-      if (typeof overrideResponse === 'function') {
-        await overrideResponse(info);
-      }
-
-      return new HttpResponse(null, { status: 400 });
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getSavePreferencesResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
     },
     options,
   );

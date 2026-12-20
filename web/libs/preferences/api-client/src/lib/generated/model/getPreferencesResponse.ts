@@ -14,4 +14,6 @@ export interface GetPreferencesResponse {
   numberFormat: NumberFormatPreference;
   currencyPosition: CurrencyPositionPreference;
   currencyDisplay: CurrencyDisplayPreference;
+  /** An IANA name, such as `Europe/Berlin`, or `automatic`. */
+  timeZone: string;
 }

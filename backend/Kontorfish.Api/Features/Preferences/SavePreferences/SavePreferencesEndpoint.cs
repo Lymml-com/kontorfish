@@ -14,7 +14,6 @@ public sealed class SavePreferencesEndpoint : IEndpoint
                 new SavePreferencesHandler(db).HandleAsync(user.GetUserId(), request, cancellationToken))
             .WithName("SavePreferences")
             .WithTags("Preferences")
-            .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized);
     }
 }
