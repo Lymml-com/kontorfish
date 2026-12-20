@@ -4,18 +4,22 @@ import {
   input,
   output,
 } from '@angular/core';
+import { injectTranslate } from '@kontorfish/shared/ui';
+import { authenticationTranslations } from '../translations/authentication.translations';
 
 /** Who is signed in, and the button that ends their session. */
 @Component({
   selector: 'kf-session-bar',
   template: `
-    <p data-testid="signed-in-user">Signed in as {{ email() }}</p>
+    <p data-testid="signed-in-user">
+      {{ t('signedInAs', { email: email() ?? '' }) }}
+    </p>
     <button type="button" [disabled]="signingOut()" (click)="signOut.emit()">
-      Sign out
+      {{ t('signOut') }}
     </button>
     @if (signOutFailed()) {
       <p role="alert">
-        Signing out failed, so you're still signed in. Try again in a moment.
+        {{ t('signOutFailed') }}
       </p>
     }
   `,
@@ -27,4 +31,6 @@ export class SessionBar {
   readonly signingOut = input(false);
   readonly signOutFailed = input(false);
   readonly signOut = output<void>();
+
+  protected readonly t = injectTranslate(authenticationTranslations);
 }

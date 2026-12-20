@@ -52,6 +52,13 @@ const storyLayers = layers.map((constraint) => ({
   ],
 }));
 
+// Transloco itself would give a domain every other domain's texts. Its `translate` function also uses the app created
+// last, which on the server can be another visitor's.
+const onlySharedUsesTransloco = {
+  regex: '^@jsverse/transloco$',
+  message: 'Use injectTranslate() from @kontorfish/shared/ui.',
+};
+
 const boundaries = (depConstraints) => [
   'error',
   {
@@ -77,6 +84,10 @@ const eslintConfig = [
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     rules: {
       '@nx/enforce-module-boundaries': boundaries(layers),
+      'no-restricted-imports': [
+        'error',
+        { patterns: [onlySharedUsesTransloco] },
+      ],
     },
   },
   {
@@ -87,6 +98,7 @@ const eslintConfig = [
         'error',
         {
           patterns: [
+            onlySharedUsesTransloco,
             {
               regex: '^@kontorfish/[^/]+/api-client$',
               message:

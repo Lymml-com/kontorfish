@@ -27,7 +27,7 @@ All text is English and hard-coded, and amounts follow the browser's language. U
 - **One locale, or language plus region**: fewer settings, but no way to combine formats freely.
 - **Free-form format patterns**: more control, but easy to get wrong, and amounts must also be readable in the format.
 - **Angular's built-in i18n**: needs a build for each language, and its translations can't be loaded per domain.
-- **ngx-translate**: also translates at runtime. It is the alternative if Transloco turns out not to work with server-side rendering, which hasn't been tried yet.
+- **ngx-translate**: also translates at runtime. It was the alternative in case Transloco didn't work with server-side rendering, but it does.
 - **Reject `1,234` as ambiguous**, as before: safer, but it also rejects amounts written correctly in the User's format.
 
 ## Consequences

@@ -5,13 +5,15 @@ Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../do
 | Path                      | Contents                                                                                                                                                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                                                                                                                     |
-| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, and the browser's language.                                                                                                                               |
+| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, and the language of the texts and of the formats.                                                                                                         |
+| `libs/shared/ui`          | How texts are translated, and the texts that several domains use.                                                                                                                                                                                  |
 | `libs/health/*`           | The health page at `/health`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers).                                                                                            |
 | `libs/accounts/*`         | The User's Accounts: the overview at `/` and the forms for a new one at `/accounts/new` and an existing one at `/accounts/<id>/edit`. Same four libraries as health; the pages share one `AccountsStore`, which loads the list again after saving. |
 | `libs/authentication/*`   | Users and their session: the sign-up or sign-in form at `/sign-up` and `/sign-in`, and the bar with the sign-out button above every page. Same four libraries as health; `AuthenticationStore` says whether a User exists and who is signed in.    |
 | `openapi/kontorfish.json` | The API's OpenAPI document, written by the backend build.                                                                                                                                                                                          |
 | `orval.config.ts`         | Generates each domain's `api-client` from the OpenAPI document, one entry per domain.                                                                                                                                                              |
 | `tools/contract.mjs`      | Regenerates and checks the API contract.                                                                                                                                                                                                           |
+| `tools/translations.mjs`  | Checks that every text exists in every language.                                                                                                                                                                                                   |
 | `storybook`               | The workspace Storybook: config, MSW worker and the story test setup.                                                                                                                                                                              |
 
 ## Prerequisites
@@ -31,6 +33,7 @@ Run from `web/`.
 | Lint (ESLint, including module boundaries)                      | `npm run lint` (`nx run-many -t lint`)                                                                |
 | Format check (Prettier)                                         | `npm run format:check` (`nx format:check`)                                                            |
 | Fix formatting                                                  | `npm run format` (`nx format:write`)                                                                  |
+| Check that every text exists in every language                  | `npm run translations:check`                                                                          |
 | Build (browser and server bundles into `dist/apps/web`)         | `npm run build` (`nx build web`)                                                                      |
 | Unit tests (Vitest)                                             | `npm test` (`nx run-many -t test`)                                                                    |
 | Unit tests with coverage, as CI runs them                       | `npm run test:coverage` (report in `coverage/`, HTML in `coverage/index.html`)                        |
@@ -80,7 +83,14 @@ The backend writes its OpenAPI document to `openapi/kontorfish.json` on every `d
 
 - The API sends and takes amounts as integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). Convert, add up and format them only with the functions in `libs/accounts/ui/src/lib/money.ts`, which don't use floating-point arithmetic.
 - The form takes a point or a comma before the decimal places, whatever the browser's language is, but no thousands separators. It rejects anything that could be read in two ways.
-- Amounts are formatted for `LANGUAGE` (`libs/shared/data-access`). The server takes it from the `Accept-Language` header and hands it to the browser with the page, so both show the same format. Rendered pages are sent with `no-store`, so no cache can serve them in another language.
+- Amounts are formatted for `FORMAT_LANGUAGE`, not for the language of the texts (see below).
+
+## Languages
+
+- Texts are in English and German ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)), translated by Transloco at runtime. [`CLAUDE.md`](CLAUDE.md#translations) explains how to add a domain's translations.
+- `LANGUAGE` (`libs/shared/data-access`) is the language of the texts: the best match among the browser's languages, otherwise English. `FORMAT_LANGUAGE` is the browser's language for formatting, which may have no translation. Never derive one from the other.
+- The server takes both from the `Accept-Language` header and hands them to the browser with the page, so both show the same. Rendered pages are sent with `no-store`, so no cache can serve them in another language.
+- Translations are loaded before the pages that use them are shown, on the server and in the browser, so no text appears late or changes.
 
 ## Calling the API
 

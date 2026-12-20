@@ -7,11 +7,24 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { injectTranslate } from '@kontorfish/shared/ui';
+import { authenticationTranslations } from '../translations/authentication.translations';
 
 export interface CredentialsFormValue {
   email: string;
   password: string;
 }
+
+/** Why the credentials were rejected. The API explains some reasons itself, in English. */
+export type CredentialsError =
+  | {
+      reason:
+        | 'signInFailed'
+        | 'signUpClosed'
+        | 'unreachable'
+        | 'wrongCredentials';
+    }
+  | { reason: 'explained'; explanation: string };
 
 /** The sign-up form of a new instance, or the sign-in form. */
 @Component({
@@ -22,19 +35,25 @@ export interface CredentialsFormValue {
 })
 export class CredentialsForm {
   readonly action = input.required<'signUp' | 'signIn'>();
-  readonly errors = input<readonly string[]>([]);
+  readonly errors = input<readonly CredentialsError[]>([]);
   readonly submitting = input(false);
   readonly submitted = output<CredentialsFormValue>();
 
+  protected readonly t = injectTranslate(authenticationTranslations);
+
   protected readonly isSignUp = computed(() => this.action() === 'signUp');
-  protected readonly title = computed(() =>
-    this.isSignUp() ? 'Sign up' : 'Sign in',
-  );
+  protected readonly title = computed(() => this.t(this.action()));
 
   // Until the app runs in the browser, submitting the server-rendered form would put the password in the URL.
   protected readonly interactive = signal(false);
 
   constructor() {
     afterNextRender(() => this.interactive.set(true));
+  }
+
+  protected message(error: CredentialsError): string {
+    return error.reason === 'explained'
+      ? error.explanation
+      : this.t(`error.${error.reason}`);
   }
 }

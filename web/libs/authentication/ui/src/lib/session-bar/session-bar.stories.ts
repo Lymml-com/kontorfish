@@ -1,10 +1,18 @@
 import preview from '#storybook/preview';
+import { provideTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { authenticationTranslations } from '../translations/authentication.translations';
 import { SessionBar } from './session-bar';
 
 const meta = preview.meta({
   title: 'Authentication/SessionBar',
   component: SessionBar,
+  decorators: [
+    applicationConfig({
+      providers: [provideTranslations(() => 'en', authenticationTranslations)],
+    }),
+  ],
   args: {
     email: 'first@example.com',
     signingOut: false,

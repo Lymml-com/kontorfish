@@ -7,7 +7,11 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { AuthenticationStore } from '@kontorfish/authentication/data-access';
-import { CredentialsForm } from '@kontorfish/authentication/ui';
+import {
+  authenticationTranslations,
+  CredentialsForm,
+} from '@kontorfish/authentication/ui';
+import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
 import { RETURN_TO, toReturnAddress } from '../return-address';
 
 /**
@@ -20,11 +24,13 @@ import { RETURN_TO, toReturnAddress } from '../return-address';
   template: `
     @switch (store.status()) {
       @case ('loading') {
-        <p role="status">Loading…</p>
+        <p role="status">{{ shared('loading') }}</p>
       }
       @case ('unreachable') {
-        <p role="alert">Kontorfish couldn't be reached.</p>
-        <button type="button" (click)="store.load()">Try again</button>
+        <p role="alert">{{ t('unreachable') }}</p>
+        <button type="button" (click)="store.load()">
+          {{ shared('tryAgain') }}
+        </button>
       }
       @case ('noUser') {
         <kf-credentials-form
@@ -43,14 +49,16 @@ import { RETURN_TO, toReturnAddress } from '../return-address';
         />
       }
       @case ('signedIn') {
-        <p role="status">You're signed in.</p>
-        <a [routerLink]="returnAddress()">Continue</a>
+        <p role="status">{{ t('signedIn') }}</p>
+        <a [routerLink]="returnAddress()">{{ t('continue') }}</a>
       }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthenticationPage {
+  protected readonly t = injectTranslate(authenticationTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly store = inject(AuthenticationStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

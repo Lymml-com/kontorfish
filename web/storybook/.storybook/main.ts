@@ -24,6 +24,7 @@ export default defineMain({
           '@angular/router',
           '@ngrx/signals',
           '@ngrx/signals/rxjs-interop',
+          '@jsverse/transloco',
           'rxjs',
           'msw',
           '@faker-js/faker',

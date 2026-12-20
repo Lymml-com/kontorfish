@@ -54,7 +54,8 @@
       "@kontorfish/health/feature": ["./libs/health/feature/src/index.ts"],
       "@kontorfish/shared/data-access": [
         "./libs/shared/data-access/src/index.ts"
-      ]
+      ],
+      "@kontorfish/shared/ui": ["./libs/shared/ui/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
