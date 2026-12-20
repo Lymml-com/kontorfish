@@ -161,7 +161,7 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            const string tooLarge = """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000}""";
+            const string tooLarge = """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000,"currency":"EUR"}""";
             const string unknownTimeZone = "#/startingBalance/timeZone timeZone.unknown {}";
             (object StartingBalance, string[] Errors)[] invalid =
             [
@@ -205,8 +205,16 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
                 [
                     "#/name name.missing {}",
                     """#/currency currency.unsupported {"supported":["EUR"]}""",
-                    """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000}""",
+                    """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000,"currency":"USD"}""",
                     "#/startingBalance/timeZone timeZone.unknown {}",
+                ],
+                ct);
+            await AssertRejectedAsync(
+                browser,
+                new { name = "None", type = "cash", startingBalance = new { amount = long.MaxValue, timeZone = "UTC" } },
+                [
+                    """#/currency currency.unsupported {"supported":["EUR"]}""",
+                    """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000,"currency":null}""",
                 ],
                 ct);
         }
