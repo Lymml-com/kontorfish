@@ -6,8 +6,8 @@ namespace Kontorfish.Api.IntegrationTests.Features.Preferences;
 
 public sealed class PreferencesTests(SharedApp sharedApp)
 {
-    private static readonly Preferences Automatic = new("automatic", "automatic", "automatic", "automatic");
-    private static readonly Preferences German = new("de", "pointComma", "after", "code");
+    private static readonly Preferences Automatic = new("automatic", "automatic", "automatic", "automatic", "automatic");
+    private static readonly Preferences German = new("de", "pointComma", "after", "code", "Europe/Berlin");
 
     [Fact]
     public async Task Are_automatic_until_the_User_saves_others_and_can_go_back()
@@ -21,9 +21,9 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         foreach (var preferences in (Preferences[])
             [
                 German,
-                new("en", "commaPoint", "before", "symbol"),
-                new("en", "spaceComma", "after", "symbol"),
-                new("automatic", "apostrophePoint", "before", "code"),
+                new("en", "commaPoint", "before", "symbol", "America/New_York"),
+                new("en", "spaceComma", "after", "symbol", "UTC"),
+                new("automatic", "apostrophePoint", "before", "code", "Asia/Kolkata"),
                 Automatic,
             ])
         {
@@ -49,7 +49,7 @@ public sealed class PreferencesTests(SharedApp sharedApp)
             Assert.Equal(German, await ReadAsync(secondBrowser, ct));
             Assert.Equal(Automatic, await ReadAsync(other, ct));
 
-            var others = new Preferences("en", "commaPoint", "before", "symbol");
+            var others = new Preferences("en", "commaPoint", "before", "symbol", "America/New_York");
             await SaveAsync(other, others, ct);
             Assert.Equal(German, await ReadAsync(browser, ct));
             Assert.Equal(others, await ReadAsync(other, ct));
@@ -74,18 +74,44 @@ public sealed class PreferencesTests(SharedApp sharedApp)
                 await AssertRejectedAsync(preferences);
             }
 
-            var incomplete = JsonSerializer.SerializeToNode(Automatic, JsonSerializerOptions.Web)!.AsObject();
-            incomplete.Remove(name);
-            await AssertRejectedAsync(incomplete);
+            await AssertRejectedAsync(Without(name));
         }
 
+        await AssertRejectedAsync(Without("timeZone"));
+
         Assert.Equal(German, await ReadAsync(browser, ct));
+
+        static JsonObject Without(string name)
+        {
+            var incomplete = JsonSerializer.SerializeToNode(Automatic, JsonSerializerOptions.Web)!.AsObject();
+            incomplete.Remove(name);
+            return incomplete;
+        }
 
         async Task AssertRejectedAsync(JsonObject preferences)
         {
             using var response = await PutAsync(browser, preferences, ct);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task A_time_zone_without_a_known_IANA_name_is_rejected_and_nothing_is_saved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
+        using var browser = KontorfishApp.CreateBrowser(app);
+        await FirstUser.SignInAsync(browser, ct);
+        await SaveAsync(browser, German, ct);
+
+        foreach (var timeZone in (string?[])["Mars/Olympus_Mons", "Europe/Rome (UTC+1)", "+01:00", "Automatic", "", null])
+        {
+            using var response = await PutAsync(browser, Automatic with { TimeZone = timeZone! }, ct);
+
+            Assert.Equal(["#/timeZone timeZone.unknown {}"], await InputErrors.ReadAsync(response, ct));
+        }
+
+        Assert.Equal(German, await ReadAsync(browser, ct));
     }
 
     [Fact]
@@ -118,5 +144,6 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         return await response.Content.ReadFromJsonAsync<Preferences>(ct);
     }
 
-    private sealed record Preferences(string Language, string NumberFormat, string CurrencyPosition, string CurrencyDisplay);
+    private sealed record Preferences(
+        string Language, string NumberFormat, string CurrencyPosition, string CurrencyDisplay, string TimeZone);
 }

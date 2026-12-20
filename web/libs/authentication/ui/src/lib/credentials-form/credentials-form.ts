@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import {
+  distinctMessages,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -50,10 +51,9 @@ export class CredentialsForm {
 
   protected readonly isSignUp = computed(() => this.action() === 'signUp');
   protected readonly title = computed(() => this.t(this.action()));
-  // Several errors can have the same general message.
-  protected readonly messages = computed(() => [
-    ...new Set(this.errors().map((error) => this.message(error))),
-  ]);
+  protected readonly messages = computed(() =>
+    distinctMessages(this.errors(), (error) => this.message(error)),
+  );
 
   // Until the app runs in the browser, submitting the server-rendered form would put the password in the URL.
   protected readonly interactive = signal(false);

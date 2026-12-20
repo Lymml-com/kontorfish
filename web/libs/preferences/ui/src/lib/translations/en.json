@@ -12,6 +12,11 @@
   "currencyDisplay.symbol": "Symbol: €",
   "currencyDisplay.code": "Code: EUR",
   "example": "Example amount:",
+  "timeZone": "Time zone",
+  "timeZone.automatic": "Automatic",
+  "timeZoneHint": "Type to search, for example for a city. Leave it empty for “Automatic”, the time zone of the device in use.",
+  "timeZoneOfDevice": "On this device, “Automatic” is {{ timeZone }}.",
+  "inputError.timeZone.unknown": "Kontorfish doesn't know this time zone. Choose one of the suggestions, such as Europe/Berlin.",
   "loadFailed": "Your Preferences couldn't be loaded.",
   "saveFailed": "Your Preferences couldn't be saved. Try again in a moment."
 }

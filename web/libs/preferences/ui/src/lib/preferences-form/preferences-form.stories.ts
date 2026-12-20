@@ -10,6 +10,7 @@ const allAutomatic: PreferencesView = {
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
+  timeZone: 'automatic',
 };
 
 const chosen: PreferencesView = {
@@ -17,6 +18,7 @@ const chosen: PreferencesView = {
   numberFormat: 'pointComma',
   currencyPosition: 'before',
   currencyDisplay: 'code',
+  timeZone: 'America/New_York',
 };
 
 const meta = preview.meta({
@@ -40,9 +42,10 @@ const meta = preview.meta({
       numberFormat: 'apostrophePoint',
       currencyPosition: 'after',
       currencyDisplay: 'symbol',
+      timeZone: 'Africa/Lagos',
     },
     saving: false,
-    saveFailed: false,
+    errors: [],
     submitted: fn(),
   },
 });
@@ -126,6 +129,128 @@ export const Example = meta.story({
   },
 });
 
+const suggestionsOf = (field: HTMLElement) =>
+  [...((field as HTMLInputElement).list?.options ?? [])].map(
+    ({ value }) => value,
+  );
+
+export const ChooseTimeZone = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    const timeZone = canvas.getByLabelText('Time zone');
+    await expect(timeZone).toHaveValue('');
+    await expect(timeZone).toHaveAttribute('placeholder', 'Automatic');
+    await expect(timeZone).toHaveAccessibleDescription(
+      /On this device, “Automatic” is Africa\/Lagos \(UTC\+1\)\.$/,
+    );
+    const suggestions = suggestionsOf(timeZone);
+    await expect(suggestions[0]).toBe('Automatic');
+    await expect(suggestions).toEqual(
+      expect.arrayContaining([
+        'Asia/Tokyo (UTC+9)',
+        'America/Sao Paulo (UTC-3)',
+        'UTC (UTC+0)',
+        expect.stringMatching(/^Europe\/Rome \(UTC\+[12]\)$/),
+        // Chromium itself lists these only by their former names.
+        'Asia/Kolkata (UTC+5:30)',
+        'Asia/Ho Chi Minh (UTC+7)',
+        expect.stringMatching(/^Europe\/Kyiv \(UTC\+[23]\)$/),
+      ]),
+    );
+    await expect(new Set(suggestions).size).toBe(suggestions.length);
+
+    const save = canvas.getByRole('button', { name: 'Save' });
+    for (const [text, name] of [
+      ['America/Sao Paulo (UTC-3)', 'America/Sao_Paulo'],
+      ['UTC (UTC+0)', 'UTC'],
+      [' asia/tokyo ', 'Asia/Tokyo'],
+      ['asia/kolkata', 'Asia/Kolkata'],
+      ['Asia/Calcutta', 'Asia/Calcutta'],
+      ['est5edt', 'EST5EDT'],
+      // The browser knows it only as America/Los_Angeles, which nobody typed.
+      ['us/pacific', 'us/pacific'],
+      ['Automatic', 'automatic'],
+      [' ', 'automatic'],
+    ]) {
+      await userEvent.clear(timeZone);
+      await userEvent.type(timeZone, text);
+      await userEvent.click(save);
+      await expect(args.submitted).toHaveBeenLastCalledWith({
+        ...allAutomatic,
+        timeZone: name,
+      });
+    }
+  },
+});
+
+export const ChosenTimeZone = meta.story({
+  args: { preferences: chosen },
+  play: async ({ args, canvas, userEvent }) => {
+    const timeZone = canvas.getByLabelText('Time zone');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect((timeZone as HTMLInputElement).value).toMatch(
+      /^America\/New York \(UTC-[45]\)$/,
+    );
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(chosen);
+
+    await userEvent.clear(timeZone);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith({
+      ...chosen,
+      timeZone: 'automatic',
+    });
+  },
+});
+
+/** Chosen in another browser, for example, that knows newer names. */
+export const TimeZoneUnknownToThisBrowser = meta.story({
+  args: { preferences: { ...allAutomatic, timeZone: 'Mars/Olympus_Mons' } },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByLabelText('Time zone')).toHaveValue(
+      'Mars/Olympus Mons',
+    );
+    await userEvent.selectOptions(canvas.getByLabelText('Language'), 'English');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...allAutomatic,
+      language: 'en',
+      timeZone: 'Mars/Olympus_Mons',
+    });
+  },
+});
+
+/** As the server renders it. */
+export const TimeZoneOfTheDeviceNotKnownYet = meta.story({
+  args: {
+    automatic: {
+      language: 'de',
+      numberFormat: 'apostrophePoint',
+      currencyPosition: 'after',
+      currencyDisplay: 'symbol',
+      timeZone: null,
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByLabelText('Time zone'),
+    ).toHaveAccessibleDescription(
+      'Type to search, for example for a city. Leave it empty for “Automatic”, the time zone of the device in use.',
+    );
+  },
+});
+
+export const TimeZoneRejected = meta.story({
+  args: {
+    errors: [{ reason: 'invalidInput', code: 'timeZone.unknown', params: {} }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "Kontorfish doesn't know this time zone. Choose one of the suggestions, such as Europe/Berlin.",
+    );
+  },
+});
+
 export const Saving = meta.story({
   args: { saving: true },
   play: async ({ canvas }) => {
@@ -134,7 +259,7 @@ export const Saving = meta.story({
 });
 
 export const SaveFailed = meta.story({
-  args: { saveFailed: true },
+  args: { errors: [{ reason: 'notSaved' }] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       "Your Preferences couldn't be saved. Try again in a moment.",

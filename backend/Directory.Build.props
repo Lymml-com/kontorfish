@@ -8,8 +8,8 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- CS1591: public members without XML docs; IDE0005 needs GenerateDocumentationFile to run in the build. -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- CS1591 and CS1573: public members and parameters without XML docs; IDE0005 needs GenerateDocumentationFile to run in the build. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <IsPackable>false</IsPackable>
     <!-- packages.lock.json per project; CI (which sets CI=true) restores in locked mode and fails on drift. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

@@ -64,11 +64,20 @@
       name="startingBalance"
       type="text"
       autocomplete="off"
-      aria-describedby="account-starting-balance-hint"
+      [attr.aria-describedby]="
+        placeOnOtherDay()
+          ? 'account-starting-balance-hint account-other-day'
+          : 'account-starting-balance-hint'
+      "
     />
     <p id="account-starting-balance-hint" class="account__hint">
       {{ t('startingBalanceHint', { example: startingBalanceExample() }) }}
     </p>
+    @if (placeOnOtherDay(); as place) {
+      <p id="account-other-day" class="account__hint">
+        {{ t('otherDay', { place }) }}
+      </p>
+    }
   }
 
   <button type="submit" [disabled]="saving() || !interactive()">

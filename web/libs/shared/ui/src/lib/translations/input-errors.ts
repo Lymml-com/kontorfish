@@ -22,6 +22,14 @@ export function injectInputErrorMessage(translations: Translations) {
     find(`inputError.${code}`, toTexts(params)) ?? shared('inputRejected');
 }
 
+/** The messages for a form's errors, each only once: several errors can have the same general message. */
+export function distinctMessages<E>(
+  errors: readonly E[],
+  messageOf: (error: E) => string,
+): string[] {
+  return [...new Set(errors.map(messageOf))];
+}
+
 function toTexts(params: Record<string, unknown>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(params).map(([name, value]) => [

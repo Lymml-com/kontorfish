@@ -13,29 +13,47 @@ import {
 import {
   CurrencyDisplay,
   CurrencyPosition,
+  distinctMessages,
   exampleAmount,
   formatMoney,
+  injectInputErrorMessage,
   injectTranslate,
+  InputErrorView,
   Language,
   NumberFormat,
   numberFormats,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { preferencesTranslations } from '../translations/preferences.translations';
+import { knownTimeZones, readTimeZone, showTimeZone } from './time-zones';
 
-/** What "Automatic" currently results in, for each Preference. */
-export interface AutomaticPreferencesView {
+/** The Preferences that are chosen from a few options. */
+interface SelectedPreferences {
   language: Language;
   numberFormat: NumberFormat;
   currencyPosition: CurrencyPosition;
   currencyDisplay: CurrencyDisplay;
 }
 
-export type PreferencesView = {
-  [P in keyof AutomaticPreferencesView]:
-    | 'automatic'
-    | AutomaticPreferencesView[P];
+/** What "Automatic" currently results in, for each Preference. */
+export interface AutomaticPreferencesView extends SelectedPreferences {
+  /** `null` until the page runs in the browser, because the server can't know the device's. */
+  timeZone: string | null;
+}
+
+type SelectedView = {
+  [P in keyof SelectedPreferences]: 'automatic' | SelectedPreferences[P];
 };
+
+export interface PreferencesView extends SelectedView {
+  /** `automatic` or an IANA name, which this browser may not know. */
+  timeZone: string;
+}
+
+/** Why the Preferences weren't saved. */
+export type PreferencesFormError =
+  | { reason: 'notSaved' }
+  | ({ reason: 'invalidInput' } & InputErrorView);
 
 // Each language by its own name, so that whoever can't read the current one finds theirs.
 const languageNames = { en: 'language.en', de: 'language.de' } as const;
@@ -63,11 +81,21 @@ export class PreferencesForm {
   readonly preferences = input.required<PreferencesView>();
   readonly automatic = input.required<AutomaticPreferencesView>();
   readonly saving = input(false);
-  readonly saveFailed = input(false);
+  readonly errors = input<readonly PreferencesFormError[]>([]);
   readonly submitted = output<PreferencesView>();
 
   protected readonly t = injectTranslate(preferencesTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly inputErrorMessage = injectInputErrorMessage(
+    preferencesTranslations,
+  );
+  protected readonly messages = computed(() =>
+    distinctMessages(this.errors(), (error) =>
+      error.reason === 'notSaved'
+        ? this.t('saveFailed')
+        : this.inputErrorMessage(error),
+    ),
+  );
   protected readonly fields = computed(() => [
     this.field('language', keysOf(languageNames), (language) =>
       this.t(languageNames[language]),
@@ -83,9 +111,23 @@ export class PreferencesForm {
     ),
   ]);
 
+  /** Empty for "Automatic", so that typing searches right away. */
+  protected readonly shownTimeZone = computed(() => {
+    const { timeZone } = this.preferences();
+    return timeZone === 'automatic' ? '' : showTimeZone(timeZone);
+  });
+  protected readonly deviceTimeZone = computed(() => {
+    const { timeZone } = this.automatic();
+    return timeZone === null ? null : showTimeZone(timeZone);
+  });
+  // Filled in the browser: the server may know others.
+  protected readonly timeZones = signal<string[]>([]);
+
   private readonly form =
     viewChild.required<ElementRef<HTMLFormElement>>('form');
-  private readonly chosen = linkedSignal(() => this.preferences());
+  private readonly chosen = linkedSignal<SelectedView>(() =>
+    this.preferences(),
+  );
   /** An amount as it looks with what is chosen, also before it is saved. */
   protected readonly example = computed(() =>
     formatMoney(
@@ -104,29 +146,43 @@ export class PreferencesForm {
   constructor() {
     afterNextRender(() => {
       // It can have been changed before the app runs in the browser.
-      this.readChoices();
+      this.updateExample();
+      this.timeZones.set(knownTimeZones().map(showTimeZone));
       this.interactive.set(true);
     });
   }
 
-  /** Each select has the name of its Preference. */
-  protected readChoices(): void {
-    const choices = new FormData(this.form().nativeElement);
-    this.chosen.set(Object.fromEntries(choices) as unknown as PreferencesView);
+  protected updateExample(): void {
+    this.chosen.set(this.readChoices());
   }
 
   protected submit(): void {
-    this.readChoices();
-    this.submitted.emit(this.chosen());
+    this.submitted.emit(this.readChoices());
+  }
+
+  /** Each field has the name of its Preference. */
+  private readChoices(): PreferencesView {
+    const choices = Object.fromEntries(
+      new FormData(this.form().nativeElement),
+    ) as unknown as PreferencesView;
+    return { ...choices, timeZone: this.chosenTimeZone(choices.timeZone) };
+  }
+
+  private chosenTimeZone(text: string): string {
+    const entered = text.trim();
+    return entered === '' || entered === this.t('timeZone.automatic')
+      ? 'automatic'
+      : readTimeZone(entered);
   }
 
   /** A select with "Automatic" and what it results in, followed by the Preference's own options. */
-  private field<P extends keyof AutomaticPreferencesView>(
+  private field<P extends keyof SelectedPreferences>(
     name: P,
-    options: readonly AutomaticPreferencesView[P][],
-    textOf: (option: AutomaticPreferencesView[P]) => string,
+    options: readonly SelectedPreferences[P][],
+    textOf: (option: SelectedPreferences[P]) => string,
   ) {
-    const result = textOf(this.automatic()[name]);
+    const automatic: SelectedPreferences = this.automatic();
+    const result = textOf(automatic[name]);
     return {
       name,
       options: [
@@ -136,11 +192,12 @@ export class PreferencesForm {
     };
   }
 
-  private applied<P extends keyof AutomaticPreferencesView>(
+  private applied<P extends keyof SelectedPreferences>(
     preference: P,
-  ): AutomaticPreferencesView[P] {
-    const chosen: 'automatic' | AutomaticPreferencesView[P] =
+  ): SelectedPreferences[P] {
+    const automatic: SelectedPreferences = this.automatic();
+    const chosen: 'automatic' | SelectedPreferences[P] =
       this.chosen()[preference];
-    return chosen === 'automatic' ? this.automatic()[preference] : chosen;
+    return chosen === 'automatic' ? automatic[preference] : chosen;
   }
 }
