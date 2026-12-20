@@ -8,11 +8,18 @@ import { TestBed } from '@angular/core/testing';
 import { AccountsStore, NewAccount } from './accounts.store';
 
 const url = '/api/accounts';
-const wallet = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
+const wallet = {
+  id: '1',
+  name: 'Wallet',
+  type: 'cash',
+  currency: 'EUR',
+  balance: 0,
+};
 const savings: NewAccount = {
   name: 'Savings',
   type: 'savings',
   currency: 'EUR',
+  startingBalance: null,
 };
 const notSaved =
   "Your Account couldn't be saved. Check your connection and try again.";
@@ -40,7 +47,10 @@ describe('AccountsStore', () => {
     return { store, http };
   }
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(HttpTestingController).verify();
+  });
 
   it("is loading until the API has answered with the User's Accounts", async () => {
     const { store, http } = setup();
@@ -86,13 +96,35 @@ describe('AccountsStore', () => {
     TestBed.tick();
     http
       .expectOne({ method: 'GET', url })
-      .flush({ accounts: [{ id: '2', ...savings }, wallet] });
+      .flush({ accounts: [{ ...wallet, id: '2', name: 'Savings' }, wallet] });
     await stable();
     expect(store.accounts().map(({ name }) => name)).toEqual([
       'Savings',
       'Wallet',
     ]);
   });
+
+  // The end-to-end tests cover a browser whose time zone isn't UTC.
+  it.each([0, 23])(
+    "sends today's local date with a starting balance, also at %i:30",
+    async (hour) => {
+      vi.useFakeTimers({
+        now: new Date(2026, 0, 2, hour, 30),
+        toFake: ['Date'],
+      });
+      const { store, http } = await setupLoaded();
+
+      const created = store.create({ ...savings, startingBalance: -1250 });
+
+      const request = http.expectOne({ method: 'POST', url });
+      expect(request.request.body).toEqual({
+        ...savings,
+        startingBalance: { amount: -1250, date: '2026-01-02' },
+      });
+      request.error(new ProgressEvent('error'));
+      await created;
+    },
+  );
 
   it("shows the API's reasons for rejecting an Account until the next attempt", async () => {
     const { store, http } = await setupLoaded();

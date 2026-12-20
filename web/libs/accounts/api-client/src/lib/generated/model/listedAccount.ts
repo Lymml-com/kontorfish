@@ -6,9 +6,13 @@
  */
 import type { AccountType } from './accountType';
 
+/**
+ * An Account with its balance, the sum of its transactions in the minor unit of its currency.
+ */
 export interface ListedAccount {
   id: string;
   name: string;
   type: AccountType;
   currency: string;
+  balance: number;
 }

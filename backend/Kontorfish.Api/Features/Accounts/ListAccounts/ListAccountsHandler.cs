@@ -16,7 +16,8 @@ public sealed class ListAccountsHandler(KontorfishDbContext db)
 
         var accounts = await db.Accounts
             .Where(account => account.WorkspaceId == workspace)
-            .Select(account => new ListedAccount(account.Id, account.Name, account.Type, account.Currency))
+            .Select(account => new ListedAccount(
+                account.Id, account.Name, account.Type, account.Currency, account.Transactions.Sum(transaction => transaction.Amount)))
             .ToListAsync(cancellationToken);
         // Not in SQL, where the order would depend on the collation of the self-hoster's database.
         return new ListAccountsResponse(

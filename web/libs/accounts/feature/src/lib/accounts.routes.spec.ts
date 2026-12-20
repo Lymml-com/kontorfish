@@ -52,7 +52,9 @@ describe('accountsRoutes', () => {
     await vi.waitFor(() => expect(router.url).toBe('/'));
     TestBed.tick();
     http.expectOne({ method: 'GET', url }).flush({
-      accounts: [{ id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' }],
+      accounts: [
+        { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
+      ],
     });
     await settle();
 
@@ -117,7 +119,9 @@ describe('accountsRoutes', () => {
       request.flush(null);
       await vi.waitFor(() => expect(router.url).toBe('/'));
       TestBed.tick();
-      http.expectOne(url).flush({ accounts: [{ ...wallet, name: 'Purse' }] });
+      http
+        .expectOne(url)
+        .flush({ accounts: [{ ...wallet, name: 'Purse', balance: 0 }] });
       await settle();
 
       expect(page().querySelector('tbody')?.textContent).toContain('Purse');

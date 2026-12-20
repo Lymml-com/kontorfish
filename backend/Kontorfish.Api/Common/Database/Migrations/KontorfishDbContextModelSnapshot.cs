@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220103516_Accounts";
+    public override string LastMigrationId => "20261220104445_Transactions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -55,6 +55,36 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId");
 
                 b.ToTable("Accounts");
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Transaction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("Amount")
+                    .HasColumnType("bigint");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex(new[] { "AccountId" }, "IX_Transactions_AccountId_Opening")
+                    .IsUnique()
+                    .HasFilter("\"Type\" = 'Opening'");
+
+                b.ToTable("Transactions");
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Authentication.FirstSignUp", b =>
@@ -260,6 +290,15 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Transaction", b =>
+            {
+                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
+                    .WithMany("Transactions")
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.WorkspaceMember", b =>
             {
                 b.HasOne("Kontorfish.Api.Common.Authentication.User", null)
@@ -300,6 +339,11 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Account", b =>
+            {
+                b.Navigation("Transactions");
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.Workspace", b =>

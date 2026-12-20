@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Kontorfish.Api.Features.Accounts.CreateAccount;
 
-public sealed class CreateAccountHandler(KontorfishDbContext db)
+public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider time)
 {
     public async Task<Results<Created<CreateAccountResponse>, ValidationProblem, NotFound>> HandleAsync(
         Guid userId, Guid? workspaceId, CreateAccountRequest request, CancellationToken cancellationToken)
@@ -21,6 +21,12 @@ public sealed class CreateAccountHandler(KontorfishDbContext db)
             errors["currency"] = [$"Choose one of these currencies: {string.Join(", ", Currencies.Supported)}."];
         }
 
+        var startingBalance = request.StartingBalance is { Amount: not 0 } ? request.StartingBalance : null;
+        if (startingBalance?.FindError(time.GetUtcNow()) is { } startingBalanceError)
+        {
+            errors["startingBalance"] = [startingBalanceError];
+        }
+
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -32,6 +38,12 @@ public sealed class CreateAccountHandler(KontorfishDbContext db)
         }
 
         var account = new Account { WorkspaceId = workspace, Name = name!, Type = request.Type, Currency = request.Currency };
+        if (startingBalance is not null)
+        {
+            account.Transactions.Add(
+                new Transaction { Type = TransactionType.Opening, Date = startingBalance.Date, Amount = startingBalance.Amount });
+        }
+
         db.Accounts.Add(account);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created((string?)null, new CreateAccountResponse(account.Id));

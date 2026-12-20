@@ -19,6 +19,7 @@
             <tr>
               <th scope="col">Name</th>
               <th scope="col">Type</th>
+              <th scope="col" class="accounts__amount">Balance</th>
             </tr>
           </thead>
           <tbody>
@@ -30,9 +31,22 @@
                   }}</a>
                 </th>
                 <td>{{ typeLabels[account.type] }}</td>
+                <td class="accounts__amount">
+                  {{ format(account.balance, account.currency) }}
+                </td>
               </tr>
             }
           </tbody>
+          <tfoot>
+            @for (total of totals(); track total.currency) {
+              <tr>
+                <th scope="row" colspan="2">Total</th>
+                <td class="accounts__amount">
+                  {{ format(total.amount, total.currency) }}
+                </td>
+              </tr>
+            }
+          </tfoot>
         </table>
         <a routerLink="/accounts/new">Create an Account</a>
       }

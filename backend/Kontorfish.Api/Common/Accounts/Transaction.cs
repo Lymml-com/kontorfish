@@ -1,0 +1,22 @@
+namespace Kontorfish.Api.Common.Accounts;
+
+/// <summary>A change to an Account's balance, which is the sum of its transactions (ADR 0012).</summary>
+public sealed class Transaction
+{
+    /// <summary>
+    /// The largest <see cref="Amount"/>, positive or negative. It leaves room for thousands of them in one balance before
+    /// the sum exceeds 2^53, up to which the JSON numbers in a browser are exact.
+    /// </summary>
+    public const long MaxAmount = 1_000_000_000_000;
+
+    public Guid Id { get; private set; }
+
+    public Guid AccountId { get; private set; }
+
+    public required TransactionType Type { get; init; }
+
+    public required DateOnly Date { get; set; }
+
+    /// <summary>In the minor unit of the Account's currency (ADR 0003).</summary>
+    public required long Amount { get; set; }
+}

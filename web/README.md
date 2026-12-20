@@ -5,7 +5,7 @@ Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../do
 | Path                      | Contents                                                                                                                                                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                                                                                                                     |
-| `libs/shared/data-access` | App-wide API setup: HttpClient and the API base URL for browser and server, for every domain.                                                                                                                                                      |
+| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, and the browser's language.                                                                                                                               |
 | `libs/health/*`           | The health page at `/health`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers).                                                                                            |
 | `libs/accounts/*`         | The User's Accounts: the overview at `/` and the forms for a new one at `/accounts/new` and an existing one at `/accounts/<id>/edit`. Same four libraries as health; the pages share one `AccountsStore`, which loads the list again after saving. |
 | `libs/authentication/*`   | Users and their session: the sign-up or sign-in form at `/sign-up` and `/sign-in`, and the bar with the sign-out button above every page. Same four libraries as health; `AuthenticationStore` says whether a User exists and who is signed in.    |
@@ -75,6 +75,12 @@ CI runs this command and shows the results of Vitest and the Storybook tests and
 ## API contract
 
 The backend writes its OpenAPI document to `openapi/kontorfish.json` on every `dotnet build` of `Kontorfish.Api`. Orval turns the endpoints of each OpenAPI tag into that domain's client in `libs/<domain>/api-client` (`orval.config.ts`, [ADR 0007](../docs/adr/0007-api-contract-and-web-tooling.md), [ADR 0008](../docs/adr/0008-api-client-per-domain-and-signals.md)). Both are committed and marked `linguist-generated`, so GitHub collapses them in diffs. After changing an endpoint, run `npm run contract:generate` and commit the result; `npm run contract:check` regenerates both and fails if anything differs from what is committed (including uncommitted edits to those files).
+
+## Amounts
+
+- The API sends and takes amounts as integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). Convert, add up and format them only with the functions in `libs/accounts/ui/src/lib/money.ts`, which don't use floating-point arithmetic.
+- The form takes a point or a comma before the decimal places, whatever the browser's language is, but no thousands separators. It rejects anything that could be read in two ways.
+- Amounts are formatted for `LANGUAGE` (`libs/shared/data-access`). The server takes it from the `Accept-Language` header and hands it to the browser with the page, so both show the same format. Rendered pages are sent with `no-store`, so no cache can serve them in another language.
 
 ## Calling the API
 

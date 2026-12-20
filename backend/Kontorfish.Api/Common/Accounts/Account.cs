@@ -13,4 +13,7 @@ public sealed class Account
 
     /// <summary>ISO 4217 code of the currency all its amounts are in (ADR 0003). It never changes.</summary>
     public required string Currency { get; init; }
+
+    /// <summary>The only source of its balance (ADR 0012).</summary>
+    public ICollection<Transaction> Transactions { get; } = [];
 }

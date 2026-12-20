@@ -1,16 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { accountTypeLabels, AccountTypeView } from '../account-types';
+import { formatMoney, totalPerCurrency } from '../money';
 
 export interface AccountView {
   id: string;
   name: string;
   type: AccountTypeView;
+  currency: string;
+  /** In the currency's minor unit. */
+  balance: number;
 }
 
 /** The User's Accounts in the order given, or why there are none to see. */
@@ -24,7 +29,14 @@ export interface AccountView {
 export class AccountList {
   readonly status = input.required<'loading' | 'failed' | 'loaded'>();
   readonly accounts = input.required<readonly AccountView[]>();
+  /** The language the amounts are formatted for. */
+  readonly language = input.required<string>();
   readonly retry = output();
 
   protected readonly typeLabels = accountTypeLabels;
+  protected readonly totals = computed(() => totalPerCurrency(this.accounts()));
+
+  protected format(amount: number | bigint, currency: string): string {
+    return formatMoney(amount, currency, this.language());
+  }
 }

@@ -91,7 +91,7 @@ export const LoadedFromApi = meta.story({
   decorators: [moduleMetadata({ providers: [AccountsStore] })],
   beforeEach: ({ msw }) => {
     msw.use(
-      getListAccountsMockHandler({ accounts: [wallet] }),
+      getListAccountsMockHandler({ accounts: [{ ...wallet, balance: 0 }] }),
       getGetAccountMockHandler(wallet),
     );
   },

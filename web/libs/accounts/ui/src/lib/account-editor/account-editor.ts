@@ -5,7 +5,11 @@ import {
   output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AccountForm, AccountFormValue } from '../account-form/account-form';
+import {
+  AccountForm,
+  AccountFormValue,
+  EditedAccountView,
+} from '../account-form/account-form';
 
 /** The form for an existing Account, or why there is none to edit. */
 @Component({
@@ -20,7 +24,7 @@ export class AccountEditor {
     'loading' | 'missing' | 'failed' | 'loaded'
   >();
   /** Set once the status is `loaded`. */
-  readonly account = input<AccountFormValue>();
+  readonly account = input<EditedAccountView>();
   readonly errors = input<readonly string[]>([]);
   readonly saving = input(false);
   readonly retry = output();

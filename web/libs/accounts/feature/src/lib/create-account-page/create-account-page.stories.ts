@@ -41,6 +41,7 @@ export const Create = meta.story({
       name: 'Wallet',
       type: 'cash',
       currency: 'EUR',
+      startingBalance: null,
     });
   },
 });

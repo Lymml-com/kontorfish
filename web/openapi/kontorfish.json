@@ -682,6 +682,16 @@
           },
           "currency": {
             "type": "string"
+          },
+          "startingBalance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StartingBalance"
+              }
+            ]
           }
         }
       },
@@ -894,7 +904,8 @@
           "id",
           "name",
           "type",
-          "currency"
+          "currency",
+          "balance"
         ],
         "type": "object",
         "properties": {
@@ -910,8 +921,13 @@
           },
           "currency": {
             "type": "string"
+          },
+          "balance": {
+            "type": "integer",
+            "format": "int64"
           }
-        }
+        },
+        "description": "An Account with its balance, the sum of its transactions in the minor unit of its currency."
       },
       "LoginRequest": {
         "required": [
@@ -1037,6 +1053,25 @@
       "SignOutRequest": {
         "type": "object",
         "description": "Empty, but required as JSON: a page on another site can't send JSON without a CORS preflight, which the API\nnever allows. So only Kontorfish itself can sign its Users out."
+      },
+      "StartingBalance": {
+        "required": [
+          "amount",
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "description": "Today's date in the User's time zone.",
+            "format": "date"
+          }
+        }
       },
       "TwoFactorRequest": {
         "type": "object",
