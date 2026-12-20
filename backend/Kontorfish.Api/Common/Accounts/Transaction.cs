@@ -17,6 +17,9 @@ public sealed class Transaction
 
     public required DateOnly Date { get; set; }
 
-    /// <summary>In the minor unit of the Account's currency (ADR 0003).</summary>
+    /// <summary>In the minor unit of <see cref="Currency"/> (ADR 0003).</summary>
     public required long Amount { get; set; }
+
+    /// <summary>ISO 4217 code. The database only accepts the Account's currency.</summary>
+    public required string Currency { get; init; }
 }

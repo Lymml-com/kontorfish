@@ -121,7 +121,8 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             Assert.Equal(amount, account.GetProperty("balance").GetInt64());
             await using var db = await Database.OpenAsync(app, ct);
             var opening = Assert.Single(await db.Transactions.ToListAsync(ct));
-            Assert.Equal((TransactionType.Opening, date, amount), (opening.Type, opening.Date, opening.Amount));
+            Assert.Equal(
+                (TransactionType.Opening, date, amount, "EUR"), (opening.Type, opening.Date, opening.Amount, opening.Currency));
         }
     }
 
@@ -196,10 +197,31 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
 
             await using var db = await Database.OpenAsync(app, ct);
             var account = await db.Accounts.SingleAsync(ct);
-            account.Transactions.Add(new Transaction { Type = TransactionType.Opening, Date = Today, Amount = 1 });
+            account.Transactions.Add(
+                new Transaction { Type = TransactionType.Opening, Date = Today, Amount = 1, Currency = account.Currency });
             var exception = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
 
             Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(exception.InnerException).SqlState);
+        }
+    }
+
+    [Fact]
+    public async Task The_database_rejects_a_transaction_in_another_currency_than_its_Account()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            using var response = await AccountsApi.PostAccountAsync(
+                browser, WithStartingBalance(new { amount = 100, date = Today }), ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            // In SQL, because EF Core would replace the currency with the Account's.
+            var exception = await Assert.ThrowsAsync<PostgresException>(
+                () => db.Database.ExecuteSqlAsync($"""UPDATE "Transactions" SET "Currency" = 'USD'""", ct));
+
+            Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, exception.SqlState);
         }
     }
 

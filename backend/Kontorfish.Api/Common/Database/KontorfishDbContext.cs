@@ -37,11 +37,15 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             account.Property(a => a.Name).HasMaxLength(AccountName.MaxLength);
             account.Property(a => a.Type).HasConversion<string>();
             account.Property(a => a.Currency).HasMaxLength(3);
+            // The currency is part of the key, so that a transaction can't be in another one than its Account (ADR 0003).
+            account.HasMany(a => a.Transactions).WithOne()
+                .HasForeignKey(t => new { t.AccountId, t.Currency })
+                .HasPrincipalKey(a => new { a.Id, a.Currency });
         });
         builder.Entity<Transaction>(transaction =>
         {
             transaction.Property(t => t.Type).HasConversion<string>();
-            transaction.HasIndex(t => t.AccountId);
+            transaction.Property(t => t.Currency).HasMaxLength(3);
             transaction.HasIndex(t => t.AccountId, "IX_Transactions_AccountId_Opening")
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");
