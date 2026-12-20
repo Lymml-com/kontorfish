@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { firstUserSession, signedInUser, signIn } from '../first-user';
+import { recordShownTexts } from '../shown-texts';
 
 const automatic = {
   language: 'automatic',
@@ -57,18 +58,12 @@ test('pages come from the server in the chosen language, and no text changes whi
   await expect(rendered.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
   await expect(rendered.getByLabel('Sprache')).toHaveValue('de');
 
-  await page.addInitScript(() => {
-    const shown = ((window as unknown as { shown: string[] }).shown = []) as string[];
-    new MutationObserver(() => {
-      for (const text of document.querySelectorAll('h2, p, a, label, option, button')) shown.push(text.textContent.trim());
-    }).observe(document, { childList: true, characterData: true, subtree: true });
-  });
+  const shownTexts = await recordShownTexts(page, 'h2, p, a, label, option, button');
   await page.goto('/user/preferences');
   await expect(page.getByRole('button', { name: 'Speichern' })).toBeEnabled();
   await expect(signedInUser(page)).toBeVisible();
   const texts = await rendered.locator('h2, p, a, label, option, button').allTextContents();
-  const shown = await page.evaluate(() => (window as unknown as { shown: string[] }).shown);
-  expect(new Set(shown)).toEqual(new Set(texts.map((text) => text.trim())));
+  expect(await shownTexts()).toEqual(new Set(texts.map((text) => text.trim())));
 
   await withoutJavaScript.close();
 });
