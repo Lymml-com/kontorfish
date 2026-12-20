@@ -1,6 +1,6 @@
 import { InjectionToken, makeStateKey } from '@angular/core';
 import { injectAppliedPreference } from './applied-preference';
-import { injectAutomaticFormat } from './automatic-format';
+import { injectAutomaticFormat, usualAmount } from './automatic-format';
 
 /** How numbers are written, named by the separators of the thousands and of the decimal places. */
 export type NumberFormat =
@@ -36,7 +36,8 @@ export const AUTOMATIC_NUMBER_FORMAT = new InjectionToken<NumberFormat>(
  * The format that comes closest to how the amount is written. The decimal separator always matches. It takes an amount
  * because some languages write other numbers differently, such as German in Austria.
  */
-function usualFormat(amount: Intl.NumberFormatPart[]): NumberFormat {
+function usualFormat(language: string): NumberFormat {
+  const amount = usualAmount(language);
   const separator = (type: Intl.NumberFormatPartTypes) =>
     amount.find((part) => part.type === type)?.value;
 

@@ -16,6 +16,7 @@ import type {
 import {
   CurrencyDisplayPreference,
   CurrencyPositionPreference,
+  DateFormatPreference,
   LanguagePreference,
   NumberFormatPreference,
 } from '../model';
@@ -74,6 +75,7 @@ export const getGetPreferencesResponseMock = (
   currencyDisplay: faker.helpers.arrayElement(
     Object.values(CurrencyDisplayPreference),
   ),
+  dateFormat: faker.helpers.arrayElement(Object.values(DateFormatPreference)),
   timeZone: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });
@@ -91,6 +93,7 @@ export const getGetPreferencesResponseMock200 = (
   currencyDisplay: faker.helpers.arrayElement(
     Object.values(CurrencyDisplayPreference),
   ),
+  dateFormat: faker.helpers.arrayElement(Object.values(DateFormatPreference)),
   timeZone: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });

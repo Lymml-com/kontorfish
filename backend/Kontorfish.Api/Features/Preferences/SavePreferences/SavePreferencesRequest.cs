@@ -11,4 +11,5 @@ public sealed record SavePreferencesRequest(
     [property: JsonRequired] NumberFormatPreference NumberFormat,
     [property: JsonRequired] CurrencyPositionPreference CurrencyPosition,
     [property: JsonRequired] CurrencyDisplayPreference CurrencyDisplay,
+    [property: JsonRequired] DateFormatPreference DateFormat,
     [property: JsonRequired] string TimeZone);

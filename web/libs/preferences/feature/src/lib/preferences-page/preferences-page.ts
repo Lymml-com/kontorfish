@@ -16,6 +16,7 @@ import {
 import {
   AUTOMATIC_CURRENCY_DISPLAY,
   AUTOMATIC_CURRENCY_POSITION,
+  AUTOMATIC_DATE_FORMAT,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
   AUTOMATIC_TIME_ZONE,
@@ -56,6 +57,7 @@ export class PreferencesPage {
     numberFormat: inject(AUTOMATIC_NUMBER_FORMAT),
     currencyPosition: inject(AUTOMATIC_CURRENCY_POSITION),
     currencyDisplay: inject(AUTOMATIC_CURRENCY_DISPLAY),
+    dateFormat: inject(AUTOMATIC_DATE_FORMAT),
     timeZone: null,
   });
   private readonly router = inject(Router);

@@ -1,3 +1,4 @@
+export * from './lib/day/day';
 export * from './lib/money/money';
 export * from './lib/time-zone/time-zone';
 export * from './lib/translations/input-errors';

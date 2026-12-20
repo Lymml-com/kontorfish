@@ -19,6 +19,8 @@ public sealed class UserPreferences
 
     public CurrencyDisplayPreference CurrencyDisplay { get; set; }
 
+    public DateFormatPreference DateFormat { get; set; }
+
     /// <summary>An IANA name, such as <c>Europe/Berlin</c>, or <see cref="AutomaticTimeZone"/>.</summary>
     public string TimeZone { get; set; } = AutomaticTimeZone;
 }

@@ -9,11 +9,13 @@ import { TestBed } from '@angular/core/testing';
 import {
   AUTOMATIC_CURRENCY_DISPLAY,
   AUTOMATIC_CURRENCY_POSITION,
+  AUTOMATIC_DATE_FORMAT,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
   AUTOMATIC_TIME_ZONE,
   CURRENCY_DISPLAY,
   CURRENCY_POSITION,
+  DATE_FORMAT,
   LANGUAGE,
   NUMBER_FORMAT,
   TIME_ZONE,
@@ -51,6 +53,8 @@ const applied = () => ({
   automaticCurrencyPosition: TestBed.inject(AUTOMATIC_CURRENCY_POSITION),
   currencyDisplay: TestBed.inject(CURRENCY_DISPLAY),
   automaticCurrencyDisplay: TestBed.inject(AUTOMATIC_CURRENCY_DISPLAY),
+  dateFormat: TestBed.inject(DATE_FORMAT),
+  automaticDateFormat: TestBed.inject(AUTOMATIC_DATE_FORMAT),
 });
 
 const germanFormats = {
@@ -58,6 +62,7 @@ const germanFormats = {
   numberFormat: 'pointComma',
   currencyPosition: 'after',
   currencyDisplay: 'symbol',
+  dateFormat: 'dayMonthYearPoint',
 };
 
 // The browser's own language differs from the one in the requests, so a result that the server didn't hand over shows.
@@ -77,6 +82,7 @@ describe('what applies after loading the Preferences', () => {
         numberFormat: 'automatic',
         currencyPosition: 'after',
         currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
       },
       expected: {
         language: 'de',
@@ -87,6 +93,8 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyPosition: 'before',
         currencyDisplay: 'symbol',
         automaticCurrencyDisplay: 'symbol',
+        dateFormat: 'monthDayYearSlash',
+        automaticDateFormat: 'monthDayYearSlash',
       },
     },
     {
@@ -96,6 +104,7 @@ describe('what applies after loading the Preferences', () => {
         numberFormat: 'spaceComma',
         currencyPosition: 'automatic',
         currencyDisplay: 'code',
+        dateFormat: 'yearMonthDay',
       },
       expected: {
         language: 'en',
@@ -106,6 +115,8 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyPosition: 'before',
         currencyDisplay: 'code',
         automaticCurrencyDisplay: 'symbol',
+        dateFormat: 'yearMonthDay',
+        automaticDateFormat: 'dayMonthYearPoint',
       },
     },
     {
@@ -115,6 +126,7 @@ describe('what applies after loading the Preferences', () => {
         numberFormat: 'automatic',
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
       },
       expected: {
         language: 'de',
@@ -125,6 +137,8 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyPosition: 'before',
         currencyDisplay: 'code',
         automaticCurrencyDisplay: 'code',
+        dateFormat: 'dayMonthYearPoint',
+        automaticDateFormat: 'dayMonthYearPoint',
       },
     },
   ])(
@@ -140,13 +154,14 @@ describe('what applies after loading the Preferences', () => {
     },
   );
 
-  it('is handed to the browser even if the rendered page shows no amounts', async () => {
+  it('is handed to the browser even if the rendered page shows no amounts or dates', async () => {
     const page = await render('de-CH', (request) =>
       request.flush({
         language: 'automatic',
         numberFormat: 'automatic',
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
       }),
     );
 
@@ -156,6 +171,7 @@ describe('what applies after loading the Preferences', () => {
       numberFormat: 'apostrophePoint',
       currencyPosition: 'before',
       currencyDisplay: 'code',
+      dateFormat: 'dayMonthYearPoint',
     });
   });
 
@@ -171,6 +187,7 @@ describe('what applies after loading the Preferences', () => {
           numberFormat: 'automatic',
           currencyPosition: 'automatic',
           currencyDisplay: 'automatic',
+          dateFormat: 'automatic',
           timeZone: chosen,
         }),
       );
@@ -221,12 +238,14 @@ describe('what applies after loading the Preferences', () => {
           numberFormat: 'pointComma',
           currencyPosition: 'after',
           currencyDisplay: 'automatic',
+          dateFormat: 'yearMonthDay',
         }),
       );
       expect(applied()).toMatchObject({
         language: 'en',
         numberFormat: 'pointComma',
         currencyPosition: 'after',
+        dateFormat: 'yearMonthDay',
       });
     });
 

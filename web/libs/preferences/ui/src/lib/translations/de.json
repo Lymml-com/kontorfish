@@ -12,6 +12,8 @@
   "currencyDisplay.symbol": "Symbol: €",
   "currencyDisplay.code": "Code: EUR",
   "example": "Beispielbetrag:",
+  "dateFormat": "Datumsformat",
+  "exampleDate": "Beispieldatum:",
   "timeZone": "Zeitzone",
   "timeZone.automatic": "Automatisch",
   "timeZoneHint": "Tippe, um zu suchen, zum Beispiel nach einer Stadt. Lass das Feld leer für „Automatisch“, also die Zeitzone des Geräts, das du gerade benutzt.",

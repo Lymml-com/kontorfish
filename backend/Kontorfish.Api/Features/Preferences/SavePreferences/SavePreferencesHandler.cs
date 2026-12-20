@@ -26,6 +26,7 @@ public sealed class SavePreferencesHandler(KontorfishDbContext db)
         preferences.NumberFormat = request.NumberFormat;
         preferences.CurrencyPosition = request.CurrencyPosition;
         preferences.CurrencyDisplay = request.CurrencyDisplay;
+        preferences.DateFormat = request.DateFormat;
         preferences.TimeZone = request.TimeZone;
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
