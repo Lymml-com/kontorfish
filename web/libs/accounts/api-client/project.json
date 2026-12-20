@@ -1,0 +1,10 @@
+{
+  "name": "accounts-api-client",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/accounts/api-client/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:api-client", "scope:accounts"],
+  "// targets": "to see all targets run: nx show project accounts-api-client --web",
+  "targets": {}
+}

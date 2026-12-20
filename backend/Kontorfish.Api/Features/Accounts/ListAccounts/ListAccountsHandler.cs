@@ -1,0 +1,26 @@
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Workspaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kontorfish.Api.Features.Accounts.ListAccounts;
+
+public sealed class ListAccountsHandler(KontorfishDbContext db)
+{
+    /// <summary>Returns <c>null</c> if the User can't reach the Workspace.</summary>
+    public async Task<ListAccountsResponse?> HandleAsync(Guid userId, Guid? workspaceId, CancellationToken cancellationToken)
+    {
+        if (await db.FindWorkspaceAsync(userId, workspaceId, cancellationToken) is not { } foundWorkspaceId)
+        {
+            return null;
+        }
+
+        var accounts = await db.Accounts
+            .Where(account => account.WorkspaceId == foundWorkspaceId)
+            .Select(account => new ListedAccount(
+                account.Id, account.Name, account.Type, account.Currency, account.Transactions.Sum(transaction => transaction.Amount)))
+            .ToListAsync(cancellationToken);
+        // Not in SQL, where the order would depend on the collation of the self-hoster's database.
+        return new ListAccountsResponse(
+            [.. accounts.OrderBy(account => account.Name, StringComparer.InvariantCultureIgnoreCase).ThenBy(account => account.Id)]);
+    }
+}

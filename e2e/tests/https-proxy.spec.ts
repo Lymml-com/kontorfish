@@ -14,7 +14,7 @@ test('behind an HTTPS proxy, the browser reuses the data the page was rendered w
     await route.fulfill({ response });
   });
 
-  await page.goto(`https://${origin.host}/`);
+  await page.goto(`https://${origin.host}/health`);
   await page.waitForLoadState('networkidle');
 
   await expect(page.getByTestId('health-status')).toHaveText('Healthy');

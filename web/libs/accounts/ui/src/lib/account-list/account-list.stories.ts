@@ -1,0 +1,115 @@
+import preview from '#storybook/preview';
+import { provideRouter } from '@angular/router';
+import { applicationConfig } from '@storybook/angular-vite';
+import { expect, fn } from 'storybook/test';
+import { AccountList } from './account-list';
+
+const meta = preview.meta({
+  title: 'Accounts/AccountList',
+  component: AccountList,
+  decorators: [applicationConfig({ providers: [provideRouter([])] })],
+  args: { status: 'loaded', accounts: [], language: 'en-US', retry: fn() },
+});
+
+export const EveryType = meta.story({
+  args: {
+    accounts: [
+      {
+        id: '1',
+        name: 'Main',
+        type: 'checking',
+        currency: 'EUR',
+        balance: 123456,
+      },
+      {
+        id: '2',
+        name: 'Rainy day',
+        type: 'savings',
+        currency: 'EUR',
+        balance: 1000000,
+      },
+      {
+        id: '3',
+        name: 'Visa',
+        type: 'creditCard',
+        currency: 'EUR',
+        balance: -50005,
+      },
+      { id: '4', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
+      { id: '5', name: 'PayPal', type: 'other', currency: 'EUR', balance: 99 },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [, ...rows] = canvas.getAllByRole('row');
+    await expect(
+      rows.map((row) =>
+        [...row.children].map((cell) => cell.textContent?.trim()),
+      ),
+    ).toEqual([
+      ['Main', 'Checking', '€1,234.56'],
+      ['Rainy day', 'Savings', '€10,000.00'],
+      ['Visa', 'Credit card', '-€500.05'],
+      ['Wallet', 'Cash', '€0.00'],
+      ['PayPal', 'Other', '€0.99'],
+      ['Total', '€10,735.50'],
+    ]);
+    await expect(canvas.getByRole('link', { name: 'Visa' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/3\/edit$/),
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Create an Account' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/new$/));
+  },
+});
+
+export const SeveralCurrencies = meta.story({
+  args: {
+    language: 'de-DE',
+    accounts: [
+      { id: '1', name: 'A', type: 'cash', currency: 'EUR', balance: -123456 },
+      { id: '2', name: 'B', type: 'cash', currency: 'JPY', balance: 5000 },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('row', { name: /^Total -1\.234,56\s€$/ }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('row', { name: /^Total 5\.000\s¥$/ }),
+    ).toBeVisible();
+  },
+});
+
+export const Empty = meta.story({
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText("You don't have any Accounts yet."),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: 'Create your first Account' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/new$/));
+  },
+});
+
+export const Loading = meta.story({
+  args: { status: 'loading' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
+    await expect(canvas.queryByText(/any Accounts yet/)).toBeNull();
+  },
+});
+
+export const Failed = meta.story({
+  args: { status: 'failed' },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "Your Accounts couldn't be loaded.",
+    );
+    await expect(canvas.queryByText(/any Accounts yet/)).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+
+    await expect(args.retry).toHaveBeenCalledOnce();
+  },
+});

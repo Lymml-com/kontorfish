@@ -6,7 +6,7 @@
 |---|---|
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
 | `Kontorfish.Api.Tests` | Unit tests, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. |
-| `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; only tests that stop a resource or depend on the startup boot their own. |
+| `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; what no endpoint shows or does yet goes through `Database.cs`, the API's own `KontorfishDbContext` on that database. Only tests that stop a resource or depend on the startup boot their own. |
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
@@ -94,11 +94,25 @@ Without a git directory (for example a source archive), MinVer warns with MINVER
 
 `Common/Authentication/` sets up ASP.NET Core Identity ([ADR 0010](../docs/adr/0010-authentication.md)) and maps its ready-made endpoints under `/api`, such as `/api/register`, `/api/login` and `/api/manage/info`. They aren't slices; what Identity lacks is in `Features/Authentication/`.
 
-- `FirstSignUpFilter` wraps `/api/register`: it makes the first User Admin and rejects every later sign-up with 403. The `FirstSignUps` table records that it happened, so sign-up stays closed even after every User is deleted. A transaction with an advisory lock (keys in `Common/Database/AdvisoryLocks.cs`) makes simultaneous sign-ups wait for each other.
+- `FirstSignUpFilter` wraps `/api/register`: it makes the first User Admin, gives them their Workspace and rejects every later sign-up with 403. The `FirstSignUps` table records that it happened, so sign-up stays closed even after every User is deleted. A transaction with an advisory lock (keys in `Common/Database/AdvisoryLocks.cs`) makes simultaneous sign-ups wait for each other.
 - `/api/login` returns tokens unless it is called with `?useCookies=true`, which sets the 30-day session cookie. The web app always does that.
 - `SessionKeys` keeps the Data Protection keys that encrypt this cookie in the `DataProtectionKeys` table, so sessions survive a new container and every container on the database accepts them. `FirstSessionKey` takes an advisory lock at startup, so containers that start together on a new database create one key, not one each.
 - Five failed sign-ins lock a User for five minutes. `AtomicLockoutUserManager` counts each failure in one SQL statement, so simultaneous attempts all count, also on several containers, and one that finishes after the lock is rejected even with the right password. `DiscreetSignInManager` makes a locked User, an unknown email address and a wrong password indistinguishable: the same 401, after hashing a password once.
 - `POST /api/sign-out` deletes the session cookie of this browser and needs a session. It only accepts a JSON body (`{}`), so a page on another site can't call it.
+
+## Workspaces
+
+Every User is a member of a Workspace named "Personal". `FirstSignUpFilter` creates it in the same transaction as the User, and the `Workspaces` migration did it for existing Users. A Workspace can have several members, but no endpoint adds one.
+
+`Common/Workspaces/WorkspaceMembership.cs` is the only place that decides who can reach a Workspace; being an Admin makes no difference. Everything that belongs to a Workspace must go through it: `db.WorkspacesOf(userId)` filters a query (`db.AccountsOf(userId)` in `Common/Accounts/AccountAccess.cs` is built on it), and `db.FindWorkspaceAsync(userId, workspaceId, ct)` picks the one a request is about. Answer 404 if it fails, before validating the input, so that nobody learns what exists. Only a body that ASP.NET Core can't read gets its 400 first, whether or not the Workspace or Account exists. `user.GetUserId()` (`Common/Authentication/CurrentUser.cs`) gives the signed-in User's ID.
+
+Endpoints that list or create something take the Workspace as the optional query parameter `workspaceId`. Without it, they use the User's only Workspace, so the web app doesn't need to know about Workspaces. A User in several has to name one; otherwise the answer is 404 too.
+
+## Accounts
+
+`Common/Accounts/` holds what the slices in `Features/Accounts/` share: the `Account` and `Transaction` entities, the Account types, the Accounts a User can reach (`AccountAccess`), the rules for its name (`AccountName`) and the supported currencies (`Currencies`, only EUR so far). `GET /api/accounts` lists the Accounts of a Workspace with their balances, sorted by name, and `POST /api/accounts` creates one. `GET /api/accounts/{accountId}` reads one, and `PUT` on the same path changes its name and type, the only things that can change; both answer 404 if the User can't reach the Account's Workspace. Invalid input is answered with 400 and a message per field under `errors`, which the web app shows as it is.
+
+A balance is the sum of the Account's `Transaction`s, calculated when read and never stored ([ADR 0012](../docs/adr/0012-balances-from-transactions.md)). Amounts are integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). `POST` takes an optional `startingBalance` with an `amount` and the IANA name of the User's `timeZone`; the API works out from its own clock which day it is there. Unless the amount is 0, it is saved with the Account as a transaction of type `Opening`, of which the database allows one per Account. Every transaction has the `Date` it counts for and, separately, when (`CreatedAt`, UTC) and in which `TimeZone` it was entered.
 
 ## Health
 

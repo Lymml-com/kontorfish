@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User, sign in and sign out; there are no finance features yet.
+> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. The start page shows their balances and the total. You can't enter transactions yet.
 
 ## Repository layout
 
@@ -21,7 +21,7 @@ The `Dockerfile` at the root builds the single image from the output of `build/a
 
 Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 0004](docs/adr/0004-single-container-image.md)). Everything runs from that image without extra manual setup.
 
-The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080; `/` redirects it to the sign-up or sign-in page.
+The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080; `/` redirects it to the sign-up or sign-in page. Once signed in, you can see the instance's health and version on the page `/health`.
 
 Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;` (for example `AllowedHosts=finance.example.com`). The API and the SSR server then reject requests for any other `Host` with 400. Unset, every host is accepted, which is fine for trying it out but not behind a public domain. `127.0.0.1` is always accepted, because the health check and the SSR server's own API calls use it.
 
@@ -32,15 +32,6 @@ A new instance has no User and no default password. Open any page, which leads t
 **Sign up before others can reach the instance.** Whoever signs up first becomes Admin, so do it before you open a port to the internet or add the instance to your reverse proxy. If you find a sign-in form instead and it wasn't you, someone else was first: start over with an empty database.
 
 Sessions last 30 days and are renewed while you use Kontorfish. The sign-out button ends the session in that browser only. A forgotten password can't be reset yet.
-
-Only someone with access to the database can open sign-up again, by deleting every User and the record of the first sign-up. **Whoever signs up next becomes Admin of everything the instance still holds**, so keep others out until you have signed up:
-
-```sql
-BEGIN;
-DELETE FROM "AspNetUsers";
-DELETE FROM "FirstSignUps";
-COMMIT;
-```
 
 Five failed attempts lock sign-in for five minutes, even with the right password. The sign-in form doesn't say whether the address, the password or the lock was the reason, so that it doesn't reveal which addresses exist.
 
