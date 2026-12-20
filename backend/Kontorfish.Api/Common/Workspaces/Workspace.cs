@@ -5,7 +5,7 @@ public sealed class Workspace
 {
     public Guid Id { get; private set; }
 
-    /// <summary><c>null</c> until a User names it; the web app then shows a name in the reader's language.</summary>
+    /// <summary><c>null</c> until a User names it (ADR 0013). No page shows or changes it yet.</summary>
     public string? Name { get; set; }
 
     public ICollection<WorkspaceMember> Members { get; } = [];
