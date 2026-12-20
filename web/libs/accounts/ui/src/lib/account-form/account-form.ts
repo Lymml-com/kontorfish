@@ -61,6 +61,8 @@ export class AccountForm {
   readonly errors = input<readonly AccountFormError[]>([]);
   readonly format = input.required<MoneyFormat>();
   readonly saving = input(false);
+  /** The IANA name of the User's time zone if it is on a different day than the device. */
+  readonly timeZoneOnOtherDay = input<string | null>(null);
   readonly submitted = output<AccountFormValue>();
 
   protected readonly t = injectTranslate(accountsTranslations);
@@ -72,6 +74,11 @@ export class AccountForm {
   protected readonly currencies = ['EUR'];
   protected readonly startingBalanceExample = computed(() =>
     exampleAmount(this.currencies[0], this.format().numbers),
+  );
+
+  /** Where the User's time zone is, such as `New York` for `America/New_York`. */
+  protected readonly placeOnOtherDay = computed(() =>
+    this.timeZoneOnOtherDay()?.split('/').at(-1)?.replace(/_/g, ' '),
   );
 
   // Missing when editing.
