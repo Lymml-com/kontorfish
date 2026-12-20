@@ -9,8 +9,11 @@ export const TIME_ZONE = new InjectionToken<() => string>('TIME_ZONE', {
   providedIn: 'root',
   factory: () => {
     const automatic = inject(AUTOMATIC_TIME_ZONE);
-    const chosen = inject(ChosenPreferences).value.timeZone;
-    return () => (chosen === 'automatic' ? automatic() : chosen);
+    const preferences = inject(ChosenPreferences);
+    return () => {
+      const chosen = preferences.value.timeZone;
+      return chosen === 'automatic' ? automatic() : chosen;
+    };
   },
 });
 

@@ -32,9 +32,16 @@ const preferencesKey = makeStateKey<Preferences>('preferences');
 export class ChosenPreferences {
   private readonly transferState = inject(TransferState);
   private chosen = allAutomatic;
+  // Set while the User's choice is unknown, because the request failed.
+  private failedRequest: (() => Promise<Preferences>) | null = null;
 
   get value(): Preferences {
     return this.chosen;
+  }
+
+  /** Whether loading failed, so that `value` may not be what the User has chosen. Don't save anything based on it. */
+  get unknown(): boolean {
+    return this.failedRequest !== null;
   }
 
   /**
@@ -51,9 +58,19 @@ export class ChosenPreferences {
     try {
       this.chosen = await request();
     } catch (error) {
-      if (!isSignedOut(error)) return;
+      if (!isSignedOut(error)) {
+        this.failedRequest = request;
+        return;
+      }
     }
+    this.failedRequest = null;
     this.transferState.set(preferencesKey, this.chosen);
+  }
+
+  /** Tries again if loading failed. Rejects if it fails again. Of what is on the page, only the time zone follows. */
+  async loadIfUnknown(): Promise<void> {
+    if (this.failedRequest) await this.load(this.failedRequest);
+    if (this.unknown) throw new Error("The Preferences couldn't be loaded.");
   }
 }
 
