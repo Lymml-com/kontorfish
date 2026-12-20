@@ -30,6 +30,7 @@ public sealed class StartingBalanceTests
     [InlineData("W. Europe Standard Time")] // Windows' name, which a later reader might not know.
     [InlineData("utc")]
     [InlineData("localtime")]
+    [InlineData("Factory")]
     [InlineData("posixrules")]
     [InlineData("right/Europe/Berlin")]
     [InlineData("../zoneinfo/Europe/Berlin")]
