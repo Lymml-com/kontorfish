@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Kontorfish.Api.Common.Database.Migrations;
 
 /// <inheritdoc />
-public partial class _20261220104445_Transactions : Migration
+public partial class _20261220120205_Transactions : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -25,7 +25,9 @@ public partial class _20261220104445_Transactions : Migration
                 Type = table.Column<string>(type: "text", nullable: false),
                 Date = table.Column<DateOnly>(type: "date", nullable: false),
                 Amount = table.Column<long>(type: "bigint", nullable: false),
-                Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false)
+                Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                TimeZone = table.Column<string>(type: "text", nullable: false)
             },
             constraints: table =>
             {

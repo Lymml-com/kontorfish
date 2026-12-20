@@ -8,6 +8,6 @@
 export interface StartingBalance {
   /** In the minor unit of the Account's currency, negative for debt. */
   amount: number;
-  /** Today's date in the User's time zone. */
-  date: string;
+  /** IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day it is. */
+  timeZone: string;
 }

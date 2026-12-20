@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Kontorfish.Api.Common.Database.Migrations;
 
 [DbContext(typeof(KontorfishDbContext))]
-[Migration("20261220104445_Transactions")]
-partial class _20261220104445_Transactions
+[Migration("20261220120205_Transactions")]
+partial class _20261220120205_Transactions
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -67,6 +67,9 @@ partial class _20261220104445_Transactions
                 b.Property<long>("Amount")
                     .HasColumnType("bigint");
 
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("Currency")
                     .IsRequired()
                     .HasMaxLength(3)
@@ -74,6 +77,10 @@ partial class _20261220104445_Transactions
 
                 b.Property<DateOnly>("Date")
                     .HasColumnType("date");
+
+                b.Property<string>("TimeZone")
+                    .IsRequired()
+                    .HasColumnType("text");
 
                 b.Property<string>("Type")
                     .IsRequired()

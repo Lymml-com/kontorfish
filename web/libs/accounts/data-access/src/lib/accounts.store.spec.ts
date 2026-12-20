@@ -52,7 +52,7 @@ describe('AccountsStore', () => {
   }
 
   afterEach(() => {
-    vi.useRealTimers();
+    vi.restoreAllMocks();
     TestBed.inject(HttpTestingController).verify();
   });
 
@@ -183,27 +183,24 @@ describe('AccountsStore', () => {
     ]);
   });
 
-  // The end-to-end tests cover a browser whose time zone isn't UTC.
-  it.each([0, 23])(
-    "sends today's local date with a starting balance, also at %i:30",
-    async (hour) => {
-      vi.useFakeTimers({
-        now: new Date(2026, 0, 2, hour, 30),
-        toFake: ['Date'],
-      });
-      const { store, http } = await setupLoaded();
+  it("sends the browser's time zone with a starting balance", async () => {
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...options,
+      timeZone: 'Pacific/Kiritimati',
+    });
+    const { store, http } = await setupLoaded();
 
-      const created = store.create({ ...savings, startingBalance: -1250 });
+    const created = store.create({ ...savings, startingBalance: -1250 });
 
-      const request = http.expectOne({ method: 'POST', url });
-      expect(request.request.body).toEqual({
-        ...savings,
-        startingBalance: { amount: -1250, date: '2026-01-02' },
-      });
-      request.flush(null, { status: 500, statusText: '-' });
-      await created;
-    },
-  );
+    const request = http.expectOne({ method: 'POST', url });
+    expect(request.request.body).toEqual({
+      ...savings,
+      startingBalance: { amount: -1250, timeZone: 'Pacific/Kiritimati' },
+    });
+    request.flush(null, { status: 500, statusText: '-' });
+    await created;
+  });
 
   it("shows the API's reasons for rejecting an Account until the next attempt", async () => {
     const { store, http } = await setupLoaded();

@@ -107,14 +107,16 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
     [InlineData(-5L)]
     [InlineData(1_000_000_000_000L)]
     [InlineData(-1_000_000_000_000L)]
-    public async Task A_starting_balance_becomes_the_opening_transaction_on_the_date_the_browser_sent(long amount)
+    public async Task A_starting_balance_becomes_the_opening_transaction_on_the_day_it_is_in_the_browser(long amount)
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var date = Today.AddDays(1);
-            using var response = await AccountsApi.PostAccountAsync(browser, WithStartingBalance(new { amount, date }), ct);
+            var before = DateTimeOffset.UtcNow;
+            using var response = await AccountsApi.PostAccountAsync(
+                browser, WithStartingBalance(new { amount, timeZone = "Pacific/Kiritimati" }), ct);
+            var after = DateTimeOffset.UtcNow;
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             var account = Assert.Single(await AccountsApi.ListAccountsAsync(browser, ct));
@@ -122,7 +124,12 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             await using var db = await Database.OpenAsync(app, ct);
             var opening = Assert.Single(await db.Transactions.ToListAsync(ct));
             Assert.Equal(
-                (TransactionType.Opening, date, amount, "EUR"), (opening.Type, opening.Date, opening.Amount, opening.Currency));
+                (TransactionType.Opening, amount, "EUR", "Pacific/Kiritimati"),
+                (opening.Type, opening.Amount, opening.Currency, opening.TimeZone));
+            // PostgreSQL rounds to microseconds.
+            Assert.InRange(opening.CreatedAt, before.AddMilliseconds(-1), after.AddMilliseconds(1));
+            // Kiritimati is 14 hours ahead of UTC all year.
+            Assert.Equal(DateOnly.FromDateTime(opening.CreatedAt.UtcDateTime.AddHours(14)), opening.Date);
         }
     }
 
@@ -134,7 +141,7 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         using (browser)
         {
             await AccountsApi.CreateAccountAsync(browser, "Left out", ct);
-            foreach (var startingBalance in (object?[])[null, new { amount = 0, date = Today }])
+            foreach (var startingBalance in (object?[])[null, new { amount = 0, timeZone = "UTC" }])
             {
                 using var response = await AccountsApi.PostAccountAsync(browser, WithStartingBalance(startingBalance), ct);
                 Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -156,11 +163,10 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         {
             object[] withReason =
             [
-                new { amount = 1_000_000_000_001, date = Today },
-                new { amount = -1_000_000_000_001, date = Today },
-                new { amount = long.MinValue, date = Today },
-                new { amount = 1, date = Today.AddDays(-7) },
-                new { amount = 1, date = Today.AddDays(7) },
+                new { amount = 1_000_000_000_001, timeZone = "UTC" },
+                new { amount = -1_000_000_000_001, timeZone = "UTC" },
+                new { amount = long.MinValue, timeZone = "UTC" },
+                new { amount = 1, timeZone = "Mars/Olympus_Mons" },
             ];
             foreach (var startingBalance in withReason)
             {
@@ -169,10 +175,10 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
 
             object[] malformed =
             [
-                new { amount = 0.5, date = Today },
-                new { amount = "100", date = Today },
+                new { amount = 0.5, timeZone = "UTC" },
+                new { amount = "100", timeZone = "UTC" },
                 new { amount = 100 },
-                new { date = Today },
+                new { timeZone = "UTC" },
             ];
             foreach (var startingBalance in malformed)
             {
@@ -192,13 +198,20 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         using (browser)
         {
             using var response = await AccountsApi.PostAccountAsync(
-                browser, WithStartingBalance(new { amount = 100, date = Today }), ct);
+                browser, WithStartingBalance(new { amount = 100, timeZone = "UTC" }), ct);
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
             await using var db = await Database.OpenAsync(app, ct);
             var account = await db.Accounts.SingleAsync(ct);
-            account.Transactions.Add(
-                new Transaction { Type = TransactionType.Opening, Date = Today, Amount = 1, Currency = account.Currency });
+            account.Transactions.Add(new Transaction
+            {
+                Type = TransactionType.Opening,
+                Date = new DateOnly(2027, 1, 1),
+                Amount = 1,
+                Currency = account.Currency,
+                CreatedAt = DateTimeOffset.UtcNow,
+                TimeZone = "UTC",
+            });
             var exception = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
 
             Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(exception.InnerException).SqlState);
@@ -213,7 +226,7 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         using (browser)
         {
             using var response = await AccountsApi.PostAccountAsync(
-                browser, WithStartingBalance(new { amount = 100, date = Today }), ct);
+                browser, WithStartingBalance(new { amount = 100, timeZone = "UTC" }), ct);
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
             await using var db = await Database.OpenAsync(app, ct);
@@ -256,8 +269,6 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             Assert.Equal(["Intruder"], await AccountsApi.ListNamesAsync(other, ct));
         }
     }
-
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     private static object WithStartingBalance(object? startingBalance) =>
         new { name = "Main", type = "checking", currency = "EUR", startingBalance };

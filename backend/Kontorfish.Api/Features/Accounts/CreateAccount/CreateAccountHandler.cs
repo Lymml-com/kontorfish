@@ -27,8 +27,9 @@ public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider ti
             errors["currency"] = [$"Choose one of these currencies: {string.Join(", ", Currencies.Supported)}."];
         }
 
-        var startingBalance = request.StartingBalance is { Amount: not 0 } ? request.StartingBalance : null;
-        if (startingBalance?.FindError(time.GetUtcNow()) is { } startingBalanceError)
+        Transaction? opening = null;
+        if (request.StartingBalance is { Amount: not 0 } startingBalance
+            && !startingBalance.TryCreateOpening(time.GetUtcNow(), request.Currency, out opening, out var startingBalanceError))
         {
             errors["startingBalance"] = [startingBalanceError];
         }
@@ -39,15 +40,9 @@ public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider ti
         }
 
         var account = new Account { WorkspaceId = foundWorkspaceId, Name = name!, Type = request.Type, Currency = request.Currency };
-        if (startingBalance is not null)
+        if (opening is not null)
         {
-            account.Transactions.Add(new Transaction
-            {
-                Type = TransactionType.Opening,
-                Date = startingBalance.Date,
-                Amount = startingBalance.Amount,
-                Currency = account.Currency,
-            });
+            account.Transactions.Add(opening);
         }
 
         db.Accounts.Add(account);

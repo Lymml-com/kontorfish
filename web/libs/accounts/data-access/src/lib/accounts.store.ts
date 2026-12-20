@@ -156,15 +156,13 @@ function toRequest({
     startingBalance:
       startingBalance === null
         ? null
-        : { amount: startingBalance, date: today() },
+        : { amount: startingBalance, timeZone: timeZone() },
   };
 }
 
-/** The date in the User's time zone; `toISOString` would give the one in UTC. */
-function today(): string {
-  const now = new Date();
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/** The User's time zone, such as `Europe/Berlin`, from which the API works out which day it is. */
+function timeZone(): string {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** Whether the request may have succeeded: it timed out, or its answer got lost on the way or in a proxy. */

@@ -15,6 +15,7 @@ public sealed class Transaction
 
     public required TransactionType Type { get; init; }
 
+    /// <summary>The day it counts for, as on a bank statement. A calendar day, so it is never converted.</summary>
     public required DateOnly Date { get; set; }
 
     /// <summary>In the minor unit of <see cref="Currency"/> (ADR 0003).</summary>
@@ -22,4 +23,10 @@ public sealed class Transaction
 
     /// <summary>ISO 4217 code. The database only accepts the Account's currency.</summary>
     public required string Currency { get; init; }
+
+    /// <summary>When it was entered, in UTC.</summary>
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>IANA name of the time zone it was entered in, which gives <see cref="CreatedAt"/> its local time.</summary>
+    public required string TimeZone { get; init; }
 }

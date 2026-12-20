@@ -86,9 +86,7 @@ test.describe('in a German browser far ahead of UTC', () => {
     await withoutJavaScript.close();
   });
 
-  test("a starting balance is dated today in the browser's time zone", async ({ page }) => {
-    // 00:30 on the next day in Kiritimati.
-    await page.clock.setFixedTime(new Date('2026-12-31T10:30:00Z'));
+  test("a starting balance is sent with the browser's time zone", async ({ page }) => {
     await page.goto('/accounts/new');
     await page.route('**/api/accounts', (route) => route.abort());
     const request = page.waitForRequest((sent) => sent.method() === 'POST');
@@ -96,7 +94,7 @@ test.describe('in a German browser far ahead of UTC', () => {
     await createAccount(page, 'Never saved', 'Cash', '-5');
 
     expect((await request).postDataJSON()).toMatchObject({
-      startingBalance: { amount: -500, date: '2027-01-01' },
+      startingBalance: { amount: -500, timeZone: 'Pacific/Kiritimati' },
     });
   });
 });
