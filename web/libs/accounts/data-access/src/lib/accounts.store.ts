@@ -14,6 +14,7 @@ import {
   injectRenderedAddress,
   InputError,
   readInputErrors,
+  TIME_ZONE,
 } from '@kontorfish/shared/data-access';
 import {
   patchState,
@@ -65,6 +66,7 @@ export const AccountsStore = signalStore(
     const atRenderedAddress = injectRenderedAddress();
     return {
       _api: inject(AccountsService),
+      _timeZone: inject(TIME_ZONE),
       // The resource keeps server-side rendering waiting until the API has answered.
       _list: listAccountsResource(_listParams, {
         request: (request) => ({
@@ -148,9 +150,13 @@ export const AccountsStore = signalStore(
       /** Resolves to whether the Account was created. */
       create: (account: NewAccount): Promise<boolean> =>
         save(
-          store._api.createAccount(toRequest(account), undefined, {
-            timeout: saveTimeoutMs,
-          }),
+          store._api.createAccount(
+            toRequest(account, store._timeZone),
+            undefined,
+            {
+              timeout: saveTimeoutMs,
+            },
+          ),
         ),
       /** Resolves to whether the changes were saved. */
       edit: (id: string, changes: AccountChanges): Promise<boolean> =>
@@ -159,10 +165,11 @@ export const AccountsStore = signalStore(
   }),
 );
 
-function toRequest({
-  startingBalance,
-  ...account
-}: NewAccount): CreateAccountRequest {
+/** The API works out from the time zone which day it is. */
+function toRequest(
+  { startingBalance, ...account }: NewAccount,
+  timeZone: () => string,
+): CreateAccountRequest {
   return {
     ...account,
     startingBalance:
@@ -170,11 +177,6 @@ function toRequest({
         ? null
         : { amount: startingBalance, timeZone: timeZone() },
   };
-}
-
-/** The User's time zone, such as `Europe/Berlin`, from which the API works out which day it is. */
-function timeZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** Whether the request may have succeeded: it timed out, or its answer got lost on the way or in a proxy. */

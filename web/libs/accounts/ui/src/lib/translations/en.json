@@ -32,7 +32,7 @@
   "inputError.name.tooLong": "The name can have at most {{ max }} characters.",
   "inputError.currency.unsupported": "Choose one of these currencies: {{ supported }}.",
   "inputError.startingBalance.tooLarge": "The starting balance can be at most {{ max }}, positive or negative.",
-  "inputError.timeZone.unknown": "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
+  "inputError.timeZone.unknown": "Kontorfish doesn't know your time zone. Choose another one in your Preferences.",
   "amountError.invalid": "Enter the starting balance as a number like {{ example }}.",
   "amountError.noDecimals": "The starting balance can't have decimal places. Enter it like {{ example }}.",
   "amountError.tooManyDecimals": "The starting balance can have at most {{ places }} decimal places. Enter it like {{ example }}.",

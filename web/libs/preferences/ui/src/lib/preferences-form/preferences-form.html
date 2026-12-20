@@ -7,8 +7,12 @@
 >
   <p class="preferences__hint">{{ t('hint') }}</p>
 
-  @if (saveFailed()) {
-    <p class="preferences__error" role="alert">{{ t('saveFailed') }}</p>
+  @if (messages().length > 0) {
+    <div class="preferences__error" role="alert">
+      @for (message of messages(); track message) {
+        <p>{{ message }}</p>
+      }
+    </div>
   }
 
   @for (field of fields(); track field.name) {
@@ -29,6 +33,32 @@
       >{{ example() }}</output
     >
   </p>
+
+  <label for="preferences-timeZone">{{ t('timeZone') }}</label>
+  <!-- An attribute, because a property would replace what was typed before the app runs in the browser. -->
+  <input
+    id="preferences-timeZone"
+    name="timeZone"
+    type="text"
+    list="preferences-timeZones"
+    [attr.value]="shownTimeZone()"
+    [placeholder]="t('timeZone.automatic')"
+    aria-describedby="preferences-timeZone-hint preferences-timeZone-device"
+  />
+  <datalist id="preferences-timeZones">
+    <option [value]="t('timeZone.automatic')"></option>
+    @for (timeZone of timeZones(); track timeZone) {
+      <option [value]="timeZone"></option>
+    }
+  </datalist>
+  <p id="preferences-timeZone-hint" class="preferences__hint">
+    {{ t('timeZoneHint') }}
+  </p>
+  @if (deviceTimeZone(); as timeZone) {
+    <p id="preferences-timeZone-device" class="preferences__hint">
+      {{ t('timeZoneOfDevice', { timeZone }) }}
+    </p>
+  }
 
   <button type="submit" [disabled]="saving() || !interactive()">
     {{ shared('save') }}

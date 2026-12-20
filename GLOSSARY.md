@@ -35,6 +35,6 @@ _German_: archiviert\
 _Avoid_: Deleted, closed, inactive
 
 **Preferences**:
-How Kontorfish presents itself to one User: the language and the formats of numbers, currencies, dates and times. They change nothing for the other members of a Workspace.
+How Kontorfish works for one User: the language, the formats of numbers, currencies, dates and times, and the time zone. They never change what other members have entered or how it is shown to them.
 _German_: Einstellungen\
 _Avoid_: Settings, locale, profile

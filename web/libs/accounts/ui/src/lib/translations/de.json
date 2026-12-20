@@ -32,7 +32,7 @@
   "inputError.name.tooLong": "Der Name darf höchstens {{ max }} Zeichen haben.",
   "inputError.currency.unsupported": "Wähle eine dieser Währungen: {{ supported }}.",
   "inputError.startingBalance.tooLarge": "Der Anfangsbestand darf höchstens {{ max }} betragen, ob positiv oder negativ.",
-  "inputError.timeZone.unknown": "Kontorfish kennt die Zeitzone deines Geräts nicht. Prüfe dessen Einstellungen für Datum und Uhrzeit.",
+  "inputError.timeZone.unknown": "Kontorfish kennt deine Zeitzone nicht. Wähle in deinen Einstellungen eine andere.",
   "amountError.invalid": "Gib den Anfangsbestand als Zahl wie {{ example }} ein.",
   "amountError.noDecimals": "Der Anfangsbestand darf keine Nachkommastellen haben. Schreibe ihn wie {{ example }}.",
   "amountError.tooManyDecimals": "Der Anfangsbestand darf höchstens {{ places }} Nachkommastellen haben. Schreibe ihn wie {{ example }}.",

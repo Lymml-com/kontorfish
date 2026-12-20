@@ -5,9 +5,17 @@
   max-width: 24rem;
 }
 
+.preferences input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .preferences__error {
-  margin: 0;
   color: #cf222e;
+}
+
+.preferences__error p {
+  margin: 0;
 }
 
 .preferences__example {

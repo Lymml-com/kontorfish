@@ -16,6 +16,7 @@ import {
   AUTOMATIC_CURRENCY_POSITION,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
+  AUTOMATIC_TIME_ZONE,
   LOAD_PAGE,
   provideApi,
 } from '@kontorfish/shared/data-access';
@@ -56,6 +57,7 @@ const meta = preview.meta({
         { provide: AUTOMATIC_NUMBER_FORMAT, useValue: 'apostrophePoint' },
         { provide: AUTOMATIC_CURRENCY_POSITION, useValue: 'after' },
         { provide: AUTOMATIC_CURRENCY_DISPLAY, useValue: 'code' },
+        { provide: AUTOMATIC_TIME_ZONE, useValue: () => 'Africa/Lagos' },
         { provide: LOAD_PAGE, useValue: loadPage },
       ],
     }),
@@ -99,6 +101,7 @@ export const Saved = meta.story({
         numberFormat: 'spaceComma',
         currencyPosition: 'before',
         currencyDisplay: 'symbol',
+        timeZone: 'Asia/Tokyo',
       }),
       getSavePreferencesMockHandler204(),
     );
@@ -119,6 +122,13 @@ export const Saved = meta.story({
     await expect(currencyDisplay).toHaveValue('symbol');
     await userEvent.selectOptions(currencyDisplay, 'Automatic (Code: EUR)');
 
+    const timeZone = canvas.getByLabelText('Time zone');
+    await expect(timeZone).toHaveValue('Asia/Tokyo (UTC+9)');
+    await expect(timeZone).toHaveAccessibleDescription(
+      /On this device, “Automatic” is Africa\/Lagos/,
+    );
+    await userEvent.clear(timeZone);
+
     await userEvent.selectOptions(language, 'Automatic (Deutsch)');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
@@ -126,7 +136,8 @@ export const Saved = meta.story({
   },
 });
 
-export const SaveFailed = meta.story({
+/** A city alone isn't a time zone. What else was chosen stays. */
+export const Rejected = meta.story({
   decorators: [moduleMetadata({ providers: [PreferencesStore] })],
   beforeEach: ({ msw }) => {
     msw.use(
@@ -135,19 +146,32 @@ export const SaveFailed = meta.story({
         numberFormat: 'automatic',
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
+        timeZone: 'automatic',
       }),
-      getSavePreferencesMockHandler400(),
+      getSavePreferencesMockHandler400({
+        errors: [
+          {
+            pointer: '#/timeZone',
+            code: 'timeZone.unknown',
+            params: {},
+            detail: 'Only for developers.',
+          },
+        ],
+      }),
     );
   },
   play: async ({ canvas, userEvent }) => {
     const language = await canvas.findByLabelText('Language');
     await userEvent.selectOptions(language, 'Deutsch');
+    const timeZone = canvas.getByLabelText('Time zone');
+    await userEvent.type(timeZone, 'Rome');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      "Your Preferences couldn't be saved.",
+      "Kontorfish doesn't know this time zone.",
     );
     await expect(language).toHaveDisplayValue('Deutsch');
+    await expect(timeZone).toHaveValue('Rome');
     await expect(loadPage).not.toHaveBeenCalled();
   },
 });

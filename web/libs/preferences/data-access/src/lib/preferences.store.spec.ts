@@ -15,6 +15,7 @@ const choosing = (language: 'automatic' | 'en' | 'de') => ({
   numberFormat: 'pointComma' as const,
   currencyPosition: 'after' as const,
   currencyDisplay: 'code' as const,
+  timeZone: 'Europe/Berlin',
 });
 
 describe('PreferencesStore', () => {
@@ -78,12 +79,40 @@ describe('PreferencesStore', () => {
     request.error(new ProgressEvent('error'));
     expect(await failed).toBe(false);
     expect(store.saving()).toBe(false);
-    expect(store.saveFailed()).toBe(true);
+    expect(store.errors()).toEqual([{ reason: 'notSaved' }]);
 
     const saved = store.save(choosing('de'));
-    expect(store.saveFailed()).toBe(false);
+    expect(store.errors()).toEqual([]);
     http.expectOne({ method: 'PUT', url }).flush(null);
     expect(await saved).toBe(true);
     expect(store.saving()).toBe(false);
+  });
+
+  it("shows the API's reasons for rejecting them until the page is opened again", async () => {
+    const { store, http } = setup();
+    http.expectOne(loadUrl).flush(choosing('automatic'));
+    await stable();
+
+    const rejected = store.save({ ...choosing('de'), timeZone: 'Rome' });
+    const error = {
+      pointer: '#/timeZone',
+      code: 'timeZone.unknown',
+      params: {},
+      detail: 'Only for developers.',
+    };
+    http
+      .expectOne({ method: 'PUT', url })
+      .flush({ errors: [error] }, { status: 400, statusText: 'Bad Request' });
+
+    expect(await rejected).toBe(false);
+    expect(store.errors()).toEqual([
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
+    ]);
+
+    store.open();
+    expect(store.errors()).toEqual([]);
+    TestBed.tick();
+    http.expectOne(loadUrl).flush(choosing('automatic'));
+    await stable();
   });
 });

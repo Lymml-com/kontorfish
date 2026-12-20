@@ -10,6 +10,8 @@ export interface Preferences {
   numberFormat: 'automatic' | NumberFormat;
   currencyPosition: 'automatic' | CurrencyPosition;
   currencyDisplay: 'automatic' | CurrencyDisplay;
+  /** `automatic` or an IANA name. This browser may not know every one that the API does. */
+  timeZone: string;
 }
 
 const allAutomatic: Preferences = {
@@ -17,6 +19,7 @@ const allAutomatic: Preferences = {
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
+  timeZone: 'automatic',
 };
 
 const preferencesKey = makeStateKey<Preferences>('preferences');
