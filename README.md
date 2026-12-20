@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. The start page shows their balances and the total. Kontorfish is available in English and German, and you can choose the language, the formats and the time zone in your Preferences. You can't enter transactions yet.
+> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. Each Account has a page where you can record expenses and income and see its transactions; you can't edit or delete them yet. The start page shows the balances and the total. Kontorfish is available in English and German, and you can choose the language, the formats and the time zone in your Preferences.
 
 ## Repository layout
 
@@ -85,7 +85,7 @@ The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, 
 | Run the tests against a running app (default `http://localhost:8080`) | `BASE_URL=<url> npm test` |
 | Against the Aspire stack | Start the AppHost (see `backend/README.md`), then `BASE_URL=<url of the web resource from the dashboard> npm test` |
 
-Every run needs an empty database, because its first step is the first sign-up. The other tests run afterwards as the User it creates: most reuse that session, and those about signed-out visitors start without one. To run them again, restart the stack first (`npm run image:down && npm run image:up`, or the AppHost). The tests that save Preferences run on their own after those, because all share one User. The last test restarts and recreates the app's container; it is skipped when `BASE_URL` is set.
+Every run needs an empty database, because its first step is the first sign-up. The other tests run afterwards as the User it creates: most reuse that session, and those about signed-out visitors start without one. To run them again, restart the stack first (`npm run image:down && npm run image:up`, or the AppHost). Because all share one User, the tests of transactions run after those, and then the tests that save Preferences on their own. The last test restarts and recreates the app's container; it is skipped when `BASE_URL` is set.
 
 `KONTORFISH_IMAGE` and `KONTORFISH_PORT` change the image and host port that `npm run test:image` uses.
 

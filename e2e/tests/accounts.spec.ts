@@ -184,6 +184,7 @@ test('a User renames an Account and changes its type', async ({ page, browser })
   await page.goto('/accounts/new');
   await createAccount(page, 'Walet', 'Checking');
   await account(page, 'Walet').getByRole('link').click();
+  await page.getByRole('link', { name: 'Edit Account' }).click();
   await expect(page).toHaveURL(/\/accounts\/[^/]+\/edit$/);
   const editUrl = page.url();
   const save = page.getByRole('button', { name: 'Save' });
@@ -202,6 +203,8 @@ test('a User renames an Account and changes its type', async ({ page, browser })
   await expect(account(page, 'Walet')).toHaveCount(0);
 
   await account(page, 'Wallet').getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'Wallet' })).toBeVisible();
+  await page.getByRole('link', { name: 'Edit Account' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('Wallet');
 
   const rendered = await openWithoutJavaScript(browser, page);

@@ -1,0 +1,154 @@
+import preview from '#storybook/preview';
+import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
+import { expect } from 'storybook/test';
+import { transactionsTranslations } from '../translations/transactions.translations';
+import { AccountTransactions } from './account-transactions';
+
+const meta = preview.meta({
+  title: 'Transactions/AccountTransactions',
+  component: AccountTransactions,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          transactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    account: { id: '1', name: 'Wallet', currency: 'EUR', balance: 298750 },
+    transactions: [],
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
+    dateFormat: 'dayMonthYearPoint',
+  },
+});
+
+export const WithTransactions = meta.story({
+  args: {
+    transactions: [
+      {
+        id: 'c',
+        type: 'ordinary',
+        date: '2026-12-02',
+        amount: 300000,
+        title: 'Salary',
+        payee: 'Employer',
+      },
+      {
+        id: 'b',
+        type: 'ordinary',
+        date: '2026-12-01',
+        amount: -11250,
+        title: 'Groceries',
+        payee: null,
+      },
+      {
+        id: 'a',
+        type: 'opening',
+        date: '2026-12-01',
+        amount: 10000,
+        title: null,
+        payee: null,
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Wallet' })).toBeVisible();
+    await expect(canvas.getByRole('definition')).toHaveTextContent(
+      /^€\s2,987\.50$/,
+    );
+    const [, ...rows] = canvas.getAllByRole('row');
+    await expect(
+      rows.map((row) =>
+        [...row.children].map((cell) =>
+          cell.textContent?.trim().replace(/\s+/g, ' '),
+        ),
+      ),
+    ).toEqual([
+      ['02.12.2026', expect.stringMatching(/^Salary ?Employer$/), '€ 3,000.00'],
+      ['01.12.2026', 'Groceries', '-€ 112.50'],
+      ['01.12.2026', 'Starting balance', '€ 100.00'],
+    ]);
+    await expect(
+      canvas.getByRole('link', { name: 'Record a transaction' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/transactions\/new$/),
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Edit Account' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/1\/edit$/));
+    await expect(
+      canvas.getByRole('link', { name: 'Go to your Accounts' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/$/));
+  },
+});
+
+export const Empty = meta.story({
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText("This Account doesn't have any transactions yet."),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('table')).toBeNull();
+    await expect(
+      canvas.getByRole('link', { name: 'Record the first transaction' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/transactions\/new$/),
+    );
+  },
+});
+
+const isCutOff = ({ scrollWidth, clientWidth }: HTMLElement) =>
+  scrollWidth > clientWidth;
+
+/** In the width of a small phone. The payee is cut off before the title is, and the amount never. */
+export const LongTexts = meta.story({
+  decorators: [
+    (story) => {
+      const { template, ...rest } = story();
+      return {
+        ...rest,
+        template: `<div style="width: 320px">${template}</div>`,
+      };
+    },
+  ],
+  args: {
+    transactions: [
+      {
+        id: 'b',
+        type: 'ordinary',
+        date: '2026-12-02',
+        amount: -1250,
+        title: 'Groceries',
+        payee: 'The corner shop with the very long name '.repeat(2).trim(),
+      },
+      {
+        id: 'a',
+        type: 'ordinary',
+        date: '2026-12-01',
+        amount: -123456,
+        title: 'A title that is far too long for a phone '.repeat(2).trim(),
+        payee: 'Corner shop',
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(isCutOff(canvas.getByText('Groceries'))).toBe(false);
+    await expect(isCutOff(canvas.getByText(/^The corner shop/))).toBe(true);
+    await expect(isCutOff(canvas.getByText(/^A title/))).toBe(true);
+    await expect(isCutOff(canvas.getByRole('table'))).toBe(false);
+    const table = canvas.getByRole('table').getBoundingClientRect();
+    await expect(table.width).toBeLessThanOrEqual(320);
+  },
+});

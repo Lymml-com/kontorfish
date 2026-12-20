@@ -1,0 +1,10 @@
+{
+  "name": "transactions-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/transactions/ui/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:ui", "scope:transactions"],
+  "// targets": "to see all targets run: nx show project transactions-ui --web",
+  "targets": {}
+}

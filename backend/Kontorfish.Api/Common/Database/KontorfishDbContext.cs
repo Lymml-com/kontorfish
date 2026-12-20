@@ -61,6 +61,9 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
         {
             transaction.Property(t => t.Type).HasConversion<string>();
             transaction.Property(t => t.Currency).HasMaxLength(3);
+            transaction.Property(t => t.Title).HasMaxLength(TransactionInput.MaxTitleLength);
+            transaction.Property(t => t.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
+            transaction.Property(t => t.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
             transaction.HasIndex(t => t.AccountId, "IX_Transactions_AccountId_Opening")
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");

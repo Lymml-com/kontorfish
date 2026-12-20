@@ -1,0 +1,102 @@
+<!--
+  The API checks the values (novalidate), so there is one set of rules and messages. Only the amount is also checked
+  here, because it has to be converted first.
+-->
+<form
+  class="transaction"
+  novalidate
+  autocomplete="off"
+  aria-labelledby="transaction-title"
+  (submit)="
+    $event.preventDefault();
+    submit({
+      isExpense: expense.checked,
+      amount: amount.value,
+      date: date.value,
+      title: title.value,
+      payee: payee.value,
+      description: description.value,
+    })
+  "
+>
+  <h2 id="transaction-title">{{ t('newTransaction') }}</h2>
+  <p class="transaction__account">{{ t('account') }}: {{ account().name }}</p>
+
+  @if (messages().length > 0) {
+    <ul class="transaction__errors" role="alert">
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  }
+
+  <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
+  <fieldset>
+    <legend>{{ t('kind') }}</legend>
+    <label>
+      <input #expense type="radio" name="kind" value="expense" checked />
+      {{ t('expense') }}
+    </label>
+    <label>
+      <input type="radio" name="kind" value="income" />
+      {{ t('income') }}
+    </label>
+  </fieldset>
+
+  <!-- Not type="number", which would make an invalid amount look like an empty one. -->
+  <label for="transaction-amount">{{ t('amount') }}</label>
+  <input
+    #amount
+    id="transaction-amount"
+    name="amount"
+    type="text"
+    inputmode="decimal"
+    aria-describedby="transaction-amount-hint"
+  />
+  <p id="transaction-amount-hint" class="transaction__hint">
+    {{ t('amountHint', { currency: account().currency, example: example() }) }}
+  </p>
+
+  <label for="transaction-date">{{ t('date') }}</label>
+  <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
+  <input
+    #date
+    id="transaction-date"
+    name="date"
+    type="date"
+    max="9999-12-31"
+    [attr.value]="today()"
+  />
+
+  <label for="transaction-title-input">{{ t('title') }}</label>
+  <input #title id="transaction-title-input" name="title" type="text" />
+
+  <label for="transaction-payee">{{ t('payee') }}</label>
+  <input
+    #payee
+    id="transaction-payee"
+    name="payee"
+    type="text"
+    aria-describedby="transaction-payee-hint"
+  />
+  <p id="transaction-payee-hint" class="transaction__hint">
+    {{ t('optional') }}
+  </p>
+
+  <label for="transaction-description">{{ t('description') }}</label>
+  <textarea
+    #description
+    id="transaction-description"
+    name="description"
+    rows="3"
+    aria-describedby="transaction-description-hint"
+  ></textarea>
+  <p id="transaction-description-hint" class="transaction__hint">
+    {{ t('optional') }}
+  </p>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ shared('save') }}
+  </button>
+  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+</form>

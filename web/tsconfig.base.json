@@ -68,7 +68,20 @@
       "@kontorfish/shared/data-access": [
         "./libs/shared/data-access/src/index.ts"
       ],
-      "@kontorfish/shared/ui": ["./libs/shared/ui/src/index.ts"]
+      "@kontorfish/shared/ui": ["./libs/shared/ui/src/index.ts"],
+      "@kontorfish/transactions/api-client": [
+        "./libs/transactions/api-client/src/index.ts"
+      ],
+      "@kontorfish/transactions/api-client/mocks": [
+        "./libs/transactions/api-client/src/mocks.ts"
+      ],
+      "@kontorfish/transactions/data-access": [
+        "./libs/transactions/data-access/src/index.ts"
+      ],
+      "@kontorfish/transactions/ui": ["./libs/transactions/ui/src/index.ts"],
+      "@kontorfish/transactions/feature": [
+        "./libs/transactions/feature/src/index.ts"
+      ]
     }
   },
   "exclude": ["node_modules", "tmp"]

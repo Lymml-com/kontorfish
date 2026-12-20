@@ -1,0 +1,194 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { computed, inject } from '@angular/core';
+import {
+  ChosenPreferences,
+  DeviceTimeZone,
+  injectRenderedAddress,
+  InputError,
+  isOutcomeUnknown,
+  readInputErrors,
+  TIME_ZONE,
+} from '@kontorfish/shared/data-access';
+import {
+  CreateTransactionRequest,
+  getAccountResource,
+  GetAccountResponse,
+  ListedTransaction,
+  listTransactionsResource,
+  TransactionsAccount,
+  TransactionsService,
+} from '@kontorfish/transactions/api-client';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
+import { defer, firstValueFrom, from, Observable, switchMap } from 'rxjs';
+
+// A hung API must not hold up server-side rendering.
+const loadTimeoutMs = 5_000;
+// For requests a User is waiting for.
+const saveTimeoutMs = 10_000;
+
+/** `missing`: the Account doesn't exist, or the User can't reach it. */
+export type AccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
+
+export type Transaction = ListedTransaction;
+
+/** The amount is negative for an expense, and `null` if there is none that can be read. */
+export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
+
+/** Why a transaction wasn't saved. */
+export type TransactionsError =
+  /** `maybeSaved`: no answer came. Trying again right away could record the transaction twice. */
+  { reason: 'notSaved' | 'maybeSaved' } | InputError;
+
+/** An Account to load. A new object is a new request, which drops the old answer and one still to come. */
+interface Opened {
+  accountId: string;
+}
+
+export const TransactionsStore = signalStore(
+  withState({
+    /** A transaction is being saved; `errors` says why the last attempt failed. */
+    saving: false,
+    errors: [] as TransactionsError[],
+    _listed: undefined as Opened | undefined,
+    _form: undefined as Opened | undefined,
+  }),
+  withProps(({ _listed, _form }) => {
+    const atRenderedAddress = injectRenderedAddress();
+    /** For the `request` option of the resource that loads this Account. */
+    const requestOf =
+      (opened: () => Opened | undefined) =>
+      (request: Parameters<typeof atRenderedAddress>[0]) => {
+        // Read here, because the Account's ID alone stays the same when it is loaded again.
+        opened();
+        return { ...atRenderedAddress(request), timeout: loadTimeoutMs };
+      };
+    return {
+      _api: inject(TransactionsService),
+      _preferences: inject(ChosenPreferences),
+      _timeZone: inject(TIME_ZONE),
+      _deviceTimeZone: inject(DeviceTimeZone),
+      // The resources keep server-side rendering waiting until the API has answered.
+      _list: listTransactionsResource(
+        computed(() => _listed()?.accountId),
+        { request: requestOf(_listed) },
+      ),
+      _formAccount: getAccountResource(
+        computed(() => _form()?.accountId),
+        { request: requestOf(_form) },
+      ),
+    };
+  }),
+  withComputed(({ _list, _formAccount }) => ({
+    /** Of the Account's page. */
+    status: computed(() => statusOf(_list)),
+    /** The Account whose page is open, with its balance. */
+    account: computed(
+      (): TransactionsAccount | undefined => currentValueOf(_list)?.account,
+    ),
+    transactions: computed(
+      (): Transaction[] => currentValueOf(_list)?.transactions ?? [],
+    ),
+    formStatus: computed(() => statusOf(_formAccount)),
+    /** The Account whose form is open. */
+    formAccount: computed((): GetAccountResponse | undefined =>
+      currentValueOf(_formAccount),
+    ),
+  })),
+  withMethods((store) => {
+    /** For a page that was opened before the save was finished. */
+    const loadIfShown = () => {
+      const listed = store._listed();
+      if (listed) patchState(store, { _listed: { ...listed } });
+    };
+
+    /** Resolves to whether the request succeeded. */
+    const save = async (request: Observable<unknown>): Promise<boolean> => {
+      const errors: TransactionsError[] = [];
+      patchState(store, { saving: true, errors });
+      try {
+        await firstValueFrom(request);
+        loadIfShown();
+        return true;
+      } catch (error) {
+        const unknown = isOutcomeUnknown(error);
+        if (unknown) loadIfShown();
+        // Opening a form replaces the array, and that form must not show why an earlier one failed.
+        if (store.errors() === errors) {
+          patchState(store, {
+            errors: unknown
+              ? [{ reason: 'maybeSaved' }]
+              : (readInputErrors(error) ?? [{ reason: 'notSaved' }]),
+          });
+        }
+        return false;
+      } finally {
+        patchState(store, { saving: false });
+      }
+    };
+
+    /** Otherwise the device's time zone would decide which day is today, although the User may have chosen another. */
+    const withTimeZone = (
+      request: (timeZone: string) => Observable<unknown>,
+    ): Observable<unknown> => {
+      const sent = defer(() => {
+        store._deviceTimeZone.update();
+        return request(store._timeZone());
+      });
+      return store._preferences.unknown
+        ? from(store._preferences.loadIfUnknown()).pipe(switchMap(() => sent))
+        : sent;
+    };
+
+    return {
+      /** Loads an Account's page, without showing an earlier one. */
+      load: (accountId: string) =>
+        patchState(store, { _listed: toOpened(accountId) }),
+      /** For leaving the Account's page: forgets it, because it may be another User's by the next visit. */
+      unload: () => patchState(store, { _listed: undefined }),
+      /** Loads the Account for a form, which must not show why an earlier one failed. */
+      openForm: (accountId: string) =>
+        patchState(store, { _form: toOpened(accountId), errors: [] }),
+      /** Resolves to whether the transaction was saved. */
+      record: (
+        accountId: string,
+        transaction: NewTransaction,
+      ): Promise<boolean> =>
+        save(
+          withTimeZone((timeZone) =>
+            store._api.createTransaction(
+              accountId,
+              { ...transaction, timeZone },
+              { timeout: saveTimeoutMs },
+            ),
+          ),
+        ),
+    };
+  }),
+);
+
+/** The ID comes from the page's address and must not lead to another endpoint. */
+function toOpened(accountId: string): Opened {
+  return { accountId: encodeURIComponent(accountId) };
+}
+
+function statusOf(resource: HttpResourceRef<unknown>): AccountStatus {
+  if (resource.isLoading() || resource.status() === 'idle') return 'loading';
+  if (resource.hasValue()) return 'loaded';
+  return resource.statusCode() === 404 ? 'missing' : 'failed';
+}
+
+/** Never an earlier state, which a resource keeps while it loads the same address again. */
+function currentValueOf<T>(
+  resource: HttpResourceRef<T | undefined>,
+): T | undefined {
+  return !resource.isLoading() && resource.hasValue()
+    ? resource.value()
+    : undefined;
+}

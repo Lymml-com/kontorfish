@@ -1,16 +1,16 @@
 @switch (status()) {
   @case ('loading') {
-    <h2>{{ t('editAccount') }}</h2>
+    <h2>{{ shared('editAccount') }}</h2>
     <p role="status">{{ shared('loading') }}</p>
   }
   @case ('missing') {
-    <h2>{{ t('accountNotFound') }}</h2>
-    <p>{{ t('accountMissing') }}</p>
-    <a routerLink="/">{{ t('goToAccounts') }}</a>
+    <h2>{{ shared('accountNotFound') }}</h2>
+    <p>{{ shared('accountMissing') }}</p>
+    <a routerLink="/">{{ shared('goToAccounts') }}</a>
   }
   @case ('failed') {
-    <h2>{{ t('editAccount') }}</h2>
-    <p role="alert">{{ t('accountLoadFailed') }}</p>
+    <h2>{{ shared('editAccount') }}</h2>
+    <p role="alert">{{ shared('accountLoadFailed') }}</p>
     <button type="button" (click)="retry.emit()">
       {{ shared('tryAgain') }}
     </button>

@@ -17,7 +17,7 @@ public sealed class GetAccountEndpoint : IEndpoint
                 return response is null ? TypedResults.NotFound() : TypedResults.Ok(response);
             })
             .WithName("GetAccount")
-            .WithTags("Accounts")
+            .WithTags("Accounts", "Transactions")
             .Produces(StatusCodes.Status401Unauthorized);
     }
 }

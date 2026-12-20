@@ -1,0 +1,29 @@
+<table class="transactions" [attr.aria-labelledby]="labelledBy()">
+  <thead>
+    <tr>
+      <th scope="col">{{ t('date') }}</th>
+      <th scope="col">{{ t('title') }}</th>
+      <th scope="col" class="transactions__amount">{{ t('amount') }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (transaction of transactions(); track transaction.id) {
+      <tr>
+        <td class="transactions__date">{{ day(transaction) }}</td>
+        <th scope="row" class="transactions__what">
+          <div>
+            <span class="transactions__title">{{
+              transaction.type === 'opening'
+                ? shared('startingBalance')
+                : transaction.title
+            }}</span>
+            @if (transaction.payee) {
+              <span class="transactions__payee">{{ transaction.payee }}</span>
+            }
+          </div>
+        </th>
+        <td class="transactions__amount">{{ amount(transaction) }}</td>
+      </tr>
+    }
+  </tbody>
+</table>

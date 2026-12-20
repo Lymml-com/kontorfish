@@ -1,0 +1,204 @@
+import preview from '#storybook/preview';
+import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
+import { expect, fn } from 'storybook/test';
+import { transactionsTranslations } from '../translations/transactions.translations';
+import { TransactionForm } from './transaction-form';
+
+const meta = preview.meta({
+  title: 'Transactions/TransactionForm',
+  component: TransactionForm,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          transactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    account: { name: 'Wallet', currency: 'EUR' },
+    today: '2026-12-31',
+    errors: [],
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
+    dateFormat: 'dayMonthYearPoint',
+    saving: false,
+    returnTo: '/accounts/1',
+    submitted: fn(),
+  },
+});
+
+export const Expense = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByText('Account: Wallet')).toBeVisible();
+    await expect(canvas.getByLabelText('Expense')).toBeChecked();
+    await expect(canvas.getByLabelText('Date')).toHaveValue('2026-12-31');
+    const amount = canvas.getByLabelText('Amount');
+    await expect(amount).toHaveAccessibleDescription(
+      'In EUR, without a sign, for example 1,234.56.',
+    );
+
+    await userEvent.type(amount, '1,212.50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Rent');
+    await userEvent.type(canvas.getByLabelText('Payee'), 'Landlord');
+    await userEvent.type(canvas.getByLabelText('Description'), 'December');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      amount: -121250,
+      date: '2026-12-31',
+      title: 'Rent',
+      payee: 'Landlord',
+      description: 'December',
+    });
+    await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1$/),
+    );
+  },
+});
+
+export const Income = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Income'));
+    await userEvent.type(canvas.getByLabelText('Amount'), '3000');
+    const date = canvas.getByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-12-01');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ amount: 300000, date: '2026-12-01' }),
+    );
+  },
+});
+
+/** Everything goes to the API, which says what is wrong. */
+export const LeftEmpty = meta.story({
+  args: { today: null },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      amount: null,
+      date: null,
+      title: '',
+      payee: '',
+      description: '',
+    });
+  },
+});
+
+/** The API gets no amount and reports it as missing, along with everything else. The form knows better why. */
+export const UnreadableAmount = meta.story({
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'amount.missing', params: {} },
+      { reason: 'invalidInput', code: 'title.missing', params: {} },
+    ],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const amount = canvas.getByLabelText('Amount');
+    for (const [text, message] of [
+      ['abc', 'Enter the amount as a number like 1,234.56.'],
+      [
+        '-5',
+        'Enter the amount without a sign, and choose whether it is an expense or income.',
+      ],
+      [
+        '1.234',
+        'The amount can have at most 2 decimal places. Enter it like 1,234.56.',
+      ],
+      ['99999999999999999', 'The amount is too large.'],
+      [' ', 'Enter an amount.'],
+    ]) {
+      await userEvent.clear(amount);
+      await userEvent.type(amount, text);
+      await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+      await expect(args.submitted).toHaveBeenLastCalledWith(
+        expect.objectContaining({ amount: null }),
+      );
+      await expect(
+        canvas.getAllByRole('listitem').map((item) => item.textContent?.trim()),
+      ).toEqual([message, 'Enter a title.']);
+    }
+  },
+});
+
+/** What the API rejects, with the values it sends for the messages in the User's formats. */
+export const Rejected = meta.story({
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'amount.zero', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'amount.tooLarge',
+        params: { max: 1_000_000_000_000, currency: 'EUR' },
+      },
+      { reason: 'invalidInput', code: 'date.missing', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'date.tooEarly',
+        params: { min: '1900-01-01' },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'date.tooLate',
+        params: { max: '2026-12-31' },
+      },
+      { reason: 'invalidInput', code: 'title.tooLong', params: { max: 100 } },
+      { reason: 'invalidInput', code: 'payee.tooLong', params: { max: 100 } },
+      {
+        reason: 'invalidInput',
+        code: 'description.tooLong',
+        params: { max: 5000 },
+      },
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
+      { reason: 'invalidInput' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas
+        .getAllByRole('listitem')
+        .map((item) => item.textContent?.trim().replace(/\s/g, ' ')),
+    ).toEqual([
+      "The amount can't be 0.",
+      'The amount can be at most € 10,000,000,000.00.',
+      'Enter a date.',
+      "The date can't be before 01.01.1900.",
+      "The date can't be after 31.12.2026.",
+      'The title can have at most 100 characters.',
+      'The payee can have at most 100 characters.',
+      'The description can have at most 5000 characters.',
+      "Kontorfish doesn't know your time zone. Choose another one in your Preferences.",
+      'Kontorfish rejected your input. Check it and try again.',
+    ]);
+  },
+});
+
+export const MaybeSaved = meta.story({
+  args: { errors: [{ reason: 'maybeSaved' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'your transaction may have been saved or not',
+    );
+  },
+});
+
+export const Saving = meta.story({
+  args: { saving: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+  },
+});

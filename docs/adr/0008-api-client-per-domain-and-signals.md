@@ -21,5 +21,5 @@ ADR 0007 generated the whole API into one library, `web/libs/api-client`, that e
 
 ## Consequences
 - Adding a domain means adding its Orval entry and its `api-client` library; endpoints need the matching OpenAPI tag.
-- A schema used by several domains is generated into each of them.
+- A schema used by several domains is generated into each of them. So is an endpoint that several domains need: it carries the tag of each.
 - `HttpTestingController` has no request timeout, so tests of a timeout go through Angular's fetch backend with a stubbed `fetch`.

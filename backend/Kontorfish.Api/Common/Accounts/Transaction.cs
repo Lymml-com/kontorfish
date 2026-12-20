@@ -24,6 +24,14 @@ public sealed class Transaction
     /// <summary>ISO 4217 code. The database only accepts the Account's currency.</summary>
     public required string Currency { get; init; }
 
+    /// <summary>What the User recognises it by. Only an opening transaction has none.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>Who was paid or who paid, if the User has entered it.</summary>
+    public string? Payee { get; set; }
+
+    public string? Description { get; set; }
+
     /// <summary>When it was entered, in UTC.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 

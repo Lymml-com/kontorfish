@@ -41,7 +41,7 @@ public sealed record StartingBalance(
         opening = new Transaction
         {
             Type = TransactionType.Opening,
-            Date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeZone).DateTime),
+            Date = timeZone.DayAt(now),
             Amount = Amount,
             Currency = currency,
             CreatedAt = now.ToUniversalTime(),
