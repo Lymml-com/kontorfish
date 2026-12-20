@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
@@ -34,6 +34,7 @@ const meta = preview.meta({
     saving: false,
     returnTo: '/accounts/1',
     submitted: fn(),
+    deleted: fn(),
   },
 });
 
@@ -60,6 +61,9 @@ export const Expense = meta.story({
       payee: 'Landlord',
       description: 'December',
     });
+    await expect(
+      canvas.queryByRole('button', { name: 'Delete transaction' }),
+    ).toBeNull();
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/accounts\/1$/),
@@ -187,6 +191,104 @@ export const Rejected = meta.story({
   },
 });
 
+const groceries = {
+  amount: -123450,
+  date: '2026-12-01',
+  title: 'Groceries',
+  payee: 'Corner shop',
+  description: 'Bread\nand cheese',
+};
+
+export const Edit = meta.story({
+  args: { transaction: groceries },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Edit transaction' }),
+    ).toBeVisible();
+    await expect(canvas.getByLabelText('Expense')).toBeChecked();
+    await expect(canvas.getByLabelText('Amount')).toHaveValue('1,234.50');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenLastCalledWith(groceries);
+
+    await userEvent.click(canvas.getByLabelText('Income'));
+    await userEvent.clear(canvas.getByLabelText('Description'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenLastCalledWith({
+      ...groceries,
+      amount: 123450,
+      description: '',
+    });
+  },
+});
+
+export const EditIncome = meta.story({
+  args: {
+    transaction: { ...groceries, amount: 5, payee: null, description: null },
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByLabelText('Income')).toBeChecked();
+    await expect(canvas.getByLabelText('Amount')).toHaveValue('0.05');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...groceries,
+      amount: 5,
+      payee: '',
+      description: '',
+    });
+  },
+});
+
+export const Delete = meta.story({
+  args: { transaction: groceries },
+  play: async ({ args, canvas, userEvent }) => {
+    const open = canvas.getByRole('button', { name: 'Delete transaction' });
+    await userEvent.click(open);
+    await expect(
+      await canvas.findByRole('dialog', { name: 'Delete “Groceries”?' }),
+    ).toHaveAccessibleDescription("This can't be undone.");
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(args.deleted).not.toHaveBeenCalled();
+    await expect(open).toHaveFocus();
+
+    await userEvent.click(open);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(args.submitted).not.toHaveBeenCalled();
+  },
+});
+
+export const NotDeleted = meta.story({
+  args: {
+    transaction: groceries,
+    errors: [{ reason: 'notDeleted' }, { reason: 'missing' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole('listitem').map((item) => item.textContent?.trim()),
+    ).toEqual([
+      "Your transaction couldn't be deleted. Check your connection and try again.",
+      "Your changes couldn't be saved, because this transaction doesn't exist any more.",
+    ]);
+  },
+});
+
+export const MaybeDeleted = meta.story({
+  args: { transaction: groceries, errors: [{ reason: 'maybeDeleted' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'your transaction may have been deleted or not',
+    );
+  },
+});
+
 export const MaybeSaved = meta.story({
   args: { errors: [{ reason: 'maybeSaved' }] },
   play: async ({ canvas }) => {
@@ -197,8 +299,11 @@ export const MaybeSaved = meta.story({
 });
 
 export const Saving = meta.story({
-  args: { saving: true },
+  args: { saving: true, transaction: groceries },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(
+      canvas.getByRole('button', { name: 'Delete transaction' }),
+    ).toBeDisabled();
   },
 });

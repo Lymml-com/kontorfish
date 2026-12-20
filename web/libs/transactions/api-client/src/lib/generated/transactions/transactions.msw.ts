@@ -13,6 +13,8 @@ import { TransactionType } from '../model';
 import type {
   CreateTransactionRequest,
   CreateTransactionResponse,
+  EditTransactionRequest,
+  GetTransactionResponse,
   InvalidInputProblem,
   ListTransactionsResponse,
 } from '../model';
@@ -90,6 +92,88 @@ export const getCreateTransactionResponseMock201 = (
 });
 
 export const getCreateTransactionResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getGetTransactionResponseMock = (
+  overrideResponse: Partial<Extract<GetTransactionResponse, object>> = {},
+): GetTransactionResponse => ({
+  id: faker.string.uuid(),
+  account: {
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  amount: faker.number.int(),
+  date: faker.date.past().toISOString().slice(0, 10),
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  payee: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  description: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getGetTransactionResponseMock200 = (
+  overrideResponse: Partial<Extract<GetTransactionResponse, object>> = {},
+): GetTransactionResponse => ({
+  id: faker.string.uuid(),
+  account: {
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  amount: faker.number.int(),
+  date: faker.date.past().toISOString().slice(0, 10),
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  payee: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  description: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getEditTransactionResponseMock400 = (
   overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
 ): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
@@ -369,7 +453,356 @@ export const getCreateTransactionMockHandler404 = (
     options,
   );
 };
+
+export const getGetTransactionMockHandler = (
+  overrideResponse?:
+    | GetTransactionResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<GetTransactionResponse> | GetTransactionResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetTransactionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetTransactionMockHandler200 = (
+  overrideResponse?:
+    | GetTransactionResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<GetTransactionResponse> | GetTransactionResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetTransactionResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetTransactionMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getGetTransactionMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getEditTransactionMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { transactionId: string },
+            EditTransactionRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ transactionId: string }, EditTransactionRequest>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ transactionId: string }, EditTransactionRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getEditTransactionMockHandler204 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { transactionId: string },
+            EditTransactionRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ transactionId: string }, EditTransactionRequest>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ transactionId: string }, EditTransactionRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getEditTransactionMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { transactionId: string },
+            EditTransactionRequest
+          >
+        >[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ transactionId: string }, EditTransactionRequest>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ transactionId: string }, EditTransactionRequest>
+      >[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditTransactionResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditTransactionMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { transactionId: string },
+            EditTransactionRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ transactionId: string }, EditTransactionRequest>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ transactionId: string }, EditTransactionRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getEditTransactionMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { transactionId: string },
+            EditTransactionRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ transactionId: string }, EditTransactionRequest>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ transactionId: string }, EditTransactionRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getDeleteTransactionMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getDeleteTransactionMockHandler204 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getDeleteTransactionMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getDeleteTransactionMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
 export const getTransactionsMock = () => [
   getListTransactionsMockHandler(),
   getCreateTransactionMockHandler(),
+  getGetTransactionMockHandler(),
+  getEditTransactionMockHandler(),
+  getDeleteTransactionMockHandler(),
 ];

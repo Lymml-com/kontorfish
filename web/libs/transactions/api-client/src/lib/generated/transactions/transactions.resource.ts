@@ -4,7 +4,10 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
-import type { ListTransactionsResponse } from '../model';
+import type {
+  GetTransactionResponse,
+  ListTransactionsResponse,
+} from '../model';
 
 import { HttpHeaders, httpResource } from '@angular/common/http';
 import type {
@@ -128,8 +131,38 @@ export function listTransactionsResource(
   );
 }
 
+/**
+ * @remarks httpResource is available in Angular 19.2 and later.
+ */
+export function getTransactionResource(
+  transactionId: Signal<string | undefined>,
+  options: OrvalHttpResourceOptions<GetTransactionResponse, unknown> & {
+    defaultValue: NoInfer<GetTransactionResponse>;
+  },
+): HttpResourceRef<GetTransactionResponse>;
+export function getTransactionResource(
+  transactionId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetTransactionResponse, unknown>,
+): HttpResourceRef<GetTransactionResponse | undefined>;
+export function getTransactionResource(
+  transactionId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetTransactionResponse, unknown>,
+): HttpResourceRef<GetTransactionResponse | undefined> {
+  return httpResource<GetTransactionResponse>(
+    () =>
+      transactionId() === undefined
+        ? undefined
+        : applyOrvalRequestExtension(
+            `/api/transactions/${transactionId()}`,
+            options,
+          ),
+    options,
+  );
+}
+
 export type ListTransactionsResourceResult =
   NonNullable<ListTransactionsResponse>;
+export type GetTransactionResourceResult = NonNullable<GetTransactionResponse>;
 
 /**
  * Utility type for httpResource results with status tracking.

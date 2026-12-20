@@ -19,7 +19,9 @@
     })
   "
 >
-  <h2 id="transaction-title">{{ t('newTransaction') }}</h2>
+  <h2 id="transaction-title">
+    {{ t(transaction() ? 'editTransaction' : 'newTransaction') }}
+  </h2>
   <p class="transaction__account">{{ t('account') }}: {{ account().name }}</p>
 
   @if (messages().length > 0) {
@@ -34,11 +36,22 @@
   <fieldset>
     <legend>{{ t('kind') }}</legend>
     <label>
-      <input #expense type="radio" name="kind" value="expense" checked />
+      <input
+        #expense
+        type="radio"
+        name="kind"
+        value="expense"
+        [attr.checked]="initial().isExpense ? '' : null"
+      />
       {{ t('expense') }}
     </label>
     <label>
-      <input type="radio" name="kind" value="income" />
+      <input
+        type="radio"
+        name="kind"
+        value="income"
+        [attr.checked]="initial().isExpense ? null : ''"
+      />
       {{ t('income') }}
     </label>
   </fieldset>
@@ -51,6 +64,7 @@
     name="amount"
     type="text"
     inputmode="decimal"
+    [attr.value]="initial().amount"
     aria-describedby="transaction-amount-hint"
   />
   <p id="transaction-amount-hint" class="transaction__hint">
@@ -65,11 +79,17 @@
     name="date"
     type="date"
     max="9999-12-31"
-    [attr.value]="today()"
+    [attr.value]="initial().date"
   />
 
   <label for="transaction-title-input">{{ t('title') }}</label>
-  <input #title id="transaction-title-input" name="title" type="text" />
+  <input
+    #title
+    id="transaction-title-input"
+    name="title"
+    type="text"
+    [attr.value]="initial().title"
+  />
 
   <label for="transaction-payee">{{ t('payee') }}</label>
   <input
@@ -77,6 +97,7 @@
     id="transaction-payee"
     name="payee"
     type="text"
+    [attr.value]="initial().payee"
     aria-describedby="transaction-payee-hint"
   />
   <p id="transaction-payee-hint" class="transaction__hint">
@@ -84,11 +105,13 @@
   </p>
 
   <label for="transaction-description">{{ t('description') }}</label>
+  <!-- Its content is its starting value, like the attribute of the other fields. -->
   <textarea
     #description
     id="transaction-description"
     name="description"
     rows="3"
+    [textContent]="initial().description"
     aria-describedby="transaction-description-hint"
   ></textarea>
   <p id="transaction-description-hint" class="transaction__hint">
@@ -99,4 +122,23 @@
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+  @if (transaction()) {
+    <button
+      type="button"
+      [disabled]="saving() || !interactive()"
+      (click)="confirmsDeletion.set(true)"
+    >
+      {{ t('deleteTransaction') }}
+    </button>
+  }
 </form>
+
+@if (confirmsDeletion()) {
+  <kf-confirmation
+    [question]="t('deleteQuestion', { title: initial().title })"
+    [confirmLabel]="t('delete')"
+    (answered)="answerDeletion($event)"
+  >
+    <p>{{ t('deleteExplanation') }}</p>
+  </kf-confirmation>
+}

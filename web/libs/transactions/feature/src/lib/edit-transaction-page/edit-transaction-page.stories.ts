@@ -1,0 +1,161 @@
+import preview from '#storybook/preview';
+import { signal } from '@angular/core';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { FORMAT_LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import {
+  getGetTransactionMockHandler,
+  getGetTransactionMockHandler404,
+} from '@kontorfish/transactions/api-client/mocks';
+import {
+  AccountStatus,
+  OpenedTransaction,
+  TransactionsError,
+  TransactionsStore,
+} from '@kontorfish/transactions/data-access';
+import { transactionsTranslations } from '@kontorfish/transactions/ui';
+import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { of } from 'rxjs';
+import { expect, fn, waitFor } from 'storybook/test';
+import { EditTransactionPage } from './edit-transaction-page';
+
+const coffee: OpenedTransaction = {
+  id: 'a',
+  account: { id: '1', name: 'Wallet', currency: 'EUR' },
+  amount: -350,
+  date: '2026-12-01',
+  title: 'Coffee',
+  payee: 'Corner shop',
+  description: null,
+};
+
+/** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
+function fakeStore(status: AccountStatus) {
+  return {
+    openedStatus: signal(status).asReadonly(),
+    opened: signal(status === 'loaded' ? coffee : undefined).asReadonly(),
+    errors: signal<TransactionsError[]>([]).asReadonly(),
+    saving: signal(false).asReadonly(),
+    openTransaction: fn(),
+    edit: fn(async () => false),
+    delete: fn(async () => false),
+  };
+}
+
+const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
+  moduleMetadata({
+    providers: [{ provide: TransactionsStore, useValue: store }],
+  });
+
+const params = { accountId: '1', transactionId: 'a' };
+
+const meta = preview.meta({
+  title: 'Transactions/EditTransactionPage',
+  component: EditTransactionPage,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          transactionsTranslations,
+        ),
+        provideApi(),
+        { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap(params)),
+            snapshot: { params },
+          },
+        },
+      ],
+    }),
+  ],
+});
+
+const editedStore = fakeStore('loaded');
+
+export const Edit = meta.story({
+  decorators: [withFakeStore(editedStore)],
+  play: async ({ canvas, userEvent }) => {
+    await expect(editedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
+      'a',
+    );
+
+    await userEvent.type(canvas.getByLabelText('Title'), ' to go');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(editedStore.edit).toHaveBeenCalledExactlyOnceWith('a', {
+      amount: -350,
+      date: '2026-12-01',
+      title: 'Coffee to go',
+      payee: 'Corner shop',
+      description: '',
+    });
+  },
+});
+
+const deletedStore = fakeStore('loaded');
+
+export const Delete = meta.story({
+  decorators: [withFakeStore(deletedStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete transaction' }),
+    );
+    await expect(deletedStore.delete).not.toHaveBeenCalled();
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() =>
+      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a'),
+    );
+  },
+});
+
+const failedStore = fakeStore('failed');
+
+export const Failed = meta.story({
+  decorators: [withFakeStore(failedStore)],
+  play: async ({ canvas, userEvent }) => {
+    failedStore.openTransaction.mockClear();
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+
+    await expect(failedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
+      'a',
+    );
+  },
+});
+
+/** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
+export const LoadedFromApi = meta.story({
+  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    msw.use(getGetTransactionMockHandler(coffee));
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByLabelText('Title')).toHaveValue('Coffee');
+    await expect(canvas.getByLabelText('Expense')).toBeChecked();
+    await expect(canvas.getByLabelText('Amount')).toHaveValue('3.50');
+    await expect(canvas.getByText('Account: Wallet')).toBeVisible();
+  },
+});
+
+export const MissingFromApi = meta.story({
+  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    msw.use(getGetTransactionMockHandler404());
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', { name: 'Transaction not found' }),
+    ).toBeVisible();
+  },
+});

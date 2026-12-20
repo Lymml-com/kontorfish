@@ -43,7 +43,7 @@ Run from `backend/`.
 
 CI shows the results of both test suites and the line coverage in the job summary and, on PRs, in a comment. The HTML coverage report is in the run's `test-report-backend` artifact. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage. The backend job fails if it is below `min-coverage` in `.github/workflows/_backend.yml`, the only place the minimum is set.
 
-`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`.
+`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`, as `GetTransactionHandler` does: it is only a query, which the integration tests run on PostgreSQL.
 
 To measure it the way CI does, from `backend/` (after a build; the settings path must be absolute):
 
@@ -119,6 +119,8 @@ A balance is the sum of the Account's `Transaction`s, calculated when read and n
 `GET /api/accounts/{accountId}/transactions` answers with the Account, its balance and its transactions, the newest first, all read in one SQL statement so that they match. `POST` on the same path records an expense or income: an `amount`, which is negative for an expense, a `date`, a `title`, an optional `payee` and `description`, and the `timeZone` that decides which day is today. Dates after today are rejected. Both answer 404 if the User can't reach the Account's Workspace.
 
 The rules for the input are in `Common/Accounts/TransactionInput.cs` and apply to every request that implements `ITransactionInput`. Such transactions have the type `Ordinary`; whether one is an expense or income is only in the sign of its amount.
+
+`GET /api/transactions/{transactionId}` reads one with its Account, `PUT` on the same path replaces everything but the Account, and `DELETE` removes it for good. Editing keeps the moment of entry and the time zone it was recorded with, and always writes every field, so that the last of two overlapping edits wins as a whole. `db.TransactionsOf(userId, type)` in `AccountAccess` finds the transactions of one type that a User can reach. All three ask for `Ordinary` ones, so an opening transaction answers 404 here.
 
 ## Preferences
 

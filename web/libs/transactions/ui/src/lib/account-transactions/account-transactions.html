@@ -20,6 +20,7 @@
   @if (transactions().length > 0) {
     <kf-transaction-list
       labelledBy="account-transactions"
+      [accountId]="account().id"
       [transactions]="transactions()"
       [currency]="account().currency"
       [format]="format()"
