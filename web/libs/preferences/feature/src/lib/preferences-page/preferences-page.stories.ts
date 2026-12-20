@@ -59,7 +59,7 @@ const meta = preview.meta({
         { provide: AUTOMATIC_CURRENCY_POSITION, useValue: 'after' },
         { provide: AUTOMATIC_CURRENCY_DISPLAY, useValue: 'code' },
         { provide: AUTOMATIC_DATE_FORMAT, useValue: 'dayMonthYearSlash' },
-        { provide: AUTOMATIC_TIME_ZONE, useValue: () => 'Africa/Lagos' },
+        { provide: AUTOMATIC_TIME_ZONE, useValue: signal('Africa/Lagos') },
         { provide: LOAD_PAGE, useValue: loadPage },
       ],
     }),

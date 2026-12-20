@@ -12,6 +12,7 @@ import {
 } from '@kontorfish/accounts/api-client';
 import {
   ChosenPreferences,
+  DeviceTimeZone,
   injectRenderedAddress,
   InputError,
   readInputErrors,
@@ -69,6 +70,7 @@ export const AccountsStore = signalStore(
       _api: inject(AccountsService),
       _preferences: inject(ChosenPreferences),
       _timeZone: inject(TIME_ZONE),
+      _deviceTimeZone: inject(DeviceTimeZone),
       // The resource keeps server-side rendering waiting until the API has answered.
       _list: listAccountsResource(_listParams, {
         request: (request) => ({
@@ -151,13 +153,14 @@ export const AccountsStore = signalStore(
         }),
       /** Resolves to whether the Account was created. */
       create: (account: NewAccount): Promise<boolean> => {
-        const request = defer(() =>
-          store._api.createAccount(
-            toRequest(account, store._timeZone),
+        const request = defer(() => {
+          store._deviceTimeZone.update();
+          return store._api.createAccount(
+            toRequest(account, store._timeZone()),
             undefined,
             { timeout: saveTimeoutMs },
-          ),
-        );
+          );
+        });
         // Otherwise the device's time zone would decide the day, although the User may have chosen another one.
         const needsPreferences =
           account.startingBalance !== null && store._preferences.unknown;
@@ -179,14 +182,12 @@ export const AccountsStore = signalStore(
 /** The API works out from the time zone which day it is. */
 function toRequest(
   { startingBalance, ...account }: NewAccount,
-  timeZone: () => string,
+  timeZone: string,
 ): CreateAccountRequest {
   return {
     ...account,
     startingBalance:
-      startingBalance === null
-        ? null
-        : { amount: startingBalance, timeZone: timeZone() },
+      startingBalance === null ? null : { amount: startingBalance, timeZone },
   };
 }
 
