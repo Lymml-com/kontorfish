@@ -1,6 +1,8 @@
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Endpoints;
+using Kontorfish.Api.Common.Errors;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,6 +26,7 @@ public static class AuthenticationSetup
                 options.User.AllowedUserNameCharacters = "";
 
                 options.Password.RequiredLength = 15;
+                options.Password.RequiredUniqueChars = 0;
                 options.Password.RequireDigit = false;
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
@@ -48,25 +51,39 @@ public static class AuthenticationSetup
 
     public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGroup(EndpointDiscovery.ApiPrefix)
+        var identity = app.MapGroup(EndpointDiscovery.ApiPrefix)
             .WithTags("Authentication")
-            .MapIdentityApi<User>()
-            .Add(endpoint =>
+            .MapIdentityApi<User>();
+        identity.Add(endpoint =>
+        {
+            // The others that Identity leaves open (refresh, confirming the address, resetting the password) need
+            // tokens or email, which Kontorfish doesn't use before signing in.
+            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath or LoginPath })
             {
-                // The others that Identity leaves open (refresh, confirming the address, resetting the password) need
-                // tokens or email, which Kontorfish doesn't use before signing in.
-                if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath or LoginPath })
+                endpoint.Metadata.Add(new AllowAnonymousAttribute());
+            }
+
+            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath })
+            {
+                endpoint.Metadata.Add(new ProducesResponseTypeMetadata(
+                    StatusCodes.Status403Forbidden, typeof(ProblemDetails), ["application/problem+json"]));
+                endpoint.FilterFactories.Add((_, next) => context => new FirstSignUpFilter().InvokeAsync(context, next));
+            }
+        });
+        // Only now has Identity declared its own 400, which FirstSignUpFilter replaces.
+        identity.Finally(endpoint =>
+        {
+            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath })
+            {
+                foreach (var badRequest in endpoint.Metadata.OfType<IProducesResponseTypeMetadata>()
+                    .Where(response => response.StatusCode == StatusCodes.Status400BadRequest).ToList())
                 {
-                    endpoint.Metadata.Add(new AllowAnonymousAttribute());
+                    endpoint.Metadata.Remove(badRequest);
                 }
 
-                if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: RegisterPath })
-                {
-                    endpoint.Metadata.Add(new ProducesResponseTypeMetadata(
-                        StatusCodes.Status403Forbidden, typeof(ProblemDetails), ["application/problem+json"]));
-                    endpoint.FilterFactories.Add((_, next) => context => new FirstSignUpFilter().InvokeAsync(context, next));
-                }
-            });
+                endpoint.Metadata.Add(InvalidInput.ResponseMetadata);
+            }
+        });
         return app;
     }
 }

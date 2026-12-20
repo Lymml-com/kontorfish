@@ -119,15 +119,20 @@ describe('AuthenticationStore', () => {
     expect(store.email()).toBe(credentials.email);
   });
 
-  it("shows the API's reasons for rejecting a sign-up until the next attempt", async () => {
+  it('reports why the API rejected a sign-up until the next attempt', async () => {
     const { store, http } = await setupSignedOut(false);
 
     store.signUp({ ...credentials, password: 'short' });
     http.expectOne('/api/register').flush(
       {
-        errors: {
-          PasswordTooShort: ['Passwords must be at least 15 characters.'],
-        },
+        errors: [
+          {
+            pointer: '#/password',
+            code: 'PasswordTooShort',
+            params: { min: 15 },
+            detail: 'Passwords must be at least 15 characters.',
+          },
+        ],
       },
       { status: 400, statusText: 'Bad Request' },
     );
@@ -136,8 +141,9 @@ describe('AuthenticationStore', () => {
     expect(store.status()).toBe('noUser');
     expect(store.errors()).toEqual([
       {
-        reason: 'explained',
-        explanation: 'Passwords must be at least 15 characters.',
+        reason: 'invalidInput',
+        code: 'PasswordTooShort',
+        params: { min: 15 },
       },
     ]);
 
