@@ -21,10 +21,6 @@ const savings: NewAccount = {
   currency: 'EUR',
   startingBalance: null,
 };
-const notSaved =
-  "Your Account couldn't be saved. Check your connection and try again.";
-const maybeSaved =
-  'Kontorfish got no answer, so your Account may have been saved or not. Check the overview before you try again.';
 
 describe('AccountsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -152,7 +148,7 @@ describe('AccountsStore', () => {
       request.error(new ProgressEvent('error'), { status, statusText: '-' });
 
       expect(await created).toBe(false);
-      expect(store.errors()).toEqual([maybeSaved]);
+      expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
       expect(store.status()).toBe('loading');
       TestBed.tick();
       http.expectOne({ method: 'GET', url }).flush({ accounts: [wallet] });
@@ -215,7 +211,9 @@ describe('AccountsStore', () => {
 
     expect(await rejected).toBe(false);
     expect(store.saving()).toBe(false);
-    expect(store.errors()).toEqual(['Enter a name.']);
+    expect(store.errors()).toEqual([
+      { reason: 'explained', explanation: 'Enter a name.' },
+    ]);
 
     const failed = store.create(savings);
     expect(store.errors()).toEqual([]);
@@ -223,7 +221,7 @@ describe('AccountsStore', () => {
       .expectOne(url)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     expect(await failed).toBe(false);
-    expect(store.errors()).toEqual([notSaved]);
+    expect(store.errors()).toEqual([{ reason: 'notSaved' }]);
 
     store.clearErrors();
     expect(store.errors()).toEqual([]);
@@ -388,6 +386,6 @@ describe('AccountsStore against an API that never answers', () => {
     expect(store.saving()).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
     expect(await created).toBe(false);
-    expect(store.errors()).toEqual([maybeSaved]);
+    expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
   });
 });

@@ -1,10 +1,18 @@
 import preview from '#storybook/preview';
+import { provideTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { healthTranslations } from '../translations/health.translations';
 import { HealthStatus } from './health-status';
 
 const meta = preview.meta({
   title: 'Health/HealthStatus',
   component: HealthStatus,
+  decorators: [
+    applicationConfig({
+      providers: [provideTranslations(() => 'en', healthTranslations)],
+    }),
+  ],
   args: { loading: false, refresh: fn() },
 });
 

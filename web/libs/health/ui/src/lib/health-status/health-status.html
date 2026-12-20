@@ -1,9 +1,9 @@
 <section class="health" aria-labelledby="health-title">
-  <h2 id="health-title">System health</h2>
+  <h2 id="health-title">{{ t('title') }}</h2>
 
   @let report = health();
   @if (report === null) {
-    <p role="status">Checking…</p>
+    <p role="status">{{ t('checking') }}</p>
   } @else {
     <p
       role="status"
@@ -12,40 +12,36 @@
       [class.health__status--unhealthy]="report.status === 'unhealthy'"
       data-testid="health-status"
     >
-      @if (report.status === 'healthy') {
-        Healthy
-      } @else {
-        Unhealthy
-      }
+      {{ t(report.status) }}
     </p>
 
     <dl class="health__checks">
-      <dt>API</dt>
+      <dt>{{ t('api') }}</dt>
       <dd data-testid="api-reachable">
-        {{ report.apiReachable ? 'Reachable' : 'Unreachable' }}
+        {{ t(report.apiReachable ? 'reachable' : 'unreachable') }}
       </dd>
       @if (report.apiReachable) {
-        <dt>Database</dt>
+        <dt>{{ t('database') }}</dt>
         <dd data-testid="database-reachable">
-          {{ report.databaseReachable ? 'Reachable' : 'Unreachable' }}
+          {{ t(report.databaseReachable ? 'reachable' : 'unreachable') }}
         </dd>
-        <dt>Migrations</dt>
+        <dt>{{ t('migrations') }}</dt>
         <dd data-testid="migrations-applied">
           @if (!report.databaseReachable) {
-            Unknown
+            {{ t('unknown') }}
           } @else if (report.migrationsApplied) {
-            Applied
+            {{ t('applied') }}
           } @else {
-            Pending
+            {{ t('pending') }}
           }
         </dd>
-        <dt>Version</dt>
+        <dt>{{ t('version') }}</dt>
         <dd data-testid="version">{{ report.version }}</dd>
       }
     </dl>
   }
 
   <button type="button" [disabled]="loading()" (click)="refresh.emit()">
-    Check again
+    {{ t('checkAgain') }}
   </button>
 </section>

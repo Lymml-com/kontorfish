@@ -3,9 +3,11 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { healthRoutes } from './health.routes';
 
 const healthy = {
@@ -22,8 +24,10 @@ describe('healthRoutes', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(healthRoutes),
+        provideTranslations(() => 'en', sharedTranslations),
       ],
     });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     const harness = await RouterTestingHarness.create('/');
     const page = harness.routeNativeElement as HTMLElement;
     return {

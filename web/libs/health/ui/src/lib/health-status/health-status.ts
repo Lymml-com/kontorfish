@@ -4,6 +4,8 @@ import {
   input,
   output,
 } from '@angular/core';
+import { injectTranslate } from '@kontorfish/shared/ui';
+import { healthTranslations } from '../translations/health.translations';
 
 /** The health of the installation as this component shows it. `null` means it is still loading. */
 export interface HealthStatusView {
@@ -24,4 +26,6 @@ export class HealthStatus {
   readonly health = input.required<HealthStatusView | null>();
   readonly loading = input(false);
   readonly refresh = output();
+
+  protected readonly t = injectTranslate(healthTranslations);
 }

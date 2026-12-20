@@ -1,0 +1,16 @@
+{
+  "title": "Systemzustand",
+  "checking": "Wird geprüft …",
+  "healthy": "In Ordnung",
+  "unhealthy": "Gestört",
+  "api": "API",
+  "database": "Datenbank",
+  "migrations": "Migrationen",
+  "version": "Version",
+  "reachable": "Erreichbar",
+  "unreachable": "Nicht erreichbar",
+  "unknown": "Unbekannt",
+  "applied": "Angewendet",
+  "pending": "Ausstehend",
+  "checkAgain": "Erneut prüfen"
+}

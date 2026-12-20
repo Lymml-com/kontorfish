@@ -36,6 +36,7 @@ To add a domain's translations:
 
 Rules:
 
+- The texts of the app's own pages, such as the one for unknown addresses, are in `apps/web/src/app/translations/`.
 - A text that several domains use goes into `libs/shared/ui` (`sharedTranslations`). Lint rejects another domain's translations and `@jsverse/transloco` itself.
 - Stores and the inputs of ui components hold what happened, such as `{ reason: 'unreachable' }`, never a finished sentence. The ui component picks the text.
 - Pass what a User entered as a value for a placeholder. It is shown as it is.

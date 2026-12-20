@@ -1,4 +1,7 @@
+import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideTranslations } from '@kontorfish/shared/ui';
+import { healthTranslations } from '../translations/health.translations';
 import { HealthStatus, HealthStatusView } from './health-status';
 
 const healthy: HealthStatusView = {
@@ -10,7 +13,11 @@ const healthy: HealthStatusView = {
 };
 
 describe('HealthStatus', () => {
-  function render(health: HealthStatusView | null, loading = false) {
+  async function render(health: HealthStatusView | null, loading = false) {
+    TestBed.configureTestingModule({
+      providers: [provideTranslations(() => 'en', healthTranslations)],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(HealthStatus);
     fixture.componentRef.setInput('health', health);
     fixture.componentRef.setInput('loading', loading);
@@ -26,8 +33,8 @@ describe('HealthStatus', () => {
     };
   }
 
-  it('shows every check of a healthy installation', () => {
-    const { status, check } = render(healthy);
+  it('shows every check of a healthy installation', async () => {
+    const { status, check } = await render(healthy);
 
     expect(status()).toBe('Healthy');
     expect(check('api-reachable')).toBe('Reachable');
@@ -36,8 +43,8 @@ describe('HealthStatus', () => {
     expect(check('version')).toBe('1.2.3');
   });
 
-  it('shows pending migrations', () => {
-    const { status, check } = render({
+  it('shows pending migrations', async () => {
+    const { status, check } = await render({
       ...healthy,
       status: 'unhealthy',
       migrationsApplied: false,
@@ -47,8 +54,8 @@ describe('HealthStatus', () => {
     expect(check('migrations-applied')).toBe('Pending');
   });
 
-  it('shows the migrations as unknown while the database is unreachable', () => {
-    const { check } = render({
+  it('shows the migrations as unknown while the database is unreachable', async () => {
+    const { check } = await render({
       ...healthy,
       status: 'unhealthy',
       databaseReachable: false,
@@ -59,8 +66,8 @@ describe('HealthStatus', () => {
     expect(check('migrations-applied')).toBe('Unknown');
   });
 
-  it('shows only the API check when the API is unreachable', () => {
-    const { check } = render({
+  it('shows only the API check when the API is unreachable', async () => {
+    const { check } = await render({
       status: 'unhealthy',
       apiReachable: false,
       databaseReachable: false,
@@ -74,15 +81,15 @@ describe('HealthStatus', () => {
     expect(check('version')).toBeUndefined();
   });
 
-  it('says it is checking, and blocks another check, while loading', () => {
-    const { status, button } = render(null, true);
+  it('says it is checking, and blocks another check, while loading', async () => {
+    const { status, button } = await render(null, true);
 
     expect(status()).toBe('Checking…');
     expect(button.disabled).toBe(true);
   });
 
-  it('asks for a refresh when "Check again" is clicked', () => {
-    const { component, button } = render(healthy);
+  it('asks for a refresh when "Check again" is clicked', async () => {
+    const { component, button } = await render(healthy);
     const refresh = vi.fn();
     component.refresh.subscribe(refresh);
 

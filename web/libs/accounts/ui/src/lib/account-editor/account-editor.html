@@ -1,17 +1,19 @@
 @switch (status()) {
   @case ('loading') {
-    <h2>Edit Account</h2>
-    <p role="status">Loading…</p>
+    <h2>{{ t('editAccount') }}</h2>
+    <p role="status">{{ shared('loading') }}</p>
   }
   @case ('missing') {
-    <h2>Account not found</h2>
-    <p>This Account doesn't exist.</p>
-    <a routerLink="/">Go to your Accounts</a>
+    <h2>{{ t('accountNotFound') }}</h2>
+    <p>{{ t('accountMissing') }}</p>
+    <a routerLink="/">{{ t('goToAccounts') }}</a>
   }
   @case ('failed') {
-    <h2>Edit Account</h2>
-    <p role="alert">Your Account couldn't be loaded.</p>
-    <button type="button" (click)="retry.emit()">Try again</button>
+    <h2>{{ t('editAccount') }}</h2>
+    <p role="alert">{{ t('accountLoadFailed') }}</p>
+    <button type="button" (click)="retry.emit()">
+      {{ shared('tryAgain') }}
+    </button>
   }
   @case ('loaded') {
     <kf-account-form

@@ -1,13 +1,26 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { accountsTranslations } from '../translations/accounts.translations';
 import { AccountEditor } from './account-editor';
 
 const meta = preview.meta({
   title: 'Accounts/AccountEditor',
   component: AccountEditor,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+      ],
+    }),
+  ],
   args: {
     status: 'loaded',
     account: { name: 'Wallet', type: 'cash', currency: 'EUR' },
@@ -17,7 +30,7 @@ const meta = preview.meta({
 });
 
 export const Loaded = meta.story({
-  args: { errors: ['Enter a name.'] },
+  args: { errors: [{ reason: 'explained', explanation: 'Enter a name.' }] },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByLabelText('Name')).toHaveValue('Wallet');
     await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');

@@ -2,7 +2,9 @@ import preview from '#storybook/preview';
 import { signal } from '@angular/core';
 import { getGetHealthMockHandler503 } from '@kontorfish/health/api-client/mocks';
 import { HealthReport, HealthStore } from '@kontorfish/health/data-access';
+import { healthTranslations } from '@kontorfish/health/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { HealthPage } from './health-page';
@@ -30,6 +32,11 @@ const withFakeStore = (store: ReturnType<typeof fakeHealthStore>) =>
 const meta = preview.meta({
   title: 'Health/HealthPage',
   component: HealthPage,
+  decorators: [
+    applicationConfig({
+      providers: [provideTranslations(() => 'en', healthTranslations)],
+    }),
+  ],
 });
 
 export const Healthy = meta.story({

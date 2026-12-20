@@ -10,17 +10,17 @@
     $event.preventDefault(); submit(name.value, type.value, currency.value)
   "
 >
-  <h2 id="account-title">{{ account() ? 'Edit Account' : 'New Account' }}</h2>
+  <h2 id="account-title">{{ t(account() ? 'editAccount' : 'newAccount') }}</h2>
 
-  @if (shownErrors().length > 0) {
+  @if (messages().length > 0) {
     <ul class="account__errors" role="alert">
-      @for (error of shownErrors(); track error) {
-        <li>{{ error }}</li>
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
       }
     </ul>
   }
 
-  <label for="account-name">Name</label>
+  <label for="account-name">{{ t('name') }}</label>
   <!-- Attributes, because properties would replace what was typed before the app runs in the browser. -->
   <input
     #name
@@ -31,15 +31,15 @@
     [attr.value]="account()?.name"
   />
 
-  <label for="account-type">Type</label>
+  <label for="account-type">{{ t('type') }}</label>
   <select #type id="account-type" name="type">
-    @for (option of types; track option.value) {
+    @for (option of types; track option) {
       <!-- prettier-ignore -->
-      <option [value]="option.value" [attr.selected]="option.value === account()?.type ? '' : null">{{ option.label }}</option>
+      <option [value]="option" [attr.selected]="option === account()?.type ? '' : null">{{ t(`type.${option}`) }}</option>
     }
   </select>
 
-  <label for="account-currency">Currency</label>
+  <label for="account-currency">{{ t('currency') }}</label>
   <select
     #currency
     id="account-currency"
@@ -52,16 +52,12 @@
     }
   </select>
   <p id="account-currency-hint" class="account__hint">
-    {{
-      account()
-        ? "The currency can't be changed."
-        : "The currency can't be changed later."
-    }}
+    {{ t(account() ? 'currencyHint.edit' : 'currencyHint.new') }}
   </p>
 
   @if (!account()) {
     <!-- Not type="number", which would make an invalid amount look like an empty one. -->
-    <label for="account-starting-balance">Starting balance</label>
+    <label for="account-starting-balance">{{ t('startingBalance') }}</label>
     <input
       #startingBalance
       id="account-starting-balance"
@@ -71,13 +67,12 @@
       aria-describedby="account-starting-balance-hint"
     />
     <p id="account-starting-balance-hint" class="account__hint">
-      Optional. What the Account held at the start of today, negative if you owe
-      money.
+      {{ t('startingBalanceHint') }}
     </p>
   }
 
   <button type="submit" [disabled]="saving() || !interactive()">
-    {{ account() ? 'Save' : 'Create Account' }}
+    {{ t(account() ? 'save' : 'create') }}
   </button>
-  <a routerLink="/">Cancel</a>
+  <a routerLink="/">{{ t('cancel') }}</a>
 </form>
