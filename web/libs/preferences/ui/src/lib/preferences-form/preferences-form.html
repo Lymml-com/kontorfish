@@ -2,7 +2,7 @@
   #form
   class="preferences"
   autocomplete="off"
-  (change)="readChoices()"
+  (change)="updateExample()"
   (submit)="$event.preventDefault(); submit()"
 >
   <p class="preferences__hint">{{ t('hint') }}</p>

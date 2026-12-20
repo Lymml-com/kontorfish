@@ -150,14 +150,24 @@ export const ChooseTimeZone = meta.story({
         'America/Sao Paulo (UTC-3)',
         'UTC (UTC+0)',
         expect.stringMatching(/^Europe\/Rome \(UTC\+[12]\)$/),
+        // Chromium itself lists these only by their former names.
+        'Asia/Kolkata (UTC+5:30)',
+        'Asia/Ho Chi Minh (UTC+7)',
+        expect.stringMatching(/^Europe\/Kyiv \(UTC\+[23]\)$/),
       ]),
     );
+    await expect(new Set(suggestions).size).toBe(suggestions.length);
 
     const save = canvas.getByRole('button', { name: 'Save' });
     for (const [text, name] of [
       ['America/Sao Paulo (UTC-3)', 'America/Sao_Paulo'],
       ['UTC (UTC+0)', 'UTC'],
       [' asia/tokyo ', 'Asia/Tokyo'],
+      ['asia/kolkata', 'Asia/Kolkata'],
+      ['Asia/Calcutta', 'Asia/Calcutta'],
+      ['est5edt', 'EST5EDT'],
+      // The browser knows it only as America/Los_Angeles, which nobody typed.
+      ['us/pacific', 'us/pacific'],
       ['Automatic', 'automatic'],
       [' ', 'automatic'],
     ]) {

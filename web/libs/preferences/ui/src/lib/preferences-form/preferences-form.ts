@@ -13,6 +13,7 @@ import {
 import {
   CurrencyDisplay,
   CurrencyPosition,
+  distinctMessages,
   exampleAmount,
   formatMoney,
   injectInputErrorMessage,
@@ -88,15 +89,13 @@ export class PreferencesForm {
   private readonly inputErrorMessage = injectInputErrorMessage(
     preferencesTranslations,
   );
-  protected readonly messages = computed(() => {
-    const messages = this.errors().map((error) =>
+  protected readonly messages = computed(() =>
+    distinctMessages(this.errors(), (error) =>
       error.reason === 'notSaved'
         ? this.t('saveFailed')
         : this.inputErrorMessage(error),
-    );
-    // Several errors can have the same general message.
-    return [...new Set(messages)];
-  });
+    ),
+  );
   protected readonly fields = computed(() => [
     this.field('language', keysOf(languageNames), (language) =>
       this.t(languageNames[language]),
@@ -147,23 +146,26 @@ export class PreferencesForm {
   constructor() {
     afterNextRender(() => {
       // It can have been changed before the app runs in the browser.
-      this.readChoices();
+      this.updateExample();
       this.timeZones.set(knownTimeZones().map(showTimeZone));
       this.interactive.set(true);
     });
   }
 
-  /** Each field has the name of its Preference. */
-  protected readChoices(): PreferencesView {
-    const { timeZone, ...chosen } = Object.fromEntries(
-      new FormData(this.form().nativeElement),
-    ) as unknown as PreferencesView;
-    this.chosen.set(chosen);
-    return { ...chosen, timeZone: this.chosenTimeZone(timeZone) };
+  protected updateExample(): void {
+    this.chosen.set(this.readChoices());
   }
 
   protected submit(): void {
     this.submitted.emit(this.readChoices());
+  }
+
+  /** Each field has the name of its Preference. */
+  private readChoices(): PreferencesView {
+    const choices = Object.fromEntries(
+      new FormData(this.form().nativeElement),
+    ) as unknown as PreferencesView;
+    return { ...choices, timeZone: this.chosenTimeZone(choices.timeZone) };
   }
 
   private chosenTimeZone(text: string): string {

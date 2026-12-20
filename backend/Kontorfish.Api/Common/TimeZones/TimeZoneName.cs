@@ -16,7 +16,7 @@ public static class TimeZoneName
     {
         timeZone = null;
         var known = !string.IsNullOrEmpty(name)
-            && !IsOtherFile(name)
+            && !IsNoTimeZone(name)
             && TimeZoneInfo.TryFindSystemTimeZoneById(name, out timeZone)
             && timeZone.HasIanaId
             // .NET finds a time zone it has already loaded in any case, but a browser or a later reader may not.
@@ -27,7 +27,9 @@ public static class TimeZoneName
         return known;
     }
 
-    /// <summary>Linux keeps more files next to its time zones, and .NET finds them as if they were some.</summary>
-    private static bool IsOtherFile(string name) =>
-        name is "localtime" or "posixrules" || name.StartsWith("right/", StringComparison.Ordinal);
+    /// <summary>
+    /// .NET also finds IANA's placeholder <c>Factory</c>, and other files that Linux keeps next to its time zones.
+    /// </summary>
+    private static bool IsNoTimeZone(string name) =>
+        name is "Factory" or "localtime" or "posixrules" || name.StartsWith("right/", StringComparison.Ordinal);
 }

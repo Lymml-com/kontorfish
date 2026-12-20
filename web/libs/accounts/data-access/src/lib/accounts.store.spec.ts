@@ -1,11 +1,15 @@
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  provideHttpClient,
+  withFetch,
+} from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ChosenPreferences } from '@kontorfish/shared/data-access';
+import { ChosenPreferences, Preferences } from '@kontorfish/shared/data-access';
 import { AccountsStore, NewAccount } from './accounts.store';
 
 const url = '/api/accounts';
@@ -207,6 +211,72 @@ describe('AccountsStore', () => {
     });
     request.flush(null, { status: 500, statusText: '-' });
     await created;
+  });
+
+  describe("if the User's Preferences couldn't be loaded", () => {
+    const withBalance = { ...savings, startingBalance: -1250 };
+    const unreachable = () =>
+      Promise.reject(new HttpErrorResponse({ status: 0 }));
+
+    async function setupFailed(loadAgain: () => Promise<Preferences>) {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          AccountsStore,
+        ],
+      });
+      const load = vi.fn(loadAgain).mockImplementationOnce(unreachable);
+      await TestBed.inject(ChosenPreferences).load(load);
+      const store = TestBed.inject(AccountsStore);
+      TestBed.tick();
+      return { store, http: TestBed.inject(HttpTestingController), load };
+    }
+
+    it('loads them again and sends the chosen time zone with a starting balance', async () => {
+      const { store, http, load } = await setupFailed(async () => ({
+        language: 'automatic',
+        numberFormat: 'automatic',
+        currencyPosition: 'automatic',
+        currencyDisplay: 'automatic',
+        timeZone: 'America/New_York',
+      }));
+
+      for (const _ of [1, 2]) {
+        const created = store.create(withBalance);
+        expect(store.saving()).toBe(true);
+        await vi.waitFor(() => {
+          const request = http.expectOne({ method: 'POST', url });
+          expect(request.request.body.startingBalance).toEqual({
+            amount: -1250,
+            timeZone: 'America/New_York',
+          });
+          request.flush({ id: '1' });
+        });
+        expect(await created).toBe(true);
+      }
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("doesn't create an Account with a starting balance if that fails too", async () => {
+      const { store, http } = await setupFailed(unreachable);
+
+      expect(await store.create(withBalance)).toBe(false);
+
+      http.expectNone({ method: 'POST', url });
+      expect(store.saving()).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'notSaved' }]);
+    });
+
+    it('creates an Account without a starting balance, which needs no time zone', async () => {
+      const { store, http, load } = await setupFailed(unreachable);
+
+      const created = store.create(savings);
+      http.expectOne({ method: 'POST', url }).flush({ id: '1' });
+
+      expect(await created).toBe(true);
+      expect(load).toHaveBeenCalledOnce();
+    });
   });
 
   it("shows the API's reasons for rejecting an Account until the next attempt", async () => {
