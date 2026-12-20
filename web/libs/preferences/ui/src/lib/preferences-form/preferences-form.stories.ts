@@ -220,26 +220,6 @@ export const TimeZoneUnknownToThisBrowser = meta.story({
   },
 });
 
-/** As the server renders it. */
-export const TimeZoneOfTheDeviceNotKnownYet = meta.story({
-  args: {
-    automatic: {
-      language: 'de',
-      numberFormat: 'apostrophePoint',
-      currencyPosition: 'after',
-      currencyDisplay: 'symbol',
-      timeZone: null,
-    },
-  },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByLabelText('Time zone'),
-    ).toHaveAccessibleDescription(
-      'Type to search, for example for a city. Leave it empty for “Automatic”, the time zone of the device in use.',
-    );
-  },
-});
-
 export const TimeZoneRejected = meta.story({
   args: {
     errors: [{ reason: 'invalidInput', code: 'timeZone.unknown', params: {} }],

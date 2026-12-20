@@ -37,8 +37,7 @@ interface SelectedPreferences {
 
 /** What "Automatic" currently results in, for each Preference. */
 export interface AutomaticPreferencesView extends SelectedPreferences {
-  /** `null` until the page runs in the browser, because the server can't know the device's. */
-  timeZone: string | null;
+  timeZone: string;
 }
 
 type SelectedView = {
@@ -116,10 +115,9 @@ export class PreferencesForm {
     const { timeZone } = this.preferences();
     return timeZone === 'automatic' ? '' : showTimeZone(timeZone);
   });
-  protected readonly deviceTimeZone = computed(() => {
-    const { timeZone } = this.automatic();
-    return timeZone === null ? null : showTimeZone(timeZone);
-  });
+  protected readonly deviceTimeZone = computed(() =>
+    showTimeZone(this.automatic().timeZone),
+  );
   // Filled in the browser: the server may know others.
   protected readonly timeZones = signal<string[]>([]);
 

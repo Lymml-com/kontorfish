@@ -1,9 +1,8 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { PreferencesStore } from '@kontorfish/preferences/data-access';
@@ -51,25 +50,24 @@ export class PreferencesPage {
   protected readonly t = injectTranslate(preferencesTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly store = inject(PreferencesStore);
-  protected readonly automatic = signal<AutomaticPreferencesView>({
+  private readonly automaticFormats = {
     language: inject(AUTOMATIC_LANGUAGE),
     numberFormat: inject(AUTOMATIC_NUMBER_FORMAT),
     currencyPosition: inject(AUTOMATIC_CURRENCY_POSITION),
     currencyDisplay: inject(AUTOMATIC_CURRENCY_DISPLAY),
-    timeZone: null,
-  });
+  };
+  private readonly automaticTimeZone = inject(AUTOMATIC_TIME_ZONE);
+  protected readonly automatic = computed(
+    (): AutomaticPreferencesView => ({
+      ...this.automaticFormats,
+      timeZone: this.automaticTimeZone(),
+    }),
+  );
   private readonly router = inject(Router);
   private readonly loadPage = inject(LOAD_PAGE);
 
   constructor() {
     this.store.open();
-    const timeZone = inject(AUTOMATIC_TIME_ZONE);
-    afterNextRender(() =>
-      this.automatic.update((automatic) => ({
-        ...automatic,
-        timeZone: timeZone(),
-      })),
-    );
   }
 
   protected async save(preferences: PreferencesView): Promise<void> {

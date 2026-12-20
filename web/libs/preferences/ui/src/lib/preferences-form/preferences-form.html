@@ -54,11 +54,9 @@
   <p id="preferences-timeZone-hint" class="preferences__hint">
     {{ t('timeZoneHint') }}
   </p>
-  @if (deviceTimeZone(); as timeZone) {
-    <p id="preferences-timeZone-device" class="preferences__hint">
-      {{ t('timeZoneOfDevice', { timeZone }) }}
-    </p>
-  }
+  <p id="preferences-timeZone-device" class="preferences__hint">
+    {{ t('timeZoneOfDevice', { timeZone: deviceTimeZone() }) }}
+  </p>
 
   <button type="submit" [disabled]="saving() || !interactive()">
     {{ shared('save') }}

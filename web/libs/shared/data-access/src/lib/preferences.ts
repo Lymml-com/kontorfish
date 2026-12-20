@@ -1,5 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject, Injectable, makeStateKey, TransferState } from '@angular/core';
+import {
+  inject,
+  Injectable,
+  makeStateKey,
+  signal,
+  TransferState,
+} from '@angular/core';
 import type { CurrencyDisplay, CurrencyPosition } from './currency-format';
 import type { Language } from './language';
 import type { NumberFormat } from './number-format';
@@ -31,12 +37,12 @@ const preferencesKey = makeStateKey<Preferences>('preferences');
 @Injectable({ providedIn: 'root' })
 export class ChosenPreferences {
   private readonly transferState = inject(TransferState);
-  private chosen = allAutomatic;
+  private readonly chosen = signal(allAutomatic);
   // Set while the User's choice is unknown, because the request failed.
   private failedRequest: (() => Promise<Preferences>) | null = null;
 
   get value(): Preferences {
-    return this.chosen;
+    return this.chosen();
   }
 
   /** Whether loading failed, so that `value` may not be what the User has chosen. Don't save anything based on it. */
@@ -52,11 +58,11 @@ export class ChosenPreferences {
   async load(request: () => Promise<Preferences>): Promise<void> {
     const rendered = this.transferState.get(preferencesKey, null);
     if (rendered) {
-      this.chosen = rendered;
+      this.chosen.set(rendered);
       return;
     }
     try {
-      this.chosen = await request();
+      this.chosen.set(await request());
     } catch (error) {
       if (!isSignedOut(error)) {
         this.failedRequest = request;
@@ -64,7 +70,7 @@ export class ChosenPreferences {
       }
     }
     this.failedRequest = null;
-    this.transferState.set(preferencesKey, this.chosen);
+    this.transferState.set(preferencesKey, this.chosen());
   }
 
   /** Tries again if loading failed. Rejects if it fails again. Of what is on the page, only the time zone follows. */
