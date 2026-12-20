@@ -35,14 +35,14 @@ const coffee: NewTransaction = {
 describe('TransactionsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
 
-  function setup() {
+  function setup(timeZone = 'America/New_York') {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         {
           provide: ChosenPreferences,
-          useValue: { value: { timeZone: 'America/New_York' } },
+          useValue: { value: { timeZone } },
         },
         TransactionsStore,
       ],
@@ -64,7 +64,10 @@ describe('TransactionsStore', () => {
     return { store, http };
   }
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.inject(HttpTestingController).verify();
+  });
 
   it('is loading until the API has answered with the Account and its transactions', async () => {
     const { store, http } = setup();
@@ -183,6 +186,22 @@ describe('TransactionsStore', () => {
       .expectOne({ method: 'GET', url: listUrl })
       .flush({ account: wallet, transactions: [] });
     await stable();
+  });
+
+  it('sends the time zone the device is set to by then if it is automatic', async () => {
+    const { store, http } = setup('automatic');
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...options,
+      timeZone: 'Pacific/Kiritimati',
+    });
+
+    const recorded = store.record('1', coffee);
+
+    const request = http.expectOne({ method: 'POST', url });
+    expect(request.request.body.timeZone).toBe('Pacific/Kiritimati');
+    request.flush({ id: 'b' });
+    await recorded;
   });
 
   it('loads no list after saving while no page shows one', async () => {

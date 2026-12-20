@@ -2,6 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import {
   ChosenPreferences,
+  DeviceTimeZone,
   injectRenderedAddress,
   InputError,
   isOutcomeUnknown,
@@ -72,6 +73,7 @@ export const TransactionsStore = signalStore(
       _api: inject(TransactionsService),
       _preferences: inject(ChosenPreferences),
       _timeZone: inject(TIME_ZONE),
+      _deviceTimeZone: inject(DeviceTimeZone),
       // The resources keep server-side rendering waiting until the API has answered.
       _list: listTransactionsResource(
         computed(() => _listed()?.accountId),
@@ -135,7 +137,10 @@ export const TransactionsStore = signalStore(
     const withTimeZone = (
       request: (timeZone: string) => Observable<unknown>,
     ): Observable<unknown> => {
-      const sent = defer(() => request(store._timeZone()));
+      const sent = defer(() => {
+        store._deviceTimeZone.update();
+        return request(store._timeZone());
+      });
       return store._preferences.unknown
         ? from(store._preferences.loadIfUnknown()).pipe(switchMap(() => sent))
         : sent;

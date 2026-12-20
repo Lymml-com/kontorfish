@@ -69,7 +69,7 @@ type AmountError =
 })
 export class TransactionForm {
   readonly account = input.required<FormAccountView>();
-  /** What the date starts as, once it is known. It never replaces a date that was entered. */
+  /** What the date starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
   readonly errors = input<readonly TransactionFormError[]>([]);
   readonly format = input.required<MoneyFormat>();

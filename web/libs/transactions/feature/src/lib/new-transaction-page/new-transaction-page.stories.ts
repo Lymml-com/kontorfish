@@ -53,7 +53,7 @@ const meta = preview.meta({
           transactionsTranslations,
         ),
         { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
-        { provide: TIME_ZONE, useValue: () => 'Pacific/Kiritimati' },
+        { provide: TIME_ZONE, useValue: signal('Pacific/Kiritimati') },
         {
           provide: ActivatedRoute,
           useValue: {
