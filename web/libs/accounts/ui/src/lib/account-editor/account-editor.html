@@ -1,0 +1,24 @@
+@switch (status()) {
+  @case ('loading') {
+    <h2>Edit Account</h2>
+    <p role="status">Loading…</p>
+  }
+  @case ('missing') {
+    <h2>Account not found</h2>
+    <p>This Account doesn't exist.</p>
+    <a routerLink="/">Go to your Accounts</a>
+  }
+  @case ('failed') {
+    <h2>Edit Account</h2>
+    <p role="alert">Your Account couldn't be loaded.</p>
+    <button type="button" (click)="retry.emit()">Try again</button>
+  }
+  @case ('loaded') {
+    <kf-account-form
+      [account]="account()"
+      [errors]="errors()"
+      [saving]="saving()"
+      (submitted)="submitted.emit($event)"
+    />
+  }
+}

@@ -9,6 +9,8 @@ export * from './accountType';
 export * from './createAccountParams';
 export * from './createAccountRequest';
 export * from './createAccountResponse';
+export * from './editAccountRequest';
+export * from './getAccountResponse';
 export * from './httpValidationProblemDetails';
 export * from './httpValidationProblemDetailsErrors';
 export * from './listAccountsParams';

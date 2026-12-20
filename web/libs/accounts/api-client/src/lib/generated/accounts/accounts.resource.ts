@@ -4,7 +4,11 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
-import type { ListAccountsParams, ListAccountsResponse } from '../model';
+import type {
+  GetAccountResponse,
+  ListAccountsParams,
+  ListAccountsResponse,
+} from '../model';
 
 import { HttpHeaders, httpResource } from '@angular/common/http';
 import type {
@@ -205,7 +209,34 @@ export function listAccountsResource(
   }, options);
 }
 
+/**
+ * @remarks httpResource is available in Angular 19.2 and later.
+ */
+export function getAccountResource(
+  accountId: Signal<string | undefined>,
+  options: OrvalHttpResourceOptions<GetAccountResponse, unknown> & {
+    defaultValue: NoInfer<GetAccountResponse>;
+  },
+): HttpResourceRef<GetAccountResponse>;
+export function getAccountResource(
+  accountId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetAccountResponse, unknown>,
+): HttpResourceRef<GetAccountResponse | undefined>;
+export function getAccountResource(
+  accountId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetAccountResponse, unknown>,
+): HttpResourceRef<GetAccountResponse | undefined> {
+  return httpResource<GetAccountResponse>(
+    () =>
+      accountId() === undefined
+        ? undefined
+        : applyOrvalRequestExtension(`/api/accounts/${accountId()}`, options),
+    options,
+  );
+}
+
 export type ListAccountsResourceResult = NonNullable<ListAccountsResponse>;
+export type GetAccountResourceResult = NonNullable<GetAccountResponse>;
 
 /**
  * Utility type for httpResource results with status tracking.
