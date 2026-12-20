@@ -33,6 +33,15 @@ A new instance has no User and no default password. Open any page, which leads t
 
 Sessions last 30 days and are renewed while you use Kontorfish. The sign-out button ends the session in that browser only. A forgotten password can't be reset yet.
 
+Only someone with access to the database can open sign-up again, by deleting every User and the record of the first sign-up. **Whoever signs up next becomes Admin of everything the instance still holds**, so keep others out until you have signed up:
+
+```sql
+BEGIN;
+DELETE FROM "AspNetUsers";
+DELETE FROM "FirstSignUps";
+COMMIT;
+```
+
 Five failed attempts lock sign-in for five minutes, even with the right password. The sign-in form doesn't say whether the address, the password or the lock was the reason, so that it doesn't reveal which addresses exist.
 
 ### HTTPS and reverse proxies
