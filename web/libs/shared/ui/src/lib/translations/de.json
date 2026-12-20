@@ -2,5 +2,6 @@
   "loading": "Wird geladen …",
   "preferences": "Einstellungen",
   "save": "Speichern",
-  "tryAgain": "Erneut versuchen"
+  "tryAgain": "Erneut versuchen",
+  "inputRejected": "Kontorfish hat deine Eingaben abgelehnt. Prüfe sie und versuche es noch einmal."
 }

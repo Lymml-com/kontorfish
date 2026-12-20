@@ -69,7 +69,7 @@ export const WithoutStartingBalance = meta.story({
 
 /** An amount that can't be read is never submitted. */
 export const InvalidStartingBalance = meta.story({
-  args: { errors: [{ reason: 'explained', explanation: 'Enter a name.' }] },
+  args: { errors: [{ reason: 'invalidInput', code: 'name.missing' }] },
   play: async ({ args, canvas, userEvent }) => {
     const startingBalance = canvas.getByLabelText('Starting balance');
     const submit = canvas.getByRole('button', { name: 'Create Account' });
@@ -131,12 +131,52 @@ export const Saving = meta.story({
   },
 });
 
+/** What the API rejects, with the values it sends for the messages. */
 export const Rejected = meta.story({
-  args: { errors: [{ reason: 'explained', explanation: 'Enter a name.' }] },
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'name.missing', params: {} },
+      { reason: 'invalidInput', code: 'name.tooLong', params: { max: 100 } },
+      {
+        reason: 'invalidInput',
+        code: 'currency.unsupported',
+        params: { supported: ['EUR', 'CHF'] },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'startingBalance.tooLarge',
+        params: { max: 1_000_000_000_000 },
+      },
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
+    ],
+  },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');
+    const messages = canvas.getAllByRole('listitem');
+    await expect(messages.map((item) => item.textContent?.trim())).toEqual([
+      'Enter a name.',
+      'The name can have at most 100 characters.',
+      'Choose one of these currencies: EUR, CHF.',
+      'The starting balance can be at most €10,000,000,000.00, positive or negative.',
+      "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
+    ]);
     await expect(
       canvas.getByRole('button', { name: 'Create Account' }),
     ).toBeEnabled();
+  },
+});
+
+/** Codes this version doesn't know, and a malformed request, for which the API sends none. */
+export const RejectedForUnknownReasons = meta.story({
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'name.profane', params: { word: '?' } },
+      { reason: 'invalidInput', code: 'constructor', params: {} },
+      { reason: 'invalidInput' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert').textContent?.trim()).toBe(
+      'Kontorfish rejected your input. Check it and try again.',
+    );
   },
 });

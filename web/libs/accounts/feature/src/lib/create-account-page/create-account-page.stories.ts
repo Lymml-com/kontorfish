@@ -64,7 +64,16 @@ export const RejectedByApi = meta.story({
   ],
   beforeEach: ({ msw }) => {
     msw.use(
-      getCreateAccountMockHandler400({ errors: { name: ['Enter a name.'] } }),
+      getCreateAccountMockHandler400({
+        errors: [
+          {
+            pointer: '#/name',
+            code: 'name.tooLong',
+            params: { max: 100 },
+            detail: 'Only for developers.',
+          },
+        ],
+      }),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -73,7 +82,7 @@ export const RejectedByApi = meta.story({
     );
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      'Enter a name.',
+      'The name can have at most 100 characters.',
     );
   },
 });

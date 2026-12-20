@@ -10,6 +10,7 @@ import {
   ListedAccount,
   listAccountsResource,
 } from '@kontorfish/accounts/api-client';
+import { InputError, readInputErrors } from '@kontorfish/shared/data-access';
 import {
   patchState,
   signalStore,
@@ -37,9 +38,7 @@ export type NewAccount = Omit<CreateAccountRequest, 'startingBalance'> & {
 /** Why an Account wasn't saved. */
 export type AccountsError =
   /** `maybeSaved`: no answer came. Trying again right away could create the Account twice. */
-  | { reason: 'notSaved' | 'maybeSaved' }
-  /** The API's own explanation, in English. */
-  | { reason: 'explained'; explanation: string };
+  { reason: 'notSaved' | 'maybeSaved' } | InputError;
 
 export type OpenedAccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
@@ -110,7 +109,9 @@ export const AccountsStore = signalStore(
         // Opening a form replaces the array, and that form must not show why an earlier one failed.
         if (store.errors() === errors) {
           patchState(store, {
-            errors: unknown ? [{ reason: 'maybeSaved' }] : toErrors(error),
+            errors: unknown
+              ? [{ reason: 'maybeSaved' }]
+              : (readInputErrors(error) ?? [{ reason: 'notSaved' }]),
           });
         }
         return false;
@@ -172,16 +173,4 @@ function isOutcomeUnknown(error: unknown): boolean {
     error instanceof HttpErrorResponse &&
     (error.status < 400 || error.status === 502 || error.status === 504)
   );
-}
-
-/** The API explains invalid input itself. */
-function toErrors(error: unknown): AccountsError[] {
-  const errors =
-    error instanceof HttpErrorResponse && error.status === 400
-      ? error.error?.errors
-      : undefined;
-  if (!errors) return [{ reason: 'notSaved' }];
-  return Object.values<string[]>(errors)
-    .flat()
-    .map((explanation) => ({ reason: 'explained', explanation }));
 }

@@ -10,9 +10,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
+import {
+  injectInputErrorMessage,
+  injectTranslate,
+  InputErrorView,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import { accountTypes, AccountTypeView } from '../account-types';
-import { decimalPlaces, ParsedMoney, parseMoney } from '../money';
+import { decimalPlaces, formatMoney, ParsedMoney, parseMoney } from '../money';
 import { accountsTranslations } from '../translations/accounts.translations';
 
 export interface EditedAccountView {
@@ -26,10 +31,10 @@ export interface AccountFormValue extends EditedAccountView {
   startingBalance: number | null;
 }
 
-/** Why the Account wasn't saved. The API explains some reasons itself, in English. */
+/** Why the Account wasn't saved. */
 export type AccountFormError =
   | { reason: 'notSaved' | 'maybeSaved' }
-  | { reason: 'explained'; explanation: string };
+  | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** Why the starting balance can't be read, and how many decimal places its currency has. */
 interface AmountError {
@@ -49,13 +54,15 @@ export class AccountForm {
   /** The Account to edit. Its currency is shown but can't be changed. */
   readonly account = input<EditedAccountView>();
   readonly errors = input<readonly AccountFormError[]>([]);
-  /** The browser's language, which decides how an ambiguous amount is read. */
+  /** The browser's language, which decides how an ambiguous amount is read and how amounts are shown. */
   readonly language = input('en');
   readonly saving = input(false);
   readonly submitted = output<AccountFormValue>();
 
   protected readonly t = injectTranslate(accountsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly inputErrorMessage =
+    injectInputErrorMessage(accountsTranslations);
 
   protected readonly types = accountTypes;
   protected readonly currencies = ['EUR'];
@@ -66,9 +73,9 @@ export class AccountForm {
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() => {
     const amountError = this.amountError();
-    return amountError
-      ? [this.amountMessage(amountError)]
-      : this.errors().map((error) => this.message(error));
+    if (amountError) return [this.amountMessage(amountError)];
+    // Several errors can have the same general message.
+    return [...new Set(this.errors().map((error) => this.message(error)))];
   });
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
@@ -99,9 +106,19 @@ export class AccountForm {
   }
 
   private message(error: AccountFormError): string {
-    return error.reason === 'explained'
-      ? error.explanation
-      : this.t(`error.${error.reason}`);
+    if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
+
+    const { code, params } = error;
+    if (code !== 'startingBalance.tooLarge') {
+      return this.inputErrorMessage(error);
+    }
+    // The only value that isn't shown as it is: an amount in the currency's minor unit.
+    const [currency] = this.currencies;
+    const max = { amount: Number(params?.['max']), currency };
+    return this.inputErrorMessage({
+      code,
+      params: { max: formatMoney(max, this.language()) },
+    });
   }
 
   private amountMessage({ reason, places }: AmountError): string {

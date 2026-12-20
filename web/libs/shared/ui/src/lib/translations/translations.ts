@@ -49,6 +49,18 @@ export function injectTranslate<T extends Texts>({ scope }: Translations<T>) {
     transloco.translate(key, params, `${scope}/${transloco.activeLang()}`);
 }
 
+/** Like `injectTranslate`, for a key that comes from outside: returns `undefined` if there is no such text. */
+export function injectFindTranslation({ scope }: Translations) {
+  const transloco = inject(TranslocoService);
+  return (key: string, params?: Record<string, string>): string | undefined => {
+    const path = `${scope}/${transloco.activeLang()}`;
+    const texts = transloco.getTranslation(path);
+    return Object.keys(texts).includes(key)
+      ? transloco.translate(key, params, path)
+      : undefined;
+  };
+}
+
 /** A route's `resolve` with this loads a domain's translations before any of its pages is shown. */
 export const loadTranslations =
   (...translations: Translations[]) =>

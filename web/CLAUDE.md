@@ -43,6 +43,14 @@ Rules:
 - `npm run translations:check` names every text that is missing in a language. CI runs it.
 - Tests and stories run in English: add `provideTranslations(() => 'en', <name>Translations)` to their providers (in stories through `applicationConfig` in the meta). Unit tests then wait for `TestBed.inject(ApplicationInitStatus).donePromise` before they render.
 
+### Messages for invalid input
+
+The API rejects invalid input with codes and the values for their messages ([ADR 0014](../docs/adr/0014-api-errors.md)); `AccountsStore` and `AccountForm` are the reference.
+
+- The store turns a failed request into errors with `readInputErrors(error)` from `@kontorfish/shared/data-access`. It returns `null` if the request failed for another reason than its input.
+- The ui component gets the message from `injectInputErrorMessage(<name>Translations)`: the text `inputError.<code>` of its domain, in which the placeholders are the API's values. Lists are joined with commas. Format amounts before passing them on.
+- For a code without a text, and for a malformed request, which has no code, it returns a general message.
+
 ## Adding a Preference
 
 `language` is the reference; a new Preference goes through the same places.

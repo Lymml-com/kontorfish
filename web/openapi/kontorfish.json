@@ -210,7 +210,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/InvalidInputProblem"
                 }
               }
             }
@@ -295,7 +295,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/InvalidInputProblem"
                 }
               }
             }
@@ -944,6 +944,82 @@
             "type": "boolean"
           }
         }
+      },
+      "InputError": {
+        "required": [
+          "pointer",
+          "code",
+          "params",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "pointer": {
+            "type": "string",
+            "description": "JSON Pointer to the field in the request's body, such as `#/name`."
+          },
+          "code": {
+            "type": "string",
+            "description": "Identifies the error and never changes its meaning, such as `name.tooLong`."
+          },
+          "params": {
+            "type": "object",
+            "description": "The values a message about this error needs, such as the maximum length."
+          },
+          "detail": {
+            "type": "string",
+            "description": "A description in English. Its wording may change at any time."
+          }
+        },
+        "description": "Why a value in the request was rejected."
+      },
+      "InvalidInputProblem": {
+        "required": [
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputError"
+            }
+          }
+        },
+        "description": "The body of a 400 for invalid input: Problem Details (RFC 9457) with a list of errors."
       },
       "LanguagePreference": {
         "enum": [

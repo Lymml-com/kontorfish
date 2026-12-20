@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Errors;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +8,7 @@ namespace Kontorfish.Api.Features.Accounts.EditAccount;
 
 public sealed class EditAccountHandler(KontorfishDbContext db)
 {
-    public async Task<Results<NoContent, ValidationProblem, NotFound>> HandleAsync(
+    public async Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
         Guid userId, Guid accountId, EditAccountRequest request, CancellationToken cancellationToken)
     {
         // Before the input, so that nobody learns from an error that the Account exists.
@@ -19,7 +20,7 @@ public sealed class EditAccountHandler(KontorfishDbContext db)
 
         if (!AccountName.TryParse(request.Name, out var name, out var nameError))
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [nameError] });
+            return new InvalidInput(nameError);
         }
 
         account.Name = name;
