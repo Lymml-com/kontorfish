@@ -1,6 +1,6 @@
-import { inject, InjectionToken, makeStateKey } from '@angular/core';
+import { InjectionToken, makeStateKey } from '@angular/core';
+import { injectAppliedPreference } from './applied-preference';
 import { injectAutomaticFormat } from './automatic-format';
-import { ChosenPreferences } from './preferences';
 
 /** Where the currency stands, seen from the amount. */
 export type CurrencyPosition = 'before' | 'after';
@@ -20,12 +20,11 @@ export const CURRENCY_POSITION = new InjectionToken<CurrencyPosition>(
   'CURRENCY_POSITION',
   {
     providedIn: 'root',
-    factory: () => {
-      // Always injected, so that the server hands it to the browser even if it isn't used.
-      const automatic = inject(AUTOMATIC_CURRENCY_POSITION);
-      const chosen = inject(ChosenPreferences).value.currencyPosition;
-      return chosen === 'automatic' ? automatic : chosen;
-    },
+    factory: () =>
+      injectAppliedPreference(
+        AUTOMATIC_CURRENCY_POSITION,
+        (preferences) => preferences.currencyPosition,
+      ),
   },
 );
 
@@ -48,11 +47,11 @@ export const CURRENCY_DISPLAY = new InjectionToken<CurrencyDisplay>(
   'CURRENCY_DISPLAY',
   {
     providedIn: 'root',
-    factory: () => {
-      const automatic = inject(AUTOMATIC_CURRENCY_DISPLAY);
-      const chosen = inject(ChosenPreferences).value.currencyDisplay;
-      return chosen === 'automatic' ? automatic : chosen;
-    },
+    factory: () =>
+      injectAppliedPreference(
+        AUTOMATIC_CURRENCY_DISPLAY,
+        (preferences) => preferences.currencyDisplay,
+      ),
   },
 );
 

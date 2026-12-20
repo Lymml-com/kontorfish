@@ -11,51 +11,21 @@
     <p class="preferences__error" role="alert">{{ t('saveFailed') }}</p>
   }
 
-  <label for="preferences-language">{{ t('language') }}</label>
-  <!-- Attributes, because properties would replace what was chosen before the app runs in the browser. -->
-  <select id="preferences-language" name="language">
-    <!-- prettier-ignore -->
-    <option value="automatic" [attr.selected]="preferences().language === 'automatic' ? '' : null">{{ t('automatic', { result: t(languageNames[automatic().language]) }) }}</option>
-    @for (option of languages; track option) {
-      <!-- prettier-ignore -->
-      <option [value]="option" [attr.selected]="preferences().language === option ? '' : null">{{ t(languageNames[option]) }}</option>
-    }
-  </select>
-
-  <label for="preferences-number-format">{{ t('numberFormat') }}</label>
-  <select id="preferences-number-format" name="numberFormat">
-    <!-- prettier-ignore -->
-    <option value="automatic" [attr.selected]="preferences().numberFormat === 'automatic' ? '' : null">{{ t('automatic', { result: numberFormatName(automatic().numberFormat) }) }}</option>
-    @for (option of numberFormats; track option) {
-      <!-- prettier-ignore -->
-      <option [value]="option" [attr.selected]="preferences().numberFormat === option ? '' : null">{{ numberFormatName(option) }}</option>
-    }
-  </select>
-
-  <label for="preferences-currency-position">{{ t('currencyPosition') }}</label>
-  <select id="preferences-currency-position" name="currencyPosition">
-    <!-- prettier-ignore -->
-    <option value="automatic" [attr.selected]="preferences().currencyPosition === 'automatic' ? '' : null">{{ t('automatic', { result: t(currencyPositionNames[automatic().currencyPosition]) }) }}</option>
-    @for (option of currencyPositions; track option) {
-      <!-- prettier-ignore -->
-      <option [value]="option" [attr.selected]="preferences().currencyPosition === option ? '' : null">{{ t(currencyPositionNames[option]) }}</option>
-    }
-  </select>
-
-  <label for="preferences-currency-display">{{ t('currencyDisplay') }}</label>
-  <select id="preferences-currency-display" name="currencyDisplay">
-    <!-- prettier-ignore -->
-    <option value="automatic" [attr.selected]="preferences().currencyDisplay === 'automatic' ? '' : null">{{ t('automatic', { result: t(currencyDisplayNames[automatic().currencyDisplay]) }) }}</option>
-    @for (option of currencyDisplays; track option) {
-      <!-- prettier-ignore -->
-      <option [value]="option" [attr.selected]="preferences().currencyDisplay === option ? '' : null">{{ t(currencyDisplayNames[option]) }}</option>
-    }
-  </select>
+  @for (field of fields(); track field.name) {
+    <label [for]="'preferences-' + field.name">{{ t(field.name) }}</label>
+    <select [id]="'preferences-' + field.name" [name]="field.name">
+      @for (option of field.options; track option.value) {
+        <!-- An attribute, because a property would replace what was chosen before the app runs in the browser. -->
+        <!-- prettier-ignore -->
+        <option [value]="option.value" [attr.selected]="preferences()[field.name] === option.value ? '' : null">{{ option.text }}</option>
+      }
+    </select>
+  }
 
   <p class="preferences__example">
     {{ t('example') }}
     <output
-      for="preferences-number-format preferences-currency-position preferences-currency-display"
+      for="preferences-numberFormat preferences-currencyPosition preferences-currencyDisplay"
       >{{ example() }}</output
     >
   </p>
