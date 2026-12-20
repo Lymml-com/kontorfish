@@ -1,6 +1,6 @@
 # 3. Money and currencies
 
-- Status: accepted
+- Status: accepted, amended by [ADR 0013](0013-languages-and-preferences.md)
 - Date: 2026-12-18
 
 ## Context
