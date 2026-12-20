@@ -24,10 +24,40 @@ Anything with a balance of its own in one currency, such as a checking account, 
 _German_: Konto\
 _Avoid_: Identity, wallet
 
+**Transaction**:
+A change to an Account's balance on a given day, such as a purchase or a salary. Every transaction belongs to exactly one Account.
+_German_: Transaktion\
+_Avoid_: Booking, entry, Buchung, Umsatz
+
+**Expense**:
+A transaction that lowers an Account's Balance. The opening transaction is never one.
+_German_: Ausgabe\
+_Avoid_: Debit, payment, spending
+
+**Income**:
+A transaction that raises an Account's Balance, including a refund. The opening transaction is never one.
+_German_: Einnahme\
+_Avoid_: Credit, deposit, revenue
+
 **Opening transaction**:
 The transaction that brings an Account to its starting balance: what it held at the start of the day the User began tracking it. An Account that started at zero has none.
 _German_: Anfangsbestand\
 _Avoid_: Initial transaction, first transaction
+
+**Upcoming**:
+Said of a transaction dated after today. It starts to count towards the Balance on its day.
+_German_: anstehend\
+_Avoid_: Planned, scheduled, pending, future
+
+**Balance**:
+What an Account holds or owes today: the sum of its transactions up to and including today. Amounts owed are negative.
+_German_: Kontostand\
+_Avoid_: Current balance, saldo
+
+**Projected balance**:
+What an Account will hold or owe once all its upcoming transactions count: the sum of all its transactions.
+_German_: Voraussichtlicher Kontostand\
+_Avoid_: Future balance, forecast, available balance
 
 **Archived**:
 Said of an Account its User has put away: it is no longer among the Accounts in use, but it keeps its data and can be restored.
