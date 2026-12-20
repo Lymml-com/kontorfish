@@ -60,7 +60,7 @@ export const WithAccounts = meta.story({
   decorators: [withFakeStore(fakeStore('loaded', [wallet]))],
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('row', { name: 'Wallet Cash €12.50' }),
+      canvas.getByRole('row', { name: /^Wallet Cash €\s12\.50$/ }),
     ).toBeVisible();
   },
 });
@@ -104,7 +104,7 @@ export const RecoversFromApiFailure = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
 
     await expect(
-      await canvas.findByRole('row', { name: 'Wallet Cash €12.50' }),
+      await canvas.findByRole('row', { name: /^Wallet Cash €\s12\.50$/ }),
     ).toBeVisible();
   },
 });

@@ -11,11 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  CurrencyDisplay,
+  CurrencyPosition,
   exampleAmount,
   formatMoney,
   injectTranslate,
   Language,
-  MoneyFormat,
   NumberFormat,
   numberFormats,
   sharedTranslations,
@@ -26,6 +27,8 @@ import { preferencesTranslations } from '../translations/preferences.translation
 export interface AutomaticPreferencesView {
   language: Language;
   numberFormat: NumberFormat;
+  currencyPosition: CurrencyPosition;
+  currencyDisplay: CurrencyDisplay;
 }
 
 export type PreferencesView = {
@@ -37,6 +40,16 @@ export type PreferencesView = {
 // Each language by its own name, so that whoever can't read the current one finds theirs.
 const languageNames = { en: 'language.en', de: 'language.de' } as const;
 
+const currencyPositionNames = {
+  before: 'currencyPosition.before',
+  after: 'currencyPosition.after',
+} as const;
+
+const currencyDisplayNames = {
+  symbol: 'currencyDisplay.symbol',
+  code: 'currencyDisplay.code',
+} as const;
+
 @Component({
   selector: 'kf-preferences-form',
   templateUrl: './preferences-form.html',
@@ -46,8 +59,6 @@ const languageNames = { en: 'language.en', de: 'language.de' } as const;
 export class PreferencesForm {
   readonly preferences = input.required<PreferencesView>();
   readonly automatic = input.required<AutomaticPreferencesView>();
-  /** The language whose usual places for the sign and the currency the example uses. */
-  readonly formatLanguage = input.required<string>();
   readonly saving = input(false);
   readonly saveFailed = input(false);
   readonly submitted = output<PreferencesView>();
@@ -58,21 +69,29 @@ export class PreferencesForm {
   protected readonly languages = Object.keys(languageNames) as Language[];
 
   protected readonly numberFormats = numberFormats;
+  protected readonly currencyPositionNames = currencyPositionNames;
+  protected readonly currencyPositions = Object.keys(
+    currencyPositionNames,
+  ) as CurrencyPosition[];
+  protected readonly currencyDisplayNames = currencyDisplayNames;
+  protected readonly currencyDisplays = Object.keys(
+    currencyDisplayNames,
+  ) as CurrencyDisplay[];
 
-  private readonly numberFormatField =
-    viewChild.required<ElementRef<HTMLSelectElement>>('numberFormatField');
-  private readonly numberFormat = linkedSignal(
-    () => this.preferences().numberFormat,
-  );
+  private readonly form =
+    viewChild.required<ElementRef<HTMLFormElement>>('form');
+  private readonly chosen = linkedSignal(() => this.preferences());
   /** An amount as it looks with what is chosen, also before it is saved. */
-  protected readonly example = computed(() => {
-    const chosen = this.numberFormat();
-    const format: MoneyFormat = {
-      numbers: chosen === 'automatic' ? this.automatic().numberFormat : chosen,
-      language: this.formatLanguage(),
-    };
-    return formatMoney({ amount: 123456, currency: 'EUR' }, format);
-  });
+  protected readonly example = computed(() =>
+    formatMoney(
+      { amount: 123456, currency: 'EUR' },
+      {
+        numbers: this.applied('numberFormat'),
+        currencyPosition: this.applied('currencyPosition'),
+        currencyDisplay: this.applied('currencyDisplay'),
+      },
+    ),
+  );
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
@@ -80,7 +99,7 @@ export class PreferencesForm {
   constructor() {
     afterNextRender(() => {
       // It can have been changed before the app runs in the browser.
-      this.chooseNumberFormat(this.numberFormatField().nativeElement.value);
+      this.readChoices();
       this.interactive.set(true);
     });
   }
@@ -89,14 +108,22 @@ export class PreferencesForm {
     return exampleAmount('EUR', format);
   }
 
-  protected chooseNumberFormat(numberFormat: string): void {
-    this.numberFormat.set(numberFormat as PreferencesView['numberFormat']);
+  /** Each select has the name of its Preference. */
+  protected readChoices(): void {
+    const choices = new FormData(this.form().nativeElement);
+    this.chosen.set(Object.fromEntries(choices) as unknown as PreferencesView);
   }
 
-  protected submit(language: string): void {
-    this.submitted.emit({
-      language: language as PreferencesView['language'],
-      numberFormat: this.numberFormat(),
-    });
+  protected submit(): void {
+    this.readChoices();
+    this.submitted.emit(this.chosen());
+  }
+
+  private applied<P extends keyof AutomaticPreferencesView>(
+    preference: P,
+  ): AutomaticPreferencesView[P] {
+    const chosen: 'automatic' | AutomaticPreferencesView[P] =
+      this.chosen()[preference];
+    return chosen === 'automatic' ? this.automatic()[preference] : chosen;
   }
 }

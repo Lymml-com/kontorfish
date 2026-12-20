@@ -21,11 +21,17 @@ export type NumberFormat = keyof typeof separators;
 
 export const numberFormats = Object.keys(separators) as NumberFormat[];
 
+/** Where the currency stands, seen from the amount. */
+export type CurrencyPosition = 'before' | 'after';
+
+/** Whether a currency is shown as `€` or as `EUR`. */
+export type CurrencyDisplay = 'symbol' | 'code';
+
 /** How amounts are shown. Only `numbers` matters for reading them. */
 export interface MoneyFormat {
   numbers: NumberFormat;
-  /** The language whose usual places for the sign and the currency are used. */
-  language: string;
+  currencyPosition: CurrencyPosition;
+  currencyDisplay: CurrencyDisplay;
 }
 
 /** An amount of `null` means that nothing was entered. */
@@ -42,9 +48,10 @@ export function decimalPlaces(currency: string): number {
   return maximumFractionDigits ?? 0;
 }
 
+/** The sign always comes first, and no line can break between the amount and its currency. */
 export function formatMoney(
   { amount, currency }: Money,
-  { numbers, language }: MoneyFormat,
+  { numbers, currencyPosition, currencyDisplay }: MoneyFormat,
 ): string {
   const minorUnits = BigInt(amount);
   const isNegative = minorUnits < 0n;
@@ -53,16 +60,20 @@ export function formatMoney(
     decimalPlaces(currency),
     numbers,
   );
-  // Intl only places the sign and the currency around a single digit, which the number then replaces.
-  return new Intl.NumberFormat(language, {
+  const shown = currencyDisplay === 'code' ? currency : symbolOf(currency);
+  const parts =
+    currencyPosition === 'before' ? [shown, number] : [number, shown];
+  return (isNegative ? '-' : '') + parts.join('\u00a0');
+}
+
+/** The currency's symbol, or its code if it has none. */
+function symbolOf(currency: string): string {
+  // Always in English, so that it depends on no Preference and is the same on the server and in the browser.
+  const parts = new Intl.NumberFormat('en', {
     style: 'currency',
     currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })
-    .formatToParts(isNegative ? -1 : 1)
-    .map(({ type, value }) => (type === 'integer' ? number : value))
-    .join('');
+  }).formatToParts(0);
+  return parts.find(({ type }) => type === 'currency')?.value ?? currency;
 }
 
 /** An amount without its currency, as it can be typed, to show what the format looks like. */

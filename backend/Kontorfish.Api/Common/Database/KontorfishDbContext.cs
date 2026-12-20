@@ -36,6 +36,8 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             // The defaults are needed for the row that SavePreferences adds, and for existing rows when a Preference is added.
             preferences.Property(p => p.Language).HasConversion<string>().HasDefaultValue(LanguagePreference.Automatic);
             preferences.Property(p => p.NumberFormat).HasConversion<string>().HasDefaultValue(NumberFormatPreference.Automatic);
+            preferences.Property(p => p.CurrencyPosition).HasConversion<string>().HasDefaultValue(CurrencyPositionPreference.Automatic);
+            preferences.Property(p => p.CurrencyDisplay).HasConversion<string>().HasDefaultValue(CurrencyDisplayPreference.Automatic);
         });
         builder.Entity<WorkspaceMember>(member =>
         {

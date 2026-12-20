@@ -5,6 +5,12 @@
   "language.en": "English",
   "language.de": "Deutsch",
   "numberFormat": "Number format",
+  "currencyPosition": "Currency position",
+  "currencyPosition.before": "Before the amount",
+  "currencyPosition.after": "After the amount",
+  "currencyDisplay": "Show currency as",
+  "currencyDisplay.symbol": "Symbol: €",
+  "currencyDisplay.code": "Code: EUR",
   "example": "Example amount:",
   "loadFailed": "Your Preferences couldn't be loaded.",
   "saveFailed": "Your Preferences couldn't be saved. Try again in a moment."

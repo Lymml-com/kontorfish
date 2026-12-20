@@ -1,6 +1,9 @@
 import {
+  CurrencyDisplay,
+  CurrencyPosition,
   exampleAmount,
   formatMoney,
+  MoneyFormat,
   NumberFormat,
   parseMoney,
   totalPerCurrency,
@@ -13,44 +16,74 @@ describe('formatMoney', () => {
   const format = (
     amount: number | bigint,
     currency: string,
-    numbers: NumberFormat,
-    language = 'en-US',
-  ) => readable(formatMoney({ amount, currency }, { numbers, language }));
+    moneyFormat: MoneyFormat,
+  ) => readable(formatMoney({ amount, currency }, moneyFormat));
+
+  it.each<[NumberFormat, CurrencyPosition, CurrencyDisplay, string, string]>([
+    ['pointComma', 'before', 'symbol', '€ 1.234,56', '-€ 1.234,56'],
+    ['pointComma', 'before', 'code', 'EUR 1.234,56', '-EUR 1.234,56'],
+    ['pointComma', 'after', 'symbol', '1.234,56 €', '-1.234,56 €'],
+    ['pointComma', 'after', 'code', '1.234,56 EUR', '-1.234,56 EUR'],
+    ['commaPoint', 'before', 'symbol', '€ 1,234.56', '-€ 1,234.56'],
+    ['commaPoint', 'before', 'code', 'EUR 1,234.56', '-EUR 1,234.56'],
+    ['commaPoint', 'after', 'symbol', '1,234.56 €', '-1,234.56 €'],
+    ['commaPoint', 'after', 'code', '1,234.56 EUR', '-1,234.56 EUR'],
+    ['spaceComma', 'before', 'symbol', '€ 1 234,56', '-€ 1 234,56'],
+    ['spaceComma', 'before', 'code', 'EUR 1 234,56', '-EUR 1 234,56'],
+    ['spaceComma', 'after', 'symbol', '1 234,56 €', '-1 234,56 €'],
+    ['spaceComma', 'after', 'code', '1 234,56 EUR', '-1 234,56 EUR'],
+    ['apostrophePoint', 'before', 'symbol', "€ 1'234.56", "-€ 1'234.56"],
+    ['apostrophePoint', 'before', 'code', "EUR 1'234.56", "-EUR 1'234.56"],
+    ['apostrophePoint', 'after', 'symbol', "1'234.56 €", "-1'234.56 €"],
+    ['apostrophePoint', 'after', 'code', "1'234.56 EUR", "-1'234.56 EUR"],
+  ])(
+    'in %s with the currency %s the amount as a %s, shows %s and %s',
+    (numbers, currencyPosition, currencyDisplay, positive, negative) => {
+      const moneyFormat = { numbers, currencyPosition, currencyDisplay };
+
+      expect(format(123456, 'EUR', moneyFormat)).toBe(positive);
+      expect(format(-123456, 'EUR', moneyFormat)).toBe(negative);
+    },
+  );
 
   it.each<[number | bigint, string, NumberFormat, string]>([
-    [123456, 'EUR', 'pointComma', '€1.234,56'],
-    [123456, 'EUR', 'commaPoint', '€1,234.56'],
-    [123456, 'EUR', 'spaceComma', '€1 234,56'],
-    [123456, 'EUR', 'apostrophePoint', "€1'234.56"],
-    [123456, 'JPY', 'pointComma', '¥123.456'],
-    [123456, 'JPY', 'commaPoint', '¥123,456'],
-    [123456, 'JPY', 'spaceComma', '¥123 456'],
-    [123456, 'JPY', 'apostrophePoint', "¥123'456"],
+    [123456, 'JPY', 'pointComma', '¥ 123.456'],
+    [123456, 'JPY', 'commaPoint', '¥ 123,456'],
+    [123456, 'JPY', 'spaceComma', '¥ 123 456'],
+    [123456, 'JPY', 'apostrophePoint', "¥ 123'456"],
+    // Has no symbol.
     [1234567, 'KWD', 'pointComma', 'KWD 1.234,567'],
     [1234567, 'KWD', 'commaPoint', 'KWD 1,234.567'],
     [1234567, 'KWD', 'spaceComma', 'KWD 1 234,567'],
     [1234567, 'KWD', 'apostrophePoint', "KWD 1'234.567"],
-    [-123456, 'EUR', 'pointComma', '-€1.234,56'],
-    [-5, 'EUR', 'commaPoint', '-€0.05'],
-    [0, 'EUR', 'commaPoint', '€0.00'],
-    [0, 'JPY', 'commaPoint', '¥0'],
-    [99999, 'EUR', 'commaPoint', '€999.99'],
+    [-5, 'EUR', 'commaPoint', '-€ 0.05'],
+    [0, 'EUR', 'commaPoint', '€ 0.00'],
+    [0, 'JPY', 'commaPoint', '¥ 0'],
+    [99999, 'EUR', 'commaPoint', '€ 999.99'],
     // As a floating-point number, it would end in .92.
-    [9007199254740993n, 'EUR', 'commaPoint', '€90,071,992,547,409.93'],
-  ])('shows %s minor units of %s in %s as %s', (amount, currency, f, text) => {
-    expect(format(amount, currency, f)).toBe(text);
-  });
-
-  it.each<[string, NumberFormat, string]>([
-    ['de-DE', 'commaPoint', '-1,234.56 €'],
-    ['de-AT', 'apostrophePoint', "-€ 1'234.56"],
-    ['en-IN', 'pointComma', '-€1.234,56'],
-    // Has digits of its own.
-    ['mr', 'commaPoint', '-€1,234.56'],
+    [9007199254740993n, 'EUR', 'commaPoint', '€ 90,071,992,547,409.93'],
   ])(
-    'places the sign and the currency as usual in %s',
-    (language, numbers, text) => {
-      expect(format(-123456, 'EUR', numbers, language)).toBe(text);
+    'shows %s minor units of %s in %s as %s',
+    (amount, currency, numbers, text) => {
+      expect(
+        format(amount, currency, {
+          numbers,
+          currencyPosition: 'before',
+          currencyDisplay: 'symbol',
+        }),
+      ).toBe(text);
+    },
+  );
+
+  it.each<CurrencyPosition>(['before', 'after'])(
+    'has no space at which a line can break, with the currency %s the amount',
+    (currencyPosition) => {
+      const text = formatMoney(
+        { amount: 123456, currency: 'EUR' },
+        { numbers: 'spaceComma', currencyPosition, currencyDisplay: 'code' },
+      );
+
+      expect(text).not.toContain(' ');
     },
   );
 });

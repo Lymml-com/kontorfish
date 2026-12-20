@@ -13,7 +13,12 @@ import type {
   RequestHandlerOptions,
 } from 'msw';
 
-import { LanguagePreference, NumberFormatPreference } from '../model';
+import {
+  CurrencyDisplayPreference,
+  CurrencyPositionPreference,
+  LanguagePreference,
+  NumberFormatPreference,
+} from '../model';
 import type { GetPreferencesResponse, SavePreferencesRequest } from '../model';
 
 export const getGetPreferencesResponseMock = (
@@ -22,6 +27,12 @@ export const getGetPreferencesResponseMock = (
   language: faker.helpers.arrayElement(Object.values(LanguagePreference)),
   numberFormat: faker.helpers.arrayElement(
     Object.values(NumberFormatPreference),
+  ),
+  currencyPosition: faker.helpers.arrayElement(
+    Object.values(CurrencyPositionPreference),
+  ),
+  currencyDisplay: faker.helpers.arrayElement(
+    Object.values(CurrencyDisplayPreference),
   ),
   ...overrideResponse,
 });
@@ -32,6 +43,12 @@ export const getGetPreferencesResponseMock200 = (
   language: faker.helpers.arrayElement(Object.values(LanguagePreference)),
   numberFormat: faker.helpers.arrayElement(
     Object.values(NumberFormatPreference),
+  ),
+  currencyPosition: faker.helpers.arrayElement(
+    Object.values(CurrencyPositionPreference),
+  ),
+  currencyDisplay: faker.helpers.arrayElement(
+    Object.values(CurrencyDisplayPreference),
   ),
   ...overrideResponse,
 });

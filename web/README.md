@@ -83,7 +83,8 @@ The backend writes its OpenAPI document to `openapi/kontorfish.json` on every `d
 ## Amounts
 
 - The API sends and takes amounts as integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). Convert, add up and format them only with the functions in `libs/shared/ui/src/lib/money/money.ts`, which don't use floating-point arithmetic.
-- Pages pass `MONEY_FORMAT` (`libs/shared/data-access`) to the components that show or read amounts. Its number format is `NUMBER_FORMAT`: the one the User has chosen, otherwise the usual one for the browser's language. The sign and the currency stand where `FORMAT_LANGUAGE` puts them.
+- Pages pass `MONEY_FORMAT` (`libs/shared/data-access`) to the components that show or read amounts. It combines `NUMBER_FORMAT`, `CURRENCY_POSITION` and `CURRENCY_DISPLAY`: each is what the User has chosen, otherwise what is usual in `FORMAT_LANGUAGE`.
+- The sign always comes first, and a no-break space separates the currency from the amount, such as `-€ 1.234,56`. Show amounts with `white-space: nowrap`, because a line could still break after the sign.
 - The form reads amounts strictly in the number format, with or without its thousands separators, and rejects everything else. It shows an example of the format.
 
 ## Languages

@@ -13,6 +13,8 @@ const loadUrl = `${document.location.origin}${url}`;
 const choosing = (language: 'automatic' | 'en' | 'de') => ({
   language,
   numberFormat: 'pointComma' as const,
+  currencyPosition: 'after' as const,
+  currencyDisplay: 'code' as const,
 });
 
 describe('PreferencesStore', () => {

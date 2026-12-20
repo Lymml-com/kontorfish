@@ -1,7 +1,12 @@
 import { expect, Page, test } from '@playwright/test';
 import { firstUserSession, signedInUser, signIn } from '../first-user';
 
-const automatic = { language: 'automatic', numberFormat: 'automatic' };
+const automatic = {
+  language: 'automatic',
+  numberFormat: 'automatic',
+  currencyPosition: 'automatic',
+  currencyDisplay: 'automatic',
+};
 
 test.afterEach(async ({ request }) => {
   const reset = await request.put('/api/preferences', { data: automatic });
@@ -76,7 +81,7 @@ test('a User combines English with German numbers, and types and reads amounts i
   const numberFormat = page.getByLabel('Number format');
   await expect(numberFormat.getByRole('option', { name: 'Automatic (1,234.56)' })).toBeAttached();
   await numberFormat.selectOption('1.234,56');
-  await expect(page.getByText('Example amount:')).toContainText('€1.234,56');
+  await expect(page.getByText('Example amount:')).toContainText('€ 1.234,56');
   await Promise.all([page.waitForEvent('load'), save.click()]);
   await expect(numberFormat).toHaveValue('pointComma');
 
@@ -88,13 +93,13 @@ test('a User combines English with German numbers, and types and reads amounts i
   await page.getByLabel('Starting balance').fill('9.876,54');
   await create.click();
   const row = (on: Page) => on.getByRole('row').filter({ hasText: 'German numbers' });
-  await expect(row(page)).toContainText('€9.876,54');
+  await expect(row(page)).toContainText('€ 9.876,54');
 
   const withoutJavaScript = await browser.newContext({ javaScriptEnabled: false, storageState: firstUserSession });
   const rendered = await withoutJavaScript.newPage();
   await rendered.goto('/');
   await expect(rendered.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(row(rendered)).toContainText('€9.876,54');
+  await expect(row(rendered)).toContainText('€ 9.876,54');
   expect(await rendered.locator('main').innerText()).toBe(await page.locator('main').innerText());
   await withoutJavaScript.close();
 });

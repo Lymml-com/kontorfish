@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220131248_NumberFormatPreference";
+    public override string LastMigrationId => "20261220132133_CurrencyPreferences";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -184,6 +184,18 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
+
+                b.Property<string>("CurrencyDisplay")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("Automatic");
+
+                b.Property<string>("CurrencyPosition")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("Automatic");
 
                 b.Property<string>("Language")
                     .IsRequired()

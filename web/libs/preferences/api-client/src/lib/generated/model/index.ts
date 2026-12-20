@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './currencyDisplayPreference';
+export * from './currencyPositionPreference';
 export * from './getPreferencesResponse';
 export * from './languagePreference';
 export * from './numberFormatPreference';

@@ -7,8 +7,12 @@ import {
 import { REQUEST, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  AUTOMATIC_CURRENCY_DISPLAY,
+  AUTOMATIC_CURRENCY_POSITION,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
+  CURRENCY_DISPLAY,
+  CURRENCY_POSITION,
   LANGUAGE,
   NUMBER_FORMAT,
 } from '@kontorfish/shared/data-access';
@@ -25,6 +29,10 @@ async function renderThenStart(
     automaticLanguage: TestBed.inject(AUTOMATIC_LANGUAGE),
     numberFormat: TestBed.inject(NUMBER_FORMAT),
     automaticNumberFormat: TestBed.inject(AUTOMATIC_NUMBER_FORMAT),
+    currencyPosition: TestBed.inject(CURRENCY_POSITION),
+    automaticCurrencyPosition: TestBed.inject(AUTOMATIC_CURRENCY_POSITION),
+    currencyDisplay: TestBed.inject(CURRENCY_DISPLAY),
+    automaticCurrencyDisplay: TestBed.inject(AUTOMATIC_CURRENCY_DISPLAY),
   });
   TestBed.configureTestingModule({
     providers: [
@@ -57,32 +65,59 @@ describe('what applies after loading the Preferences', () => {
   it.each([
     {
       acceptLanguage: 'en',
-      chosen: { language: 'de', numberFormat: 'automatic' },
+      chosen: {
+        language: 'de',
+        numberFormat: 'automatic',
+        currencyPosition: 'after',
+        currencyDisplay: 'automatic',
+      },
       applied: {
         language: 'de',
         automaticLanguage: 'en',
         numberFormat: 'commaPoint',
         automaticNumberFormat: 'commaPoint',
+        currencyPosition: 'after',
+        automaticCurrencyPosition: 'before',
+        currencyDisplay: 'symbol',
+        automaticCurrencyDisplay: 'symbol',
       },
     },
     {
       acceptLanguage: 'de-AT',
-      chosen: { language: 'en', numberFormat: 'spaceComma' },
+      chosen: {
+        language: 'en',
+        numberFormat: 'spaceComma',
+        currencyPosition: 'automatic',
+        currencyDisplay: 'code',
+      },
       applied: {
         language: 'en',
         automaticLanguage: 'de',
         numberFormat: 'spaceComma',
         automaticNumberFormat: 'pointComma',
+        currencyPosition: 'before',
+        automaticCurrencyPosition: 'before',
+        currencyDisplay: 'code',
+        automaticCurrencyDisplay: 'symbol',
       },
     },
     {
       acceptLanguage: 'de-CH',
-      chosen: { language: 'automatic', numberFormat: 'automatic' },
+      chosen: {
+        language: 'automatic',
+        numberFormat: 'automatic',
+        currencyPosition: 'automatic',
+        currencyDisplay: 'automatic',
+      },
       applied: {
         language: 'de',
         automaticLanguage: 'de',
         numberFormat: 'apostrophePoint',
         automaticNumberFormat: 'apostrophePoint',
+        currencyPosition: 'before',
+        automaticCurrencyPosition: 'before',
+        currencyDisplay: 'code',
+        automaticCurrencyDisplay: 'code',
       },
     },
   ])(
@@ -114,6 +149,8 @@ describe('what applies after loading the Preferences', () => {
     expect(server).toMatchObject({
       language: 'de',
       numberFormat: 'pointComma',
+      currencyPosition: 'after',
+      currencyDisplay: 'symbol',
     });
     expect(browser).toEqual(server);
   });

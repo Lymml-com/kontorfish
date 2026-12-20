@@ -1,10 +1,5 @@
-import {
-  inject,
-  InjectionToken,
-  makeStateKey,
-  TransferState,
-} from '@angular/core';
-import { FORMAT_LANGUAGE } from './language';
+import { inject, InjectionToken, makeStateKey } from '@angular/core';
+import { injectAutomaticFormat } from './automatic-format';
 import { ChosenPreferences } from './preferences';
 
 /** How numbers are written, named by the separators of the thousands and of the decimal places. */
@@ -29,35 +24,22 @@ export const NUMBER_FORMAT = new InjectionToken<NumberFormat>('NUMBER_FORMAT', {
   },
 });
 
-/**
- * What "Automatic" results in: the usual format for the browser's language. The server hands it to the browser with
- * the page, because the two can know different formats for a language.
- */
+/** What "Automatic" results in: the usual format for the browser's language. */
 export const AUTOMATIC_NUMBER_FORMAT = new InjectionToken<NumberFormat>(
   'AUTOMATIC_NUMBER_FORMAT',
   {
     providedIn: 'root',
-    factory: () => {
-      const transferState = inject(TransferState);
-      const format =
-        transferState.get(automaticNumberFormatKey, null) ??
-        usualFormat(inject(FORMAT_LANGUAGE));
-      transferState.set(automaticNumberFormatKey, format);
-      return format;
-    },
+    factory: () => injectAutomaticFormat(automaticNumberFormatKey, usualFormat),
   },
 );
 
-/** The format that comes closest to how amounts are written in the language. The decimal separator always matches. */
-function usualFormat(language: string): NumberFormat {
-  // For amounts, because some languages write other numbers differently, such as German in Austria.
-  const parts = new Intl.NumberFormat(language, {
-    style: 'currency',
-    currency: 'EUR',
-    numberingSystem: 'latn',
-  }).formatToParts(1234567.8);
+/**
+ * The format that comes closest to how the amount is written. The decimal separator always matches. It takes an amount
+ * because some languages write other numbers differently, such as German in Austria.
+ */
+function usualFormat(amount: Intl.NumberFormatPart[]): NumberFormat {
   const separator = (type: Intl.NumberFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value;
+    amount.find((part) => part.type === type)?.value;
 
   const group = separator('group');
   if (separator('decimal') === ',') {

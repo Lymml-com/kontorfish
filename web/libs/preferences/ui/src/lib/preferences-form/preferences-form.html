@@ -1,7 +1,9 @@
 <form
+  #form
   class="preferences"
   autocomplete="off"
-  (submit)="$event.preventDefault(); submit(language.value)"
+  (change)="readChoices()"
+  (submit)="$event.preventDefault(); submit()"
 >
   <p class="preferences__hint">{{ t('hint') }}</p>
 
@@ -11,7 +13,7 @@
 
   <label for="preferences-language">{{ t('language') }}</label>
   <!-- Attributes, because properties would replace what was chosen before the app runs in the browser. -->
-  <select #language id="preferences-language" name="language">
+  <select id="preferences-language" name="language">
     <!-- prettier-ignore -->
     <option value="automatic" [attr.selected]="preferences().language === 'automatic' ? '' : null">{{ t('automatic', { result: t(languageNames[automatic().language]) }) }}</option>
     @for (option of languages; track option) {
@@ -21,12 +23,7 @@
   </select>
 
   <label for="preferences-number-format">{{ t('numberFormat') }}</label>
-  <select
-    #numberFormatField
-    id="preferences-number-format"
-    name="numberFormat"
-    (change)="chooseNumberFormat(numberFormatField.value)"
-  >
+  <select id="preferences-number-format" name="numberFormat">
     <!-- prettier-ignore -->
     <option value="automatic" [attr.selected]="preferences().numberFormat === 'automatic' ? '' : null">{{ t('automatic', { result: numberFormatName(automatic().numberFormat) }) }}</option>
     @for (option of numberFormats; track option) {
@@ -35,9 +32,32 @@
     }
   </select>
 
+  <label for="preferences-currency-position">{{ t('currencyPosition') }}</label>
+  <select id="preferences-currency-position" name="currencyPosition">
+    <!-- prettier-ignore -->
+    <option value="automatic" [attr.selected]="preferences().currencyPosition === 'automatic' ? '' : null">{{ t('automatic', { result: t(currencyPositionNames[automatic().currencyPosition]) }) }}</option>
+    @for (option of currencyPositions; track option) {
+      <!-- prettier-ignore -->
+      <option [value]="option" [attr.selected]="preferences().currencyPosition === option ? '' : null">{{ t(currencyPositionNames[option]) }}</option>
+    }
+  </select>
+
+  <label for="preferences-currency-display">{{ t('currencyDisplay') }}</label>
+  <select id="preferences-currency-display" name="currencyDisplay">
+    <!-- prettier-ignore -->
+    <option value="automatic" [attr.selected]="preferences().currencyDisplay === 'automatic' ? '' : null">{{ t('automatic', { result: t(currencyDisplayNames[automatic().currencyDisplay]) }) }}</option>
+    @for (option of currencyDisplays; track option) {
+      <!-- prettier-ignore -->
+      <option [value]="option" [attr.selected]="preferences().currencyDisplay === option ? '' : null">{{ t(currencyDisplayNames[option]) }}</option>
+    }
+  </select>
+
   <p class="preferences__example">
     {{ t('example') }}
-    <output for="preferences-number-format">{{ example() }}</output>
+    <output
+      for="preferences-number-format preferences-currency-position preferences-currency-display"
+      >{{ example() }}</output
+    >
   </p>
 
   <button type="submit" [disabled]="saving() || !interactive()">

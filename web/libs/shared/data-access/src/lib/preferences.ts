@@ -1,4 +1,5 @@
 import { inject, Injectable, makeStateKey, TransferState } from '@angular/core';
+import type { CurrencyDisplay, CurrencyPosition } from './currency-format';
 import type { Language } from './language';
 import type { NumberFormat } from './number-format';
 
@@ -6,11 +7,15 @@ import type { NumberFormat } from './number-format';
 export interface Preferences {
   language: 'automatic' | Language;
   numberFormat: 'automatic' | NumberFormat;
+  currencyPosition: 'automatic' | CurrencyPosition;
+  currencyDisplay: 'automatic' | CurrencyDisplay;
 }
 
 const allAutomatic: Preferences = {
   language: 'automatic',
   numberFormat: 'automatic',
+  currencyPosition: 'automatic',
+  currencyDisplay: 'automatic',
 };
 
 const preferencesKey = makeStateKey<Preferences>('preferences');
