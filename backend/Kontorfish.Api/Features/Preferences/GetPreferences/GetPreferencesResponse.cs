@@ -8,4 +8,5 @@ public sealed record GetPreferencesResponse(
     NumberFormatPreference NumberFormat,
     CurrencyPositionPreference CurrencyPosition,
     CurrencyDisplayPreference CurrencyDisplay,
+    DateFormatPreference DateFormat,
     string TimeZone);

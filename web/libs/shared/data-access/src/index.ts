@@ -1,4 +1,5 @@
 export * from './lib/currency-format';
+export * from './lib/date-format';
 export * from './lib/input-errors';
 export * from './lib/language';
 export * from './lib/load-page';

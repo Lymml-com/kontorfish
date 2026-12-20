@@ -2,6 +2,7 @@ import { inject, Injector } from '@angular/core';
 import { PreferencesService } from '@kontorfish/preferences/api-client';
 import {
   ChosenPreferences,
+  DATE_FORMAT,
   MONEY_FORMAT,
   TIME_ZONE,
 } from '@kontorfish/shared/data-access';
@@ -21,4 +22,5 @@ export async function loadPreferences(): Promise<void> {
   );
   // The server hands over only what it has resolved, and a later page can need it even if this one doesn't.
   injector.get(MONEY_FORMAT);
+  injector.get(DATE_FORMAT);
 }

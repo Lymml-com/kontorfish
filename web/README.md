@@ -5,8 +5,8 @@ Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../do
 | Path                      | Contents                                                                                                                                                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                                                                                                                     |
-| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, the User's Preferences, the language of the texts and of the formats, how amounts are shown, and the time zone that applies.                              |
-| `libs/shared/ui`          | How texts are translated, the texts that several domains use, how amounts are shown and read, and how time zones are shown.                                                                                                                        |
+| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, the User's Preferences, the language of the texts and of the formats, how amounts and dates are shown, and the time zone that applies.                    |
+| `libs/shared/ui`          | How texts are translated, the texts that several domains use, how amounts are shown and read, and how dates and time zones are shown.                                                                                                              |
 | `libs/health/*`           | The health page at `/health`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers).                                                                                            |
 | `libs/accounts/*`         | The User's Accounts: the overview at `/` and the forms for a new one at `/accounts/new` and an existing one at `/accounts/<id>/edit`. Same four libraries as health; the pages share one `AccountsStore`, which loads the list again after saving. |
 | `libs/preferences/*`      | The User's Preferences at `/user/preferences`. Same four libraries as health.                                                                                                                                                                      |
@@ -86,6 +86,11 @@ The backend writes its OpenAPI document to `openapi/kontorfish.json` on every `d
 - Pages pass `MONEY_FORMAT` (`libs/shared/data-access`) to the components that show or read amounts. It combines `NUMBER_FORMAT`, `CURRENCY_POSITION` and `CURRENCY_DISPLAY`: each is what the User has chosen, otherwise what is usual in `FORMAT_LANGUAGE`.
 - The sign always comes first, and a no-break space separates the currency from the amount, such as `-€ 1.234,56`. Show amounts with `white-space: nowrap`, because a line could still break after the sign.
 - The form reads amounts strictly in the number format, with or without its thousands separators, and rejects everything else. It shows an example of the format.
+
+## Dates
+
+- A calendar day, such as a transaction's date, is text like `2026-12-31` and belongs to no time zone ([ADR 0012](../docs/adr/0012-balances-from-transactions.md)). Show it only with `formatDay` in `libs/shared/ui/src/lib/day/day.ts`, and never turn it into a `Date`, which would convert it.
+- Pages pass `DATE_FORMAT` (`libs/shared/data-access`) to the components that show days: what the User has chosen, otherwise what comes closest to the usual format in `FORMAT_LANGUAGE`.
 
 ## Languages
 

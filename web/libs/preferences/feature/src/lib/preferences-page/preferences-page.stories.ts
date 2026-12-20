@@ -14,6 +14,7 @@ import { preferencesTranslations } from '@kontorfish/preferences/ui';
 import {
   AUTOMATIC_CURRENCY_DISPLAY,
   AUTOMATIC_CURRENCY_POSITION,
+  AUTOMATIC_DATE_FORMAT,
   AUTOMATIC_LANGUAGE,
   AUTOMATIC_NUMBER_FORMAT,
   AUTOMATIC_TIME_ZONE,
@@ -57,6 +58,7 @@ const meta = preview.meta({
         { provide: AUTOMATIC_NUMBER_FORMAT, useValue: 'apostrophePoint' },
         { provide: AUTOMATIC_CURRENCY_POSITION, useValue: 'after' },
         { provide: AUTOMATIC_CURRENCY_DISPLAY, useValue: 'code' },
+        { provide: AUTOMATIC_DATE_FORMAT, useValue: 'dayMonthYearSlash' },
         { provide: AUTOMATIC_TIME_ZONE, useValue: signal('Africa/Lagos') },
         { provide: LOAD_PAGE, useValue: loadPage },
       ],
@@ -101,6 +103,7 @@ export const Saved = meta.story({
         numberFormat: 'spaceComma',
         currencyPosition: 'before',
         currencyDisplay: 'symbol',
+        dateFormat: 'yearMonthDay',
         timeZone: 'Asia/Tokyo',
       }),
       getSavePreferencesMockHandler204(),
@@ -121,6 +124,9 @@ export const Saved = meta.story({
     const currencyDisplay = canvas.getByLabelText('Show currency as');
     await expect(currencyDisplay).toHaveValue('symbol');
     await userEvent.selectOptions(currencyDisplay, 'Automatic (Code: EUR)');
+    const dateFormat = canvas.getByLabelText('Date format');
+    await expect(dateFormat).toHaveValue('yearMonthDay');
+    await userEvent.selectOptions(dateFormat, 'Automatic (31/12/2026)');
 
     const timeZone = canvas.getByLabelText('Time zone');
     await expect(timeZone).toHaveValue('Asia/Tokyo (UTC+9)');
@@ -146,6 +152,7 @@ export const Rejected = meta.story({
         numberFormat: 'automatic',
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
         timeZone: 'automatic',
       }),
       getSavePreferencesMockHandler400({

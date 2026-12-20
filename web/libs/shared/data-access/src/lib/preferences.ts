@@ -7,6 +7,7 @@ import {
   TransferState,
 } from '@angular/core';
 import type { CurrencyDisplay, CurrencyPosition } from './currency-format';
+import type { DateFormat } from './date-format';
 import type { Language } from './language';
 import type { NumberFormat } from './number-format';
 
@@ -16,6 +17,7 @@ export interface Preferences {
   numberFormat: 'automatic' | NumberFormat;
   currencyPosition: 'automatic' | CurrencyPosition;
   currencyDisplay: 'automatic' | CurrencyDisplay;
+  dateFormat: 'automatic' | DateFormat;
   /** `automatic` or an IANA name. This browser may not know every one that the API does. */
   timeZone: string;
 }
@@ -25,6 +27,7 @@ const allAutomatic: Preferences = {
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
+  dateFormat: 'automatic',
   timeZone: 'automatic',
 };
 

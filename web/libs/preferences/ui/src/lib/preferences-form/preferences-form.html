@@ -2,7 +2,7 @@
   #form
   class="preferences"
   autocomplete="off"
-  (change)="updateExample()"
+  (change)="updateExamples()"
   (submit)="$event.preventDefault(); submit()"
 >
   <p class="preferences__hint">{{ t('hint') }}</p>
@@ -24,15 +24,22 @@
         <option [value]="option.value" [attr.selected]="preferences()[field.name] === option.value ? '' : null">{{ option.text }}</option>
       }
     </select>
+    @if (field.name === 'currencyDisplay') {
+      <p class="preferences__example">
+        {{ t('example') }}
+        <output
+          for="preferences-numberFormat preferences-currencyPosition preferences-currencyDisplay"
+          >{{ example() }}</output
+        >
+      </p>
+    }
+    @if (field.name === 'dateFormat') {
+      <p class="preferences__example">
+        {{ t('exampleDate') }}
+        <output for="preferences-dateFormat">{{ exampleDate() }}</output>
+      </p>
+    }
   }
-
-  <p class="preferences__example">
-    {{ t('example') }}
-    <output
-      for="preferences-numberFormat preferences-currencyPosition preferences-currencyDisplay"
-      >{{ example() }}</output
-    >
-  </p>
 
   <label for="preferences-timeZone">{{ t('timeZone') }}</label>
   <!-- An attribute, because a property would replace what was typed before the app runs in the browser. -->
