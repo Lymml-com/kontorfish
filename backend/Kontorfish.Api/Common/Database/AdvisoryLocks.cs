@@ -2,7 +2,7 @@ namespace Kontorfish.Api.Common.Database;
 
 /// <summary>
 /// The keys of every PostgreSQL advisory lock Kontorfish takes. Any constant works, as long as they all differ. The
-/// integration tests compile this file too, so they take the same locks without referencing the API.
+/// integration tests compile this file too, because they take the same locks and the class is internal.
 /// </summary>
 internal static class AdvisoryLocks
 {

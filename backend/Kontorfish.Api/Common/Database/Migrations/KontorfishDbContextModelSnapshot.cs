@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219170257_FirstSignUps";
+    public override string LastMigrationId => "20261220102829_Workspaces";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -108,6 +108,36 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.Workspace", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("Workspaces");
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.WorkspaceMember", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("WorkspaceId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("WorkspaceMembers");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {
                 var id = b.Property<int>("Id")
@@ -191,6 +221,21 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.WorkspaceMember", b =>
+            {
+                b.HasOne("Kontorfish.Api.Common.Authentication.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Kontorfish.Api.Common.Workspaces.Workspace", null)
+                    .WithMany("Members")
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
                 b.HasOne("Kontorfish.Api.Common.Authentication.User", null)
@@ -216,6 +261,11 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.Workspace", b =>
+            {
+                b.Navigation("Members");
             });
 #pragma warning restore 612, 618
     }

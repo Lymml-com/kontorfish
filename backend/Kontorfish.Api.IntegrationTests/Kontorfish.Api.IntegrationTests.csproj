@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Kontorfish.Api/Kontorfish.Api.csproj" />
     <ProjectReference Include="../Kontorfish.AppHost/Kontorfish.AppHost.csproj" />
   </ItemGroup>
 
