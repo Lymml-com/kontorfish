@@ -132,9 +132,14 @@ export const RejectedByApi = meta.story({
       getGetUserExistsMockHandler({ userExists: false }),
       getGetApiManageInfoMockHandler404(),
       getPostApiRegisterMockHandler400({
-        errors: {
-          PasswordTooShort: ['Passwords must be at least 15 characters.'],
-        },
+        errors: [
+          {
+            pointer: '#/password',
+            code: 'PasswordTooShort',
+            params: { min: 15 },
+            detail: 'Passwords must be at least 15 characters.',
+          },
+        ],
       }),
     );
   },
@@ -144,7 +149,7 @@ export const RejectedByApi = meta.story({
     );
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      'Passwords must be at least 15 characters.',
+      'The password needs at least 15 characters.',
     );
   },
 });

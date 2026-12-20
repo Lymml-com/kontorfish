@@ -10,7 +10,9 @@ public sealed class InvalidInput(params IReadOnlyList<InputError> errors) : IRes
         TypedResults.Problem(new InvalidInputProblem { Status = StatusCodes.Status400BadRequest, Errors = errors })
             .ExecuteAsync(httpContext);
 
-    public static void PopulateMetadata(MethodInfo method, EndpointBuilder builder) =>
-        builder.Metadata.Add(new ProducesResponseTypeMetadata(
-            StatusCodes.Status400BadRequest, typeof(InvalidInputProblem), ["application/problem+json"]));
+    /// <summary>Declares the answer for an endpoint whose return type doesn't name <see cref="InvalidInput"/>.</summary>
+    public static IProducesResponseTypeMetadata ResponseMetadata { get; } = new ProducesResponseTypeMetadata(
+        StatusCodes.Status400BadRequest, typeof(InvalidInputProblem), ["application/problem+json"]);
+
+    public static void PopulateMetadata(MethodInfo method, EndpointBuilder builder) => builder.Metadata.Add(ResponseMetadata);
 }

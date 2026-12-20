@@ -15,7 +15,7 @@ test('the first sign-up creates a User and signs them in', async ({ page, reques
   await page.getByLabel('Email address').fill(firstUser.email);
   await page.getByLabel('Password').fill('too short');
   await page.getByRole('button', { name: 'Sign up' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Passwords must be at least 15 characters.');
+  await expect(page.getByRole('alert')).toHaveText('The password needs at least 15 characters.');
 
   await page.getByLabel('Password').fill(firstUser.password);
   await page.getByRole('button', { name: 'Sign up' }).click();

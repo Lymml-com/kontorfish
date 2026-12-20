@@ -14,5 +14,8 @@
   "error.signInFailed": "Du bist registriert, aber das Anmelden hat nicht geklappt.",
   "error.signUpClosed": "Die Registrierung ist geschlossen, weil dieses Kontorfish schon einen Benutzer hat.",
   "error.unreachable": "Kontorfish ist nicht erreichbar. Versuche es gleich noch einmal.",
-  "error.wrongCredentials": "Die E-Mail-Adresse oder das Passwort ist falsch. Nach fünf Fehlversuchen ist das Anmelden für fünf Minuten gesperrt."
+  "error.wrongCredentials": "Die E-Mail-Adresse oder das Passwort ist falsch. Nach fünf Fehlversuchen ist das Anmelden für fünf Minuten gesperrt.",
+  "inputError.InvalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
+  "inputError.PasswordTooShort": "Das Passwort muss mindestens {{ min }} Zeichen haben.",
+  "inputError.PasswordTooLong": "Das Passwort darf höchstens {{ max }} Zeichen haben."
 }

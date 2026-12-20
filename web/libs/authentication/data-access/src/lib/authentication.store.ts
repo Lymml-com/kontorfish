@@ -6,6 +6,7 @@ import {
   getUserExistsResource,
   InfoResponse,
 } from '@kontorfish/authentication/api-client';
+import { InputError, readInputErrors } from '@kontorfish/shared/data-access';
 import {
   patchState,
   signalStore,
@@ -58,8 +59,7 @@ export type AuthenticationError =
   | { reason: 'signInFailed' | 'signUpClosed' | 'unreachable' }
   /** Or sign-in is locked: the API doesn't say which, so that nobody learns which addresses exist. */
   | { reason: 'wrongCredentials' }
-  /** The API's own explanation, in English. */
-  | { reason: 'explained'; explanation: string };
+  | InputError;
 
 export interface Credentials {
   email: string;
@@ -212,15 +212,9 @@ function hasStatus(error: unknown, status: number): error is HttpErrorResponse {
   return error instanceof HttpErrorResponse && error.status === status;
 }
 
-/** The API explains a rejected email address or password itself. */
 function toSignUpErrors(error: unknown): AuthenticationError[] {
   if (hasStatus(error, 403)) {
     return [{ reason: 'signUpClosed' }];
   }
-  const errors = hasStatus(error, 400) ? error.error?.errors : undefined;
-  return errors
-    ? Object.values<string[]>(errors)
-        .flat()
-        .map((explanation) => ({ reason: 'explained', explanation }))
-    : [{ reason: 'unreachable' }];
+  return readInputErrors(error) ?? [{ reason: 'unreachable' }];
 }

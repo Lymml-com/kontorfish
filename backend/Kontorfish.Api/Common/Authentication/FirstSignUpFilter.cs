@@ -1,13 +1,17 @@
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Errors;
 using Kontorfish.Api.Common.Workspaces;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Kontorfish.Api.Common.Authentication;
 
 /// <summary>
 /// Wraps Identity's register endpoint, which is always open: only the first sign-up gets through, and its User
 /// becomes Admin (ADR 0010) and gets a Workspace. Identity's store saves through the same scoped DbContext, so it
-/// joins the transaction.
+/// joins the transaction. A rejected email address or password is reported like any other invalid input (ADR 0014).
 /// </summary>
 internal sealed class FirstSignUpFilter : IEndpointFilter
 {
@@ -37,6 +41,11 @@ internal sealed class FirstSignUpFilter : IEndpointFilter
         }
 
         await transaction.CommitAsync(ct);
-        return result;
+        return result is INestedHttpResult { Result: ValidationProblem rejected }
+            ? new InvalidInput(SignUpErrors.From(rejected.ProblemDetails.Errors, GetPasswordRules(context)))
+            : result;
     }
+
+    private static PasswordOptions GetPasswordRules(EndpointFilterInvocationContext context) =>
+        context.HttpContext.RequestServices.GetRequiredService<IOptions<IdentityOptions>>().Value.Password;
 }

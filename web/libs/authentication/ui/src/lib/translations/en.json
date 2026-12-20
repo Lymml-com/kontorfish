@@ -14,5 +14,8 @@
   "error.signInFailed": "You're signed up, but signing in failed.",
   "error.signUpClosed": "Sign-up is closed, because this Kontorfish already has a User.",
   "error.unreachable": "Kontorfish couldn't be reached. Try again in a moment.",
-  "error.wrongCredentials": "The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes."
+  "error.wrongCredentials": "The email address or password is wrong. After five failed attempts, sign-in is locked for five minutes.",
+  "inputError.InvalidEmail": "Enter a valid email address.",
+  "inputError.PasswordTooShort": "The password needs at least {{ min }} characters.",
+  "inputError.PasswordTooLong": "The password can have at most {{ max }} characters."
 }
