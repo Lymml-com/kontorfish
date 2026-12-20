@@ -11,7 +11,7 @@ import { accountsRoutes } from './accounts.routes';
 const url = '/api/accounts';
 
 describe('accountsRoutes', () => {
-  async function open(path: string) {
+  async function open(path: string, openedAccount?: { id: string }) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -23,6 +23,9 @@ describe('accountsRoutes', () => {
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
     http.expectOne(url).flush({ accounts: [] });
+    if (openedAccount) {
+      http.expectOne(`${url}/${openedAccount.id}`).flush(openedAccount);
+    }
     const page = () => harness.fixture.nativeElement as HTMLElement;
     const submit = (name: string) => {
       (page().querySelector('input[name=name]') as HTMLInputElement).value =
@@ -91,5 +94,75 @@ describe('accountsRoutes', () => {
     await settle();
 
     expect(router.url).toBe('/accounts/new');
+  });
+
+  describe('editing an Account', () => {
+    const wallet = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
+    const visa = { id: '2', name: 'Visa', type: 'creditCard', currency: 'EUR' };
+
+    async function openWallet() {
+      const opened = await open('/accounts/1/edit', wallet);
+      const { page } = opened;
+      const name = () =>
+        page().querySelector<HTMLInputElement>('input[name=name]')?.value;
+      return { ...opened, name };
+    }
+
+    it('leads back to the overview, which shows the changes', async () => {
+      const { http, router, page, submit, settle } = await openWallet();
+
+      submit('Purse');
+      const request = http.expectOne({ method: 'PUT', url: `${url}/1` });
+      expect(request.request.body).toEqual({ name: 'Purse', type: 'cash' });
+      request.flush(null);
+      await vi.waitFor(() => expect(router.url).toBe('/'));
+      TestBed.tick();
+      http.expectOne(url).flush({ accounts: [{ ...wallet, name: 'Purse' }] });
+      await settle();
+
+      expect(page().querySelector('tbody')?.textContent).toContain('Purse');
+    });
+
+    it('never shows or saves the Account opened before', async () => {
+      const { http, router, page, submit, settle, name } = await openWallet();
+      const input = page().querySelector('input[name=name]');
+      (input as HTMLInputElement).value = 'Typed for the Wallet';
+
+      await router.navigateByUrl('/accounts/2/edit');
+      TestBed.tick();
+      expect(name()).toBeUndefined();
+      http.expectOne(`${url}/2`).flush(visa);
+      await settle();
+      expect(name()).toBe('Visa');
+
+      submit('Mastercard');
+      const request = http.expectOne({ method: 'PUT', url: `${url}/2` });
+      expect(request.request.body).toEqual({
+        name: 'Mastercard',
+        type: 'creditCard',
+      });
+      request.error(new ProgressEvent('error'));
+      await settle();
+      expect(router.url).toBe('/accounts/2/edit');
+      expect(name()).toBe('Mastercard');
+    });
+
+    it('leaves a User alone who has opened another Account while the first was being saved', async () => {
+      const { http, router, submit, settle, name } = await openWallet();
+      submit('Purse');
+      await router.navigateByUrl('/accounts/2/edit');
+      TestBed.tick();
+      http.expectOne(`${url}/2`).flush(visa);
+
+      http.expectOne({ method: 'PUT', url: `${url}/1` }).flush(null);
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne(url).flush({ accounts: [] });
+      });
+      await settle();
+
+      expect(router.url).toBe('/accounts/2/edit');
+      expect(name()).toBe('Visa');
+    });
   });
 });

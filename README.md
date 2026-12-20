@@ -2,7 +2,7 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User, sign in and out, and create Accounts; they don't have balances yet.
+> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts; they don't have balances yet.
 
 ## Repository layout
 

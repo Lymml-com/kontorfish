@@ -15,6 +15,8 @@ import type {
   CreateAccountParams,
   CreateAccountRequest,
   CreateAccountResponse,
+  EditAccountRequest,
+  GetAccountResponse,
   ListAccountsParams,
   ListAccountsResponse,
 } from '../model';
@@ -175,7 +177,32 @@ export class AccountsService {
       params: filteredParams,
     });
   }
+  getAccount<TData = GetAccountResponse>(
+    accountId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.get<TData>(`/api/accounts/${accountId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  editAccount<TData = void>(
+    accountId: string,
+    editAccountRequest: EditAccountRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.put<TData>(
+      `/api/accounts/${accountId}`,
+      editAccountRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
 }
 
 export type ListAccountsClientResult = NonNullable<ListAccountsResponse>;
 export type CreateAccountClientResult = NonNullable<CreateAccountResponse>;
+export type GetAccountClientResult = NonNullable<GetAccountResponse>;
+export type EditAccountClientResult = NonNullable<void>;

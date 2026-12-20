@@ -15,7 +15,7 @@ export interface AccountFormValue {
   currency: string;
 }
 
-/** The form for a new Account. */
+/** The form for a new Account, or for editing the one it is given. */
 @Component({
   selector: 'kf-account-form',
   imports: [RouterLink],
@@ -24,6 +24,8 @@ export interface AccountFormValue {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountForm {
+  /** The Account to edit. Its currency is shown but can't be changed. */
+  readonly account = input<AccountFormValue>();
   readonly errors = input<readonly string[]>([]);
   readonly saving = input(false);
   readonly submitted = output<AccountFormValue>();
