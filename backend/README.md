@@ -110,7 +110,7 @@ Endpoints that list or create something take the Workspace as the optional query
 
 ## Accounts
 
-`Common/Accounts/` holds what the slices in `Features/Accounts/` share: the `Account` entity, its types, the rules for its name (`AccountName`) and the supported currencies (`Currencies`, only EUR so far). `GET /api/accounts` lists the Accounts of a Workspace sorted by name, and `POST /api/accounts` creates one. Invalid input is answered with 400 and a message per field under `errors`, which the web app shows as it is.
+`Common/Accounts/` holds what the slices in `Features/Accounts/` share: the `Account` entity, its types, the rules for its name (`AccountName`) and the supported currencies (`Currencies`, only EUR so far). `GET /api/accounts` lists the Accounts of a Workspace sorted by name, and `POST /api/accounts` creates one. `GET /api/accounts/{accountId}` reads one, and `PUT` on the same path changes its name and type, the only things that can change; both answer 404 if the User can't reach the Account's Workspace. Invalid input is answered with 400 and a message per field under `errors`, which the web app shows as it is.
 
 ## Health
 

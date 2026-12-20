@@ -150,6 +150,110 @@ describe('AccountsStore', () => {
     store.clearErrors();
     expect(store.errors()).toEqual([]);
   });
+
+  describe('editing an Account', () => {
+    const visa = { id: '2', name: 'Visa', type: 'creditCard', currency: 'EUR' };
+
+    /** The form of the Wallet is open. */
+    async function setupOpened() {
+      const { store, http } = await setupLoaded();
+      store.open('1');
+      TestBed.tick();
+      http.expectOne(`${url}/1`).flush(wallet);
+      await stable();
+      return { store, http };
+    }
+
+    it('loads the Account that is opened, without showing the one opened before', async () => {
+      const { store, http } = await setupOpened();
+      expect(store.openedStatus()).toBe('loaded');
+      expect(store.opened()).toEqual(wallet);
+
+      store.open('2');
+      expect(store.openedStatus()).toBe('loading');
+      expect(store.opened()).toBeUndefined();
+      TestBed.tick();
+      http.expectOne(`${url}/2`).flush(visa);
+      await stable();
+
+      expect(store.opened()).toEqual(visa);
+    });
+
+    it('loads the Account again when it is opened again', async () => {
+      const { store, http } = await setupOpened();
+
+      store.open('1');
+      expect(store.openedStatus()).toBe('loading');
+      expect(store.opened()).toBeUndefined();
+      TestBed.tick();
+      http.expectOne(`${url}/1`).flush({ ...wallet, name: 'Purse' });
+      await stable();
+
+      expect(store.opened()?.name).toBe('Purse');
+    });
+
+    it("tells an Account that doesn't exist apart from one that couldn't be loaded", async () => {
+      const { store, http } = await setupLoaded();
+
+      store.open('1');
+      TestBed.tick();
+      http
+        .expectOne(`${url}/1`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await stable();
+      expect(store.openedStatus()).toBe('missing');
+
+      store.open('1');
+      TestBed.tick();
+      http.expectOne(`${url}/1`).error(new ProgressEvent('error'));
+      await stable();
+      expect(store.openedStatus()).toBe('failed');
+    });
+
+    it('asks only for an Account, whatever the address of the page contains', async () => {
+      const { store, http } = await setupLoaded();
+
+      store.open('../health');
+      TestBed.tick();
+
+      http
+        .expectOne(`${url}/..%2Fhealth`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await stable();
+      expect(store.openedStatus()).toBe('missing');
+    });
+
+    it('saves the name and type and then loads the list again', async () => {
+      const { store, http } = await setupOpened();
+
+      const saved = store.edit('1', { name: 'Purse', type: 'other' });
+      expect(store.saving()).toBe(true);
+      const request = http.expectOne({ method: 'PUT', url: `${url}/1` });
+      expect(request.request.body).toEqual({ name: 'Purse', type: 'other' });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(await saved).toBe(true);
+      expect(store.saving()).toBe(false);
+      expect(store.status()).toBe('loading');
+      TestBed.tick();
+      http.expectOne({ method: 'GET', url }).flush({ accounts: [] });
+      await stable();
+    });
+
+    it("doesn't blame the Account opened since for an earlier one that couldn't be saved", async () => {
+      const { store, http } = await setupOpened();
+      const failed = store.edit('1', { name: '', type: 'cash' });
+
+      store.open('2');
+      TestBed.tick();
+      http.expectOne(`${url}/2`).flush(visa);
+      http.expectOne(`${url}/1`).error(new ProgressEvent('error'));
+
+      expect(await failed).toBe(false);
+      expect(store.errors()).toEqual([]);
+      await stable();
+    });
+  });
 });
 
 describe('AccountsStore against an API that never answers', () => {

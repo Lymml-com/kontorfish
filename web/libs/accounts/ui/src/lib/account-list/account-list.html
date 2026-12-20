@@ -25,7 +25,11 @@
           <tbody>
             @for (account of accounts(); track account.id) {
               <tr>
-                <th scope="row">{{ account.name }}</th>
+                <th scope="row">
+                  <a [routerLink]="['/accounts', account.id, 'edit']">{{
+                    account.name
+                  }}</a>
+                </th>
                 <td>{{ typeLabels[account.type] }}</td>
                 <td class="accounts__amount">
                   {{ format(account.balance, account.currency) }}

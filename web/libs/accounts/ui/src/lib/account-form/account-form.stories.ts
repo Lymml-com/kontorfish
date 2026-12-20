@@ -85,6 +85,30 @@ export const InvalidStartingBalance = meta.story({
   },
 });
 
+export const Edit = meta.story({
+  args: { account: { name: 'Visa', type: 'creditCard', currency: 'EUR' } },
+  play: async ({ args, canvas, userEvent }) => {
+    const name = canvas.getByLabelText('Name');
+    const type = canvas.getByLabelText('Type');
+    await expect(name).toHaveValue('Visa');
+    await expect(type).toHaveValue('creditCard');
+    await expect(canvas.getByLabelText('Currency')).toBeDisabled();
+    await expect(canvas.queryByLabelText('Starting balance')).toBeNull();
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'PayPal');
+    await userEvent.selectOptions(type, 'Other');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      name: 'PayPal',
+      type: 'other',
+      currency: 'EUR',
+      startingBalance: null,
+    });
+  },
+});
+
 export const Saving = meta.story({
   args: { saving: true },
   play: async ({ canvas }) => {

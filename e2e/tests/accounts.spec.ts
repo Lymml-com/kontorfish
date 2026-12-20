@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page, test } from '@playwright/test';
 
 /** The row of the Account with this name on the overview. */
 const account = (page: Page, name: string) =>
@@ -19,6 +19,15 @@ async function createAccount(
   await button.click();
 }
 
+/** With JavaScript off, whatever the page shows came from the server-rendered HTML. */
+async function openWithoutJavaScript(browser: Browser, page: Page): Promise<Page> {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  return context.newPage();
+}
+
 test('a User creates an Account and finds it on the overview', async ({ page, browser }) => {
   // Loaded before saving, so the overview has to fetch the new Account.
   await page.goto('/');
@@ -33,17 +42,12 @@ test('a User creates an Account and finds it on the overview', async ({ page, br
   await expect(page).toHaveURL('/');
   await expect(account(page, 'Visa')).toContainText('Credit card');
 
-  // With JavaScript off, whatever the page shows came from the server-rendered HTML.
-  const withoutJavaScript = await browser.newContext({
-    javaScriptEnabled: false,
-    storageState: await page.context().storageState(),
-  });
-  const rendered = await withoutJavaScript.newPage();
+  const rendered = await openWithoutJavaScript(browser, page);
   await rendered.goto('/');
   await expect(account(rendered, 'Visa')).toContainText('Credit card');
   await rendered.getByRole('link', { name: 'Create an Account' }).click();
   await expect(rendered).toHaveURL('/accounts/new');
-  await withoutJavaScript.close();
+  await rendered.context().close();
 });
 
 test.describe('in a German browser far ahead of UTC', () => {
@@ -131,4 +135,56 @@ test('a User is told when the Accounts cannot be loaded, and can try again', asy
   await page.getByRole('button', { name: 'Try again' }).click();
 
   await expect(page.getByRole('link', { name: /^Create (an|your first) Account$/ })).toBeVisible();
+});
+
+test('a User renames an Account and changes its type', async ({ page, browser }) => {
+  await page.goto('/accounts/new');
+  await createAccount(page, 'Walet', 'Checking');
+  await account(page, 'Walet').getByRole('link').click();
+  await expect(page).toHaveURL(/\/accounts\/[^/]+\/edit$/);
+  const editUrl = page.url();
+  const save = page.getByRole('button', { name: 'Save' });
+  await expect(page.getByLabel('Name')).toHaveValue('Walet');
+  await expect(page.getByLabel('Currency')).toBeDisabled();
+
+  await page.getByLabel('Name').fill(' ');
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a name.');
+
+  await page.getByLabel('Name').fill('Wallet');
+  await page.getByLabel('Type').selectOption('Cash');
+  await save.click();
+  await expect(page).toHaveURL('/');
+  await expect(account(page, 'Wallet')).toContainText('Cash');
+  await expect(account(page, 'Walet')).toHaveCount(0);
+
+  await account(page, 'Wallet').getByRole('link').click();
+  await expect(page.getByLabel('Name')).toHaveValue('Wallet');
+
+  const rendered = await openWithoutJavaScript(browser, page);
+  await rendered.goto(editUrl);
+  await expect(rendered.getByLabel('Name')).toHaveValue('Wallet');
+  await expect(rendered.getByLabel('Type')).toHaveValue('cash');
+  await rendered.context().close();
+
+  // Opened directly, the form takes over what the server rendered.
+  await page.goto(editUrl);
+  await expect(save).toBeEnabled();
+  await expect(page.getByLabel('Name')).toHaveValue('Wallet');
+  await expect(page.getByLabel('Type')).toHaveValue('cash');
+});
+
+test('a User is told that an Account does not exist', async ({ page, browser }) => {
+  const rendered = await openWithoutJavaScript(browser, page);
+
+  for (const id of [crypto.randomUUID(), 'not-an-id']) {
+    const response = await rendered.goto(`/accounts/${id}/edit`);
+    expect(response?.status()).toBe(404);
+    await expect(rendered.getByRole('heading', { name: 'Account not found' })).toBeVisible();
+
+    await page.goto(`/accounts/${id}/edit`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('heading', { name: 'Account not found' })).toBeVisible();
+  }
+  await rendered.context().close();
 });

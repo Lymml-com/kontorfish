@@ -3,23 +3,28 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { accountTypeLabels, AccountTypeView } from '../account-types';
 import { decimalPlaces, parseMoney } from '../money';
 
-export interface AccountFormValue {
+export interface EditedAccountView {
   name: string;
   type: AccountTypeView;
   currency: string;
-  /** In the currency's minor unit, or `null` if none was entered. */
+}
+
+export interface AccountFormValue extends EditedAccountView {
+  /** In the currency's minor unit, or `null` if none was entered. Only a new Account can have one. */
   startingBalance: number | null;
 }
 
-/** The form for a new Account. */
+/** The form for a new Account, or for editing the one it is given. */
 @Component({
   selector: 'kf-account-form',
   imports: [RouterLink],
@@ -28,6 +33,8 @@ export interface AccountFormValue {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountForm {
+  /** The Account to edit. Its currency is shown but can't be changed. */
+  readonly account = input<EditedAccountView>();
   readonly errors = input<readonly string[]>([]);
   /** The browser's language, which decides how an ambiguous amount is read. */
   readonly language = input('en');
@@ -39,6 +46,9 @@ export class AccountForm {
   );
   protected readonly currencies = ['EUR'];
 
+  // Missing when editing.
+  private readonly startingBalance =
+    viewChild<ElementRef<HTMLInputElement>>('startingBalance');
   private readonly amountError = signal<string | null>(null);
   protected readonly shownErrors = computed(() => {
     const amountError = this.amountError();
@@ -52,12 +62,8 @@ export class AccountForm {
     afterNextRender(() => this.interactive.set(true));
   }
 
-  protected submit(
-    name: string,
-    type: string,
-    currency: string,
-    startingBalance: string,
-  ): void {
+  protected submit(name: string, type: string, currency: string): void {
+    const startingBalance = this.startingBalance()?.nativeElement.value ?? '';
     const parsed = parseMoney(startingBalance, currency, this.language());
     if ('error' in parsed) {
       this.amountError.set(amountErrors[parsed.error](decimalPlaces(currency)));

@@ -53,6 +53,10 @@ export const EveryType = meta.story({
       ['PayPal', 'Other', '€0.99'],
       ['Total', '€10,735.50'],
     ]);
+    await expect(canvas.getByRole('link', { name: 'Visa' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/3\/edit$/),
+    );
     await expect(
       canvas.getByRole('link', { name: 'Create an Account' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/new$/));

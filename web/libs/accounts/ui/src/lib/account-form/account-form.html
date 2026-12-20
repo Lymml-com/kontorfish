@@ -7,11 +7,10 @@
   novalidate
   aria-labelledby="account-title"
   (submit)="
-    $event.preventDefault();
-    submit(name.value, type.value, currency.value, startingBalance.value)
+    $event.preventDefault(); submit(name.value, type.value, currency.value)
   "
 >
-  <h2 id="account-title">New Account</h2>
+  <h2 id="account-title">{{ account() ? 'Edit Account' : 'New Account' }}</h2>
 
   @if (shownErrors().length > 0) {
     <ul class="account__errors" role="alert">
@@ -22,12 +21,21 @@
   }
 
   <label for="account-name">Name</label>
-  <input #name id="account-name" name="name" type="text" autocomplete="off" />
+  <!-- Attributes, because properties would replace what was typed before the app runs in the browser. -->
+  <input
+    #name
+    id="account-name"
+    name="name"
+    type="text"
+    autocomplete="off"
+    [attr.value]="account()?.name"
+  />
 
   <label for="account-type">Type</label>
   <select #type id="account-type" name="type">
     @for (option of types; track option.value) {
-      <option [value]="option.value">{{ option.label }}</option>
+      <!-- prettier-ignore -->
+      <option [value]="option.value" [attr.selected]="option.value === account()?.type ? '' : null">{{ option.label }}</option>
     }
   </select>
 
@@ -36,6 +44,7 @@
     #currency
     id="account-currency"
     name="currency"
+    [disabled]="account() !== undefined"
     aria-describedby="account-currency-hint"
   >
     @for (option of currencies; track option) {
@@ -43,26 +52,32 @@
     }
   </select>
   <p id="account-currency-hint" class="account__hint">
-    The currency can't be changed later.
+    {{
+      account()
+        ? "The currency can't be changed."
+        : "The currency can't be changed later."
+    }}
   </p>
 
-  <!-- Not type="number", which would make an invalid amount look like an empty one. -->
-  <label for="account-starting-balance">Starting balance</label>
-  <input
-    #startingBalance
-    id="account-starting-balance"
-    name="startingBalance"
-    type="text"
-    autocomplete="off"
-    aria-describedby="account-starting-balance-hint"
-  />
-  <p id="account-starting-balance-hint" class="account__hint">
-    Optional. What the Account held at the start of today, negative if you owe
-    money.
-  </p>
+  @if (!account()) {
+    <!-- Not type="number", which would make an invalid amount look like an empty one. -->
+    <label for="account-starting-balance">Starting balance</label>
+    <input
+      #startingBalance
+      id="account-starting-balance"
+      name="startingBalance"
+      type="text"
+      autocomplete="off"
+      aria-describedby="account-starting-balance-hint"
+    />
+    <p id="account-starting-balance-hint" class="account__hint">
+      Optional. What the Account held at the start of today, negative if you owe
+      money.
+    </p>
+  }
 
   <button type="submit" [disabled]="saving() || !interactive()">
-    Create Account
+    {{ account() ? 'Save' : 'Create Account' }}
   </button>
   <a routerLink="/">Cancel</a>
 </form>

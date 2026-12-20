@@ -3,6 +3,9 @@ import { computed, inject } from '@angular/core';
 import {
   AccountsService,
   CreateAccountRequest,
+  EditAccountRequest,
+  getAccountResource,
+  GetAccountResponse,
   ListedAccount,
   listAccountsResource,
 } from '@kontorfish/accounts/api-client';
@@ -14,7 +17,7 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 
 // A hung API must not hold up server-side rendering.
 const loadTimeoutMs = 5_000;
@@ -33,20 +36,30 @@ export type NewAccount = Omit<CreateAccountRequest, 'startingBalance'> & {
   startingBalance: number | null;
 };
 
+export type OpenedAccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
+
+export type OpenedAccount = GetAccountResponse;
+
+export type AccountChanges = EditAccountRequest;
+
 export const AccountsStore = signalStore(
   withState({
     /** An Account is being saved; `errors` says why the last attempt failed. */
     saving: false,
     errors: [] as string[],
+    _openedId: undefined as string | undefined,
   }),
-  withProps(() => ({
+  withProps(({ _openedId }) => ({
     _api: inject(AccountsService),
     // The resource keeps server-side rendering waiting until the API has answered.
     _list: listAccountsResource(undefined, {
       request: (request) => ({ ...request, timeout: loadTimeoutMs }),
     }),
+    _opened: getAccountResource(_openedId, {
+      request: (request) => ({ ...request, timeout: loadTimeoutMs }),
+    }),
   })),
-  withComputed(({ _list }) => ({
+  withComputed(({ _list, _opened }) => ({
     status: computed((): AccountsStatus => {
       // Also while reloading, because the old list lacks what was just saved.
       if (_list.isLoading()) return 'loading';
@@ -55,32 +68,61 @@ export const AccountsStore = signalStore(
     accounts: computed((): Account[] =>
       _list.hasValue() ? _list.value().accounts : [],
     ),
+    openedStatus: computed((): OpenedAccountStatus => {
+      if (_opened.isLoading()) return 'loading';
+      if (_opened.hasValue()) return 'loaded';
+      return _opened.statusCode() === 404 ? 'missing' : 'failed';
+    }),
+    /** The Account whose form is open, and never an earlier state of it. */
+    opened: computed((): OpenedAccount | undefined =>
+      !_opened.isLoading() && _opened.hasValue() ? _opened.value() : undefined,
+    ),
   })),
-  withMethods((store) => ({
-    load: () => {
-      store._list.reload();
-    },
-    /** For opening a form, which must not show why an earlier one failed. */
-    clearErrors: () => patchState(store, { errors: [] }),
-    /** Resolves to whether the Account was created. */
-    create: async (account: NewAccount): Promise<boolean> => {
-      patchState(store, { saving: true, errors: [] });
+  withMethods((store) => {
+    /** Resolves to whether the request succeeded. */
+    const save = async (request: Observable<unknown>): Promise<boolean> => {
+      const errors: string[] = [];
+      patchState(store, { saving: true, errors });
       try {
-        await firstValueFrom(
-          store._api.createAccount(toRequest(account), undefined, {
-            timeout: saveTimeoutMs,
-          }),
-        );
+        await firstValueFrom(request);
         store._list.reload();
         return true;
       } catch (error) {
-        patchState(store, { errors: toErrors(error) });
+        // Opening a form replaces the array, and that form must not show why an earlier one failed.
+        if (store.errors() === errors) {
+          patchState(store, { errors: toErrors(error) });
+        }
         return false;
       } finally {
         patchState(store, { saving: false });
       }
-    },
-  })),
+    };
+
+    return {
+      load: () => {
+        store._list.reload();
+      },
+      /** For opening a form, which must not show why an earlier one failed. */
+      clearErrors: () => patchState(store, { errors: [] }),
+      /** Loads an Account for its form, even if it was open before. */
+      open: (id: string) => {
+        // The ID comes from the page's address and must not lead to another endpoint.
+        const _openedId = encodeURIComponent(id);
+        if (store._openedId() === _openedId) store._opened.reload();
+        patchState(store, { _openedId, errors: [] });
+      },
+      /** Resolves to whether the Account was created. */
+      create: (account: NewAccount): Promise<boolean> =>
+        save(
+          store._api.createAccount(toRequest(account), undefined, {
+            timeout: saveTimeoutMs,
+          }),
+        ),
+      /** Resolves to whether the changes were saved. */
+      edit: (id: string, changes: AccountChanges): Promise<boolean> =>
+        save(store._api.editAccount(id, changes, { timeout: saveTimeoutMs })),
+    };
+  }),
 );
 
 function toRequest({
