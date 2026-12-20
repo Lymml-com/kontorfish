@@ -23,7 +23,7 @@ public sealed class PreferencesTests(SharedApp sharedApp)
                 German,
                 new("en", "commaPoint", "before", "symbol", "America/New_York"),
                 new("en", "spaceComma", "after", "symbol", "UTC"),
-                new("automatic", "apostrophePoint", "before", "code", "Asia/Calcutta"),
+                new("automatic", "apostrophePoint", "before", "code", "Asia/Kolkata"),
                 Automatic,
             ])
         {
