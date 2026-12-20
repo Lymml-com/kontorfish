@@ -49,7 +49,9 @@ describe('accountsRoutes', () => {
     await vi.waitFor(() => expect(router.url).toBe('/'));
     TestBed.tick();
     http.expectOne({ method: 'GET', url }).flush({
-      accounts: [{ id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' }],
+      accounts: [
+        { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
+      ],
     });
     await settle();
 

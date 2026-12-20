@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Accounts;
 
@@ -99,6 +102,107 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         }
     }
 
+    [Theory]
+    [InlineData(123456L)]
+    [InlineData(-5L)]
+    [InlineData(1_000_000_000_000L)]
+    [InlineData(-1_000_000_000_000L)]
+    public async Task A_starting_balance_becomes_the_opening_transaction_on_the_date_the_browser_sent(long amount)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var date = Today.AddDays(1);
+            using var response = await AccountsApi.PostAccountAsync(browser, WithStartingBalance(new { amount, date }), ct);
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var account = Assert.Single(await AccountsApi.ListAccountsAsync(browser, ct));
+            Assert.Equal(amount, account.GetProperty("balance").GetInt64());
+            await using var db = await Database.OpenAsync(app, ct);
+            var opening = Assert.Single(await db.Transactions.ToListAsync(ct));
+            Assert.Equal((TransactionType.Opening, date, amount), (opening.Type, opening.Date, opening.Amount));
+        }
+    }
+
+    [Fact]
+    public async Task Without_a_starting_balance_or_with_0_there_is_no_transaction_and_the_balance_is_0()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await AccountsApi.CreateAccountAsync(browser, "Left out", ct);
+            foreach (var startingBalance in (object?[])[null, new { amount = 0, date = Today }])
+            {
+                using var response = await AccountsApi.PostAccountAsync(browser, WithStartingBalance(startingBalance), ct);
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+
+            var accounts = await AccountsApi.ListAccountsAsync(browser, ct);
+            Assert.Equal([0, 0, 0], accounts.Select(account => account.GetProperty("balance").GetInt64()));
+            await using var db = await Database.OpenAsync(app, ct);
+            Assert.Empty(await db.Transactions.ToListAsync(ct));
+        }
+    }
+
+    [Fact]
+    public async Task An_invalid_starting_balance_is_rejected_together_with_the_Account()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            object[] withReason =
+            [
+                new { amount = 1_000_000_000_001, date = Today },
+                new { amount = -1_000_000_000_001, date = Today },
+                new { amount = long.MinValue, date = Today },
+                new { amount = 1, date = Today.AddDays(-7) },
+                new { amount = 1, date = Today.AddDays(7) },
+            ];
+            foreach (var startingBalance in withReason)
+            {
+                await AssertRejectedWithReasonAsync(browser, WithStartingBalance(startingBalance), "startingBalance", ct);
+            }
+
+            object[] malformed =
+            [
+                new { amount = 0.5, date = Today },
+                new { amount = "100", date = Today },
+                new { amount = 100 },
+                new { date = Today },
+            ];
+            foreach (var startingBalance in malformed)
+            {
+                using var response = await AccountsApi.PostAccountAsync(browser, WithStartingBalance(startingBalance), ct);
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            }
+
+            Assert.Empty(await AccountsApi.ListAccountsAsync(browser, ct));
+        }
+    }
+
+    [Fact]
+    public async Task The_database_allows_only_one_opening_transaction_per_Account()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            using var response = await AccountsApi.PostAccountAsync(
+                browser, WithStartingBalance(new { amount = 100, date = Today }), ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            var account = await db.Accounts.SingleAsync(ct);
+            account.Transactions.Add(new Transaction { Type = TransactionType.Opening, Date = Today, Amount = 1 });
+            var exception = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
+
+            Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(exception.InnerException).SqlState);
+        }
+    }
+
     [Fact]
     public async Task A_User_cannot_create_an_Account_in_a_Workspace_they_are_not_a_member_of()
     {
@@ -121,6 +225,11 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             Assert.Equal(["Intruder"], await AccountsApi.ListNamesAsync(other, ct));
         }
     }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    private static object WithStartingBalance(object? startingBalance) =>
+        new { name = "Main", type = "checking", currency = "EUR", startingBalance };
 
     private static async Task AssertRejectedWithReasonAsync(HttpClient browser, object account, string field, CancellationToken ct)
     {

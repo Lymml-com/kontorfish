@@ -28,6 +28,7 @@ export const New = meta.story({
 
     await userEvent.type(canvas.getByLabelText('Name'), 'Visa');
     await userEvent.selectOptions(type, 'Credit card');
+    await userEvent.type(canvas.getByLabelText('Starting balance'), '-12,50');
     await userEvent.click(
       canvas.getByRole('button', { name: 'Create Account' }),
     );
@@ -36,7 +37,51 @@ export const New = meta.story({
       name: 'Visa',
       type: 'creditCard',
       currency: 'EUR',
+      startingBalance: -1250,
     });
+  },
+});
+
+export const WithoutStartingBalance = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Create Account' }),
+    );
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ startingBalance: null }),
+    );
+  },
+});
+
+/** An amount that can't be read is never submitted. */
+export const InvalidStartingBalance = meta.story({
+  args: { errors: ['Enter a name.'] },
+  play: async ({ args, canvas, userEvent }) => {
+    const startingBalance = canvas.getByLabelText('Starting balance');
+    const submit = canvas.getByRole('button', { name: 'Create Account' });
+    for (const [text, error] of [
+      [
+        'abc',
+        'Enter the starting balance as a number without thousands separators.',
+      ],
+      [
+        '1,234',
+        'The starting balance can have at most 2 decimal places. Leave out thousands separators.',
+      ],
+      ['99999999999999999', 'The starting balance is too large.'],
+    ]) {
+      await userEvent.clear(startingBalance);
+      await userEvent.type(startingBalance, text);
+      await userEvent.click(submit);
+      await expect(canvas.getByRole('alert').textContent?.trim()).toBe(error);
+    }
+    await expect(args.submitted).not.toHaveBeenCalled();
+
+    await userEvent.clear(startingBalance);
+    await userEvent.click(submit);
+    await expect(args.submitted).toHaveBeenCalledOnce();
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');
   },
 });
 

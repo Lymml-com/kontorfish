@@ -8,17 +8,35 @@ const meta = preview.meta({
   title: 'Accounts/AccountList',
   component: AccountList,
   decorators: [applicationConfig({ providers: [provideRouter([])] })],
-  args: { status: 'loaded', accounts: [], retry: fn() },
+  args: { status: 'loaded', accounts: [], language: 'en-US', retry: fn() },
 });
 
 export const EveryType = meta.story({
   args: {
     accounts: [
-      { id: '1', name: 'Main', type: 'checking' },
-      { id: '2', name: 'Rainy day', type: 'savings' },
-      { id: '3', name: 'Visa', type: 'creditCard' },
-      { id: '4', name: 'Wallet', type: 'cash' },
-      { id: '5', name: 'PayPal', type: 'other' },
+      {
+        id: '1',
+        name: 'Main',
+        type: 'checking',
+        currency: 'EUR',
+        balance: 123456,
+      },
+      {
+        id: '2',
+        name: 'Rainy day',
+        type: 'savings',
+        currency: 'EUR',
+        balance: 1000000,
+      },
+      {
+        id: '3',
+        name: 'Visa',
+        type: 'creditCard',
+        currency: 'EUR',
+        balance: -50005,
+      },
+      { id: '4', name: 'Wallet', type: 'cash', currency: 'EUR', balance: 0 },
+      { id: '5', name: 'PayPal', type: 'other', currency: 'EUR', balance: 99 },
     ],
   },
   play: async ({ canvas }) => {
@@ -28,15 +46,34 @@ export const EveryType = meta.story({
         [...row.children].map((cell) => cell.textContent?.trim()),
       ),
     ).toEqual([
-      ['Main', 'Checking'],
-      ['Rainy day', 'Savings'],
-      ['Visa', 'Credit card'],
-      ['Wallet', 'Cash'],
-      ['PayPal', 'Other'],
+      ['Main', 'Checking', '€1,234.56'],
+      ['Rainy day', 'Savings', '€10,000.00'],
+      ['Visa', 'Credit card', '-€500.05'],
+      ['Wallet', 'Cash', '€0.00'],
+      ['PayPal', 'Other', '€0.99'],
+      ['Total', '€10,735.50'],
     ]);
     await expect(
       canvas.getByRole('link', { name: 'Create an Account' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/new$/));
+  },
+});
+
+export const SeveralCurrencies = meta.story({
+  args: {
+    language: 'de-DE',
+    accounts: [
+      { id: '1', name: 'A', type: 'cash', currency: 'EUR', balance: -123456 },
+      { id: '2', name: 'B', type: 'cash', currency: 'JPY', balance: 5000 },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('row', { name: /^Total -1\.234,56\s€$/ }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('row', { name: /^Total 5\.000\s¥$/ }),
+    ).toBeVisible();
   },
 });
 

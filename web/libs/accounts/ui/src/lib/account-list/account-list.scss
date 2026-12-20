@@ -8,6 +8,12 @@
   text-align: start;
 }
 
+.accounts .accounts__amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .accounts tbody th {
   font-weight: normal;
   overflow-wrap: anywhere;

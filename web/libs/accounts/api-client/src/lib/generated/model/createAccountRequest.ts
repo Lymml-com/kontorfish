@@ -5,9 +5,11 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AccountType } from './accountType';
+import type { StartingBalance } from './startingBalance';
 
 export interface CreateAccountRequest {
   name: string;
   type: AccountType;
   currency: string;
+  startingBalance?: null | StartingBalance;
 }

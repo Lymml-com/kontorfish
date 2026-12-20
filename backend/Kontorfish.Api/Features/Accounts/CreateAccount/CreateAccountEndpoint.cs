@@ -10,8 +10,13 @@ public sealed class CreateAccountEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("/accounts", (
-                Guid? workspaceId, CreateAccountRequest request, ClaimsPrincipal user, KontorfishDbContext db, CancellationToken cancellationToken) =>
-                new CreateAccountHandler(db).HandleAsync(user.GetUserId(), workspaceId, request, cancellationToken))
+                Guid? workspaceId,
+                CreateAccountRequest request,
+                ClaimsPrincipal user,
+                KontorfishDbContext db,
+                TimeProvider time,
+                CancellationToken cancellationToken) =>
+                new CreateAccountHandler(db, time).HandleAsync(user.GetUserId(), workspaceId, request, cancellationToken))
             .WithName("CreateAccount")
             .WithTags("Accounts")
             .Produces(StatusCodes.Status401Unauthorized);

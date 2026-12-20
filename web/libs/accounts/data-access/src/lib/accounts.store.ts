@@ -28,7 +28,10 @@ export type AccountsStatus = 'loading' | 'failed' | 'loaded';
 
 export type Account = ListedAccount;
 
-export type NewAccount = CreateAccountRequest;
+export type NewAccount = Omit<CreateAccountRequest, 'startingBalance'> & {
+  /** In the currency's minor unit, or `null` if none was entered. */
+  startingBalance: number | null;
+};
 
 export const AccountsStore = signalStore(
   withState({
@@ -64,7 +67,7 @@ export const AccountsStore = signalStore(
       patchState(store, { saving: true, errors: [] });
       try {
         await firstValueFrom(
-          store._api.createAccount(account, undefined, {
+          store._api.createAccount(toRequest(account), undefined, {
             timeout: saveTimeoutMs,
           }),
         );
@@ -79,6 +82,26 @@ export const AccountsStore = signalStore(
     },
   })),
 );
+
+function toRequest({
+  startingBalance,
+  ...account
+}: NewAccount): CreateAccountRequest {
+  return {
+    ...account,
+    startingBalance:
+      startingBalance === null
+        ? null
+        : { amount: startingBalance, date: today() },
+  };
+}
+
+/** The date in the User's time zone; `toISOString` would give the one in UTC. */
+function today(): string {
+  const now = new Date();
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 /** The API explains invalid input itself. */
 function toErrors(error: unknown): string[] {

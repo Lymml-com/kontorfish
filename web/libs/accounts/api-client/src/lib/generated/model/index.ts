@@ -14,3 +14,4 @@ export * from './httpValidationProblemDetailsErrors';
 export * from './listAccountsParams';
 export * from './listAccountsResponse';
 export * from './listedAccount';
+export * from './startingBalance';
