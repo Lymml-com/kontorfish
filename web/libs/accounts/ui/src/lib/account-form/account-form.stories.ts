@@ -48,6 +48,8 @@ export const New = meta.story({
     ]);
     await expect(optionsOf(canvas.getByLabelText('Currency'))).toEqual(['EUR']);
 
+    await expect(canvas.queryByText(/different day/)).toBeNull();
+
     await userEvent.type(canvas.getByLabelText('Name'), 'Visa');
     await userEvent.selectOptions(type, 'Credit card');
     await userEvent.type(
@@ -75,6 +77,25 @@ export const WithoutStartingBalance = meta.story({
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ startingBalance: null }),
+    );
+  },
+});
+
+/** The User can still create the Account. */
+export const OnOtherDayThanDevice = meta.story({
+  args: { timeZoneOnOtherDay: 'America/Argentina/Buenos_Aires' },
+  play: async ({ args, canvas, userEvent }) => {
+    const startingBalance = canvas.getByLabelText('Starting balance');
+    await expect(startingBalance).toHaveAccessibleDescription(
+      /^Optional\. .+ Counts from today in Buenos Aires\. On your device, it's a different day\.$/,
+    );
+
+    await userEvent.type(startingBalance, '5');
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Create Account' }),
+    );
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ startingBalance: 500 }),
     );
   },
 });

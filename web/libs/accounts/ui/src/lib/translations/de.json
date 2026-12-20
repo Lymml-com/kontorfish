@@ -24,6 +24,7 @@
   "currencyHint.edit": "Die Währung lässt sich nicht ändern.",
   "startingBalance": "Anfangsbestand",
   "startingBalanceHint": "Optional. Wie viel zu Beginn des heutigen Tages auf dem Konto war, zum Beispiel {{ example }}, negativ bei Schulden.",
+  "otherDay": "Es zählt der heutige Tag in {{ place }}. Auf deinem Gerät ist gerade ein anderer Tag.",
   "create": "Konto anlegen",
   "cancel": "Abbrechen",
   "error.notSaved": "Dein Konto konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",

@@ -4,7 +4,11 @@ import { provideRouter } from '@angular/router';
 import { getCreateAccountMockHandler400 } from '@kontorfish/accounts/api-client/mocks';
 import { AccountsError, AccountsStore } from '@kontorfish/accounts/data-access';
 import { accountsTranslations } from '@kontorfish/accounts/ui';
-import { provideApi } from '@kontorfish/shared/data-access';
+import {
+  AUTOMATIC_TIME_ZONE,
+  provideApi,
+  TIME_ZONE,
+} from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
@@ -53,6 +57,26 @@ export const Create = meta.story({
       currency: 'EUR',
       startingBalance: null,
     });
+  },
+});
+
+/** Midway is 25 hours behind Kiritimati, so the two are never on the same day. */
+export const OnOtherDayThanDevice = meta.story({
+  decorators: [
+    moduleMetadata({
+      providers: [
+        { provide: AccountsStore, useValue: store },
+        { provide: TIME_ZONE, useValue: () => 'Pacific/Midway' },
+        { provide: AUTOMATIC_TIME_ZONE, useValue: () => 'Pacific/Kiritimati' },
+      ],
+    }),
+  ],
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByText(
+        "Counts from today in Midway. On your device, it's a different day.",
+      ),
+    ).toBeVisible();
   },
 });
 

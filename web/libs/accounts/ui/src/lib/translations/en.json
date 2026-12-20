@@ -24,6 +24,7 @@
   "currencyHint.edit": "The currency can't be changed.",
   "startingBalance": "Starting balance",
   "startingBalanceHint": "Optional. What the Account held at the start of today, for example {{ example }}, negative if you owe money.",
+  "otherDay": "Counts from today in {{ place }}. On your device, it's a different day.",
   "create": "Create Account",
   "cancel": "Cancel",
   "error.notSaved": "Your Account couldn't be saved. Check your connection and try again.",

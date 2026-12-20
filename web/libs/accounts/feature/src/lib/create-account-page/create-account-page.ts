@@ -5,7 +5,11 @@ import {
   inject,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { AccountsStore, NewAccount } from '@kontorfish/accounts/data-access';
+import {
+  AccountsStore,
+  injectTimeZoneOnOtherDay,
+  NewAccount,
+} from '@kontorfish/accounts/data-access';
 import { AccountForm } from '@kontorfish/accounts/ui';
 import { MONEY_FORMAT } from '@kontorfish/shared/data-access';
 
@@ -17,6 +21,7 @@ import { MONEY_FORMAT } from '@kontorfish/shared/data-access';
       [errors]="store.errors()"
       [format]="format"
       [saving]="store.saving()"
+      [timeZoneOnOtherDay]="timeZoneOnOtherDay()"
       (submitted)="create($event)"
     />
   `,
@@ -25,6 +30,7 @@ import { MONEY_FORMAT } from '@kontorfish/shared/data-access';
 export class CreateAccountPage {
   protected readonly store = inject(AccountsStore);
   protected readonly format = inject(MONEY_FORMAT);
+  protected readonly timeZoneOnOtherDay = injectTimeZoneOnOtherDay();
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
