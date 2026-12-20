@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { accountTypeLabels, AccountTypeView } from '../account-types';
-import { formatMoney, totalPerCurrency } from '../money';
+import { formatMoney, Money, totalPerCurrency } from '../money';
 
 export interface AccountView {
   id: string;
@@ -34,9 +34,16 @@ export class AccountList {
   readonly retry = output();
 
   protected readonly typeLabels = accountTypeLabels;
-  protected readonly totals = computed(() => totalPerCurrency(this.accounts()));
+  protected readonly totals = computed(() =>
+    totalPerCurrency(this.accounts().map(balanceOf)),
+  );
+  protected readonly balanceOf = balanceOf;
 
-  protected format(amount: number | bigint, currency: string): string {
-    return formatMoney(amount, currency, this.language());
+  protected format(money: Money): string {
+    return formatMoney(money, this.language());
   }
+}
+
+function balanceOf({ balance, currency }: AccountView): Money {
+  return { amount: balance, currency };
 }

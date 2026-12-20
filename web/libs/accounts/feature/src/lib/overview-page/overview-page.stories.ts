@@ -21,6 +21,7 @@ function fakeStore(status: AccountsStatus, accounts: Account[] = []) {
     status: signal(status).asReadonly(),
     accounts: signal(accounts).asReadonly(),
     load: fn(),
+    unload: fn(),
   };
 }
 
@@ -68,6 +69,7 @@ const failedStore = fakeStore('failed');
 export const Failed = meta.story({
   decorators: [withFakeStore(failedStore)],
   play: async ({ canvas, userEvent }) => {
+    failedStore.load.mockClear();
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
 
     await expect(failedStore.load).toHaveBeenCalledOnce();

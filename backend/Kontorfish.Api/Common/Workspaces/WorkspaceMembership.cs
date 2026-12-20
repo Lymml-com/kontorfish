@@ -5,17 +5,13 @@ namespace Kontorfish.Api.Common.Workspaces;
 
 /// <summary>
 /// The only place that decides which Workspaces a User can reach: those they are a member of. Being an Admin makes no
-/// difference. Everything in a Workspace must be read and saved through one of these.
+/// difference. Everything in a Workspace must be read and saved through one of these, or a query built on them.
 /// </summary>
 public static class WorkspaceMembership
 {
     /// <summary>The Workspaces the User is a member of, to filter a query with.</summary>
     public static IQueryable<Workspace> WorkspacesOf(this KontorfishDbContext db, Guid userId) =>
         db.Workspaces.Where(workspace => workspace.Members.Any(member => member.UserId == userId));
-
-    public static Task<bool> IsWorkspaceMemberAsync(
-        this KontorfishDbContext db, Guid userId, Guid workspaceId, CancellationToken cancellationToken) =>
-        db.WorkspacesOf(userId).AnyAsync(workspace => workspace.Id == workspaceId, cancellationToken);
 
     /// <summary>
     /// The Workspace a request is about: the one it names, or the User's only one if it names none. <c>null</c>, to be

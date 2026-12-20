@@ -2,7 +2,7 @@ import { formatMoney, parseMoney, totalPerCurrency } from './money';
 
 /** With the no-break spaces of Intl replaced, so that the expectations are readable. */
 const format = (amount: number | bigint, currency: string, language: string) =>
-  formatMoney(amount, currency, language).replace(/[\u00a0\u202f]/g, ' ');
+  formatMoney({ amount, currency }, language).replace(/[\u00a0\u202f]/g, ' ');
 
 describe('formatMoney', () => {
   it.each([
@@ -79,10 +79,10 @@ describe('totalPerCurrency', () => {
   it('adds up each currency on its own, exactly', () => {
     expect(
       totalPerCurrency([
-        { currency: 'EUR', balance: Number.MAX_SAFE_INTEGER },
-        { currency: 'JPY', balance: -300 },
-        { currency: 'EUR', balance: Number.MAX_SAFE_INTEGER },
-        { currency: 'EUR', balance: -1 },
+        { currency: 'EUR', amount: Number.MAX_SAFE_INTEGER },
+        { currency: 'JPY', amount: -300 },
+        { currency: 'EUR', amount: Number.MAX_SAFE_INTEGER },
+        { currency: 'EUR', amount: -1 },
       ]),
     ).toEqual([
       { currency: 'EUR', amount: 18014398509481981n },

@@ -114,7 +114,7 @@ test('the overview reuses the Accounts the page was rendered with', async ({ pag
 
 test('a User is told when an Account cannot be saved', async ({ page }) => {
   await page.goto('/accounts/new');
-  await page.route('**/api/accounts', (route) => route.abort());
+  await page.route('**/api/accounts', (route) => route.fulfill({ status: 500 }));
 
   await createAccount(page, 'Never saved', 'Cash');
 
@@ -123,6 +123,22 @@ test('a User is told when an Account cannot be saved', async ({ page }) => {
   );
   await expect(page).toHaveURL('/accounts/new');
   await expect(page.getByLabel('Name')).toHaveValue('Never saved');
+});
+
+test('a User whose Account was saved without an answer finds it on the overview', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Create (an|your first) Account$/ }).click();
+  await page.route('**/api/accounts', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fetch();
+    return route.abort();
+  });
+
+  await createAccount(page, 'Saved silently', 'Cash');
+  await expect(page.getByRole('alert')).toContainText('may have been saved');
+  await page.getByRole('link', { name: 'Cancel' }).click();
+
+  await expect(account(page, 'Saved silently')).toBeVisible();
 });
 
 test('a User is told when the Accounts cannot be loaded, and can try again', async ({ page }) => {

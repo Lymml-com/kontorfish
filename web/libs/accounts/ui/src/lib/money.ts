@@ -1,6 +1,13 @@
 // Amounts are integers in the currency's minor unit, such as cents (ADR 0003). Nothing here calculates with
 // floating-point numbers: BigInt and text stay exact.
 
+/** An amount in the currency's minor unit, together with its currency. */
+export interface Money {
+  amount: number | bigint;
+  /** ISO 4217 code. */
+  currency: string;
+}
+
 /** An amount of `null` means that nothing was entered. */
 export type ParsedMoney =
   | { amount: number | null }
@@ -16,8 +23,7 @@ export function decimalPlaces(currency: string): number {
 }
 
 export function formatMoney(
-  amount: number | bigint,
-  currency: string,
+  { amount, currency }: Money,
   language: string,
 ): string {
   const minorUnits = BigInt(amount);
@@ -63,14 +69,12 @@ export function parseMoney(
 }
 
 /** One total for each currency, in the order in which the currencies first appear. */
-export function totalPerCurrency(
-  accounts: readonly { currency: string; balance: number }[],
-): { currency: string; amount: bigint }[] {
+export function totalPerCurrency(amounts: readonly Money[]): Money[] {
   const totals = new Map<string, bigint>();
-  for (const { currency, balance } of accounts) {
-    totals.set(currency, (totals.get(currency) ?? 0n) + BigInt(balance));
+  for (const { amount, currency } of amounts) {
+    totals.set(currency, (totals.get(currency) ?? 0n) + BigInt(amount));
   }
-  return [...totals].map(([currency, amount]) => ({ currency, amount }));
+  return [...totals].map(([currency, amount]) => ({ amount, currency }));
 }
 
 function decimalSeparator(language: string): string | undefined {
