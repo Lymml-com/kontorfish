@@ -1,0 +1,16 @@
+{
+  "title": "System health",
+  "checking": "Checking…",
+  "healthy": "Healthy",
+  "unhealthy": "Unhealthy",
+  "api": "API",
+  "database": "Database",
+  "migrations": "Migrations",
+  "version": "Version",
+  "reachable": "Reachable",
+  "unreachable": "Unreachable",
+  "unknown": "Unknown",
+  "applied": "Applied",
+  "pending": "Pending",
+  "checkAgain": "Check again"
+}

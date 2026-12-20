@@ -1,13 +1,26 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
+import { accountsTranslations } from '../translations/accounts.translations';
 import { AccountForm } from './account-form';
 
 const meta = preview.meta({
   title: 'Accounts/AccountForm',
   component: AccountForm,
-  decorators: [applicationConfig({ providers: [provideRouter([])] })],
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
+      ],
+    }),
+  ],
   args: { errors: [], saving: false, submitted: fn() },
 });
 
@@ -56,7 +69,7 @@ export const WithoutStartingBalance = meta.story({
 
 /** An amount that can't be read is never submitted. */
 export const InvalidStartingBalance = meta.story({
-  args: { errors: ['Enter a name.'] },
+  args: { errors: [{ reason: 'explained', explanation: 'Enter a name.' }] },
   play: async ({ args, canvas, userEvent }) => {
     const startingBalance = canvas.getByLabelText('Starting balance');
     const submit = canvas.getByRole('button', { name: 'Create Account' });
@@ -119,7 +132,7 @@ export const Saving = meta.story({
 });
 
 export const Rejected = meta.story({
-  args: { errors: ['Enter a name.'] },
+  args: { errors: [{ reason: 'explained', explanation: 'Enter a name.' }] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent('Enter a name.');
     await expect(

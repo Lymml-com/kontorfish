@@ -10,7 +10,9 @@ import {
   AccountsStatus,
   AccountsStore,
 } from '@kontorfish/accounts/data-access';
+import { accountsTranslations } from '@kontorfish/accounts/ui';
 import { FORMAT_LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { OverviewPage } from './overview-page';
@@ -43,6 +45,11 @@ const meta = preview.meta({
     applicationConfig({
       providers: [
         provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          accountsTranslations,
+        ),
         { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
       ],
     }),
