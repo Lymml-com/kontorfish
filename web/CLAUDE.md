@@ -48,16 +48,16 @@ Rules:
 The API rejects invalid input with codes and the values for their messages ([ADR 0014](../docs/adr/0014-api-errors.md)); `AccountsStore` and `AccountForm` are the reference.
 
 - The store turns a failed request into errors with `readInputErrors(error)` from `@kontorfish/shared/data-access`. It returns `null` if the request failed for another reason than its input.
-- The ui component gets the message from `injectInputErrorMessage(<name>Translations)`: the text `inputError.<code>` of its domain, in which the placeholders are the API's values. Lists are joined with commas. Format amounts before passing them on.
+- The ui component gets the message from `injectInputErrorMessage(<name>Translations)`: the text `inputError.<code>` of its domain, in which the placeholders are the API's values. Lists are joined with commas. Format amounts with `formatMoney` before passing them on.
 - For a code without a text, and for a malformed request, which has no code, it returns a general message.
 
 ## Adding a Preference
 
-`language` is the reference; a new Preference goes through the same places.
+`language` and `numberFormat` are the reference; a new Preference goes through the same places.
 
-1. **API:** an enum like `LanguagePreference` in `backend/Kontorfish.Api/Common/Preferences/` with `Automatic` first, a property on `UserPreferences`, its `HasConversion` and `HasDefaultValue` in `KontorfishDbContext` (existing rows get the default), a migration, and the field in the request (with `JsonRequired`), the response and both handlers. Extend `PreferencesTests`, then run `npm run contract:generate`.
-2. **What applies:** in `libs/shared/data-access`, add it to `Preferences` and `allAutomatic`, and add two tokens like `AUTOMATIC_LANGUAGE` (what "Automatic" results in, handed from the server to the browser) and `LANGUAGE` (the User's choice, otherwise the automatic one). Pages use only the second; neither may be derived from another Preference.
-3. **Page:** in `libs/preferences`, add it to `AutomaticPreferencesView`, the form and its translations, and to `automatic` in `PreferencesPage`.
+1. **API:** an enum like `NumberFormatPreference` in `backend/Kontorfish.Api/Common/Preferences/` with `Automatic` first, a property on `UserPreferences`, its `HasConversion` and `HasDefaultValue` in `KontorfishDbContext` (existing rows get the default), a migration, and the field in the request (with `JsonRequired`), the response and both handlers. Extend `PreferencesTests`, then run `npm run contract:generate`.
+2. **What applies:** in `libs/shared/data-access`, add it to `Preferences` and `allAutomatic`, and add two tokens like `AUTOMATIC_LANGUAGE` (what "Automatic" results in, handed from the server to the browser) and `LANGUAGE` (the User's choice, otherwise the automatic one). Pages use only the second; neither may be derived from another Preference. What changes how amounts look also goes into `MONEY_FORMAT`, which pages use for them, and into `MoneyFormat` and `formatMoney` in `libs/shared/ui`.
+3. **Page:** in `libs/preferences`, add it to `AutomaticPreferencesView`, the form with its translations and example amount, and to `automatic` in `PreferencesPage`.
 4. **Tests:** the stories of the form, `load-preferences.spec.ts`, and the reset after each test in `e2e/tests/preferences.spec.ts`, which has to send every Preference. Other e2e tests never save Preferences, because they run at the same time with the same User.
 
 ## Stories

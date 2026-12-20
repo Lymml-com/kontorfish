@@ -6,7 +6,12 @@ import {
 } from '@angular/common/http/testing';
 import { REQUEST, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AUTOMATIC_LANGUAGE, LANGUAGE } from '@kontorfish/shared/data-access';
+import {
+  AUTOMATIC_LANGUAGE,
+  AUTOMATIC_NUMBER_FORMAT,
+  LANGUAGE,
+  NUMBER_FORMAT,
+} from '@kontorfish/shared/data-access';
 import { loadPreferences } from './load-preferences';
 
 /** Renders a page on the server, then starts the app in the browser with what the page carries. */
@@ -15,9 +20,11 @@ async function renderThenStart(
   answer: (request: TestRequest) => void,
 ) {
   const providers = [provideHttpClient(), provideHttpClientTesting()];
-  const languages = () => ({
+  const applied = () => ({
     language: TestBed.inject(LANGUAGE),
-    automatic: TestBed.inject(AUTOMATIC_LANGUAGE),
+    automaticLanguage: TestBed.inject(AUTOMATIC_LANGUAGE),
+    numberFormat: TestBed.inject(NUMBER_FORMAT),
+    automaticNumberFormat: TestBed.inject(AUTOMATIC_NUMBER_FORMAT),
   });
   TestBed.configureTestingModule({
     providers: [
@@ -31,7 +38,7 @@ async function renderThenStart(
   const loaded = TestBed.runInInjectionContext(loadPreferences);
   answer(TestBed.inject(HttpTestingController).expectOne('/api/preferences'));
   await loaded;
-  const server = languages();
+  const server = applied();
   const transferred = TestBed.inject(TransferState);
 
   TestBed.resetTestingModule();
@@ -43,24 +50,51 @@ async function renderThenStart(
   });
   await TestBed.runInInjectionContext(loadPreferences);
   TestBed.inject(HttpTestingController).verify();
-  return { server, browser: languages() };
+  return { server, browser: applied() };
 }
 
-describe('the language after loading the Preferences', () => {
+describe('what applies after loading the Preferences', () => {
   it.each([
-    ['en', 'de', 'de', 'en'],
-    ['de-AT', 'en', 'en', 'de'],
-    ['de-AT', 'automatic', 'de', 'de'],
+    {
+      acceptLanguage: 'en',
+      chosen: { language: 'de', numberFormat: 'automatic' },
+      applied: {
+        language: 'de',
+        automaticLanguage: 'en',
+        numberFormat: 'commaPoint',
+        automaticNumberFormat: 'commaPoint',
+      },
+    },
+    {
+      acceptLanguage: 'de-AT',
+      chosen: { language: 'en', numberFormat: 'spaceComma' },
+      applied: {
+        language: 'en',
+        automaticLanguage: 'de',
+        numberFormat: 'spaceComma',
+        automaticNumberFormat: 'pointComma',
+      },
+    },
+    {
+      acceptLanguage: 'de-CH',
+      chosen: { language: 'automatic', numberFormat: 'automatic' },
+      applied: {
+        language: 'de',
+        automaticLanguage: 'de',
+        numberFormat: 'apostrophePoint',
+        automaticNumberFormat: 'apostrophePoint',
+      },
+    },
   ])(
-    'for a browser in %s and the choice %s is %s, in the rendered page and in the browser',
-    async (acceptLanguage, choice, language, automatic) => {
+    'is $applied for a browser in $acceptLanguage and the choice $chosen, in the rendered page and in the browser',
+    async ({ acceptLanguage, chosen, applied }) => {
       const { server, browser } = await renderThenStart(
         acceptLanguage,
-        (request) => request.flush({ language: choice }),
+        (request) => request.flush(chosen),
       );
 
-      expect(server).toEqual({ language, automatic });
-      expect(browser).toEqual(server);
+      expect(server).toEqual(applied);
+      expect(browser).toEqual(applied);
     },
   );
 
@@ -77,7 +111,10 @@ describe('the language after loading the Preferences', () => {
   ])('follows the browser if %s', async (_, answer) => {
     const { server, browser } = await renderThenStart('de', answer);
 
-    expect(server.language).toBe('de');
-    expect(browser.language).toBe('de');
+    expect(server).toMatchObject({
+      language: 'de',
+      numberFormat: 'pointComma',
+    });
+    expect(browser).toEqual(server);
   });
 });

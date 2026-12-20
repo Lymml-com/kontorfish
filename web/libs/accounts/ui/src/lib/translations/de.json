@@ -23,7 +23,7 @@
   "currencyHint.new": "Die Währung lässt sich später nicht mehr ändern.",
   "currencyHint.edit": "Die Währung lässt sich nicht ändern.",
   "startingBalance": "Anfangsbestand",
-  "startingBalanceHint": "Optional. Wie viel zu Beginn des heutigen Tages auf dem Konto war, negativ bei Schulden.",
+  "startingBalanceHint": "Optional. Wie viel zu Beginn des heutigen Tages auf dem Konto war, zum Beispiel {{ example }}, negativ bei Schulden.",
   "create": "Konto anlegen",
   "cancel": "Abbrechen",
   "error.notSaved": "Dein Konto konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
@@ -33,8 +33,8 @@
   "inputError.currency.unsupported": "Wähle eine dieser Währungen: {{ supported }}.",
   "inputError.startingBalance.tooLarge": "Der Anfangsbestand darf höchstens {{ max }} betragen, ob positiv oder negativ.",
   "inputError.timeZone.unknown": "Kontorfish kennt die Zeitzone deines Geräts nicht. Prüfe dessen Einstellungen für Datum und Uhrzeit.",
-  "amountError.invalid": "Gib den Anfangsbestand als Zahl ohne Tausendertrennzeichen ein.",
-  "amountError.noDecimals": "Der Anfangsbestand darf keine Nachkommastellen haben. Lass Tausendertrennzeichen weg.",
-  "amountError.tooManyDecimals": "Der Anfangsbestand darf höchstens {{ places }} Nachkommastellen haben. Lass Tausendertrennzeichen weg.",
+  "amountError.invalid": "Gib den Anfangsbestand als Zahl wie {{ example }} ein.",
+  "amountError.noDecimals": "Der Anfangsbestand darf keine Nachkommastellen haben. Schreibe ihn wie {{ example }}.",
+  "amountError.tooManyDecimals": "Der Anfangsbestand darf höchstens {{ places }} Nachkommastellen haben. Schreibe ihn wie {{ example }}.",
   "amountError.tooLarge": "Der Anfangsbestand ist zu groß."
 }

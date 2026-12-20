@@ -1,12 +1,17 @@
 import { inject, Injectable, makeStateKey, TransferState } from '@angular/core';
 import type { Language } from './language';
+import type { NumberFormat } from './number-format';
 
 /** What a User can choose, each independently of the others (ADR 0013). */
 export interface Preferences {
   language: 'automatic' | Language;
+  numberFormat: 'automatic' | NumberFormat;
 }
 
-const allAutomatic: Preferences = { language: 'automatic' };
+const allAutomatic: Preferences = {
+  language: 'automatic',
+  numberFormat: 'automatic',
+};
 
 const preferencesKey = makeStateKey<Preferences>('preferences');
 

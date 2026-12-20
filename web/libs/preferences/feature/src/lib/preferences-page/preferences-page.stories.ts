@@ -13,6 +13,7 @@ import {
 import { preferencesTranslations } from '@kontorfish/preferences/ui';
 import {
   AUTOMATIC_LANGUAGE,
+  AUTOMATIC_NUMBER_FORMAT,
   LOAD_PAGE,
   provideApi,
 } from '@kontorfish/shared/data-access';
@@ -50,6 +51,7 @@ const meta = preview.meta({
           preferencesTranslations,
         ),
         { provide: AUTOMATIC_LANGUAGE, useValue: 'de' },
+        { provide: AUTOMATIC_NUMBER_FORMAT, useValue: 'apostrophePoint' },
         { provide: LOAD_PAGE, useValue: loadPage },
       ],
     }),
@@ -88,13 +90,19 @@ export const Saved = meta.story({
   decorators: [moduleMetadata({ providers: [PreferencesStore] })],
   beforeEach: ({ msw }) => {
     msw.use(
-      getGetPreferencesMockHandler({ language: 'en' }),
+      getGetPreferencesMockHandler({
+        language: 'en',
+        numberFormat: 'spaceComma',
+      }),
       getSavePreferencesMockHandler204(),
     );
   },
   play: async ({ canvas, userEvent }) => {
     const language = await canvas.findByLabelText('Language');
     await expect(language).toHaveDisplayValue('English');
+    const numberFormat = canvas.getByLabelText('Number format');
+    await expect(numberFormat).toHaveValue('spaceComma');
+    await userEvent.selectOptions(numberFormat, "Automatic (1'234.56)");
 
     await userEvent.selectOptions(language, 'Automatic (Deutsch)');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
@@ -107,7 +115,10 @@ export const SaveFailed = meta.story({
   decorators: [moduleMetadata({ providers: [PreferencesStore] })],
   beforeEach: ({ msw }) => {
     msw.use(
-      getGetPreferencesMockHandler({ language: 'automatic' }),
+      getGetPreferencesMockHandler({
+        language: 'automatic',
+        numberFormat: 'automatic',
+      }),
       getSavePreferencesMockHandler400(),
     );
   },

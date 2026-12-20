@@ -4,6 +4,8 @@
   "language": "Sprache",
   "language.en": "English",
   "language.de": "Deutsch",
+  "numberFormat": "Zahlenformat",
+  "example": "Beispielbetrag:",
   "loadFailed": "Deine Einstellungen konnten nicht geladen werden.",
   "saveFailed": "Deine Einstellungen konnten nicht gespeichert werden. Versuche es gleich noch einmal."
 }

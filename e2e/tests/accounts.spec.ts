@@ -69,15 +69,18 @@ test.describe('in a German browser far ahead of UTC', () => {
     const before = await cents();
 
     await page.goto('/accounts/new');
-    await createAccount(page, 'Ambiguous', 'Girokonto', '1.234', german);
-    await expect(page.getByRole('alert')).toContainText('höchstens 2 Nachkommastellen');
+    await createAccount(page, 'Savings', 'Sparkonto', '12.50', german);
+    await expect(page.getByRole('alert')).toContainText('als Zahl wie 1.234,56');
     await createAccount(page, 'Savings', 'Sparkonto', '1234,56', german);
     // The type is translated, but not the name.
     await expect(account(page, 'Savings')).toContainText(/Sparkonto\s1\.234,56\s€/);
     await page.goto('/accounts/new');
-    await createAccount(page, 'Overdrawn', 'Kreditkarte', '-2500.5', german);
+    await createAccount(page, 'Overdrawn', 'Kreditkarte', '-2.500,5', german);
     await expect(account(page, 'Overdrawn')).toContainText(/\s-2\.500,50\s€/);
-    expect(await cents()).toBe(before + 123456 - 250050);
+    await page.goto('/accounts/new');
+    await createAccount(page, 'Whole thousands', 'Bargeld', '1.234', german);
+    await expect(account(page, 'Whole thousands')).toContainText(/\s1\.234,00\s€/);
+    expect(await cents()).toBe(before + 123456 - 250050 + 123400);
 
     await expect(page.getByRole('heading', { name: 'Konten' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Konto anlegen' })).toBeVisible();

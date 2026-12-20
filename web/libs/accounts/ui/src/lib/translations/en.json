@@ -23,7 +23,7 @@
   "currencyHint.new": "The currency can't be changed later.",
   "currencyHint.edit": "The currency can't be changed.",
   "startingBalance": "Starting balance",
-  "startingBalanceHint": "Optional. What the Account held at the start of today, negative if you owe money.",
+  "startingBalanceHint": "Optional. What the Account held at the start of today, for example {{ example }}, negative if you owe money.",
   "create": "Create Account",
   "cancel": "Cancel",
   "error.notSaved": "Your Account couldn't be saved. Check your connection and try again.",
@@ -33,8 +33,8 @@
   "inputError.currency.unsupported": "Choose one of these currencies: {{ supported }}.",
   "inputError.startingBalance.tooLarge": "The starting balance can be at most {{ max }}, positive or negative.",
   "inputError.timeZone.unknown": "Kontorfish doesn't know your device's time zone. Check its date and time settings.",
-  "amountError.invalid": "Enter the starting balance as a number without thousands separators.",
-  "amountError.noDecimals": "The starting balance can't have decimal places. Leave out thousands separators.",
-  "amountError.tooManyDecimals": "The starting balance can have at most {{ places }} decimal places. Leave out thousands separators.",
+  "amountError.invalid": "Enter the starting balance as a number like {{ example }}.",
+  "amountError.noDecimals": "The starting balance can't have decimal places. Enter it like {{ example }}.",
+  "amountError.tooManyDecimals": "The starting balance can have at most {{ places }} decimal places. Enter it like {{ example }}.",
   "amountError.tooLarge": "The starting balance is too large."
 }

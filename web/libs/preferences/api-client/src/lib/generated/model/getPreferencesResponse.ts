@@ -5,7 +5,9 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { LanguagePreference } from './languagePreference';
+import type { NumberFormatPreference } from './numberFormatPreference';
 
 export interface GetPreferencesResponse {
   language: LanguagePreference;
+  numberFormat: NumberFormatPreference;
 }

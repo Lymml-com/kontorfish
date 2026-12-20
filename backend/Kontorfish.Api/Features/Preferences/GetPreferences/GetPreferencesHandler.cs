@@ -10,6 +10,6 @@ public sealed class GetPreferencesHandler(KontorfishDbContext db)
     {
         var preferences = await db.UserPreferences.AsNoTracking()
             .SingleOrDefaultAsync(preferences => preferences.UserId == userId, cancellationToken) ?? new UserPreferences();
-        return new GetPreferencesResponse(preferences.Language);
+        return new GetPreferencesResponse(preferences.Language, preferences.NumberFormat);
     }
 }

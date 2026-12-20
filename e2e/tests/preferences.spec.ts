@@ -1,8 +1,10 @@
 import { expect, Page, test } from '@playwright/test';
 import { firstUserSession, signedInUser, signIn } from '../first-user';
 
+const automatic = { language: 'automatic', numberFormat: 'automatic' };
+
 test.afterEach(async ({ request }) => {
-  const reset = await request.put('/api/preferences', { data: { language: 'automatic' } });
+  const reset = await request.put('/api/preferences', { data: automatic });
   expect(reset.ok()).toBe(true);
 });
 
@@ -42,7 +44,7 @@ test('a User switches from English to German and back, in every browser', async 
 });
 
 test('pages come from the server in the chosen language, and no text changes while they load', async ({ page, browser }) => {
-  await page.request.put('/api/preferences', { data: { language: 'de' } });
+  await page.request.put('/api/preferences', { data: { ...automatic, language: 'de' } });
   const withoutJavaScript = await browser.newContext({ javaScriptEnabled: false, storageState: firstUserSession });
   const rendered = await withoutJavaScript.newPage();
   await rendered.goto('/user/preferences');
@@ -63,5 +65,36 @@ test('pages come from the server in the chosen language, and no text changes whi
   const shown = await page.evaluate(() => (window as unknown as { shown: string[] }).shown);
   expect(new Set(shown)).toEqual(new Set(texts.map((text) => text.trim())));
 
+  await withoutJavaScript.close();
+});
+
+test('a User combines English with German numbers, and types and reads amounts in them', async ({ page, browser }) => {
+  await page.goto('/user/preferences');
+  const save = page.getByRole('button', { name: 'Save' });
+  // Enabled once the app runs in the browser.
+  await expect(save).toBeEnabled();
+  const numberFormat = page.getByLabel('Number format');
+  await expect(numberFormat.getByRole('option', { name: 'Automatic (1,234.56)' })).toBeAttached();
+  await numberFormat.selectOption('1.234,56');
+  await expect(page.getByText('Example amount:')).toContainText('€1.234,56');
+  await Promise.all([page.waitForEvent('load'), save.click()]);
+  await expect(numberFormat).toHaveValue('pointComma');
+
+  await page.goto('/accounts/new');
+  const create = page.getByRole('button', { name: 'Create Account' });
+  await expect(create).toBeEnabled();
+  await expect(page.getByLabel('Starting balance')).toHaveAccessibleDescription(/for example 1\.234,56/);
+  await page.getByLabel('Name').fill('German numbers');
+  await page.getByLabel('Starting balance').fill('9.876,54');
+  await create.click();
+  const row = (on: Page) => on.getByRole('row').filter({ hasText: 'German numbers' });
+  await expect(row(page)).toContainText('€9.876,54');
+
+  const withoutJavaScript = await browser.newContext({ javaScriptEnabled: false, storageState: firstUserSession });
+  const rendered = await withoutJavaScript.newPage();
+  await rendered.goto('/');
+  await expect(rendered.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(row(rendered)).toContainText('€9.876,54');
+  expect(await rendered.locator('main').innerText()).toBe(await page.locator('main').innerText());
   await withoutJavaScript.close();
 });

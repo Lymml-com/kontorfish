@@ -19,6 +19,7 @@
     <kf-account-form
       [account]="account()"
       [errors]="errors()"
+      [format]="format()"
       [saving]="saving()"
       (submitted)="submitted.emit($event)"
     />

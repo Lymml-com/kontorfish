@@ -6,9 +6,15 @@ import {
   output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
+import {
+  formatMoney,
+  injectTranslate,
+  Money,
+  MoneyFormat,
+  sharedTranslations,
+  totalPerCurrency,
+} from '@kontorfish/shared/ui';
 import { AccountTypeView } from '../account-types';
-import { formatMoney, Money, totalPerCurrency } from '../money';
 import { accountsTranslations } from '../translations/accounts.translations';
 
 export interface AccountView {
@@ -31,8 +37,7 @@ export interface AccountView {
 export class AccountList {
   readonly status = input.required<'loading' | 'failed' | 'loaded'>();
   readonly accounts = input.required<readonly AccountView[]>();
-  /** The language the amounts are formatted for. */
-  readonly language = input.required<string>();
+  readonly format = input.required<MoneyFormat>();
   readonly retry = output();
 
   protected readonly t = injectTranslate(accountsTranslations);
@@ -43,8 +48,8 @@ export class AccountList {
   );
   protected readonly balanceOf = balanceOf;
 
-  protected format(money: Money): string {
-    return formatMoney(money, this.language());
+  protected show(money: Money): string {
+    return formatMoney(money, this.format());
   }
 }
 

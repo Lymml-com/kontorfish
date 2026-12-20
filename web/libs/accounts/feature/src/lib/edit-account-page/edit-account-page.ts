@@ -13,6 +13,7 @@ import {
   AccountsStore,
 } from '@kontorfish/accounts/data-access';
 import { AccountEditor } from '@kontorfish/accounts/ui';
+import { MONEY_FORMAT } from '@kontorfish/shared/data-access';
 
 @Component({
   selector: 'kf-edit-account-page',
@@ -22,6 +23,7 @@ import { AccountEditor } from '@kontorfish/accounts/ui';
       [status]="store.openedStatus()"
       [account]="store.opened()"
       [errors]="store.errors()"
+      [format]="format"
       [saving]="store.saving()"
       (retry)="open()"
       (submitted)="save($event)"
@@ -31,6 +33,7 @@ import { AccountEditor } from '@kontorfish/accounts/ui';
 })
 export class EditAccountPage {
   protected readonly store = inject(AccountsStore);
+  protected readonly format = inject(MONEY_FORMAT);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

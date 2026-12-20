@@ -9,4 +9,6 @@ public sealed class UserPreferences
     public Guid UserId { get; init; }
 
     public LanguagePreference Language { get; set; }
+
+    public NumberFormatPreference NumberFormat { get; set; }
 }

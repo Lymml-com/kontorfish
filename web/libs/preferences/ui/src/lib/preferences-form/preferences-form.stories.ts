@@ -20,8 +20,9 @@ const meta = preview.meta({
     }),
   ],
   args: {
-    preferences: { language: 'automatic' },
-    automatic: { language: 'de' },
+    preferences: { language: 'automatic', numberFormat: 'automatic' },
+    automatic: { language: 'de', numberFormat: 'apostrophePoint' },
+    formatLanguage: 'en-US',
     saving: false,
     saveFailed: false,
     submitted: fn(),
@@ -38,21 +39,55 @@ export const Automatic = meta.story({
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       language: 'en',
+      numberFormat: 'automatic',
     });
   },
 });
 
 export const Chosen = meta.story({
-  args: { preferences: { language: 'en' } },
+  args: { preferences: { language: 'en', numberFormat: 'pointComma' } },
   play: async ({ args, canvas, userEvent }) => {
     const language = canvas.getByLabelText('Language');
     await expect(language).toHaveDisplayValue('English');
+    await expect(canvas.getByLabelText('Number format')).toHaveDisplayValue(
+      '1.234,56',
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent('€1.234,56');
 
     await userEvent.selectOptions(language, 'Automatic (Deutsch)');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       language: 'automatic',
+      numberFormat: 'pointComma',
+    });
+  },
+});
+
+/** The example shows the number format that is chosen, also before it is saved. */
+export const NumberFormats = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    const numberFormat = canvas.getByLabelText('Number format');
+    const example = canvas.getByRole('status');
+    await expect(numberFormat).toHaveDisplayValue("Automatic (1'234.56)");
+    await expect(example).toHaveTextContent("€1'234.56");
+
+    for (const [option, amount] of [
+      ['pointComma', '€1.234,56'],
+      ['commaPoint', '€1,234.56'],
+      ['spaceComma', '€1 234,56'],
+      ['apostrophePoint', "€1'234.56"],
+      ['automatic', "€1'234.56"],
+      ['pointComma', '€1.234,56'],
+    ]) {
+      await userEvent.selectOptions(numberFormat, option);
+      await expect(example).toHaveTextContent(amount);
+    }
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      language: 'automatic',
+      numberFormat: 'pointComma',
     });
   },
 });

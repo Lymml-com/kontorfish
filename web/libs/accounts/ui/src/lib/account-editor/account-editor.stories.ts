@@ -24,6 +24,7 @@ const meta = preview.meta({
   args: {
     status: 'loaded',
     account: { name: 'Wallet', type: 'cash', currency: 'EUR' },
+    format: { numbers: 'commaPoint', language: 'en-US' },
     retry: fn(),
     submitted: fn(),
   },

@@ -1,10 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Preferences;
 
 public sealed class PreferencesTests(SharedApp sharedApp)
 {
+    private static readonly Preferences Automatic = new("automatic", "automatic");
+    private static readonly Preferences German = new("de", "pointComma");
+
     [Fact]
     public async Task Are_automatic_until_the_User_saves_others_and_can_go_back()
     {
@@ -12,14 +16,20 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
-        Assert.Equal("automatic", await ReadLanguageAsync(browser, ct));
+        Assert.Equal(Automatic, await ReadAsync(browser, ct));
 
-        foreach (var language in (string[])["de", "en", "automatic"])
+        foreach (var preferences in (Preferences[])
+            [
+                German,
+                new("en", "commaPoint"),
+                new("en", "spaceComma"),
+                new("automatic", "apostrophePoint"),
+                Automatic,
+            ])
         {
-            using var response = await PutAsync(browser, new { language }, ct);
+            await SaveAsync(browser, preferences, ct);
 
-            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-            Assert.Equal(language, await ReadLanguageAsync(browser, ct));
+            Assert.Equal(preferences, await ReadAsync(browser, ct));
         }
     }
 
@@ -35,13 +45,14 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         var (other, _) = await OtherUser.SignInAsync(app, ct);
         using (other)
         {
-            await SaveLanguageAsync(browser, "de", ct);
-            Assert.Equal("de", await ReadLanguageAsync(secondBrowser, ct));
-            Assert.Equal("automatic", await ReadLanguageAsync(other, ct));
+            await SaveAsync(browser, German, ct);
+            Assert.Equal(German, await ReadAsync(secondBrowser, ct));
+            Assert.Equal(Automatic, await ReadAsync(other, ct));
 
-            await SaveLanguageAsync(other, "en", ct);
-            Assert.Equal("de", await ReadLanguageAsync(browser, ct));
-            Assert.Equal("en", await ReadLanguageAsync(other, ct));
+            var others = new Preferences("en", "commaPoint");
+            await SaveAsync(other, others, ct);
+            Assert.Equal(German, await ReadAsync(browser, ct));
+            Assert.Equal(others, await ReadAsync(other, ct));
         }
     }
 
@@ -52,15 +63,29 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
-        await SaveLanguageAsync(browser, "de", ct);
+        await SaveAsync(browser, German, ct);
 
-        foreach (var preferences in (object[])[new { language = "fr" }, new { language = 1 }, new { language = (string?)null }, new { }])
+        foreach (var name in (string[])["language", "numberFormat"])
+        {
+            foreach (var value in (JsonNode?[])["fr", 1, null])
+            {
+                var preferences = JsonSerializer.SerializeToNode(Automatic, JsonSerializerOptions.Web)!.AsObject();
+                preferences[name] = value;
+                await AssertRejectedAsync(preferences);
+            }
+
+            var incomplete = JsonSerializer.SerializeToNode(Automatic, JsonSerializerOptions.Web)!.AsObject();
+            incomplete.Remove(name);
+            await AssertRejectedAsync(incomplete);
+        }
+
+        Assert.Equal(German, await ReadAsync(browser, ct));
+
+        async Task AssertRejectedAsync(JsonObject preferences)
         {
             using var response = await PutAsync(browser, preferences, ct);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
-
-        Assert.Equal("de", await ReadLanguageAsync(browser, ct));
     }
 
     [Fact]
@@ -71,26 +96,27 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         using var browser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => PutAsync(browser, new { language = "de" }, ct)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => PutAsync(browser, German, ct)));
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
-        Assert.Equal("de", await ReadLanguageAsync(browser, ct));
+        Assert.Equal(German, await ReadAsync(browser, ct));
     }
 
     private static Task<HttpResponseMessage> PutAsync(HttpClient browser, object preferences, CancellationToken ct) =>
         browser.PutAsJsonAsync("/api/preferences", preferences, ct);
 
-    private static async Task SaveLanguageAsync(HttpClient browser, string language, CancellationToken ct)
+    private static async Task SaveAsync(HttpClient browser, Preferences preferences, CancellationToken ct)
     {
-        using var response = await PutAsync(browser, new { language }, ct);
+        using var response = await PutAsync(browser, preferences, ct);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
-    private static async Task<string?> ReadLanguageAsync(HttpClient browser, CancellationToken ct)
+    private static async Task<Preferences?> ReadAsync(HttpClient browser, CancellationToken ct)
     {
         using var response = await browser.GetAsync(new Uri("/api/preferences", UriKind.Relative), ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var preferences = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        return preferences.GetProperty("language").GetString();
+        return await response.Content.ReadFromJsonAsync<Preferences>(ct);
     }
+
+    private sealed record Preferences(string Language, string NumberFormat);
 }

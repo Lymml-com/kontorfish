@@ -34,7 +34,7 @@
                 </th>
                 <td>{{ t(`type.${account.type}`) }}</td>
                 <td class="accounts__amount">
-                  {{ format(balanceOf(account)) }}
+                  {{ show(balanceOf(account)) }}
                 </td>
               </tr>
             }
@@ -44,7 +44,7 @@
               <tr>
                 <th scope="row" colspan="2">{{ t('total') }}</th>
                 <td class="accounts__amount">
-                  {{ format(total) }}
+                  {{ show(total) }}
                 </td>
               </tr>
             }

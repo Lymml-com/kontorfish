@@ -10,6 +10,11 @@ import { PreferencesStore } from './preferences.store';
 const url = '/api/preferences';
 const loadUrl = `${document.location.origin}${url}`;
 
+const choosing = (language: 'automatic' | 'en' | 'de') => ({
+  language,
+  numberFormat: 'pointComma' as const,
+});
+
 describe('PreferencesStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
 
@@ -32,18 +37,18 @@ describe('PreferencesStore', () => {
   it('loads what the User has chosen, and anew when the page is opened again', async () => {
     const { store, http } = setup();
     expect(store.status()).toBe('loading');
-    http.expectOne(loadUrl).flush({ language: 'de' });
+    http.expectOne(loadUrl).flush(choosing('de'));
     await stable();
     expect(store.status()).toBe('loaded');
-    expect(store.preferences()).toEqual({ language: 'de' });
+    expect(store.preferences()).toEqual(choosing('de'));
 
     store.open();
     TestBed.tick();
     expect(store.status()).toBe('loading');
     expect(store.preferences()).toBeUndefined();
-    http.expectOne(loadUrl).flush({ language: 'en' });
+    http.expectOne(loadUrl).flush(choosing('en'));
     await stable();
-    expect(store.preferences()).toEqual({ language: 'en' });
+    expect(store.preferences()).toEqual(choosing('en'));
   });
 
   it('says when loading failed, and recovers on a retry', async () => {
@@ -54,26 +59,26 @@ describe('PreferencesStore', () => {
 
     store.load();
     TestBed.tick();
-    http.expectOne(loadUrl).flush({ language: 'automatic' });
+    http.expectOne(loadUrl).flush(choosing('automatic'));
     await stable();
     expect(store.status()).toBe('loaded');
   });
 
   it('says when saving failed, until the next attempt', async () => {
     const { store, http } = setup();
-    http.expectOne(loadUrl).flush({ language: 'automatic' });
+    http.expectOne(loadUrl).flush(choosing('automatic'));
     await stable();
 
-    const failed = store.save({ language: 'de' });
+    const failed = store.save(choosing('de'));
     expect(store.saving()).toBe(true);
     const request = http.expectOne({ method: 'PUT', url });
-    expect(request.request.body).toEqual({ language: 'de' });
+    expect(request.request.body).toEqual(choosing('de'));
     request.error(new ProgressEvent('error'));
     expect(await failed).toBe(false);
     expect(store.saving()).toBe(false);
     expect(store.saveFailed()).toBe(true);
 
-    const saved = store.save({ language: 'de' });
+    const saved = store.save(choosing('de'));
     expect(store.saveFailed()).toBe(false);
     http.expectOne({ method: 'PUT', url }).flush(null);
     expect(await saved).toBe(true);

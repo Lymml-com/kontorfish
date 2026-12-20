@@ -5,8 +5,8 @@ Angular web app with server-side rendering, in an Nx workspace ([ADR 0002](../do
 | Path                      | Contents                                                                                                                                                                                                                                           |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                | The Angular SSR app. `src/server.ts` is the Express server that renders pages.                                                                                                                                                                     |
-| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, the User's Preferences, and the language of the texts and of the formats.                                                                                 |
-| `libs/shared/ui`          | How texts are translated, and the texts that several domains use.                                                                                                                                                                                  |
+| `libs/shared/data-access` | App-wide setup for every domain: HttpClient and the API base URL for browser and server, the User's Preferences, the language of the texts and of the formats, and how amounts are shown.                                                          |
+| `libs/shared/ui`          | How texts are translated, the texts that several domains use, and how amounts are shown and read.                                                                                                                                                  |
 | `libs/health/*`           | The health page at `/health`: `feature` (page), `ui` (status component), `data-access` (SignalStore), `api-client` (generated client and MSW handlers).                                                                                            |
 | `libs/accounts/*`         | The User's Accounts: the overview at `/` and the forms for a new one at `/accounts/new` and an existing one at `/accounts/<id>/edit`. Same four libraries as health; the pages share one `AccountsStore`, which loads the list again after saving. |
 | `libs/preferences/*`      | The User's Preferences at `/user/preferences`. Same four libraries as health.                                                                                                                                                                      |
@@ -82,9 +82,9 @@ The backend writes its OpenAPI document to `openapi/kontorfish.json` on every `d
 
 ## Amounts
 
-- The API sends and takes amounts as integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). Convert, add up and format them only with the functions in `libs/accounts/ui/src/lib/money.ts`, which don't use floating-point arithmetic.
-- The form takes a point or a comma before the decimal places, whatever the browser's language is, but no thousands separators. It rejects anything that could be read in two ways.
-- Amounts are formatted for `FORMAT_LANGUAGE`, not for the language of the texts (see below).
+- The API sends and takes amounts as integers in the currency's minor unit ([ADR 0003](../docs/adr/0003-money-and-currencies.md)). Convert, add up and format them only with the functions in `libs/shared/ui/src/lib/money/money.ts`, which don't use floating-point arithmetic.
+- Pages pass `MONEY_FORMAT` (`libs/shared/data-access`) to the components that show or read amounts. Its number format is `NUMBER_FORMAT`: the one the User has chosen, otherwise the usual one for the browser's language. The sign and the currency stand where `FORMAT_LANGUAGE` puts them.
+- The form reads amounts strictly in the number format, with or without its thousands separators, and rejects everything else. It shows an example of the format.
 
 ## Languages
 

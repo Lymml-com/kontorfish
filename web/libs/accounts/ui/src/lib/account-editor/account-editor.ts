@@ -5,7 +5,11 @@ import {
   output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
+import {
+  injectTranslate,
+  MoneyFormat,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import {
   AccountForm,
   AccountFormError,
@@ -29,6 +33,7 @@ export class AccountEditor {
   /** Set once the status is `loaded`. */
   readonly account = input<EditedAccountView>();
   readonly errors = input<readonly AccountFormError[]>([]);
+  readonly format = input.required<MoneyFormat>();
   readonly saving = input(false);
   readonly retry = output();
   readonly submitted = output<AccountFormValue>();

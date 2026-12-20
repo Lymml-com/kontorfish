@@ -13,13 +13,16 @@ import type {
   RequestHandlerOptions,
 } from 'msw';
 
-import { LanguagePreference } from '../model';
+import { LanguagePreference, NumberFormatPreference } from '../model';
 import type { GetPreferencesResponse, SavePreferencesRequest } from '../model';
 
 export const getGetPreferencesResponseMock = (
   overrideResponse: Partial<Extract<GetPreferencesResponse, object>> = {},
 ): GetPreferencesResponse => ({
   language: faker.helpers.arrayElement(Object.values(LanguagePreference)),
+  numberFormat: faker.helpers.arrayElement(
+    Object.values(NumberFormatPreference),
+  ),
   ...overrideResponse,
 });
 
@@ -27,6 +30,9 @@ export const getGetPreferencesResponseMock200 = (
   overrideResponse: Partial<Extract<GetPreferencesResponse, object>> = {},
 ): GetPreferencesResponse => ({
   language: faker.helpers.arrayElement(Object.values(LanguagePreference)),
+  numberFormat: faker.helpers.arrayElement(
+    Object.values(NumberFormatPreference),
+  ),
   ...overrideResponse,
 });
 
