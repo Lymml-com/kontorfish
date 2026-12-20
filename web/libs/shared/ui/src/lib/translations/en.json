@@ -3,5 +3,13 @@
   "preferences": "Preferences",
   "save": "Save",
   "tryAgain": "Try again",
-  "inputRejected": "Kontorfish rejected your input. Check it and try again."
+  "inputRejected": "Kontorfish rejected your input. Check it and try again.",
+  "accountNotFound": "Account not found",
+  "accountMissing": "This Account doesn't exist.",
+  "accountLoadFailed": "Your Account couldn't be loaded.",
+  "goToAccounts": "Go to your Accounts",
+  "editAccount": "Edit Account",
+  "balance": "Balance",
+  "startingBalance": "Starting balance",
+  "cancel": "Cancel"
 }

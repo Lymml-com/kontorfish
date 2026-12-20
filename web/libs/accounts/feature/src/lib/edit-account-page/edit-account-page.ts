@@ -2,9 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  effect,
   inject,
-  RESPONSE_INIT,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -13,7 +11,10 @@ import {
   AccountsStore,
 } from '@kontorfish/accounts/data-access';
 import { AccountEditor } from '@kontorfish/accounts/ui';
-import { MONEY_FORMAT } from '@kontorfish/shared/data-access';
+import {
+  answerNotFoundWhen,
+  MONEY_FORMAT,
+} from '@kontorfish/shared/data-access';
 
 @Component({
   selector: 'kf-edit-account-page',
@@ -41,16 +42,7 @@ export class EditAccountPage {
   constructor() {
     // The router keeps this page when the User goes straight from one Account's form to another's.
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.open());
-
-    const response = inject(RESPONSE_INIT, { optional: true });
-    // After another navigation, the server answers with a redirect to this page instead, which needs its own status.
-    const isRequestedPage =
-      !this.router.currentNavigation()?.previousNavigation;
-    if (response && isRequestedPage) {
-      effect(() => {
-        if (this.store.openedStatus() === 'missing') response.status = 404;
-      });
-    }
+    answerNotFoundWhen(() => this.store.openedStatus() === 'missing');
   }
 
   protected open(): void {

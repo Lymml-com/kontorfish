@@ -26,10 +26,18 @@ export const appRoutes: Route[] = [
           ),
       },
       {
-        // The overview at / and the pages below /accounts.
+        // The overview at / and the forms for an Account.
         path: '',
         loadChildren: () =>
           import('@kontorfish/accounts/feature').then((m) => m.accountsRoutes),
+      },
+      {
+        // An Account's page and the forms for its transactions. After the Accounts, because /accounts/new isn't an ID.
+        path: '',
+        loadChildren: () =>
+          import('@kontorfish/transactions/feature').then(
+            (m) => m.transactionsRoutes,
+          ),
       },
       {
         path: '**',

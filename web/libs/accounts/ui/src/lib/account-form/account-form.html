@@ -10,7 +10,9 @@
     $event.preventDefault(); submit(name.value, type.value, currency.value)
   "
 >
-  <h2 id="account-title">{{ t(account() ? 'editAccount' : 'newAccount') }}</h2>
+  <h2 id="account-title">
+    {{ account() ? shared('editAccount') : t('newAccount') }}
+  </h2>
 
   @if (messages().length > 0) {
     <ul class="account__errors" role="alert">
@@ -57,7 +59,9 @@
 
   @if (!account()) {
     <!-- Not type="number", which would make an invalid amount look like an empty one. -->
-    <label for="account-starting-balance">{{ t('startingBalance') }}</label>
+    <label for="account-starting-balance">{{
+      shared('startingBalance')
+    }}</label>
     <input
       #startingBalance
       id="account-starting-balance"
@@ -83,5 +87,5 @@
   <button type="submit" [disabled]="saving() || !interactive()">
     {{ account() ? shared('save') : t('create') }}
   </button>
-  <a routerLink="/">{{ t('cancel') }}</a>
+  <a routerLink="/">{{ shared('cancel') }}</a>
 </form>

@@ -1,0 +1,30 @@
+<section aria-labelledby="account-name">
+  <h2 id="account-name">{{ account().name }}</h2>
+  <dl class="account__balance">
+    <dt>{{ shared('balance') }}</dt>
+    <dd>{{ balance() }}</dd>
+  </dl>
+  <a [routerLink]="['/accounts', account().id, 'edit']">{{
+    shared('editAccount')
+  }}</a>
+
+  <h3 id="account-transactions">{{ t('transactions') }}</h3>
+  @if (transactions().length === 0) {
+    <p>{{ t('empty') }}</p>
+  }
+  <p>
+    <a [routerLink]="['/accounts', account().id, 'transactions', 'new']">{{
+      t(transactions().length === 0 ? 'recordFirst' : 'recordAnother')
+    }}</a>
+  </p>
+  @if (transactions().length > 0) {
+    <kf-transaction-list
+      labelledBy="account-transactions"
+      [transactions]="transactions()"
+      [currency]="account().currency"
+      [format]="format()"
+      [dateFormat]="dateFormat()"
+    />
+  }
+  <a routerLink="/">{{ shared('goToAccounts') }}</a>
+</section>

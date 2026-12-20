@@ -1,0 +1,14 @@
+h2 {
+  overflow-wrap: anywhere;
+}
+
+.account__balance {
+  display: flex;
+  gap: 1rem;
+}
+
+.account__balance dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.EntityFrameworkCore;
@@ -16,8 +17,9 @@ public sealed class ListAccountsHandler(KontorfishDbContext db)
 
         var accounts = await db.Accounts
             .Where(account => account.WorkspaceId == foundWorkspaceId)
-            .Select(account => new ListedAccount(
-                account.Id, account.Name, account.Type, account.Currency, account.Transactions.Sum(transaction => transaction.Amount)))
+            .WithBalances()
+            .Select(found => new ListedAccount(
+                found.Account.Id, found.Account.Name, found.Account.Type, found.Account.Currency, found.Balance))
             .ToListAsync(cancellationToken);
         // Not in SQL, where the order would depend on the collation of the self-hoster's database.
         return new ListAccountsResponse(

@@ -1,0 +1,50 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  DateFormat,
+  formatDay,
+  formatMoney,
+  injectTranslate,
+  MoneyFormat,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
+import { transactionsTranslations } from '../translations/transactions.translations';
+
+export interface TransactionView {
+  id: string;
+  /** Only the opening transaction has no title. */
+  type: 'opening' | 'ordinary';
+  /** A calendar day, such as `2026-12-31`. */
+  date: string;
+  /** In the currency's minor unit, negative for an expense. */
+  amount: number;
+  title: string | null;
+  payee: string | null;
+}
+
+/** Transactions of one Account, in the order given. */
+@Component({
+  selector: 'kf-transaction-list',
+  templateUrl: './transaction-list.html',
+  styleUrl: './transaction-list.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TransactionList {
+  readonly transactions = input.required<readonly TransactionView[]>();
+  /** ISO 4217 code of the Account's currency. */
+  readonly currency = input.required<string>();
+  readonly format = input.required<MoneyFormat>();
+  readonly dateFormat = input.required<DateFormat>();
+  /** The ID of the heading that names the table. */
+  readonly labelledBy = input.required<string>();
+
+  protected readonly t = injectTranslate(transactionsTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
+
+  protected day({ date }: TransactionView): string {
+    return formatDay(date, this.dateFormat());
+  }
+
+  protected amount({ amount }: TransactionView): string {
+    return formatMoney({ amount, currency: this.currency() }, this.format());
+  }
+}
