@@ -1,10 +1,8 @@
-using System.Diagnostics.CodeAnalysis;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Workspaces;
 
 namespace Kontorfish.Api.Common.Accounts;
 
-[ExcludeFromCodeCoverage(Justification = "Only a query, which the integration tests run on PostgreSQL.")]
 public static class AccountAccess
 {
     /// <summary>The Accounts in every Workspace the User is a member of, to read or change one of them.</summary>

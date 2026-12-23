@@ -187,6 +187,7 @@
       }
     },
     "net11.0/linux-arm64": {},
-    "net11.0/linux-x64": {}
+    "net11.0/linux-x64": {},
+    "net11.0/osx-arm64": {}
   }
 }
