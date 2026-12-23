@@ -47,6 +47,9 @@ updates:
       # Majors follow the Node version, which is updated by hand.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Angular accepts only one TypeScript minor; it comes with `nx migrate`.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: /e2e
