@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Kontorfish.Api.Common.Errors;
-using Kontorfish.Api.Common.TimeZones;
 
 namespace Kontorfish.Api.Common.Accounts;
 
@@ -29,17 +28,16 @@ public static class StartingBalanceInput
         string currency,
         DateTimeOffset now,
         [NotNullWhen(true)] out StartingBalanceDetails? details,
-        out IReadOnlyList<InputError> errors)
-    {
-        var timeZoneKnown = TimeZoneName.TryFind(input.TimeZone, "#/timeZone", out var timeZone, out var timeZoneError);
-        InputError?[] found =
-        [
-            TransactionInput.CheckAmount(input.Amount, currency),
-            TransactionInput.CheckDate(input.Date, timeZoneKnown ? timeZone!.DayAt(now) : null),
-            timeZoneError,
-        ];
-        errors = [.. found.OfType<InputError>()];
-        details = errors.Count > 0 ? null : new StartingBalanceDetails(input.Amount!.Value, input.Date!.Value);
-        return details is not null;
-    }
+        out IReadOnlyList<InputError> errors) =>
+        DatedInput.TryRead(
+            input.Amount,
+            input.Date,
+            input.TimeZone,
+            currency,
+            now,
+            latestDay: today => today, // Never upcoming.
+            [],
+            (amount, date) => new StartingBalanceDetails(amount, date),
+            out details,
+            out errors);
 }
