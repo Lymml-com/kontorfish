@@ -3,11 +3,25 @@ using Kontorfish.Api.Common.Accounts;
 
 namespace Kontorfish.Api.Features.Transactions.ListTransactions;
 
-/// <param name="Account">The Account, whose balances belong to exactly these transactions.</param>
-/// <param name="Upcoming">The transactions after today, the nearest day first. Within a day, the order is the same as below.</param>
-/// <param name="Transactions">Those up to today, the newest first. The opening transaction is the last of its day.</param>
+/// <param name="Account">The Account, whose balances count all its transactions, not only those listed.</param>
+/// <param name="Upcoming">
+/// The first 50 transactions after today, the nearest day first. Within a day, the order is the same as below.
+/// </param>
+/// <param name="MoreUpcoming">
+/// If there are more upcoming transactions, where the next part starts: pass it to
+/// <c>/accounts/{accountId}/transactions/more</c>. Otherwise <c>null</c>.
+/// </param>
+/// <param name="Transactions">
+/// The first 50 up to today, the newest first. Within a day, the one entered last comes first, and the opening transaction
+/// is the last.
+/// </param>
+/// <param name="MoreTransactions">The same as <c>moreUpcoming</c>, for the transactions up to today.</param>
 public sealed record ListTransactionsResponse(
-    TransactionsAccount Account, IReadOnlyList<ListedTransaction> Upcoming, IReadOnlyList<ListedTransaction> Transactions);
+    TransactionsAccount Account,
+    IReadOnlyList<ListedTransaction> Upcoming,
+    string? MoreUpcoming,
+    IReadOnlyList<ListedTransaction> Transactions,
+    string? MoreTransactions);
 
 /// <param name="Id">The Account's ID.</param>
 /// <param name="Name">The Account's name.</param>

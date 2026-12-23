@@ -25,9 +25,12 @@ import {
       <kf-account-transactions
         [account]="account"
         [upcoming]="store.upcoming()"
+        [moreUpcoming]="store.moreUpcoming()"
         [transactions]="store.transactions()"
+        [moreTransactions]="store.moreTransactions()"
         [format]="format"
         [dateFormat]="dateFormat"
+        (showMore)="store.loadMore($event)"
       />
     } @else {
       <kf-account-unavailable [status]="store.status()" (retry)="load()" />

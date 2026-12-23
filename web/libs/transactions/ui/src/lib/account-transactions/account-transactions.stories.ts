@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionView } from '../transaction-list/transaction-list';
 import { AccountTransactions } from './account-transactions';
@@ -39,6 +39,7 @@ const meta = preview.meta({
       currencyDisplay: 'symbol',
     },
     dateFormat: 'dayMonthYearPoint',
+    showMore: fn(),
   },
 });
 
@@ -249,5 +250,65 @@ export const LongTexts = meta.story({
     await expect(isCutOff(canvas.getByRole('table'))).toBe(false);
     const table = canvas.getByRole('table').getBoundingClientRect();
     await expect(table.width).toBeLessThanOrEqual(320);
+  },
+});
+
+/** Each section loads its next part on its own. */
+export const WithMore = meta.story({
+  args: {
+    upcoming: [rent],
+    moreUpcoming: 'available',
+    transactions: [{ ...rent, id: 's', date: '2026-12-01', title: 'Salary' }],
+    moreTransactions: 'available',
+  },
+  play: async ({ canvas, args }) => {
+    const upcoming = within(
+      canvas.getByRole('group', { name: 'Upcoming transactions' }),
+    );
+    const others = within(canvas.getByRole('group', { name: 'Transactions' }));
+
+    await userEvent.click(others.getByRole('button', { name: 'Show more' }));
+    await expect(args.showMore).toHaveBeenLastCalledWith('transactions');
+    await userEvent.click(upcoming.getByRole('button', { name: 'Show more' }));
+    await expect(args.showMore).toHaveBeenLastCalledWith('upcoming');
+  },
+});
+
+export const LoadingMore = meta.story({
+  args: {
+    transactions: [{ ...rent, id: 's', date: '2026-12-01', title: 'Salary' }],
+    moreTransactions: 'loading',
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading…');
+    await expect(canvas.queryByRole('button')).toBeNull();
+    await expect(canvas.getByText('Salary')).toBeVisible();
+  },
+});
+
+/** Everything loaded so far stays, and the User can try again. */
+export const MoreFailed = meta.story({
+  args: {
+    transactions: [{ ...rent, id: 's', date: '2026-12-01', title: 'Salary' }],
+    moreTransactions: 'failed',
+  },
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "More transactions couldn't be loaded. Check your connection and try again.",
+    );
+    await expect(canvas.getByText('Salary')).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.showMore).toHaveBeenCalledWith('transactions');
+  },
+});
+
+export const AllShown = meta.story({
+  args: {
+    upcoming: [rent],
+    transactions: [{ ...rent, id: 's', date: '2026-12-01', title: 'Salary' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 });
