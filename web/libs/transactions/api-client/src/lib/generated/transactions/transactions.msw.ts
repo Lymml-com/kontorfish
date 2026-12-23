@@ -16,6 +16,7 @@ import type {
   EditTransactionRequest,
   GetTransactionResponse,
   InvalidInputProblem,
+  ListMoreTransactionsResponse,
   ListTransactionsResponse,
 } from '../model';
 
@@ -46,6 +47,10 @@ export const getListTransactionsResponseMock = (
       null,
     ]),
   })),
+  moreUpcoming: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
   transactions: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -63,6 +68,10 @@ export const getListTransactionsResponseMock = (
       null,
     ]),
   })),
+  moreTransactions: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
   ...overrideResponse,
 });
 
@@ -93,6 +102,10 @@ export const getListTransactionsResponseMock200 = (
       null,
     ]),
   })),
+  moreUpcoming: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
   transactions: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -110,6 +123,10 @@ export const getListTransactionsResponseMock200 = (
       null,
     ]),
   })),
+  moreTransactions: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
   ...overrideResponse,
 });
 
@@ -128,6 +145,96 @@ export const getCreateTransactionResponseMock201 = (
 });
 
 export const getCreateTransactionResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getListMoreTransactionsResponseMock = (
+  overrideResponse: Partial<Extract<ListMoreTransactionsResponse, object>> = {},
+): ListMoreTransactionsResponse => ({
+  transactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    type: faker.helpers.arrayElement(Object.values(TransactionType)),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    payee: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+  })),
+  more: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getListMoreTransactionsResponseMock200 = (
+  overrideResponse: Partial<Extract<ListMoreTransactionsResponse, object>> = {},
+): ListMoreTransactionsResponse => ({
+  transactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    type: faker.helpers.arrayElement(Object.values(TransactionType)),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    payee: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+  })),
+  more: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getListMoreTransactionsResponseMock400 = (
   overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
 ): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
@@ -490,6 +597,137 @@ export const getCreateTransactionMockHandler404 = (
   );
 };
 
+export const getListMoreTransactionsMockHandler = (
+  overrideResponse?:
+    | ListMoreTransactionsResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) =>
+        | Promise<ListMoreTransactionsResponse>
+        | ListMoreTransactionsResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/transactions/more',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListMoreTransactionsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListMoreTransactionsMockHandler200 = (
+  overrideResponse?:
+    | ListMoreTransactionsResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) =>
+        | Promise<ListMoreTransactionsResponse>
+        | ListMoreTransactionsResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/transactions/more',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListMoreTransactionsResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListMoreTransactionsMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/transactions/more',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListMoreTransactionsResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
+export const getListMoreTransactionsMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/transactions/more',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getListMoreTransactionsMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ accountId: string }>(
+    '*/api/accounts/:accountId/transactions/more',
+    async (
+      info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
 export const getGetTransactionMockHandler = (
   overrideResponse?:
     | GetTransactionResponse
@@ -838,6 +1076,7 @@ export const getDeleteTransactionMockHandler404 = (
 export const getTransactionsMock = () => [
   getListTransactionsMockHandler(),
   getCreateTransactionMockHandler(),
+  getListMoreTransactionsMockHandler(),
   getGetTransactionMockHandler(),
   getEditTransactionMockHandler(),
   getDeleteTransactionMockHandler(),

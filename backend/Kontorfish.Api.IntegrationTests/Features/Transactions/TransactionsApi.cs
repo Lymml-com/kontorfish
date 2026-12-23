@@ -54,6 +54,18 @@ internal static class TransactionsApi
         return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 
+    public static Task<HttpResponseMessage> GetMoreAsync(HttpClient browser, Guid accountId, string after, CancellationToken ct) =>
+        browser.GetAsync(
+            new Uri($"/api/accounts/{accountId}/transactions/more?after={Uri.EscapeDataString(after)}", UriKind.Relative), ct);
+
+    /// <summary>The next part of a section, which continues where <paramref name="after"/> says.</summary>
+    public static async Task<JsonElement> ReadMoreAsync(HttpClient browser, Guid accountId, string after, CancellationToken ct)
+    {
+        using var response = await GetMoreAsync(browser, accountId, after, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
     public static Task<HttpResponseMessage> GetTransactionAsync(HttpClient browser, Guid id, CancellationToken ct) =>
         browser.GetAsync(TransactionPath(id), ct);
 

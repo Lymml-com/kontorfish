@@ -6,6 +6,7 @@
  */
 
 export * from './accountType';
+export * from './continuedTransaction';
 export * from './createTransactionRequest';
 export * from './createTransactionResponse';
 export * from './editTransactionRequest';
@@ -16,6 +17,8 @@ export * from './inputError';
 export * from './inputErrorParams';
 export * from './invalidInputProblem';
 export * from './listedTransaction';
+export * from './listMoreTransactionsParams';
+export * from './listMoreTransactionsResponse';
 export * from './listTransactionsParams';
 export * from './listTransactionsResponse';
 export * from './transactionsAccount';

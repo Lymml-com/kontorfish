@@ -6,6 +6,8 @@
  */
 import type {
   GetTransactionResponse,
+  ListMoreTransactionsParams,
+  ListMoreTransactionsResponse,
   ListTransactionsParams,
   ListTransactionsResponse,
 } from '../model';
@@ -216,6 +218,37 @@ export function listTransactionsResource(
 /**
  * @remarks httpResource is available in Angular 19.2 and later.
  */
+export function listMoreTransactionsResource(
+  accountId: Signal<string | undefined>,
+  params: Signal<ListMoreTransactionsParams | undefined> | undefined,
+  options: OrvalHttpResourceOptions<ListMoreTransactionsResponse, unknown> & {
+    defaultValue: NoInfer<ListMoreTransactionsResponse>;
+  },
+): HttpResourceRef<ListMoreTransactionsResponse>;
+export function listMoreTransactionsResource(
+  accountId: Signal<string | undefined>,
+  params?: Signal<ListMoreTransactionsParams | undefined>,
+  options?: OrvalHttpResourceOptions<ListMoreTransactionsResponse, unknown>,
+): HttpResourceRef<ListMoreTransactionsResponse | undefined>;
+export function listMoreTransactionsResource(
+  accountId: Signal<string | undefined>,
+  params?: Signal<ListMoreTransactionsParams | undefined>,
+  options?: OrvalHttpResourceOptions<ListMoreTransactionsResponse, unknown>,
+): HttpResourceRef<ListMoreTransactionsResponse | undefined> {
+  return httpResource<ListMoreTransactionsResponse>(() => {
+    if (accountId() === undefined) return undefined;
+    if (params && params() === undefined) return undefined;
+    const request = {
+      url: `/api/accounts/${accountId()}/transactions/more`,
+      params: filterParams(params?.() ?? {}, new Set<string>([])),
+    };
+    return applyOrvalRequestExtension(request, options);
+  }, options);
+}
+
+/**
+ * @remarks httpResource is available in Angular 19.2 and later.
+ */
 export function getTransactionResource(
   transactionId: Signal<string | undefined>,
   options: OrvalHttpResourceOptions<GetTransactionResponse, unknown> & {
@@ -244,6 +277,8 @@ export function getTransactionResource(
 
 export type ListTransactionsResourceResult =
   NonNullable<ListTransactionsResponse>;
+export type ListMoreTransactionsResourceResult =
+  NonNullable<ListMoreTransactionsResponse>;
 export type GetTransactionResourceResult = NonNullable<GetTransactionResponse>;
 
 /**
