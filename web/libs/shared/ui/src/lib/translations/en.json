@@ -10,6 +10,7 @@
   "goToAccounts": "Go to your Accounts",
   "editAccount": "Edit Account",
   "balance": "Balance",
+  "projectedBalance": "Projected balance",
   "startingBalance": "Starting balance",
   "cancel": "Cancel"
 }

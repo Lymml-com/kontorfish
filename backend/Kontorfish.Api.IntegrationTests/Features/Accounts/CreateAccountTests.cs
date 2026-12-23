@@ -119,7 +119,7 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
             var after = DateTimeOffset.UtcNow;
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            var account = Assert.Single(await AccountsApi.ListAccountsAsync(browser, ct));
+            var account = Assert.Single(await AccountsApi.ListAccountsInAsync(browser, "Pacific/Kiritimati", ct));
             Assert.Equal(amount, account.GetProperty("balance").GetInt64());
             await using var db = await Database.OpenAsync(app, ct);
             var opening = Assert.Single(await db.Transactions.ToListAsync(ct));

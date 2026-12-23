@@ -34,6 +34,9 @@ public static class TransactionInput
     public const int MaxPayeeLength = 100;
     public const int MaxDescriptionLength = 5_000;
 
+    /// <summary>How far after today a transaction can be. Like <see cref="MinDate"/>, it catches typos in the year.</summary>
+    public const int MaxYearsAhead = 10;
+
     /// <summary>Catches typos in the year, such as 0226.</summary>
     public static readonly DateOnly MinDate = new(1900, 1, 1);
 
@@ -52,7 +55,7 @@ public static class TransactionInput
         [
             CheckAmount(input.Amount, currency),
             // Without a time zone, nobody knows which day is today.
-            CheckDate(input.Date, timeZoneKnown ? timeZone!.DayAt(now) : null),
+            CheckDate(input.Date, timeZoneKnown ? timeZone!.DayAt(now).AddYears(MaxYearsAhead) : null),
             string.IsNullOrEmpty(title)
                 ? new InputError("#/title", "title.missing", "The title is missing.")
                 : CheckLength(title, "title", MaxTitleLength),
@@ -84,7 +87,8 @@ public static class TransactionInput
         _ => null,
     };
 
-    internal static InputError? CheckDate(DateOnly? date, DateOnly? today)
+    /// <param name="max">The latest day allowed, or <c>null</c> if it isn't known.</param>
+    internal static InputError? CheckDate(DateOnly? date, DateOnly? max)
     {
         if (date is null)
         {
@@ -100,12 +104,12 @@ public static class TransactionInput
                 string.Create(CultureInfo.InvariantCulture, $"The date can't be before {MinDate:yyyy-MM-dd}."));
         }
 
-        return date > today
+        return date > max
             ? new InputError(
                 "#/date",
                 "date.tooLate",
-                new Dictionary<string, object> { ["max"] = today },
-                string.Create(CultureInfo.InvariantCulture, $"The date can't be after {today:yyyy-MM-dd}."))
+                new Dictionary<string, object> { ["max"] = max },
+                string.Create(CultureInfo.InvariantCulture, $"The date can't be after {max:yyyy-MM-dd}."))
             : null;
     }
 

@@ -12,8 +12,13 @@ export interface TransactionsAccount {
   name: string;
   /** ISO 4217 code of the currency of every amount. */
   currency: string;
-  /** In the currency's minor unit. */
+  /** The sum of the transactions up to and including today, in the currency's minor unit. */
   balance: number;
+  /**
+   * The sum of all transactions, or `null` if none is upcoming.
+   * @nullable
+   */
+  projectedBalance: number | null;
   /** Whether it has an opening transaction. Without one, it started at zero. */
   hasStartingBalance: boolean;
 }

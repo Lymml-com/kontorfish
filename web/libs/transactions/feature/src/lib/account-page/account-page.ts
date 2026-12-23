@@ -24,6 +24,7 @@ import {
     @if (store.account(); as account) {
       <kf-account-transactions
         [account]="account"
+        [upcoming]="store.upcoming()"
         [transactions]="store.transactions()"
         [format]="format"
         [dateFormat]="dateFormat"

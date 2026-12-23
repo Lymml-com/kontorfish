@@ -20,6 +20,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -520,6 +528,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1769,29 +1785,42 @@
           "name",
           "type",
           "currency",
-          "balance"
+          "balance",
+          "projectedBalance"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
+            "description": "The Account's ID.",
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The Account's name."
           },
           "type": {
+            "description": "What kind of Account it is.",
             "$ref": "#/components/schemas/AccountType"
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "description": "ISO 4217 code."
           },
           "balance": {
             "type": "integer",
+            "description": "The sum of its transactions up to and including today, in the currency's minor unit.",
+            "format": "int64"
+          },
+          "projectedBalance": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The sum of all its transactions, or `null` if none is upcoming.",
             "format": "int64"
           }
-        },
-        "description": "An Account with its balance, the sum of its transactions in the minor unit of its currency."
+        }
       },
       "ListedTransaction": {
         "required": [
@@ -1842,20 +1871,28 @@
       "ListTransactionsResponse": {
         "required": [
           "account",
+          "upcoming",
           "transactions"
         ],
         "type": "object",
         "properties": {
           "account": {
-            "description": "The Account, whose balance belongs to exactly these transactions.",
+            "description": "The Account, whose balances belong to exactly these transactions.",
             "$ref": "#/components/schemas/TransactionsAccount"
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedTransaction"
+            },
+            "description": "The transactions after today, the nearest day first. Within a day, the order is the same as below."
           },
           "transactions": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListedTransaction"
             },
-            "description": "The newest first. The opening transaction is the last of its day."
+            "description": "Those up to today, the newest first. The opening transaction is the last of its day."
           }
         }
       },
@@ -2051,6 +2088,7 @@
           "name",
           "currency",
           "balance",
+          "projectedBalance",
           "hasStartingBalance"
         ],
         "type": "object",
@@ -2070,7 +2108,15 @@
           },
           "balance": {
             "type": "integer",
-            "description": "In the currency's minor unit.",
+            "description": "The sum of the transactions up to and including today, in the currency's minor unit.",
+            "format": "int64"
+          },
+          "projectedBalance": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The sum of all transactions, or `null` if none is upcoming.",
             "format": "int64"
           },
           "hasStartingBalance": {

@@ -3,20 +3,24 @@ using Kontorfish.Api.Common.Accounts;
 
 namespace Kontorfish.Api.Features.Transactions.ListTransactions;
 
-/// <param name="Account">The Account, whose balance belongs to exactly these transactions.</param>
-/// <param name="Transactions">The newest first. The opening transaction is the last of its day.</param>
-public sealed record ListTransactionsResponse(TransactionsAccount Account, IReadOnlyList<ListedTransaction> Transactions);
+/// <param name="Account">The Account, whose balances belong to exactly these transactions.</param>
+/// <param name="Upcoming">The transactions after today, the nearest day first. Within a day, the order is the same as below.</param>
+/// <param name="Transactions">Those up to today, the newest first. The opening transaction is the last of its day.</param>
+public sealed record ListTransactionsResponse(
+    TransactionsAccount Account, IReadOnlyList<ListedTransaction> Upcoming, IReadOnlyList<ListedTransaction> Transactions);
 
 /// <param name="Id">The Account's ID.</param>
 /// <param name="Name">The Account's name.</param>
 /// <param name="Currency">ISO 4217 code of the currency of every amount.</param>
-/// <param name="Balance">In the currency's minor unit.</param>
+/// <param name="Balance">The sum of the transactions up to and including today, in the currency's minor unit.</param>
+/// <param name="ProjectedBalance">The sum of all transactions, or <c>null</c> if none is upcoming.</param>
 /// <param name="HasStartingBalance">Whether it has an opening transaction. Without one, it started at zero.</param>
 public sealed record TransactionsAccount(
     Guid Id,
     string Name,
     string Currency,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Balance,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? ProjectedBalance,
     bool HasStartingBalance);
 
 /// <param name="Id">The transaction's ID.</param>

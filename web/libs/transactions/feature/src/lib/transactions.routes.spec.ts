@@ -3,10 +3,11 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { TIME_ZONE } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { transactionsRoutes } from './transactions.routes';
 
@@ -30,6 +31,7 @@ describe('transactionsRoutes', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(transactionsRoutes),
+        { provide: TIME_ZONE, useValue: signal('Asia/Tokyo') },
         provideTranslations(() => 'en', sharedTranslations),
       ],
     });
@@ -64,10 +66,11 @@ describe('transactionsRoutes', () => {
       http
         .expectOne({
           method: 'GET',
-          url: `${origin}/api/accounts/${account.id}/transactions`,
+          url: `${origin}/api/accounts/${account.id}/transactions?timeZone=Asia/Tokyo`,
         })
         .flush({
-          account: { ...account, balance },
+          account: { ...account, balance, projectedBalance: null },
+          upcoming: [],
           transactions: balance ? [coffee] : [],
         });
       await settle();
