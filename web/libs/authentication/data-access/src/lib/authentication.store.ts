@@ -47,11 +47,7 @@ const RENDERED = makeStateKey<{
 
 /** `noUser` is a new instance, where sign-up is still open. */
 export type AuthenticationStatus =
-  | 'loading'
-  | 'unreachable'
-  | 'noUser'
-  | 'signedOut'
-  | 'signedIn';
+  'loading' | 'unreachable' | 'noUser' | 'signedOut' | 'signedIn';
 
 /** Why signing up or in failed. */
 export type AuthenticationError =

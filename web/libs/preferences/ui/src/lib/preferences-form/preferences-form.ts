@@ -55,8 +55,7 @@ export interface PreferencesView extends SelectedView {
 
 /** Why the Preferences weren't saved. */
 export type PreferencesFormError =
-  | { reason: 'notSaved' }
-  | ({ reason: 'invalidInput' } & InputErrorView);
+  { reason: 'notSaved' } | ({ reason: 'invalidInput' } & InputErrorView);
 
 // Each language by its own name, so that whoever can't read the current one finds theirs.
 const languageNames = { en: 'language.en', de: 'language.de' } as const;

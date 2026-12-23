@@ -934,8 +934,7 @@ export const getPostApiResendConfirmationEmailMockHandler400 = (
           HttpResponseResolver<PathParams, ResendConfirmationEmailRequest>
         >[0],
       ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+        Promise<HttpValidationProblemDetails> | HttpValidationProblemDetails),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, ResendConfirmationEmailRequest>(
@@ -1023,8 +1022,7 @@ export const getPostApiForgotPasswordMockHandler400 = (
           HttpResponseResolver<PathParams, ForgotPasswordRequest>
         >[0],
       ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+        Promise<HttpValidationProblemDetails> | HttpValidationProblemDetails),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, ForgotPasswordRequest>(
@@ -1112,8 +1110,7 @@ export const getPostApiResetPasswordMockHandler400 = (
           HttpResponseResolver<PathParams, ResetPasswordRequest>
         >[0],
       ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+        Promise<HttpValidationProblemDetails> | HttpValidationProblemDetails),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, ResetPasswordRequest>(
@@ -1197,8 +1194,7 @@ export const getPostApiManage2faMockHandler400 = (
     | ((
         info: Parameters<HttpResponseResolver<PathParams, TwoFactorRequest>>[0],
       ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+        Promise<HttpValidationProblemDetails> | HttpValidationProblemDetails),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, TwoFactorRequest>(
@@ -1299,8 +1295,7 @@ export const getGetApiManageInfoMockHandler400 = (
     | ((
         info: Parameters<HttpResponseResolver>[0],
       ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+        Promise<HttpValidationProblemDetails> | HttpValidationProblemDetails),
   options?: RequestHandlerOptions,
 ) => {
   return http.get(
@@ -1399,8 +1394,7 @@ export const getPostApiManageInfoMockHandler400 = (
     | ((
         info: Parameters<HttpResponseResolver<PathParams, InfoRequest>>[0],
       ) =>
-        | Promise<HttpValidationProblemDetails>
-        | HttpValidationProblemDetails),
+        Promise<HttpValidationProblemDetails> | HttpValidationProblemDetails),
   options?: RequestHandlerOptions,
 ) => {
   return http.post<PathParams, InfoRequest>(

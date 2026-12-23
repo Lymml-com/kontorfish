@@ -23,8 +23,7 @@ import type { ResourceStatus, Signal } from '@angular/core';
 export interface OrvalHttpResourceRequestExtension {
   /** Extra headers merged over generated headers. Pass a function to read signals reactively. */
   headers?:
-    | HttpResourceRequest['headers']
-    | (() => HttpResourceRequest['headers']);
+    HttpResourceRequest['headers'] | (() => HttpResourceRequest['headers']);
   /** Angular HttpContext forwarded to the underlying request. Pass a function to derive it reactively. */
   context?: HttpContext | (() => HttpContext);
   /** Last-resort escape hatch: transform the final request descriptor. Runs inside the resource's reactive context. */
@@ -105,10 +104,7 @@ export function applyOrvalRequestExtension(
 }
 
 type AngularHttpParamValue =
-  | string
-  | number
-  | boolean
-  | Array<string | number | boolean>;
+  string | number | boolean | Array<string | number | boolean>;
 type AngularHttpParamValueWithNullable = AngularHttpParamValue | null;
 
 function filterParams(

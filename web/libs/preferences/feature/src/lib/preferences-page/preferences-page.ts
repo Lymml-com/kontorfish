@@ -59,12 +59,10 @@ export class PreferencesPage {
     dateFormat: inject(AUTOMATIC_DATE_FORMAT),
   };
   private readonly automaticTimeZone = inject(AUTOMATIC_TIME_ZONE);
-  protected readonly automatic = computed(
-    (): AutomaticPreferencesView => ({
-      ...this.automaticFormats,
-      timeZone: this.automaticTimeZone(),
-    }),
-  );
+  protected readonly automatic = computed((): AutomaticPreferencesView => ({
+    ...this.automaticFormats,
+    timeZone: this.automaticTimeZone(),
+  }));
   private readonly router = inject(Router);
   private readonly loadPage = inject(LOAD_PAGE);
 
