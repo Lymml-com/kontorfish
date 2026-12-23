@@ -24,7 +24,7 @@ app.use(
   }),
 );
 
-app.use('/**', (req, res, next) => {
+app.use((req, res, next) => {
   angularApp
     .handle(req)
     .then((response) =>
@@ -37,7 +37,9 @@ app.use('/**', (req, res, next) => {
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = Number(process.env['PORT'] || 4000);
   const host = process.env['HOST'];
-  const onListening = async () => {
+  // Express 5 also calls this when listening fails; exitOnListenError handles that.
+  const onListening = async (error?: Error) => {
+    if (error) return;
     console.log(
       `Node Express server listening on http://${host ?? 'localhost'}:${port}`,
     );
