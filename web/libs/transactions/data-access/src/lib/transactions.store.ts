@@ -1,8 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import {
-  ChosenPreferences,
-  DeviceTimeZone,
+  injectInTimeZone,
   injectRenderedAddress,
   InputError,
   isOutcomeUnknown,
@@ -34,16 +33,7 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import {
-  catchError,
-  defer,
-  firstValueFrom,
-  from,
-  Observable,
-  of,
-  switchMap,
-  throwError,
-} from 'rxjs';
+import { catchError, firstValueFrom, Observable, of, throwError } from 'rxjs';
 
 // A hung API must not hold up server-side rendering.
 const loadTimeoutMs = 5_000;
@@ -140,9 +130,7 @@ export const TransactionsStore = signalStore(
       };
     return {
       _api: inject(TransactionsService),
-      _preferences: inject(ChosenPreferences),
-      _timeZone: timeZone,
-      _deviceTimeZone: inject(DeviceTimeZone),
+      _inTimeZone: injectInTimeZone(),
       // The resources keep server-side rendering waiting until the API has answered.
       _list: listTransactionsResource(
         computed(() => _listed()?.id),
@@ -299,19 +287,6 @@ export const TransactionsStore = signalStore(
       errorsOf = saveErrorsOf,
     ): Promise<boolean> => send(request, { reason: 'maybeSaved' }, errorsOf);
 
-    /** Otherwise the device's time zone would decide which day is today, although the User may have chosen another. */
-    const withTimeZone = (
-      request: (timeZone: string) => Observable<unknown>,
-    ): Observable<unknown> => {
-      const sent = defer(() => {
-        store._deviceTimeZone.update();
-        return request(store._timeZone());
-      });
-      return store._preferences.unknown
-        ? from(store._preferences.loadIfUnknown()).pipe(switchMap(() => sent))
-        : sent;
-    };
-
     /** Adds to the parts of the list they were loaded for, and to nothing once it has been loaded again. */
     const updateParts = (
       list: ListTransactionsResponse,
@@ -410,7 +385,7 @@ export const TransactionsStore = signalStore(
         transaction: NewTransaction,
       ): Promise<boolean> =>
         save(
-          withTimeZone((timeZone) =>
+          store._inTimeZone((timeZone) =>
             store._api.createTransaction(
               accountId,
               { ...transaction, timeZone },
@@ -428,7 +403,7 @@ export const TransactionsStore = signalStore(
       /** Resolves to whether the changes were saved. */
       edit: (id: string, changes: TransactionChanges): Promise<boolean> =>
         save(
-          withTimeZone((timeZone) =>
+          store._inTimeZone((timeZone) =>
             store._api.editTransaction(
               id,
               { ...changes, timeZone },
@@ -452,7 +427,7 @@ export const TransactionsStore = signalStore(
         startingBalance: StartingBalanceInput,
       ): Promise<boolean> =>
         save(
-          withTimeZone((timeZone) =>
+          store._inTimeZone((timeZone) =>
             store._api.addStartingBalance(
               accountId,
               { ...startingBalance, timeZone },
@@ -466,7 +441,7 @@ export const TransactionsStore = signalStore(
         startingBalance: StartingBalanceInput,
       ): Promise<boolean> =>
         save(
-          withTimeZone((timeZone) =>
+          store._inTimeZone((timeZone) =>
             store._api.editStartingBalance(
               accountId,
               { ...startingBalance, timeZone },
