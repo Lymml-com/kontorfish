@@ -10,7 +10,7 @@ import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
   AccountStatus,
   TransactionsError,
-  TransactionsStore,
+  StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
@@ -18,7 +18,7 @@ import { of } from 'rxjs';
 import { expect, fn } from 'storybook/test';
 import { NewStartingBalancePage } from './new-starting-balance-page';
 
-/** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
+/** Stands in for StartingBalanceStore, so the page renders a fixed state without calling the API. */
 function fakeStore(
   formStatus: AccountStatus,
   errors: TransactionsError[] = [],
@@ -38,7 +38,7 @@ function fakeStore(
 
 const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
   moduleMetadata({
-    providers: [{ provide: TransactionsStore, useValue: store }],
+    providers: [{ provide: StartingBalanceStore, useValue: store }],
   });
 
 const params = { accountId: '1' };

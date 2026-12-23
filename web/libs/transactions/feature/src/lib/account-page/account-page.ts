@@ -10,7 +10,7 @@ import {
   DATE_FORMAT,
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
-import { TransactionsStore } from '@kontorfish/transactions/data-access';
+import { AccountPageStore } from '@kontorfish/transactions/data-access';
 import { AccountTransactions, Unavailable } from '@kontorfish/transactions/ui';
 import { openForEachAddress } from '../page';
 
@@ -40,7 +40,7 @@ import { openForEachAddress } from '../page';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountPage {
-  protected readonly store = inject(TransactionsStore);
+  protected readonly store = inject(AccountPageStore);
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);

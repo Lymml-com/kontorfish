@@ -7,7 +7,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import {
   StartingBalanceInput,
-  TransactionsStore,
+  StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';
 import { StartingBalanceForm, Unavailable } from '@kontorfish/transactions/ui';
 import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
@@ -39,7 +39,7 @@ import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditStartingBalancePage {
-  protected readonly store = inject(TransactionsStore);
+  protected readonly store = inject(StartingBalanceStore);
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);

@@ -13,6 +13,7 @@ import {
   getListAccountsMockHandler,
 } from '@kontorfish/transactions/api-client/mocks';
 import {
+  AccountPageStore,
   AccountStatus,
   OpenedTransaction,
   TransactionsError,
@@ -161,7 +162,9 @@ export const Failed = meta.story({
 
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const LoadedFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
   beforeEach: ({ msw }) => {
     msw.use(
       getGetTransactionMockHandler(coffee),
@@ -197,7 +200,9 @@ export const LoadedFromApi = meta.story({
 });
 
 export const MissingFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
   beforeEach: ({ msw }) => {
     msw.use(getGetTransactionMockHandler404());
   },
