@@ -11,15 +11,15 @@ public sealed class TransactionInputTests
     private static readonly CreateTransactionRequest Coffee = new(-350, new DateOnly(2026, 12, 1), "Coffee", "UTC");
 
     [Theory]
-    [InlineData("Pacific/Pago_Pago", "2026-12-31")]
-    [InlineData("Europe/Berlin", "2027-01-01")]
-    [InlineData("Pacific/Kiritimati", "2027-01-02")]
-    public void The_latest_day_is_today_in_the_time_zone(string timeZone, string day)
+    [InlineData("Pacific/Pago_Pago", "2036-12-31")]
+    [InlineData("Europe/Berlin", "2037-01-01")]
+    [InlineData("Pacific/Kiritimati", "2037-01-02")]
+    public void The_latest_day_is_10_years_after_today_in_the_time_zone(string timeZone, string day)
     {
-        var today = DateOnly.Parse(day, CultureInfo.InvariantCulture);
+        var latest = DateOnly.Parse(day, CultureInfo.InvariantCulture);
 
-        Assert.Empty(ErrorsOf(Coffee with { Date = today, TimeZone = timeZone }));
-        Assert.Equal(["date.tooLate"], ErrorsOf(Coffee with { Date = today.AddDays(1), TimeZone = timeZone }));
+        Assert.Empty(ErrorsOf(Coffee with { Date = latest, TimeZone = timeZone }));
+        Assert.Equal(["date.tooLate"], ErrorsOf(Coffee with { Date = latest.AddDays(1), TimeZone = timeZone }));
     }
 
     [Fact]

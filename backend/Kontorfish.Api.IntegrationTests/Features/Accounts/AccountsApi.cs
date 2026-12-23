@@ -26,6 +26,14 @@ internal static class AccountsApi
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
+    /// <summary>The Accounts with their balances on the day it is in this time zone.</summary>
+    public static async Task<List<JsonElement>> ListAccountsInAsync(HttpClient browser, string timeZone, CancellationToken ct)
+    {
+        var body = await browser.GetFromJsonAsync<JsonElement>(
+            new Uri($"/api/accounts?timeZone={Uri.EscapeDataString(timeZone)}", UriKind.Relative), ct);
+        return [.. body.GetProperty("accounts").EnumerateArray()];
+    }
+
     public static Task<HttpResponseMessage> GetAccountsAsync(HttpClient browser, CancellationToken ct, Guid? workspaceId = null) =>
         browser.GetAsync(new Uri(Path(workspaceId), UriKind.Relative), ct);
 

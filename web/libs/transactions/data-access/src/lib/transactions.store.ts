@@ -91,6 +91,7 @@ export const TransactionsStore = signalStore(
   }),
   withProps(({ _listed, _accountsParams, _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
+    const timeZone = inject(TIME_ZONE);
     /** For the `request` option of the resource that loads this Account or transaction. */
     const requestOf =
       (opened: () => Opened | undefined) =>
@@ -102,11 +103,13 @@ export const TransactionsStore = signalStore(
     return {
       _api: inject(TransactionsService),
       _preferences: inject(ChosenPreferences),
-      _timeZone: inject(TIME_ZONE),
+      _timeZone: timeZone,
       _deviceTimeZone: inject(DeviceTimeZone),
       // The resources keep server-side rendering waiting until the API has answered.
       _list: listTransactionsResource(
         computed(() => _listed()?.id),
+        // It decides which day is today, so the list is loaded again when it changes.
+        computed(() => ({ timeZone: timeZone() })),
         { request: requestOf(_listed) },
       ),
       /** To choose from in a form. */
@@ -145,10 +148,15 @@ export const TransactionsStore = signalStore(
     return {
       /** Of the Account's page. */
       status: computed(() => statusOf(_list)),
-      /** The Account whose page is open, with its balance. */
+      /** The Account whose page is open, with its balances. */
       account: computed(
         (): TransactionsAccount | undefined => currentValueOf(_list)?.account,
       ),
+      /** Those after today, the nearest first. */
+      upcoming: computed(
+        (): Transaction[] => currentValueOf(_list)?.upcoming ?? [],
+      ),
+      /** Those up to today, the newest first. */
       transactions: computed(
         (): Transaction[] => currentValueOf(_list)?.transactions ?? [],
       ),

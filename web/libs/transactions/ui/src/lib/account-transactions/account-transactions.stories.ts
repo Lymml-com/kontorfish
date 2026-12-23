@@ -2,8 +2,9 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
+import { TransactionView } from '../transaction-list/transaction-list';
 import { AccountTransactions } from './account-transactions';
 
 const meta = preview.meta({
@@ -22,7 +23,14 @@ const meta = preview.meta({
     }),
   ],
   args: {
-    account: { id: '1', name: 'Wallet', currency: 'EUR', balance: 298750 },
+    account: {
+      id: '1',
+      name: 'Wallet',
+      currency: 'EUR',
+      balance: 298750,
+      projectedBalance: null,
+    },
+    upcoming: [],
     transactions: [],
     format: {
       numbers: 'commaPoint',
@@ -98,6 +106,68 @@ export const WithTransactions = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Go to your Accounts' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/$/));
+  },
+});
+
+const rent: TransactionView = {
+  id: 'r',
+  type: 'ordinary',
+  date: '2027-01-01',
+  amount: -298750,
+  title: 'Rent',
+  payee: null,
+};
+
+/** They come first, and the projected balance counts them. It is shown even if it is 0. */
+export const WithUpcoming = meta.story({
+  args: {
+    account: {
+      id: '1',
+      name: 'Wallet',
+      currency: 'EUR',
+      balance: 298750,
+      projectedBalance: 0,
+    },
+    upcoming: [rent],
+    transactions: [
+      { ...rent, id: 's', date: '2026-12-01', amount: 298750, title: 'Salary' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getAllByRole('term').map((term) => term.textContent),
+    ).toEqual(['Balance', 'Projected balance']);
+    const [balance, projected] = canvas.getAllByRole('definition');
+    await expect(balance).toHaveTextContent(/^€\s2,987\.50$/);
+    await expect(projected).toHaveTextContent(/^€\s0\.00$/);
+
+    await expect(
+      canvas.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+    ).toEqual(['Upcoming transactions', 'Transactions']);
+    const upcoming = within(
+      canvas.getByRole('table', { name: 'Upcoming transactions' }),
+    );
+    await expect(
+      upcoming.getByRole('row', { name: /^01\.01\.2027 Rent -€\s2,987\.50$/ }),
+    ).toBeVisible();
+    await expect(upcoming.queryByText('Salary')).toBeNull();
+    await expect(upcoming.getByRole('link', { name: 'Rent' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/transactions\/r\/edit$/),
+    );
+    const others = within(canvas.getByRole('table', { name: 'Transactions' }));
+    await expect(others.getByText('Salary')).toBeVisible();
+  },
+});
+
+export const OnlyUpcoming = meta.story({
+  args: { upcoming: [rent] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('table')).toHaveLength(1);
+    await expect(canvas.queryByText(/any transactions yet/)).toBeNull();
+    await expect(
+      canvas.getByRole('link', { name: 'Record a transaction' }),
+    ).toBeVisible();
   },
 });
 

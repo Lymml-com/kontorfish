@@ -19,6 +19,7 @@ export * from './listAccountsParams';
 export * from './listAccountsResponse';
 export * from './listedAccount';
 export * from './listedTransaction';
+export * from './listTransactionsParams';
 export * from './listTransactionsResponse';
 export * from './transactionsAccount';
 export * from './transactionType';

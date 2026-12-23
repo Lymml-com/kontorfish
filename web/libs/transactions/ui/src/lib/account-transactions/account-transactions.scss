@@ -2,12 +2,12 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.account__balance {
+.account__balances > div {
   display: flex;
   gap: 1rem;
 }
 
-.account__balance dd {
+.account__balances dd {
   margin: 0;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

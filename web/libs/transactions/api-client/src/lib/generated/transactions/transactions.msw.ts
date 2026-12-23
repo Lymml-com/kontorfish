@@ -27,7 +27,25 @@ export const getListTransactionsResponseMock = (
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
     currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
     balance: faker.number.int(),
+    projectedBalance: faker.helpers.arrayElement([faker.number.int(), null]),
   },
+  upcoming: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    type: faker.helpers.arrayElement(Object.values(TransactionType)),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    payee: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+  })),
   transactions: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -56,7 +74,25 @@ export const getListTransactionsResponseMock200 = (
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
     currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
     balance: faker.number.int(),
+    projectedBalance: faker.helpers.arrayElement([faker.number.int(), null]),
   },
+  upcoming: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    type: faker.helpers.arrayElement(Object.values(TransactionType)),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    payee: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+  })),
   transactions: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,

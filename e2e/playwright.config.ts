@@ -18,14 +18,14 @@ export default defineConfig({
     { name: 'first-sign-up', testMatch: 'first-sign-up.setup.ts', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'chromium',
-      testIgnore: ['transactions.spec.ts', 'preferences.spec.ts', 'container-restart.spec.ts'],
+      testIgnore: ['transactions.spec.ts', 'upcoming-transactions.spec.ts', 'preferences.spec.ts', 'container-restart.spec.ts'],
       dependencies: ['first-sign-up'],
       use: { ...devices['Desktop Chrome'], storageState: firstUserSession },
     },
     // After those above, because it changes the total that the tests of Accounts check.
     {
       name: 'transactions',
-      testMatch: 'transactions.spec.ts',
+      testMatch: ['transactions.spec.ts', 'upcoming-transactions.spec.ts'],
       dependencies: ['chromium'],
       use: { ...devices['Desktop Chrome'], storageState: firstUserSession },
     },

@@ -7,4 +7,6 @@
 
 export type ListAccountsParams = {
   workspaceId?: string;
+  /** IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown. */
+  timeZone?: string;
 };
