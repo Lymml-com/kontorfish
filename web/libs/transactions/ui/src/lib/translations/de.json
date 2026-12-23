@@ -29,6 +29,9 @@
   "error.notDeleted": "Deine Transaktion konnte nicht gelöscht werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "error.maybeDeleted": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde deine Transaktion gelöscht, vielleicht auch nicht. Versuche es noch einmal.",
   "error.missing": "Deine Änderungen konnten nicht gespeichert werden, weil es diese Transaktion nicht mehr gibt.",
+  "inputError.account.unknown": "Dieses Konto gibt es nicht mehr. Wähle ein anderes.",
+  "inputError.account.otherWorkspace": "Dieses Konto ist in einem anderen Bereich. Wähle ein anderes.",
+  "inputError.account.otherCurrency": "Dieses Konto hat eine andere Währung. Wähle ein anderes.",
   "inputError.amount.missing": "Gib einen Betrag ein.",
   "inputError.amount.zero": "Der Betrag darf nicht 0 sein.",
   "inputError.amount.tooLarge": "Der Betrag darf höchstens {{ max }} sein.",
@@ -44,5 +47,7 @@
   "amountError.negative": "Gib den Betrag ohne Vorzeichen ein und wähle, ob es eine Ausgabe oder Einnahme ist.",
   "amountError.noDecimals": "Der Betrag darf keine Nachkommastellen haben. Schreibe ihn wie {{ example }}.",
   "amountError.tooManyDecimals": "Der Betrag darf höchstens {{ places }} Nachkommastellen haben. Schreibe ihn wie {{ example }}.",
-  "amountError.tooLarge": "Der Betrag ist zu groß."
+  "amountError.tooLarge": "Der Betrag ist zu groß.",
+  "noAccounts": "Um eine Transaktion zu erfassen, brauchst du zuerst ein Konto.",
+  "createAccount": "Erstes Konto anlegen"
 }

@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationInitStatus, signal } from '@angular/core';
+import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,6 +14,15 @@ import { transactionsRoutes } from './transactions.routes';
 const origin = document.location.origin;
 const wallet = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
 const visa = { id: '2', name: 'Visa', type: 'creditCard', currency: 'EUR' };
+const accounts = [wallet, visa].map((account) => ({
+  ...account,
+  balance: 0,
+  projectedBalance: null,
+}));
+
+/** Stands in for the overview, which another domain owns. */
+@Component({ template: 'Overview' })
+class Overview {}
 const coffee = {
   id: 'a',
   type: 'ordinary',
@@ -24,21 +33,22 @@ const coffee = {
 };
 
 describe('transactionsRoutes', () => {
-  /** Opens the form for a new transaction of the Wallet. */
-  async function openForm() {
+  /** Opens the form for a new transaction, by default the Wallet's. */
+  async function openForm(url = '/accounts/1/transactions/new') {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter(transactionsRoutes),
+        provideRouter([
+          ...transactionsRoutes,
+          { path: '', pathMatch: 'full', component: Overview },
+        ]),
         { provide: TIME_ZONE, useValue: signal('Asia/Tokyo') },
         provideTranslations(() => 'en', sharedTranslations),
       ],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
-    const harness = await RouterTestingHarness.create(
-      '/accounts/1/transactions/new',
-    );
+    const harness = await RouterTestingHarness.create(url);
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
     const page = () => harness.fixture.nativeElement as HTMLElement;
@@ -55,10 +65,19 @@ describe('transactionsRoutes', () => {
       await harness.fixture.whenStable();
       harness.detectChanges();
     };
-    /** Answers the request for a form's Account. */
-    const answerForm = async (account: { id: string }) => {
+    const choose = (name: string) => {
+      const select = page().querySelector<HTMLSelectElement>('select');
+      const option = [...(select?.options ?? [])].find(
+        ({ text }) => text.trim() === name,
+      );
+      if (!select || !option) throw new Error(`No Account ${name}`);
+      select.value = option.value;
+      select.dispatchEvent(new Event('change'));
+    };
+    /** Answers the request for the Accounts to choose from. */
+    const answerAccounts = async () => {
       TestBed.tick();
-      http.expectOne(`${origin}/api/accounts/${account.id}`).flush(account);
+      http.expectOne(`${origin}/api/accounts`).flush({ accounts });
       await settle();
     };
     const answerList = async (account: { id: string }, balance: number) => {
@@ -83,18 +102,22 @@ describe('transactionsRoutes', () => {
           url: `${origin}/api/transactions/${transaction.id}`,
         })
         .flush({ ...transaction, account: wallet, description: null });
-      await settle();
+      await answerAccounts();
     };
-    const expectSave = () =>
-      http.expectOne({ method: 'POST', url: '/api/accounts/1/transactions' });
-    await answerForm(wallet);
+    const expectSave = (accountId = '1') =>
+      http.expectOne({
+        method: 'POST',
+        url: `/api/accounts/${accountId}/transactions`,
+      });
+    await answerAccounts();
     return {
       router,
       page,
       title,
       submit,
+      choose,
       settle,
-      answerForm,
+      answerAccounts,
       answerList,
       answerTransaction,
       expectSave,
@@ -117,7 +140,7 @@ describe('transactionsRoutes', () => {
   });
 
   it("never shows an earlier visit's transactions when the page is opened again", async () => {
-    const { router, page, answerList, answerForm } = await openForm();
+    const { router, page, answerList, answerAccounts } = await openForm();
     await router.navigateByUrl('/accounts/1');
     await answerList(wallet, -350);
     expect(page().textContent).toContain('Coffee');
@@ -129,7 +152,7 @@ describe('transactionsRoutes', () => {
     await answerList(visa, 0);
 
     await router.navigateByUrl('/accounts/1/transactions/new');
-    await answerForm(wallet);
+    await answerAccounts();
     await router.navigateByUrl('/accounts/1');
     TestBed.tick();
     expect(page().textContent).not.toContain('Coffee');
@@ -188,17 +211,59 @@ describe('transactionsRoutes', () => {
   });
 
   it("leaves a User alone who has opened another Account's form while the transaction was being saved", async () => {
-    const { router, title, submit, settle, answerForm, expectSave } =
+    const { router, title, submit, settle, answerAccounts, expectSave } =
       await openForm();
     submit('Coffee');
     const save = expectSave();
     await router.navigateByUrl('/accounts/2/transactions/new');
-    await answerForm(visa);
+    await answerAccounts();
     expect(title()?.value).toBe('');
 
     save.flush({ id: 'a' });
     await settle();
 
     expect(router.url).toBe('/accounts/2/transactions/new');
+  });
+
+  it('records a transaction from the overview in the chosen Account, and leads back to the overview', async () => {
+    const { router, page, submit, choose, expectSave } =
+      await openForm('/transactions/new');
+    expect(page().querySelector('select')?.value).toBe('1');
+
+    choose('Visa');
+    submit('Coffee');
+    expectSave('2').flush({ id: 'a' });
+
+    await vi.waitFor(() => expect(router.url).toBe('/'));
+  });
+
+  it("leads back to the Account's page that the form was opened from, also if another Account was chosen", async () => {
+    const { router, submit, choose, expectSave } = await openForm();
+
+    choose('Visa');
+    submit('Coffee');
+    expectSave('2').flush({ id: 'a' });
+
+    await vi.waitFor(() => expect(router.url).toBe('/accounts/1'));
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${origin}/api/accounts/1/transactions?timeZone=Asia/Tokyo`)
+      .flush({ account: { ...accounts[0] }, upcoming: [], transactions: [] });
+  });
+
+  it("moves a transaction to another Account and leads back to the Account's page it was opened from", async () => {
+    const { router, http, submit, choose, answerList, answerTransaction } =
+      await openForm();
+    await router.navigateByUrl('/accounts/1/transactions/a/edit');
+    await answerTransaction(coffee);
+
+    choose('Visa');
+    submit('Coffee');
+    const save = http.expectOne({ method: 'PUT', url: '/api/transactions/a' });
+    expect(save.request.body.accountId).toBe('2');
+    save.flush(null, { status: 204, statusText: 'No Content' });
+
+    await vi.waitFor(() => expect(router.url).toBe('/accounts/1'));
+    await answerList(wallet, 0);
   });
 });

@@ -29,6 +29,9 @@
   "error.notDeleted": "Your transaction couldn't be deleted. Check your connection and try again.",
   "error.maybeDeleted": "Kontorfish got no answer, so your transaction may have been deleted or not. Try again.",
   "error.missing": "Your changes couldn't be saved, because this transaction doesn't exist any more.",
+  "inputError.account.unknown": "This Account doesn't exist any more. Choose another one.",
+  "inputError.account.otherWorkspace": "This Account is in another Workspace. Choose another one.",
+  "inputError.account.otherCurrency": "This Account has another currency. Choose another one.",
   "inputError.amount.missing": "Enter an amount.",
   "inputError.amount.zero": "The amount can't be 0.",
   "inputError.amount.tooLarge": "The amount can be at most {{ max }}.",
@@ -44,5 +47,7 @@
   "amountError.negative": "Enter the amount without a sign, and choose whether it is an expense or income.",
   "amountError.noDecimals": "The amount can't have decimal places. Enter it like {{ example }}.",
   "amountError.tooManyDecimals": "The amount can have at most {{ places }} decimal places. Enter it like {{ example }}.",
-  "amountError.tooLarge": "The amount is too large."
+  "amountError.tooLarge": "The amount is too large.",
+  "noAccounts": "To record a transaction, you need an Account first.",
+  "createAccount": "Create your first Account"
 }

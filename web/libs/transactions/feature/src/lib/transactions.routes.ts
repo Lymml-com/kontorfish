@@ -15,6 +15,8 @@ export const transactionsRoutes: Route[] = [
     resolve: { translations: loadTranslations(transactionsTranslations) },
     children: [
       { path: 'accounts/:accountId', component: AccountPage },
+      // From the overview, where the Account is chosen in the form.
+      { path: 'transactions/new', component: NewTransactionPage },
       {
         path: 'accounts/:accountId/transactions/new',
         component: NewTransactionPage,

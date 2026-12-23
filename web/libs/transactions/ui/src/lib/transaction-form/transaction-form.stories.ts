@@ -107,7 +107,7 @@ export const OtherAccount = meta.story({
 
     await userEvent.selectOptions(account, 'Yen');
     await expect(amount).toHaveAccessibleDescription(
-      'In JPY, without a sign, for example 1,234.',
+      'In JPY, without a sign, for example 123,456.',
     );
     await expect(canvas.getByLabelText('Title')).toHaveValue('Tea');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
