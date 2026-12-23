@@ -44,6 +44,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@nx/*"
         update-types: ["version-update:semver-major"]
+      # Majors follow the Node version, which is updated by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /e2e
@@ -59,6 +62,10 @@ updates:
         applies-to: version-updates
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # Majors follow the Node version, which is updated by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/*"]
