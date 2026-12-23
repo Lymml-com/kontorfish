@@ -144,6 +144,7 @@ const withMore = getListTransactionsMockHandler({
     currency: 'EUR',
     balance: -700,
     projectedBalance: null,
+    hasStartingBalance: true,
   },
   upcoming: [],
   moreUpcoming: null,
