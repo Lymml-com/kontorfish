@@ -29,3 +29,60 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@nx/*"
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    # Dependabot reads only .config/dotnet-tools.json, so the tools in
+    # backend/dotnet-tools.json (dotnet-ef, minver-cli) are updated by hand.
+    groups:
+      dotnet:
+        applies-to: version-updates
+        patterns:
+          - "Microsoft.AspNetCore.*"
+          - "Microsoft.EntityFrameworkCore.*"
+          - "Microsoft.Extensions.*"
+          - "Npgsql*"
+        update-types: [minor, patch]
+      aspire:
+        applies-to: version-updates
+        patterns: ["Aspire.*"]
+        update-types: [minor, patch]
+      opentelemetry:
+        applies-to: version-updates
+        patterns: ["OpenTelemetry.*"]
+        update-types: [minor, patch]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Majors come with the yearly .NET upgrade.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: dotnet-sdk
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    ignore:
+      # Majors come with the yearly .NET upgrade.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
