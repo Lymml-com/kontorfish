@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" />
+    <!-- Only to raise the version Aspire brings, see Directory.Packages.props. -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
