@@ -4,10 +4,7 @@ import { injectAutomaticFormat, usualAmount } from './automatic-format';
 
 /** How numbers are written, named by the separators of the thousands and of the decimal places. */
 export type NumberFormat =
-  | 'pointComma'
-  | 'commaPoint'
-  | 'spaceComma'
-  | 'apostrophePoint';
+  'pointComma' | 'commaPoint' | 'spaceComma' | 'apostrophePoint';
 
 const automaticNumberFormatKey = makeStateKey<NumberFormat>(
   'automaticNumberFormat',

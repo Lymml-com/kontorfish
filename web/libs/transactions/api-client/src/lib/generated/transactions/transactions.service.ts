@@ -56,10 +56,7 @@ type HttpClientBodyOptions = HttpClientOptions & {
 };
 
 type AngularHttpParamValue =
-  | string
-  | number
-  | boolean
-  | Array<string | number | boolean>;
+  string | number | boolean | Array<string | number | boolean>;
 type AngularHttpParamValueWithNullable = AngularHttpParamValue | null;
 
 function filterParams(

@@ -83,8 +83,7 @@ interface Entered {
 
 /** Why the amount can't be read. */
 type AmountError =
-  | Extract<ParsedMoney, { error: string }>['error']
-  | 'negative';
+  Extract<ParsedMoney, { error: string }>['error'] | 'negative';
 
 /** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
 @Component({

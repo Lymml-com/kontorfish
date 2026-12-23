@@ -24,10 +24,7 @@ export interface CredentialsFormValue {
 export type CredentialsError =
   | {
       reason:
-        | 'signInFailed'
-        | 'signUpClosed'
-        | 'unreachable'
-        | 'wrongCredentials';
+        'signInFailed' | 'signUpClosed' | 'unreachable' | 'wrongCredentials';
     }
   | ({ reason: 'invalidInput' } & InputErrorView);
 

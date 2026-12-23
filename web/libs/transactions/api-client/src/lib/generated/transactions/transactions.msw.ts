@@ -706,8 +706,7 @@ export const getListMoreTransactionsMockHandler = (
     | ((
         info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
       ) =>
-        | Promise<ListMoreTransactionsResponse>
-        | ListMoreTransactionsResponse),
+        Promise<ListMoreTransactionsResponse> | ListMoreTransactionsResponse),
   options?: RequestHandlerOptions,
 ) => {
   return http.get<{ accountId: string }>(
@@ -734,8 +733,7 @@ export const getListMoreTransactionsMockHandler200 = (
     | ((
         info: Parameters<HttpResponseResolver<{ accountId: string }>>[0],
       ) =>
-        | Promise<ListMoreTransactionsResponse>
-        | ListMoreTransactionsResponse),
+        Promise<ListMoreTransactionsResponse> | ListMoreTransactionsResponse),
   options?: RequestHandlerOptions,
 ) => {
   return http.get<{ accountId: string }>(
