@@ -111,7 +111,7 @@ test('both pages still show the balances if the cookie names a time zone the API
 }) => {
   const address = await createAccount(page, 'Tampered');
   const rendered = await openBrowser(browser, { javaScriptEnabled: false, storageState: firstUserSession });
-  // The web server knows the last two, so it passes them on to the API.
+  // Node knows the last two, but they aren't IANA names: the web server uses UTC for them, as the API does.
   for (const timeZone of ['Mars/Olympus_Mons', '%E0%A4%A', 'PST', 'SystemV/EST5']) {
     await rendered.context().addCookies([{ name: cookieName, value: timeZone, url: test.info().project.use.baseURL }]);
     await rendered.goto(address);

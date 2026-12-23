@@ -120,13 +120,87 @@ function fromCookie(request: Request | null): string {
   }
 }
 
-/** Throws for most names that aren't known. */
+/**
+ * Whether the API knows the name too, as far as Node can tell: an IANA name, in its own case, which Node resolves. Node
+ * also resolves offsets, abbreviations such as `PST` and names such as `SystemV/EST5`, which IANA doesn't have. Throws
+ * for most names that Node doesn't know.
+ */
 function isTimeZoneName(name: string): boolean {
+  if (!ianaAreas.has(name.split('/')[0]) && !ianaZonesWithoutArea.has(name)) {
+    return false;
+  }
   const resolved = new Intl.DateTimeFormat('en', {
     timeZone: name,
   }).resolvedOptions().timeZone;
-  // Intl also accepts offsets and names in any case, which the API rejects.
   const otherCase =
     resolved !== name && resolved.toLowerCase() === name.toLowerCase();
-  return !otherCase && !/^[+-]/.test(name);
+  return !otherCase;
 }
+
+/** The folders of IANA's time zones, including those of older names such as `US/Eastern`. */
+const ianaAreas = new Set([
+  'Africa',
+  'America',
+  'Antarctica',
+  'Arctic',
+  'Asia',
+  'Atlantic',
+  'Australia',
+  'Brazil',
+  'Canada',
+  'Chile',
+  'Etc',
+  'Europe',
+  'Indian',
+  'Mexico',
+  'Pacific',
+  'US',
+]);
+
+/** IANA's names without a folder, most of them older names that it keeps as links. */
+const ianaZonesWithoutArea = new Set([
+  'CET',
+  'CST6CDT',
+  'Cuba',
+  'EET',
+  'EST',
+  'EST5EDT',
+  'Egypt',
+  'Eire',
+  'GB',
+  'GB-Eire',
+  'GMT',
+  'GMT+0',
+  'GMT-0',
+  'GMT0',
+  'Greenwich',
+  'HST',
+  'Hongkong',
+  'Iceland',
+  'Iran',
+  'Israel',
+  'Jamaica',
+  'Japan',
+  'Kwajalein',
+  'Libya',
+  'MET',
+  'MST',
+  'MST7MDT',
+  'NZ',
+  'NZ-CHAT',
+  'Navajo',
+  'PRC',
+  'PST8PDT',
+  'Poland',
+  'Portugal',
+  'ROC',
+  'ROK',
+  'Singapore',
+  'Turkey',
+  'UCT',
+  'UTC',
+  'Universal',
+  'W-SU',
+  'WET',
+  'Zulu',
+]);
