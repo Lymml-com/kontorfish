@@ -307,7 +307,10 @@ export const Delete = meta.story({
       await canvas.findByRole('dialog', { name: 'Delete “Groceries”?' }),
     ).toHaveAccessibleDescription("This can't be undone.");
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
     await expect(args.deleted).not.toHaveBeenCalled();
     await expect(open).toHaveFocus();
 
@@ -396,7 +399,10 @@ export const BeforeStart = meta.story({
     await expect(canvas.queryByRole('alert')).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
-    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
     await expect(canvas.getByLabelText('Title')).toHaveValue('Coffee');
     await expect(date).toHaveValue('2026-11-30');
     await expect(args.submitted).toHaveBeenCalledOnce();
