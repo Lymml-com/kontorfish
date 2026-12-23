@@ -4,7 +4,6 @@ import {
   DestroyRef,
   inject,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
@@ -13,6 +12,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { TransactionsStore } from '@kontorfish/transactions/data-access';
 import { AccountTransactions, Unavailable } from '@kontorfish/transactions/ui';
+import { openForEachAddress } from '../page';
 
 @Component({
   selector: 'kf-account-page',
@@ -46,9 +46,8 @@ export class AccountPage {
   private readonly route = inject(ActivatedRoute);
 
   constructor() {
-    // The store outlives this page, so each visit loads the Account again. The router keeps this page when the User
-    // goes straight from one Account to another.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+    // The store outlives this page, so each visit loads the Account again.
+    openForEachAddress(() => this.load());
     inject(DestroyRef).onDestroy(() => this.store.unload());
     answerNotFoundWhen(() => this.store.status() === 'missing');
   }

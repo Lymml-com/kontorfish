@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
@@ -16,6 +10,7 @@ import {
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { StartingBalanceForm, Unavailable } from '@kontorfish/transactions/ui';
+import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
 
 @Component({
   selector: 'kf-edit-starting-balance-page',
@@ -29,7 +24,7 @@ import { StartingBalanceForm, Unavailable } from '@kontorfish/transactions/ui';
         [format]="format"
         [dateFormat]="dateFormat"
         [saving]="store.saving()"
-        [returnTo]="returnTo(startingBalance.account.id)"
+        [returnTo]="accountAddress(startingBalance.account.id)"
         (submitted)="save(startingBalance.account.id, $event)"
         (deleted)="delete(startingBalance.account.id)"
       />
@@ -48,21 +43,16 @@ export class EditStartingBalancePage {
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  protected readonly accountAddress = accountAddress;
+  private readonly return = injectReturnAfter();
 
   constructor() {
-    // The router keeps this page when the User goes straight from one Account's form to another's.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.open());
+    openForEachAddress(() => this.open());
     answerNotFoundWhen(() => this.store.startingBalanceStatus() === 'missing');
   }
 
   protected open(): void {
     this.store.openStartingBalance(this.route.snapshot.params['accountId']);
-  }
-
-  protected returnTo(accountId: string): string {
-    return `/accounts/${accountId}`;
   }
 
   protected save(
@@ -82,16 +72,14 @@ export class EditStartingBalancePage {
     );
   }
 
-  private async returnAfter(
+  private returnAfter(
     accountId: string,
     succeeded: Promise<boolean>,
   ): Promise<void> {
-    // The User may have moved on to another page or Account in the meantime.
-    const isStillOpen = () =>
-      !this.destroyRef.destroyed &&
-      this.store.startingBalance()?.account.id === accountId;
-    if ((await succeeded) && isStillOpen()) {
-      await this.router.navigateByUrl(this.returnTo(accountId));
-    }
+    return this.return(
+      succeeded,
+      accountAddress(accountId),
+      () => this.store.startingBalance()?.account.id === accountId,
+    );
   }
 }

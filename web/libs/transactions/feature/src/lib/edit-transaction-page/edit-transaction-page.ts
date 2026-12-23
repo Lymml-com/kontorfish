@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
@@ -16,6 +10,7 @@ import {
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { TransactionForm, Unavailable } from '@kontorfish/transactions/ui';
+import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
 
 @Component({
   selector: 'kf-edit-transaction-page',
@@ -49,12 +44,10 @@ export class EditTransactionPage {
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly return = injectReturnAfter();
 
   constructor() {
-    // The router keeps this page when the User goes straight from one transaction's form to another's.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.open());
+    openForEachAddress(() => this.open());
     answerNotFoundWhen(() => this.store.openedStatus() === 'missing');
   }
 
@@ -64,8 +57,7 @@ export class EditTransactionPage {
 
   /** The page of the Account in whose list the User opened the transaction, also if it belongs to another one by now. */
   protected returnTo(): string {
-    const { accountId } = this.route.snapshot.params;
-    return `/accounts/${encodeURIComponent(accountId)}`;
+    return accountAddress(this.route.snapshot.params['accountId']);
   }
 
   protected save(id: string, changes: TransactionChanges): Promise<void> {
@@ -76,15 +68,11 @@ export class EditTransactionPage {
     return this.returnAfter(id, this.store.delete(id));
   }
 
-  private async returnAfter(
-    id: string,
-    succeeded: Promise<boolean>,
-  ): Promise<void> {
-    // The User may have moved on to another page or transaction in the meantime.
-    const isStillOpen = () =>
-      !this.destroyRef.destroyed && this.store.opened()?.id === id;
-    if ((await succeeded) && isStillOpen()) {
-      await this.router.navigateByUrl(this.returnTo());
-    }
+  private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {
+    return this.return(
+      succeeded,
+      this.returnTo(),
+      () => this.store.opened()?.id === id,
+    );
   }
 }

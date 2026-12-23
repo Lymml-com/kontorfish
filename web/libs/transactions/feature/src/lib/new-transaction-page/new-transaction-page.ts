@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
@@ -21,6 +15,7 @@ import {
   TransactionForm,
   TransactionFormValue,
 } from '@kontorfish/transactions/ui';
+import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
 
 /** The form for a new transaction, opened from the overview or, with its Account chosen, from an Account's page. */
 @Component({
@@ -57,14 +52,12 @@ export class NewTransactionPage {
   protected readonly dateFormat = inject(DATE_FORMAT);
   protected readonly today = injectToday();
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly return = injectReturnAfter();
   /** Counts the forms opened, so that saving one doesn't leave another. */
   private openings = 0;
 
   constructor() {
-    // The router keeps this page when the User goes straight from one Account's form to another's.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.open());
+    openForEachAddress(() => this.open());
     answerNotFoundWhen(() => this.store.formStatus() === 'missing');
   }
 
@@ -79,21 +72,18 @@ export class NewTransactionPage {
    */
   protected returnTo(): string {
     const { accountId } = this.route.snapshot.params;
-    return accountId === undefined
-      ? '/'
-      : `/accounts/${encodeURIComponent(accountId)}`;
+    return accountId === undefined ? '/' : accountAddress(accountId);
   }
 
-  protected async record({
+  protected record({
     accountId,
     ...transaction
   }: TransactionFormValue): Promise<void> {
     const opening = this.openings;
-    const recorded = await this.store.record(accountId, transaction);
-    // The User may have moved on to another page or form in the meantime.
-    const isStillOpen = !this.destroyRef.destroyed && this.openings === opening;
-    if (recorded && isStillOpen) {
-      await this.router.navigateByUrl(this.returnTo());
-    }
+    return this.return(
+      this.store.record(accountId, transaction),
+      this.returnTo(),
+      () => this.openings === opening,
+    );
   }
 }
