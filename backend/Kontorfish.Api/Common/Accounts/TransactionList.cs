@@ -11,7 +11,8 @@ public sealed record LoadedTransaction(
 /// <summary>
 /// The only place that decides the order of an Account's list of transactions and where a part of it continues. Upcoming
 /// transactions come the nearest day first, the others the newest day first. Within a day, the one entered last comes
-/// first, and the opening transaction, which holds the balance at the start of its day, is the last.
+/// first, and the opening transaction, which holds the balance at the start of its day, is the last. The index
+/// <c>IX_Transactions_List</c> (migration <c>TransactionListIndex</c>) follows this order.
 /// </summary>
 public static class TransactionList
 {
@@ -32,18 +33,19 @@ public static class TransactionList
     public static IQueryable<LoadedTransaction> PartAfter(this IQueryable<Transaction> transactions, TransactionPosition position)
     {
         var (date, opening, createdAt, id) = (position.Date, position.Opening, position.CreatedAt, position.Id);
-        // On the position's day, nothing follows the opening transaction, and it follows every other.
+        // On the position's day, nothing follows the opening transaction, and it follows every other. The range on the
+        // day alone lets PostgreSQL start reading the index at the position.
         return (position.Upcoming
-                ? transactions.Where(transaction => transaction.Date > date
-                    || (transaction.Date == date && !opening
-                        && (transaction.Type == TransactionType.Opening
-                            || transaction.CreatedAt < createdAt
-                            || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0))))
-                : transactions.Where(transaction => transaction.Date < date
-                    || (transaction.Date == date && !opening
+                ? transactions.Where(transaction => transaction.Date >= date
+                    && (transaction.Date > date || (!opening
                         && (transaction.Type == TransactionType.Opening
                             || transaction.CreatedAt < createdAt
                             || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0)))))
+                : transactions.Where(transaction => transaction.Date <= date
+                    && (transaction.Date < date || (!opening
+                        && (transaction.Type == TransactionType.Opening
+                            || transaction.CreatedAt < createdAt
+                            || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0))))))
             .Part(position.Upcoming);
     }
 
