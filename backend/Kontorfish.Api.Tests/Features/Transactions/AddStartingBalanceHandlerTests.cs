@@ -34,6 +34,30 @@ public sealed class AddStartingBalanceHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Warns_if_it_puts_transactions_before_it_and_adds_it_only_once_accepted()
+    {
+        var account = await AddAccountAsync(Alice);
+        await AddExpenseAsync(account, new DateOnly(2026, 10, 31));
+
+        var warned = await HandleAsync(Alice, account.Id, Valid);
+
+        var warning = Assert.Single(Assert.IsType<InvalidInput>(warned.Result).Errors);
+        Assert.Equal(("date.beforeStart", new DateOnly(2026, 11, 1)), (warning.Code, warning.Params["start"]));
+        Assert.Single(_db.Transactions);
+        Assert.IsType<Created>((await HandleAsync(Alice, account.Id, Valid with { AcceptBeforeStart = true })).Result);
+        Assert.Equal(2, _db.Transactions.Count());
+    }
+
+    [Fact]
+    public async Task Adds_it_without_a_warning_if_every_transaction_is_on_its_day_or_later()
+    {
+        var account = await AddAccountAsync(Alice);
+        await AddExpenseAsync(account, new DateOnly(2026, 11, 1));
+
+        Assert.IsType<Created>((await HandleAsync(Alice, account.Id, Valid)).Result);
+    }
+
+    [Fact]
     public async Task Rejects_invalid_input_and_adds_nothing()
     {
         var account = await AddAccountAsync(Alice);
@@ -71,5 +95,20 @@ public sealed class AddStartingBalanceHandlerTests : IDisposable
         _db.Accounts.Add(account);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return account;
+    }
+
+    private async Task AddExpenseAsync(Account account, DateOnly date)
+    {
+        account.Transactions.Add(new Transaction
+        {
+            Type = TransactionType.Ordinary,
+            Date = date,
+            Amount = -1250,
+            Currency = account.Currency,
+            Title = "Groceries",
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            TimeZone = "UTC",
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

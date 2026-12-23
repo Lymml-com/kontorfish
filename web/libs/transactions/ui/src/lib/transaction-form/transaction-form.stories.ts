@@ -364,3 +364,55 @@ export const Saving = meta.story({
     ).toBeDisabled();
   },
 });
+
+export const BeforeStart = meta.story({
+  args: { errors: [{ reason: 'beforeStart', start: '2026-12-01' }] },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    const date = canvas.getByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-11-30');
+    await userEvent.type(canvas.getByLabelText('Amount'), '3.50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Coffee');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+
+    const entered = {
+      accountId: '1',
+      amount: -350,
+      date: '2026-11-30',
+      title: 'Coffee',
+      payee: '',
+      description: '',
+    };
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
+    await expect(
+      await canvas.findByRole('dialog', {
+        name: 'Save it before the Account starts?',
+      }),
+    ).toHaveAccessibleDescription(
+      'This Account starts on 01.12.2026. If its starting balance already includes this transaction, it counts twice. To avoid that, correct the starting balance.',
+    );
+    await expect(canvas.queryByRole('alert')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(canvas.getByLabelText('Title')).toHaveValue('Coffee');
+    await expect(date).toHaveValue('2026-11-30');
+    await expect(args.submitted).toHaveBeenCalledOnce();
+
+    await userEvent.click(save);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Save anyway' }),
+    );
+
+    await waitFor(() =>
+      expect(args.submitted).toHaveBeenLastCalledWith({
+        ...entered,
+        acceptBeforeStart: true,
+      }),
+    );
+    await expect(args.submitted).toHaveBeenCalledTimes(3);
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+  },
+});

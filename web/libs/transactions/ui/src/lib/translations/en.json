@@ -66,5 +66,11 @@
   "amountError.tooManyDecimals": "The amount can have at most {{ places }} decimal places. Enter it like {{ example }}.",
   "amountError.tooLarge": "The amount is too large.",
   "noAccounts": "To record a transaction, you need an Account first.",
-  "createAccount": "Create your first Account"
+  "createAccount": "Create your first Account",
+  "beforeStartQuestion": "Save it before the Account starts?",
+  "beforeStartExplanation": "This Account starts on {{ start }}. If its starting balance already includes this transaction, it counts twice. To avoid that, correct the starting balance.",
+  "startingBalanceBeforeStartQuestion": "Start the Account after some of its transactions?",
+  "startingBalanceBeforeStartExplanation": "With this date, the Account starts on {{ start }}, after transactions that the starting balance may already include. They would then count twice. To avoid that, correct the amount so that it doesn't include them.",
+  "saveAnyway": "Save anyway",
+  "goBack": "Go back"
 }

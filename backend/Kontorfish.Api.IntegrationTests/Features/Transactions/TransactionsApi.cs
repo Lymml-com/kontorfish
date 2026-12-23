@@ -24,10 +24,11 @@ internal static class TransactionsApi
         browser.PostAsJsonAsync($"/api/accounts/{accountId}/transactions", transaction, ct);
 
     /// <summary>Records a transaction and returns its ID.</summary>
+    /// <param name="acceptBeforeStart">Whether it may be dated before the starting balance.</param>
     public static async Task<Guid> RecordAsync(
-        HttpClient browser, Guid accountId, string title, long amount, DateOnly date, CancellationToken ct)
+        HttpClient browser, Guid accountId, string title, long amount, DateOnly date, CancellationToken ct, bool acceptBeforeStart = false)
     {
-        using var response = await PostAsync(browser, accountId, new { amount, date, title, timeZone = "UTC" }, ct);
+        using var response = await PostAsync(browser, accountId, new { amount, date, title, timeZone = "UTC", acceptBeforeStart }, ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
     }

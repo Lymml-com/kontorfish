@@ -46,6 +46,8 @@ export interface TransactionFormValue {
   title: string;
   payee: string;
   description: string;
+  /** The User has accepted that it is dated before the starting balance. */
+  acceptBeforeStart?: boolean;
 }
 
 /** What was saved of a transaction, as in `TransactionFormValue`. */
@@ -61,7 +63,14 @@ export interface EditedTransactionView {
 export type TransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
+  | BeforeStartView
   | ({ reason: 'invalidInput' } & InputErrorView);
+
+export interface BeforeStartView {
+  reason: 'beforeStart';
+  start: string;
+}
 
 interface Entered {
   isExpense: boolean;
@@ -155,8 +164,25 @@ export class TransactionForm {
 
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
-    distinctMessages(this.errors(), (error) => this.message(error)),
+    distinctMessages(
+      this.errors().filter((error) => !isBeforeStart(error)),
+      (error) => this.message(error),
+    ),
   );
+
+  private readonly lastSubmitted = signal<TransactionFormValue | undefined>(
+    undefined,
+  );
+  /** The warning about what was submitted last, until the User answers it. */
+  protected readonly warning = linkedSignal({
+    source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
+    computation: ({ errors, submitted }) =>
+      submitted ? errors.find(isBeforeStart) : undefined,
+  });
+  protected readonly warningStart = computed(() => {
+    const warning = this.warning();
+    return warning ? formatDay(warning.start, this.dateFormat()) : '';
+  });
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
@@ -184,12 +210,23 @@ export class TransactionForm {
     const parsed = this.parse(amount);
     this.amountError.set('error' in parsed ? parsed.error : null);
     const entered = 'error' in parsed ? null : parsed.amount;
-    this.submitted.emit({
+    const value: TransactionFormValue = {
       accountId: this.account().id,
       amount: entered !== null && isExpense ? -entered : entered,
       date: date || null,
       ...texts,
-    });
+    };
+    this.lastSubmitted.set(value);
+    this.submitted.emit(value);
+  }
+
+  /** "Go back" leaves everything as it was entered. */
+  protected answerWarning(saveAnyway: boolean): void {
+    this.warning.set(undefined);
+    const value = this.lastSubmitted();
+    if (saveAnyway && value) {
+      this.submitted.emit({ ...value, acceptBeforeStart: true });
+    }
   }
 
   protected answerDeletion(confirmed: boolean): void {
@@ -205,7 +242,9 @@ export class TransactionForm {
     return isNegative ? { error: 'negative' } : parsed;
   }
 
-  private message(error: TransactionFormError): string {
+  private message(
+    error: Exclude<TransactionFormError, BeforeStartView>,
+  ): string {
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();
@@ -246,4 +285,10 @@ export class TransactionForm {
       ? this.t('amountError.noDecimals', { example })
       : this.t(`amountError.${error}`, { places, example });
   }
+}
+
+export function isBeforeStart<E extends { reason: string }>(
+  error: E,
+): error is Extract<E, BeforeStartView> {
+  return error.reason === 'beforeStart';
 }

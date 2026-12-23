@@ -17,7 +17,8 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 10_000);
-            var id = await TransactionsApi.RecordAsync(browser, account, "Groceries", -1_250, new DateOnly(2026, 12, 1), ct);
+            var id = await TransactionsApi.RecordAsync(
+                browser, account, "Groceries", -1_250, new DateOnly(2026, 12, 1), ct, acceptBeforeStart: true);
 
             using var toIncome = await TransactionsApi.PutAsync(
                 browser,
@@ -31,6 +32,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
                     payee = " Corner shop ",
                     description = "Stale\nbread",
                     timeZone = "UTC",
+                    acceptBeforeStart = true,
                 },
                 ct);
 
@@ -215,10 +217,14 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
         {
             var from = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 10_000);
             var to = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
-            var id = await TransactionsApi.RecordAsync(browser, from, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
+            var id = await TransactionsApi.RecordAsync(
+                browser, from, "Coffee", -350, new DateOnly(2026, 12, 1), ct, acceptBeforeStart: true);
 
             using var moved = await TransactionsApi.PutAsync(
-                browser, id, new { accountId = to, amount = -400, date = "2026-12-02", title = "Tea", timeZone = "UTC" }, ct);
+                browser,
+                id,
+                new { accountId = to, amount = -400, date = "2026-12-02", title = "Tea", timeZone = "UTC", acceptBeforeStart = true },
+                ct);
 
             Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
             var transaction = await TransactionsApi.ReadTransactionAsync(browser, id, ct);

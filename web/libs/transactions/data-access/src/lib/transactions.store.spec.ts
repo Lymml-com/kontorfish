@@ -685,6 +685,88 @@ describe('TransactionsStore', () => {
     },
   );
 
+  describe('before the starting balance', () => {
+    const warning = {
+      errors: [
+        {
+          pointer: '#/date',
+          code: 'date.beforeStart',
+          params: { start: '2026-12-01' },
+        },
+      ],
+    };
+    const saves = [
+      [
+        'recording a transaction',
+        (store: InstanceType<typeof TransactionsStore>, accept?: boolean) =>
+          store.record('1', { ...coffee, acceptBeforeStart: accept }),
+        url,
+      ],
+      [
+        'editing a transaction',
+        (store: InstanceType<typeof TransactionsStore>, accept?: boolean) =>
+          store.edit('a', {
+            ...coffee,
+            accountId: '1',
+            acceptBeforeStart: accept,
+          }),
+        transactionUrl,
+      ],
+      [
+        'adding a starting balance',
+        (store: InstanceType<typeof TransactionsStore>, accept?: boolean) =>
+          store.addStartingBalance('1', {
+            amount: 500,
+            date: '2026-12-01',
+            acceptBeforeStart: accept,
+          }),
+        startingBalanceUrl,
+      ],
+      [
+        'correcting a starting balance',
+        (store: InstanceType<typeof TransactionsStore>, accept?: boolean) =>
+          store.editStartingBalance('1', {
+            amount: 500,
+            date: '2026-12-01',
+            acceptBeforeStart: accept,
+          }),
+        startingBalanceUrl,
+      ],
+    ] as const;
+
+    it.each(saves)(
+      'warns with the day the Account starts when %s',
+      async (_, save, saveUrl) => {
+        const { store, http } = setup();
+
+        const saved = save(store);
+        http
+          .expectOne(saveUrl)
+          .flush(warning, { status: 400, statusText: 'Bad Request' });
+
+        expect(await saved).toBe(false);
+        expect(store.errors()).toEqual([
+          { reason: 'beforeStart', start: '2026-12-01' },
+        ]);
+      },
+    );
+
+    it.each(saves)(
+      'says that the User has accepted it when %s anyway',
+      async (_, save, saveUrl) => {
+        const { store, http } = setup();
+
+        const saved = save(store, true);
+        const request = http.expectOne(saveUrl);
+        expect(request.request.body.acceptBeforeStart).toBe(true);
+        request.flush(null, { status: 204, statusText: 'No Content' });
+
+        expect(await saved).toBe(true);
+        expect(store.errors()).toEqual([]);
+      },
+    );
+  });
+
   it('says why a starting balance was not saved', async () => {
     const { store, http } = setup();
     const entered = { amount: 500, date: '2026-12-01' };

@@ -25,6 +25,15 @@ public sealed class AddStartingBalanceHandler(KontorfishDbContext db, TimeProvid
             return new InvalidInput(errors);
         }
 
+        if (!request.AcceptBeforeStart
+            && BeforeStart.CheckStart(
+                previous: null,
+                details.Date,
+                await db.LatestBeforeAsync(userId, accountId, details.Date, cancellationToken)) is { } warning)
+        {
+            return new InvalidInput(warning);
+        }
+
         account.Transactions.Add(new Transaction
         {
             Type = TransactionType.Opening,

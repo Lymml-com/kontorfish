@@ -18,7 +18,8 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 10_000);
-            await TransactionsApi.RecordAsync(browser, account, "Groceries", -1_250, new DateOnly(2026, 12, 1), ct);
+            await TransactionsApi.RecordAsync(
+                browser, account, "Groceries", -1_250, new DateOnly(2026, 12, 1), ct, acceptBeforeStart: true);
             await using var db = await Database.OpenAsync(app, ct);
             var before = await db.Transactions.AsNoTracking().SingleAsync(transaction => transaction.Title == null, ct);
 
@@ -49,7 +50,8 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 10_000);
-            await TransactionsApi.RecordAsync(browser, account, "Groceries", -1_250, new DateOnly(2026, 12, 1), ct);
+            await TransactionsApi.RecordAsync(
+                browser, account, "Groceries", -1_250, new DateOnly(2026, 12, 1), ct, acceptBeforeStart: true);
 
             using var deleted = await TransactionsApi.DeleteStartingBalanceAsync(browser, account, ct);
 

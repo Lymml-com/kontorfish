@@ -80,6 +80,11 @@ export type TransactionsError =
   | { reason: 'notDeleted' | 'maybeDeleted' }
   /** The transaction to edit has been deleted in the meantime. */
   | { reason: 'missing' }
+  /**
+   * Saving would put a transaction before the starting balance, which may already include it. Sending it again with
+   * `acceptBeforeStart` saves it anyway. `start` is the day the Account starts, such as `2026-12-01`.
+   */
+  | { reason: 'beforeStart'; start: string }
   | InputError;
 
 /** A section of the Account's page, which loads more in parts of its own. */
@@ -505,7 +510,13 @@ function toOpened(id: string): Opened {
 }
 
 function saveErrorsOf(error: unknown): TransactionsError[] {
-  return readInputErrors(error) ?? [{ reason: 'notSaved' }];
+  const errors = readInputErrors(error);
+  if (!errors) return [{ reason: 'notSaved' }];
+  // The API sends it only once the input is valid, so it comes alone.
+  const warning = errors.find(({ code }) => code === 'date.beforeStart');
+  return warning
+    ? [{ reason: 'beforeStart', start: String(warning.params?.['start']) }]
+    : errors;
 }
 
 function isNotFound(error: unknown): boolean {

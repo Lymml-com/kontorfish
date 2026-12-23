@@ -1,6 +1,9 @@
 import { Browser, expect, Page, test } from '@playwright/test';
 
-/** Creates an Account through the API, with an expense on 1 December 2026, and returns its page's address. */
+/**
+ * Creates an Account through the API, with an expense on 1 December 2026, and returns its page's address. The starting
+ * balance is dated today, so the expense is before it.
+ */
 async function createAccount(page: Page, name: string, startingBalance: number | null): Promise<string> {
   const created = await page.request.post('/api/accounts', {
     data: {
@@ -13,7 +16,7 @@ async function createAccount(page: Page, name: string, startingBalance: number |
   expect(created.status()).toBe(201);
   const address = `/accounts/${(await created.json()).id}`;
   const recorded = await page.request.post(`/api${address}/transactions`, {
-    data: { title: 'Groceries', amount: -1250, date: '2026-12-01', timeZone: 'UTC' },
+    data: { title: 'Groceries', amount: -1250, date: '2026-12-01', timeZone: 'UTC', acceptBeforeStart: true },
   });
   expect(recorded.status()).toBe(201);
   return address;

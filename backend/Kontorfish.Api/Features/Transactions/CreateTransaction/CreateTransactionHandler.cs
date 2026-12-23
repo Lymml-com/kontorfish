@@ -24,6 +24,13 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
             return new InvalidInput(errors);
         }
 
+        if (!request.AcceptBeforeStart
+            && BeforeStart.CheckTransaction(
+                await db.StartOfAsync(userId, accountId, cancellationToken), details.Date, changed: true) is { } warning)
+        {
+            return new InvalidInput(warning);
+        }
+
         var transaction = new Transaction
         {
             Type = TransactionType.Ordinary,

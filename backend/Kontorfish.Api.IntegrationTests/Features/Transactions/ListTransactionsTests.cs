@@ -37,7 +37,7 @@ public sealed class ListTransactionsTests(SharedApp sharedApp)
                 [("Today, first", 0), ("Last week", 7), ("Today, second", 0), ("Yesterday, first", 1), ("Yesterday, second", 1), ("Today, third", 0)];
             foreach (var (title, daysAgo) in recorded)
             {
-                await TransactionsApi.RecordAsync(browser, id, title, 1, opened.AddDays(-daysAgo), ct);
+                await TransactionsApi.RecordAsync(browser, id, title, 1, opened.AddDays(-daysAgo), ct, acceptBeforeStart: true);
             }
 
             var (_, transactions) = await TransactionsApi.ReadAsync(browser, id, ct);

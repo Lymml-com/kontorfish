@@ -27,11 +27,13 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
                     payee = " Corner shop  ",
                     description = "Bread\nand cheese",
                     timeZone = "UTC",
+                    acceptBeforeStart = true,
                 },
                 ct);
             Assert.Equal(HttpStatusCode.Created, expense.StatusCode);
             var id = (await expense.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
-            await TransactionsApi.RecordAsync(browser, account, "Salary", 300_000, new DateOnly(2026, 12, 2), ct);
+            await TransactionsApi.RecordAsync(
+                browser, account, "Salary", 300_000, new DateOnly(2026, 12, 2), ct, acceptBeforeStart: true);
 
             var (shown, transactions) = await TransactionsApi.ReadAsync(browser, account, ct);
 

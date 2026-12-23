@@ -66,5 +66,11 @@
   "amountError.tooManyDecimals": "Der Betrag darf höchstens {{ places }} Nachkommastellen haben. Schreibe ihn wie {{ example }}.",
   "amountError.tooLarge": "Der Betrag ist zu groß.",
   "noAccounts": "Um eine Transaktion zu erfassen, brauchst du zuerst ein Konto.",
-  "createAccount": "Erstes Konto anlegen"
+  "createAccount": "Erstes Konto anlegen",
+  "beforeStartQuestion": "Vor dem Beginn des Kontos speichern?",
+  "beforeStartExplanation": "Dieses Konto beginnt am {{ start }}. Wenn sein Anfangsbestand diese Transaktion schon enthält, zählt sie doppelt. Um das zu vermeiden, korrigiere den Anfangsbestand.",
+  "startingBalanceBeforeStartQuestion": "Das Konto nach einigen seiner Transaktionen beginnen lassen?",
+  "startingBalanceBeforeStartExplanation": "Mit diesem Datum beginnt das Konto am {{ start }}, nach Transaktionen, die der Anfangsbestand schon enthalten kann. Sie würden dann doppelt zählen. Um das zu vermeiden, korrigiere den Betrag so, dass er sie nicht enthält.",
+  "saveAnyway": "Trotzdem speichern",
+  "goBack": "Zurück"
 }

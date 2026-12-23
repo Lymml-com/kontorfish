@@ -21,4 +21,9 @@ export interface EditStartingBalanceRequest {
    * balance keeps the time zone it was recorded with.
    */
   timeZone: string;
+  /**
+   * Whether the User has accepted that transactions end up before it, which it may already include. Without it, the API
+   * answers `date.beforeStart` and saves nothing.
+   */
+  acceptBeforeStart?: boolean;
 }

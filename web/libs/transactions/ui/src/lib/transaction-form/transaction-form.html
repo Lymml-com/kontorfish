@@ -157,3 +157,14 @@
     <p>{{ t('deleteExplanation') }}</p>
   </kf-confirmation>
 }
+
+@if (warning()) {
+  <kf-confirmation
+    [question]="t('beforeStartQuestion')"
+    [confirmLabel]="t('saveAnyway')"
+    [cancelLabel]="t('goBack')"
+    (answered)="answerWarning($event)"
+  >
+    <p>{{ t('beforeStartExplanation', { start: warningStart() }) }}</p>
+  </kf-confirmation>
+}
