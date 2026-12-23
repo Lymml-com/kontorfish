@@ -1,8 +1,11 @@
 version: 2
 # Not covered here:
-# - Base images in the Dockerfile: the nightly run rebuilds `edge` when their digests change (ADR 0009).
+# - Base images in the Dockerfile: `edge` is rebuilt on each push to main, and nightly when the aspnet or
+#   node digest changes (ADR 0009).
 # - Postgres in e2e/compose.yml: changing it changes which Postgres version Kontorfish supports.
 # - Node (Dockerfile, version files) and s6-overlay: Dependabot can't update them; they're updated by hand.
+# - backend/dotnet-tools.json: Dependabot reads only .config/dotnet-tools.json. Its tools are updated by hand
+#   along with their packages: dotnet-ef with EF Core, minver-cli with MinVer.
 updates:
   - package-ecosystem: npm
     directory: /web
@@ -83,8 +86,6 @@ updates:
     cooldown:
       default-days: 3
       semver-major-days: 7
-    # Dependabot reads only .config/dotnet-tools.json, so the tools in
-    # backend/dotnet-tools.json (dotnet-ef, minver-cli) are updated by hand.
     groups:
       dotnet:
         applies-to: version-updates
