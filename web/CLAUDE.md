@@ -21,7 +21,7 @@ The health feature (`libs/health/*`) is the reference: copy its shape. For a for
 6. **Route.** Add a lazy `loadChildren` entry in `apps/web/src/app/app.routes.ts`, among the children of the route that spreads `requireSignIn` and before `**`. A page outside it is visible without signing in. Authentication's routes load their page lazily themselves, because the app imports that library for the session bar anyway.
 7. **Stories.** Next to each component, `<component>.stories.ts` (see below).
 8. **Texts.** In English and German, see [Translations](#translations).
-9. **Checks.** Lint, format check, translation check, unit tests, story tests and build all pass (commands in `README.md`).
+9. **Checks.** Lint, format check, translation check, type check, unit tests, story tests and build all pass (commands in `README.md`).
 
 ## Translations
 
@@ -68,7 +68,7 @@ One Storybook for the workspace lives in `storybook/` and picks up every `libs/*
 - **Feature component with a fake store** (the default): provide a fake through `moduleMetadata({ providers: [{ provide: XStore, useValue: fake }] })`. The fake has the store's signals and `fn()` methods (`health-page.stories.ts`, `Healthy`, `Unhealthy`, `CheckAgain`).
 - **Feature component against mocked HTTP:** when the store's own mapping of responses is what the story is about, use the real store with `applicationConfig({ providers: [provideApi()] })` and `moduleMetadata({ providers: [XStore] })`, and mock the request in `beforeEach: ({ msw }) => msw.use(...)` with the generated handlers from `@kontorfish/<name>/api-client/mocks` (`UnhealthyFromApi`). Requests without a handler pass through.
 
-Stories may import their own domain's `@kontorfish/<name>/api-client/mocks` and `#storybook/preview` despite the layer rules; lint allows that only in `*.stories.ts` and still rejects the main `@kontorfish/<name>/api-client` entry there. Vitest strips types without checking them, so run `npx nx typecheck storybook` after editing stories.
+Stories may import their own domain's `@kontorfish/<name>/api-client/mocks` and `#storybook/preview` despite the layer rules; lint allows that only in `*.stories.ts` and still rejects the main `@kontorfish/<name>/api-client` entry there. Vitest strips types without checking them, so run `npm run typecheck` after editing stories or specs; it type-checks the stories and every project's specs. A new library with specs needs a `typecheck` target like the others in its `project.json`.
 
 If story tests fail with "needs to be compiled using the JIT compiler" or Vite reports "optimized dependencies changed", a newly imported package was not pre-bundled: add it to `optimizeDeps.include` in `storybook/.storybook/main.ts`, and delete `node_modules/.cache/storybook` once.
 

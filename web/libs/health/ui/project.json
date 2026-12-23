@@ -6,5 +6,14 @@
   "projectType": "library",
   "tags": ["type:ui", "scope:health"],
   "// targets": "to see all targets run: nx show project health-ui --web",
-  "targets": {}
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p libs/health/ui/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
 }
