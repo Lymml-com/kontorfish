@@ -5,6 +5,435 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/accounts/{accountId}/transactions": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "ListTransactions",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListTransactionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "CreateTransaction",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTransactionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/transactions/more": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "ListMoreTransactions",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Where the part to load starts, as the previous part of the same section returned it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMoreTransactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/transactions/{transactionId}": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetTransactionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "EditTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTransactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "DeleteTransaction",
+        "parameters": [
+          {
+            "name": "transactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/starting-balance": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetStartingBalanceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "EditStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditStartingBalanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "DeleteStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "AddStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStartingBalanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/preferences": {
       "put": {
         "tags": [
@@ -144,7 +573,8 @@
     "/api/accounts": {
       "get": {
         "tags": [
-          "Accounts"
+          "Accounts",
+          "Transactions"
         ],
         "operationId": "ListAccounts",
         "parameters": [
@@ -154,6 +584,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -234,7 +672,8 @@
     "/api/accounts/{accountId}": {
       "get": {
         "tags": [
-          "Accounts"
+          "Accounts",
+          "Transactions"
         ],
         "operationId": "GetAccount",
         "parameters": [
@@ -723,6 +1162,87 @@
         ],
         "description": "A label the User chooses. It doesn't change how an Account behaves."
       },
+      "AddStartingBalanceRequest": {
+        "required": [
+          "amount",
+          "date",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day at whose start the Account held this amount.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that transactions end up before it, which it may already include. Without it, the API\nanswers `date.beforeStart` and saves nothing.",
+            "default": false
+          }
+        }
+      },
+      "ContinuedTransaction": {
+        "required": [
+          "id",
+          "type",
+          "date",
+          "amount",
+          "title",
+          "payee"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The transaction's ID.",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "Whether it is the opening transaction, which has no title.",
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the currency's minor unit, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid, if the User has entered it."
+          }
+        }
+      },
       "CreateAccountRequest": {
         "required": [
           "name",
@@ -764,6 +1284,75 @@
           }
         }
       },
+      "CreateTransactionRequest": {
+        "required": [
+          "amount",
+          "date",
+          "title",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wants to remember."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "default": false
+          }
+        }
+      },
+      "CreateTransactionResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CurrencyDisplayPreference": {
         "enum": [
           "automatic",
@@ -780,6 +1369,16 @@
         ],
         "description": "Where the currency stands, seen from the amount."
       },
+      "DateFormatPreference": {
+        "enum": [
+          "automatic",
+          "dayMonthYearPoint",
+          "dayMonthYearSlash",
+          "monthDayYearSlash",
+          "yearMonthDay"
+        ],
+        "description": "How calendar days are written, named by the order of their parts and the separator between them."
+      },
       "EditAccountRequest": {
         "required": [
           "name",
@@ -794,6 +1393,105 @@
             "$ref": "#/components/schemas/AccountType"
           }
         }
+      },
+      "EditStartingBalanceRequest": {
+        "required": [
+          "amount",
+          "date",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day at whose start the Account held this amount.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the starting\nbalance keeps the time zone it was recorded with."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that transactions end up before it, which it may already include. Without it, the API\nanswers `date.beforeStart` and saves nothing.",
+            "default": false
+          }
+        }
+      },
+      "EditTransactionRequest": {
+        "required": [
+          "accountId",
+          "amount",
+          "date",
+          "title",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the transaction\nkeeps the time zone it was recorded with."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wants to remember."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "default": false
+          }
+        },
+        "description": "Replaces everything that a User can change, so what is left out is removed."
       },
       "ForgotPasswordRequest": {
         "required": [
@@ -859,6 +1557,7 @@
           "numberFormat",
           "currencyPosition",
           "currencyDisplay",
+          "dateFormat",
           "timeZone"
         ],
         "type": "object",
@@ -875,9 +1574,133 @@
           "currencyDisplay": {
             "$ref": "#/components/schemas/CurrencyDisplayPreference"
           },
+          "dateFormat": {
+            "$ref": "#/components/schemas/DateFormatPreference"
+          },
           "timeZone": {
             "type": "string",
             "description": "An IANA name, such as `Europe/Berlin`, or `automatic`."
+          }
+        }
+      },
+      "GetStartingBalanceAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
+      },
+      "GetStartingBalanceResponse": {
+        "required": [
+          "account",
+          "amount",
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The Account it belongs to.",
+            "$ref": "#/components/schemas/GetStartingBalanceAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day at whose start the Account held this amount.",
+            "format": "date"
+          }
+        }
+      },
+      "GetTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
+      },
+      "GetTransactionResponse": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "date",
+          "title",
+          "payee",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it belongs to.",
+            "$ref": "#/components/schemas/GetTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wanted to remember."
           }
         }
       },
@@ -1090,29 +1913,155 @@
           "name",
           "type",
           "currency",
-          "balance"
+          "balance",
+          "projectedBalance"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
+            "description": "The Account's ID.",
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The Account's name."
           },
           "type": {
+            "description": "What kind of Account it is.",
             "$ref": "#/components/schemas/AccountType"
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "description": "ISO 4217 code."
           },
           "balance": {
             "type": "integer",
+            "description": "The sum of its transactions up to and including today, in the currency's minor unit.",
+            "format": "int64"
+          },
+          "projectedBalance": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The sum of all its transactions, or `null` if none is upcoming.",
             "format": "int64"
           }
-        },
-        "description": "An Account with its balance, the sum of its transactions in the minor unit of its currency."
+        }
+      },
+      "ListedTransaction": {
+        "required": [
+          "id",
+          "type",
+          "date",
+          "amount",
+          "title",
+          "payee"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The transaction's ID.",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "Whether it is the opening transaction, which has no title.",
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the currency's minor unit, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who was paid or who paid, if the User has entered it."
+          }
+        }
+      },
+      "ListMoreTransactionsResponse": {
+        "required": [
+          "transactions",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContinuedTransaction"
+            },
+            "description": "Up to 50 transactions that come right after the previous part, in the same order. Transactions added before that\nposition since the first part are left out, so that none is listed twice."
+          },
+          "more": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the next part starts, or `null` if this is the last one."
+          }
+        }
+      },
+      "ListTransactionsResponse": {
+        "required": [
+          "account",
+          "upcoming",
+          "moreUpcoming",
+          "transactions",
+          "moreTransactions"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The Account, whose balances count all its transactions, not only those listed.",
+            "$ref": "#/components/schemas/TransactionsAccount"
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedTransaction"
+            },
+            "description": "The first 50 transactions after today, the nearest day first. Within a day, the order is the same as below."
+          },
+          "moreUpcoming": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "If there are more upcoming transactions, where the next part starts: pass it to\n`/accounts/{accountId}/transactions/more`. Otherwise `null`."
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedTransaction"
+            },
+            "description": "The first 50 up to today, the newest first. Within a day, the one entered last comes first, and the opening transaction\nis the last."
+          },
+          "moreTransactions": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as `moreUpcoming`, for the transactions up to today."
+          }
+        }
       },
       "LoginRequest": {
         "required": [
@@ -1251,6 +2200,7 @@
           "numberFormat",
           "currencyPosition",
           "currencyDisplay",
+          "dateFormat",
           "timeZone"
         ],
         "type": "object",
@@ -1266,6 +2216,9 @@
           },
           "currencyDisplay": {
             "$ref": "#/components/schemas/CurrencyDisplayPreference"
+          },
+          "dateFormat": {
+            "$ref": "#/components/schemas/DateFormatPreference"
           },
           "timeZone": {
             "type": "string",
@@ -1295,6 +2248,55 @@
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day it is."
           }
         }
+      },
+      "TransactionsAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency",
+          "balance",
+          "projectedBalance",
+          "hasStartingBalance"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the currency of every amount."
+          },
+          "balance": {
+            "type": "integer",
+            "description": "The sum of the transactions up to and including today, in the currency's minor unit.",
+            "format": "int64"
+          },
+          "projectedBalance": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The sum of all transactions, or `null` if none is upcoming.",
+            "format": "int64"
+          },
+          "hasStartingBalance": {
+            "type": "boolean",
+            "description": "Whether it has an opening transaction. Without one, it started at zero."
+          }
+        }
+      },
+      "TransactionType": {
+        "enum": [
+          "opening",
+          "ordinary"
+        ]
       },
       "TwoFactorRequest": {
         "type": "object",
@@ -1373,6 +2375,9 @@
     },
     {
       "name": "Preferences"
+    },
+    {
+      "name": "Transactions"
     }
   ]
 }

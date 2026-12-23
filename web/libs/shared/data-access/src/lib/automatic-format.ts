@@ -7,18 +7,17 @@ import { FORMAT_LANGUAGE } from './language';
  */
 export function injectAutomaticFormat<T>(
   key: StateKey<T>,
-  usualFormat: (parts: Intl.NumberFormatPart[]) => T,
+  usualFormat: (language: string) => T,
 ): T {
   const transferState = inject(TransferState);
   const format =
-    transferState.get(key, null) ??
-    usualFormat(usualAmount(inject(FORMAT_LANGUAGE)));
+    transferState.get(key, null) ?? usualFormat(inject(FORMAT_LANGUAGE));
   transferState.set(key, format);
   return format;
 }
 
 /** The parts of an amount as it is usually written in the language. */
-function usualAmount(language: string): Intl.NumberFormatPart[] {
+export function usualAmount(language: string): Intl.NumberFormatPart[] {
   return new Intl.NumberFormat(language, {
     style: 'currency',
     currency: 'EUR',

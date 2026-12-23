@@ -1,0 +1,10 @@
+{
+  "name": "transactions-api-client",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/transactions/api-client/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:api-client", "scope:transactions"],
+  "// targets": "to see all targets run: nx show project transactions-api-client --web",
+  "targets": {}
+}

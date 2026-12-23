@@ -129,7 +129,9 @@ describe('provideServerApi, rendering a page for a visitor', () => {
   const renewing = (...cookies: string[]) => {
     const response = Response.json({});
     vi.spyOn(response, 'headers', 'get').mockReturnValue(
-      new Headers(cookies.map((cookie) => ['set-cookie', cookie])),
+      new Headers(
+        cookies.map((cookie): [string, string] => ['set-cookie', cookie]),
+      ),
     );
     return response;
   };

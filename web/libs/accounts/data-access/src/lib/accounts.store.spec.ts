@@ -7,19 +7,28 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ChosenPreferences, Preferences } from '@kontorfish/shared/data-access';
+import {
+  AUTOMATIC_TIME_ZONE,
+  ChosenPreferences,
+  Preferences,
+} from '@kontorfish/shared/data-access';
 import { AccountsStore, NewAccount } from './accounts.store';
 
 const url = '/api/accounts';
-const loadUrl = `${document.location.origin}${url}`;
+const accountUrl = (id: string) => `${document.location.origin}${url}/${id}`;
+/** The address of the list on the day it is in this time zone. */
+const listIn = (timeZone: string) =>
+  `${document.location.origin}${url}?timeZone=${timeZone}`;
+const loadUrl = listIn('Asia/Tokyo');
 const wallet = {
   id: '1',
   name: 'Wallet',
   type: 'cash',
   currency: 'EUR',
   balance: 0,
+  projectedBalance: null,
 };
 const savings: NewAccount = {
   name: 'Savings',
@@ -31,7 +40,7 @@ const savings: NewAccount = {
 describe('AccountsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
 
-  function setup(timeZone = 'automatic') {
+  function setup(timeZone = 'Asia/Tokyo') {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -45,11 +54,15 @@ describe('AccountsStore', () => {
     return { store, http: TestBed.inject(HttpTestingController) };
   }
 
-  async function setupLoaded(timeZone = 'automatic') {
+  async function setupLoaded(timeZone = 'Asia/Tokyo') {
     const { store, http } = setup(timeZone);
     store.load();
     TestBed.tick();
-    http.expectOne(loadUrl).flush({ accounts: [wallet] });
+    http
+      .expectOne(
+        ({ url: asked }) => asked === `${document.location.origin}${url}`,
+      )
+      .flush({ accounts: [wallet] });
     await stable();
     return { store, http };
   }
@@ -110,6 +123,27 @@ describe('AccountsStore', () => {
     store.unload();
     expect(store.status()).toBe('loading');
     expect(store.accounts()).toEqual([]);
+  });
+
+  it('loads an open list again when the time zone changes, which can change the balances', async () => {
+    const device = signal('Pacific/Kiritimati');
+    TestBed.overrideProvider(AUTOMATIC_TIME_ZONE, { useValue: device });
+    const { store, http } = setup('automatic');
+    store.load();
+    TestBed.tick();
+    http
+      .expectOne(listIn('Pacific/Kiritimati'))
+      .flush({ accounts: [{ ...wallet, balance: 500 }] });
+    await stable();
+
+    device.set('Pacific/Midway');
+    TestBed.tick();
+    expect(store.accounts()).toEqual([]);
+    const upcoming = { ...wallet, projectedBalance: 500 };
+    http.expectOne(listIn('Pacific/Midway')).flush({ accounts: [upcoming] });
+    await stable();
+
+    expect(store.accounts()).toEqual([upcoming]);
   });
 
   it('drops a list requested before a save, which lacks the new Account', async () => {
@@ -213,6 +247,26 @@ describe('AccountsStore', () => {
     await created;
   });
 
+  it('sends the time zone the device is set to by then with a starting balance', async () => {
+    const { store, http } = await setupLoaded('automatic');
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...options,
+      timeZone: 'Pacific/Kiritimati',
+    });
+
+    const created = store.create({ ...savings, startingBalance: -1250 });
+
+    const request = http.expectOne({ method: 'POST', url });
+    expect(request.request.body.startingBalance.timeZone).toBe(
+      'Pacific/Kiritimati',
+    );
+    request.flush({ id: '1' });
+    await created;
+    TestBed.tick();
+    http.expectOne(listIn('Pacific/Kiritimati')).flush({ accounts: [wallet] });
+  });
+
   describe("if the User's Preferences couldn't be loaded", () => {
     const withBalance = { ...savings, startingBalance: -1250 };
     const unreachable = () =>
@@ -239,6 +293,7 @@ describe('AccountsStore', () => {
         numberFormat: 'automatic',
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
         timeZone: 'America/New_York',
       }));
 
@@ -350,7 +405,7 @@ describe('AccountsStore', () => {
       const { store, http } = await setupLoaded();
       store.open('1');
       TestBed.tick();
-      http.expectOne(`${loadUrl}/1`).flush(wallet);
+      http.expectOne(accountUrl('1')).flush(wallet);
       await stable();
       return { store, http };
     }
@@ -364,7 +419,7 @@ describe('AccountsStore', () => {
       expect(store.openedStatus()).toBe('loading');
       expect(store.opened()).toBeUndefined();
       TestBed.tick();
-      http.expectOne(`${loadUrl}/2`).flush(visa);
+      http.expectOne(accountUrl('2')).flush(visa);
       await stable();
 
       expect(store.opened()).toEqual(visa);
@@ -377,7 +432,7 @@ describe('AccountsStore', () => {
       expect(store.openedStatus()).toBe('loading');
       expect(store.opened()).toBeUndefined();
       TestBed.tick();
-      http.expectOne(`${loadUrl}/1`).flush({ ...wallet, name: 'Purse' });
+      http.expectOne(accountUrl('1')).flush({ ...wallet, name: 'Purse' });
       await stable();
 
       expect(store.opened()?.name).toBe('Purse');
@@ -387,13 +442,13 @@ describe('AccountsStore', () => {
       const { store, http } = await setupLoaded();
       store.open('1');
       TestBed.tick();
-      const before = http.expectOne(`${loadUrl}/1`);
+      const before = http.expectOne(accountUrl('1'));
 
       store.open('1');
       TestBed.tick();
 
       expect(before.cancelled).toBe(true);
-      http.expectOne(`${loadUrl}/1`).flush({ ...wallet, name: 'Purse' });
+      http.expectOne(accountUrl('1')).flush({ ...wallet, name: 'Purse' });
       await stable();
       expect(store.opened()?.name).toBe('Purse');
     });
@@ -404,14 +459,14 @@ describe('AccountsStore', () => {
       store.open('1');
       TestBed.tick();
       http
-        .expectOne(`${loadUrl}/1`)
+        .expectOne(accountUrl('1'))
         .flush(null, { status: 404, statusText: 'Not Found' });
       await stable();
       expect(store.openedStatus()).toBe('missing');
 
       store.open('1');
       TestBed.tick();
-      http.expectOne(`${loadUrl}/1`).error(new ProgressEvent('error'));
+      http.expectOne(accountUrl('1')).error(new ProgressEvent('error'));
       await stable();
       expect(store.openedStatus()).toBe('failed');
     });
@@ -423,7 +478,7 @@ describe('AccountsStore', () => {
       TestBed.tick();
 
       http
-        .expectOne(`${loadUrl}/..%2Fhealth`)
+        .expectOne(accountUrl('..%2Fhealth'))
         .flush(null, { status: 404, statusText: 'Not Found' });
       await stable();
       expect(store.openedStatus()).toBe('missing');
@@ -452,7 +507,7 @@ describe('AccountsStore', () => {
 
       store.open('2');
       TestBed.tick();
-      http.expectOne(`${loadUrl}/2`).flush(visa);
+      http.expectOne(accountUrl('2')).flush(visa);
       http
         .expectOne({ method: 'PUT', url: `${url}/1` })
         .flush(null, { status: 500, statusText: '-' });

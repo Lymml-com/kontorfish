@@ -14,6 +14,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Their names are longer than the amounts, which matters on a phone.
+.accounts thead .accounts__amount {
+  white-space: normal;
+  hyphens: auto;
+}
+
+// The German name of the projected balance is so long that the table would take the width for it from the Accounts'
+// names. It wraps within the width of the amounts instead, at the soft hyphens of its translation.
+.accounts__projected:lang(de) {
+  display: block;
+  contain: inline-size;
+  min-width: 5em;
+}
+
 .accounts tbody th {
   font-weight: normal;
   overflow-wrap: anywhere;
@@ -21,4 +35,13 @@
 
 [role='alert'] {
   color: #cf222e;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

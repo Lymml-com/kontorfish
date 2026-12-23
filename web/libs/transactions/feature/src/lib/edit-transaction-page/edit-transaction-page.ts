@@ -1,0 +1,79 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import {
+  answerNotFoundWhen,
+  DATE_FORMAT,
+  MONEY_FORMAT,
+} from '@kontorfish/shared/data-access';
+import {
+  TransactionChanges,
+  TransactionsStore,
+} from '@kontorfish/transactions/data-access';
+import { TransactionForm, Unavailable } from '@kontorfish/transactions/ui';
+import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
+
+@Component({
+  selector: 'kf-edit-transaction-page',
+  imports: [TransactionForm, Unavailable],
+  template: `
+    @if (store.opened(); as transaction) {
+      <kf-transaction-form
+        [accounts]="store.openedAccounts()"
+        [accountId]="transaction.account.id"
+        [transaction]="transaction"
+        [errors]="store.errors()"
+        [format]="format"
+        [dateFormat]="dateFormat"
+        [saving]="store.saving()"
+        [returnTo]="returnTo()"
+        (submitted)="save(transaction.id, $event)"
+        (deleted)="delete(transaction.id)"
+      />
+    } @else {
+      <kf-unavailable
+        item="transaction"
+        [status]="store.openedStatus()"
+        (retry)="open()"
+      />
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class EditTransactionPage {
+  protected readonly store = inject(TransactionsStore);
+  protected readonly format = inject(MONEY_FORMAT);
+  protected readonly dateFormat = inject(DATE_FORMAT);
+  private readonly route = inject(ActivatedRoute);
+  private readonly return = injectReturnAfter();
+
+  constructor() {
+    openForEachAddress(() => this.open());
+    answerNotFoundWhen(() => this.store.openedStatus() === 'missing');
+  }
+
+  protected open(): void {
+    const { accountId, transactionId } = this.route.snapshot.params;
+    this.store.openTransaction(accountId, transactionId);
+  }
+
+  /** The page of the Account in whose list the User opened the transaction, also if it belongs to another one by now. */
+  protected returnTo(): string {
+    return accountAddress(this.route.snapshot.params['accountId']);
+  }
+
+  protected save(id: string, changes: TransactionChanges): Promise<void> {
+    return this.returnAfter(id, this.store.edit(id, changes));
+  }
+
+  protected delete(id: string): Promise<void> {
+    return this.returnAfter(id, this.store.delete(id));
+  }
+
+  private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {
+    return this.return(
+      succeeded,
+      this.returnTo(),
+      () => this.store.opened()?.id === id,
+    );
+  }
+}

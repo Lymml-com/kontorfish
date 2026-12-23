@@ -13,6 +13,9 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
 {
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    /// <summary>The unique index that allows an Account only one opening transaction.</summary>
+    public const string OneOpeningTransactionIndex = "IX_Transactions_AccountId_Opening";
+
     public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
 
     public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
@@ -38,6 +41,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             preferences.Property(p => p.NumberFormat).HasConversion<string>().HasDefaultValue(NumberFormatPreference.Automatic);
             preferences.Property(p => p.CurrencyPosition).HasConversion<string>().HasDefaultValue(CurrencyPositionPreference.Automatic);
             preferences.Property(p => p.CurrencyDisplay).HasConversion<string>().HasDefaultValue(CurrencyDisplayPreference.Automatic);
+            preferences.Property(p => p.DateFormat).HasConversion<string>().HasDefaultValue(DateFormatPreference.Automatic);
             preferences.Property(p => p.TimeZone).HasDefaultValue(Preferences.UserPreferences.AutomaticTimeZone);
         });
         builder.Entity<WorkspaceMember>(member =>
@@ -60,7 +64,10 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
         {
             transaction.Property(t => t.Type).HasConversion<string>();
             transaction.Property(t => t.Currency).HasMaxLength(3);
-            transaction.HasIndex(t => t.AccountId, "IX_Transactions_AccountId_Opening")
+            transaction.Property(t => t.Title).HasMaxLength(TransactionInput.MaxTitleLength);
+            transaction.Property(t => t.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
+            transaction.Property(t => t.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
+            transaction.HasIndex(t => t.AccountId, OneOpeningTransactionIndex)
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");
         });

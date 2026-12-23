@@ -21,14 +21,23 @@
             <tr>
               <th scope="col">{{ t('name') }}</th>
               <th scope="col">{{ t('type') }}</th>
-              <th scope="col" class="accounts__amount">{{ t('balance') }}</th>
+              <th scope="col" class="accounts__amount">
+                {{ shared('balance') }}
+              </th>
+              @if (hasProjected()) {
+                <th scope="col" class="accounts__amount">
+                  <span class="accounts__projected">{{
+                    shared('projectedBalance')
+                  }}</span>
+                </th>
+              }
             </tr>
           </thead>
           <tbody>
             @for (account of accounts(); track account.id) {
               <tr>
                 <th scope="row">
-                  <a [routerLink]="['/accounts', account.id, 'edit']">{{
+                  <a [routerLink]="['/accounts', account.id]">{{
                     account.name
                   }}</a>
                 </th>
@@ -36,6 +45,13 @@
                 <td class="accounts__amount">
                   {{ show(balanceOf(account)) }}
                 </td>
+                @if (hasProjected()) {
+                  <td class="accounts__amount">
+                    @if (isProjected(account)) {
+                      {{ show(projectedBalanceOf(account)) }}
+                    }
+                  </td>
+                }
               </tr>
             }
           </tbody>
@@ -44,13 +60,27 @@
               <tr>
                 <th scope="row" colspan="2">{{ t('total') }}</th>
                 <td class="accounts__amount">
-                  {{ show(total) }}
+                  {{ show(total.balance) }}
                 </td>
+                @if (hasProjected()) {
+                  <td class="accounts__amount">
+                    @if (total.projected; as projected) {
+                      {{ show(projected) }}
+                    }
+                  </td>
+                }
               </tr>
             }
           </tfoot>
         </table>
-        <a routerLink="/accounts/new">{{ t('createAnother') }}</a>
+        <ul class="actions">
+          <li>
+            <a routerLink="/transactions/new">{{ t('recordTransaction') }}</a>
+          </li>
+          <li>
+            <a routerLink="/accounts/new">{{ t('createAnother') }}</a>
+          </li>
+        </ul>
       }
     }
   }

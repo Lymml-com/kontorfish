@@ -3,5 +3,14 @@
   "preferences": "Einstellungen",
   "save": "Speichern",
   "tryAgain": "Erneut versuchen",
-  "inputRejected": "Kontorfish hat deine Eingaben abgelehnt. Prüfe sie und versuche es noch einmal."
+  "inputRejected": "Kontorfish hat deine Eingaben abgelehnt. Prüfe sie und versuche es noch einmal.",
+  "accountNotFound": "Konto nicht gefunden",
+  "accountMissing": "Dieses Konto gibt es nicht.",
+  "accountLoadFailed": "Dein Konto konnte nicht geladen werden.",
+  "goToAccounts": "Zu deinen Konten",
+  "editAccount": "Konto bearbeiten",
+  "balance": "Kontostand",
+  "projectedBalance": "Voraus\u00adsicht\u00adlicher Konto\u00adstand",
+  "startingBalance": "Anfangsbestand",
+  "cancel": "Abbrechen"
 }

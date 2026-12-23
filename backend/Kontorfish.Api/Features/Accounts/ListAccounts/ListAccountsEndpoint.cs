@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Security.Claims;
 using Kontorfish.Api.Common.Authentication;
 using Kontorfish.Api.Common.Database;
@@ -11,13 +12,20 @@ public sealed class ListAccountsEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapGet("/accounts", async Task<Results<Ok<ListAccountsResponse>, NotFound>> (
-                Guid? workspaceId, ClaimsPrincipal user, KontorfishDbContext db, CancellationToken cancellationToken) =>
+                Guid? workspaceId,
+                [Description("IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.")]
+                string? timeZone,
+                ClaimsPrincipal user,
+                KontorfishDbContext db,
+                TimeProvider time,
+                CancellationToken cancellationToken) =>
             {
-                var response = await new ListAccountsHandler(db).HandleAsync(user.GetUserId(), workspaceId, cancellationToken);
+                var response = await new ListAccountsHandler(db, time)
+                    .HandleAsync(user.GetUserId(), workspaceId, timeZone, cancellationToken);
                 return response is null ? TypedResults.NotFound() : TypedResults.Ok(response);
             })
             .WithName("ListAccounts")
-            .WithTags("Accounts")
+            .WithTags("Accounts", "Transactions")
             .Produces(StatusCodes.Status401Unauthorized);
     }
 }

@@ -1,0 +1,91 @@
+<!-- The API checks the values (novalidate). Only the amount is also checked here, because it has to be converted first. -->
+<form
+  class="transaction"
+  novalidate
+  autocomplete="off"
+  aria-labelledby="starting-balance-title"
+  (submit)="$event.preventDefault(); submit(amount.value, date.value)"
+>
+  <h2 id="starting-balance-title">
+    {{ t(startingBalance() ? 'correctStartingBalance' : 'addStartingBalance') }}
+  </h2>
+  <p class="transaction__account">{{ t('account') }}: {{ account().name }}</p>
+
+  @if (messages().length > 0) {
+    <ul class="transaction__errors" role="alert">
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  }
+
+  <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
+  <label for="starting-balance-amount">{{ t('amount') }}</label>
+  <input
+    #amount
+    id="starting-balance-amount"
+    name="amount"
+    type="text"
+    inputmode="decimal"
+    [attr.value]="initial().amount"
+    aria-describedby="starting-balance-amount-hint"
+  />
+  <p id="starting-balance-amount-hint" class="transaction__hint">
+    {{
+      t('startingBalanceHint', {
+        currency: account().currency,
+        example: example(),
+      })
+    }}
+  </p>
+
+  <label for="starting-balance-date">{{ t('date') }}</label>
+  <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
+  <input
+    #date
+    id="starting-balance-date"
+    name="date"
+    type="date"
+    max="9999-12-31"
+    [attr.value]="initial().date"
+  />
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ shared('save') }}
+  </button>
+  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+  @if (startingBalance()) {
+    <button
+      type="button"
+      [disabled]="saving() || !interactive()"
+      (click)="confirmsDeletion.set(true)"
+    >
+      {{ t('deleteStartingBalance') }}
+    </button>
+  }
+</form>
+
+@if (confirmsDeletion()) {
+  <kf-confirmation
+    [question]="t('deleteStartingBalanceQuestion')"
+    [confirmLabel]="t('delete')"
+    (answered)="answerDeletion($event)"
+  >
+    <p>{{ t('deleteStartingBalanceExplanation') }}</p>
+  </kf-confirmation>
+}
+
+@if (warning()) {
+  <kf-confirmation
+    [question]="t('startingBalanceBeforeStartQuestion')"
+    [confirmLabel]="t('saveAnyway')"
+    [cancelLabel]="t('goBack')"
+    (answered)="answerWarning($event)"
+  >
+    <p>
+      {{
+        t('startingBalanceBeforeStartExplanation', { start: warningStart() })
+      }}
+    </p>
+  </kf-confirmation>
+}

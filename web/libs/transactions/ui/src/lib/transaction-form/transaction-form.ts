@@ -1,0 +1,294 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  DateFormat,
+  decimalPlaces,
+  distinctMessages,
+  exampleAmount,
+  formatDay,
+  formatMoney,
+  formatUnsigned,
+  injectInputErrorMessage,
+  injectTranslate,
+  InputErrorView,
+  MoneyFormat,
+  ParsedMoney,
+  parseMoney,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
+import { Confirmation } from '../confirmation/confirmation';
+import { transactionsTranslations } from '../translations/transactions.translations';
+
+/** An Account that the transaction can belong to. */
+export interface FormAccountView {
+  id: string;
+  name: string;
+  currency: string;
+}
+
+export interface TransactionFormValue {
+  accountId: string;
+  /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
+  amount: number | null;
+  /** A calendar day, such as `2026-12-31`. */
+  date: string | null;
+  title: string;
+  payee: string;
+  description: string;
+  /** The User has accepted that it is dated before the starting balance. */
+  acceptBeforeStart?: boolean;
+}
+
+/** What was saved of a transaction, as in `TransactionFormValue`. */
+export interface EditedTransactionView {
+  amount: number;
+  date: string;
+  title: string;
+  payee: string | null;
+  description: string | null;
+}
+
+/** Why the transaction wasn't saved or deleted. */
+export type TransactionFormError =
+  | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
+  | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
+  | BeforeStartView
+  | ({ reason: 'invalidInput' } & InputErrorView);
+
+export interface BeforeStartView {
+  reason: 'beforeStart';
+  start: string;
+}
+
+interface Entered {
+  isExpense: boolean;
+  amount: string;
+  date: string;
+  title: string;
+  payee: string;
+  description: string;
+}
+
+/** Why the amount can't be read. */
+type AmountError =
+  | Extract<ParsedMoney, { error: string }>['error']
+  | 'negative';
+
+/** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
+@Component({
+  selector: 'kf-transaction-form',
+  imports: [Confirmation, RouterLink],
+  templateUrl: './transaction-form.html',
+  styleUrl: './transaction-form.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TransactionForm {
+  /** To choose from, in this order. At least one. */
+  readonly accounts = input.required<readonly FormAccountView[]>();
+  /** The Account chosen at first, such as the transaction's own. Without it, or if it isn't among them, the first. */
+  readonly accountId = input<string>();
+  readonly transaction = input<EditedTransactionView>();
+  /** What the date of a new transaction starts as. If it changes, it never replaces a date that was entered. */
+  readonly today = input<string | null>(null);
+  readonly errors = input<readonly TransactionFormError[]>([]);
+  readonly format = input.required<MoneyFormat>();
+  readonly dateFormat = input.required<DateFormat>();
+  readonly saving = input(false);
+  /** The page that cancelling leads to. */
+  readonly returnTo = input.required<string>();
+  readonly submitted = output<TransactionFormValue>();
+  /** The User has confirmed it. */
+  readonly deleted = output();
+
+  protected readonly t = injectTranslate(transactionsTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly inputErrorMessage = injectInputErrorMessage(
+    transactionsTranslations,
+  );
+
+  protected readonly initialAccount = computed((): FormAccountView => {
+    const accounts = this.accounts();
+    return accounts.find(({ id }) => id === this.accountId()) ?? accounts[0];
+  });
+  /** The amount is read in its currency. */
+  private readonly chosenId = linkedSignal(() => this.initialAccount().id);
+  protected readonly account = computed(
+    (): FormAccountView =>
+      this.accounts().find(({ id }) => id === this.chosenId()) ??
+      this.initialAccount(),
+  );
+
+  protected readonly example = computed(() =>
+    exampleAmount(this.account().currency, this.format().numbers),
+  );
+
+  /** What the fields start with. */
+  protected readonly initial = computed((): Entered => {
+    const transaction = this.transaction();
+    if (!transaction) {
+      return {
+        isExpense: true,
+        amount: '',
+        date: this.today() ?? '',
+        title: '',
+        payee: '',
+        description: '',
+      };
+    }
+    const { amount, date, title, payee, description } = transaction;
+    // Not the chosen one, which would turn what was entered into another text.
+    const { currency } = this.initialAccount();
+    return {
+      isExpense: amount < 0,
+      amount: formatUnsigned({ amount, currency }, this.format().numbers),
+      date,
+      title,
+      payee: payee ?? '',
+      description: description ?? '',
+    };
+  });
+
+  protected readonly confirmsDeletion = signal(false);
+
+  private readonly amountError = signal<AmountError | null>(null);
+  protected readonly messages = computed(() =>
+    distinctMessages(
+      this.errors().filter((error) => !isBeforeStart(error)),
+      (error) => this.message(error),
+    ),
+  );
+
+  private readonly lastSubmitted = signal<TransactionFormValue | undefined>(
+    undefined,
+  );
+  /** The warning about what was submitted last, until the User answers it. */
+  protected readonly warning = linkedSignal({
+    source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
+    computation: ({ errors, submitted }) =>
+      submitted ? errors.find(isBeforeStart) : undefined,
+  });
+  protected readonly warningStart = computed(() => {
+    const warning = this.warning();
+    return warning ? formatDay(warning.start, this.dateFormat()) : '';
+  });
+
+  // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
+  protected readonly interactive = signal(false);
+
+  private readonly accountSelect =
+    viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
+
+  constructor() {
+    afterNextRender(() => {
+      // The User may have chosen another Account before the app ran in the browser.
+      this.chosenId.set(this.accountSelect().nativeElement.value);
+      this.interactive.set(true);
+    });
+  }
+
+  protected choose(accountId: string): void {
+    this.chosenId.set(accountId);
+  }
+
+  /**
+   * Also emits an amount that can't be read, as `null`: the API then rejects it as missing, together with everything
+   * else that is wrong, and `message` says what is wrong with the amount.
+   */
+  protected submit({ isExpense, amount, date, ...texts }: Entered): void {
+    const parsed = this.parse(amount);
+    this.amountError.set('error' in parsed ? parsed.error : null);
+    const entered = 'error' in parsed ? null : parsed.amount;
+    const value: TransactionFormValue = {
+      accountId: this.account().id,
+      amount: entered !== null && isExpense ? -entered : entered,
+      date: date || null,
+      ...texts,
+    };
+    this.lastSubmitted.set(value);
+    this.submitted.emit(value);
+  }
+
+  /** "Go back" leaves everything as it was entered. */
+  protected answerWarning(saveAnyway: boolean): void {
+    this.warning.set(undefined);
+    const value = this.lastSubmitted();
+    if (saveAnyway && value) {
+      this.submitted.emit({ ...value, acceptBeforeStart: true });
+    }
+  }
+
+  protected answerDeletion(confirmed: boolean): void {
+    this.confirmsDeletion.set(false);
+    if (confirmed) this.deleted.emit();
+  }
+
+  private parse(text: string): ParsedMoney | { error: 'negative' } {
+    const { currency } = this.account();
+    const parsed = parseMoney(text, currency, this.format().numbers);
+    const isNegative =
+      'amount' in parsed && parsed.amount !== null && parsed.amount < 0;
+    return isNegative ? { error: 'negative' } : parsed;
+  }
+
+  private message(
+    error: Exclude<TransactionFormError, BeforeStartView>,
+  ): string {
+    if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
+
+    const amountError = this.amountError();
+    if (error.code === 'amount.missing' && amountError) {
+      return this.amountMessage(amountError);
+    }
+    return this.inputErrorMessage({
+      code: error.code,
+      params: this.shownParams(error),
+    });
+  }
+
+  /** The values for a message, with amounts and days in the User's formats. */
+  private shownParams({ code, params = {} }: InputErrorView) {
+    const { min, max } = params;
+    const dateFormat = this.dateFormat();
+    switch (code) {
+      case 'amount.tooLarge':
+        return {
+          max: formatMoney(
+            { amount: Number(max), currency: this.account().currency },
+            this.format(),
+          ),
+        };
+      case 'date.tooEarly':
+        return { min: formatDay(String(min), dateFormat) };
+      case 'date.tooLate':
+        return { max: formatDay(String(max), dateFormat) };
+      default:
+        return params;
+    }
+  }
+
+  private amountMessage(error: AmountError): string {
+    const places = decimalPlaces(this.account().currency);
+    const example = this.example();
+    return error === 'tooManyDecimals' && places === 0
+      ? this.t('amountError.noDecimals', { example })
+      : this.t(`amountError.${error}`, { places, example });
+  }
+}
+
+export function isBeforeStart<E extends { reason: string }>(
+  error: E,
+): error is Extract<E, BeforeStartView> {
+  return error.reason === 'beforeStart';
+}

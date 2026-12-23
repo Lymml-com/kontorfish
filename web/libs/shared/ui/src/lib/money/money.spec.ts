@@ -3,6 +3,7 @@ import {
   CurrencyPosition,
   exampleAmount,
   formatMoney,
+  formatUnsigned,
   MoneyFormat,
   NumberFormat,
   parseMoney,
@@ -97,6 +98,22 @@ describe('exampleAmount', () => {
       amount: 123456,
     });
   });
+});
+
+describe('formatUnsigned', () => {
+  it.each<[number, string, NumberFormat, string]>([
+    [-123450, 'EUR', 'commaPoint', '1,234.50'],
+    [5, 'EUR', 'pointComma', '0,05'],
+    [-1234, 'JPY', 'apostrophePoint', "1'234"],
+  ])(
+    'shows %i in %s without sign and currency, so that it can be read again',
+    (amount, currency, numbers, shown) => {
+      expect(formatUnsigned({ amount, currency }, numbers)).toBe(shown);
+      expect(parseMoney(shown, currency, numbers)).toEqual({
+        amount: Math.abs(amount),
+      });
+    },
+  );
 });
 
 describe('parseMoney', () => {

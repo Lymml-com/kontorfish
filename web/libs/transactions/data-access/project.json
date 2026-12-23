@@ -1,0 +1,19 @@
+{
+  "name": "transactions-data-access",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/transactions/data-access/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:data-access", "scope:transactions"],
+  "// targets": "to see all targets run: nx show project transactions-data-access --web",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p libs/transactions/data-access/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
+}

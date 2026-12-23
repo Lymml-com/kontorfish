@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220152231_TimeZonePreference";
+    public override string LastMigrationId => "20261223191648_TransactionListIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -80,9 +80,21 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("Date")
                     .HasColumnType("date");
 
+                b.Property<string>("Description")
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)");
+
+                b.Property<string>("Payee")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
                 b.Property<string>("TimeZone")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("Type")
                     .IsRequired()
@@ -192,6 +204,12 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("Automatic");
 
                 b.Property<string>("CurrencyPosition")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("Automatic");
+
+                b.Property<string>("DateFormat")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("text")

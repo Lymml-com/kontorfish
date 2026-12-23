@@ -1,0 +1,170 @@
+<!--
+  The API checks the values (novalidate), so there is one set of rules and messages. Only the amount is also checked
+  here, because it has to be converted first.
+-->
+<form
+  class="transaction"
+  novalidate
+  autocomplete="off"
+  aria-labelledby="transaction-title"
+  (submit)="
+    $event.preventDefault();
+    submit({
+      isExpense: expense.checked,
+      amount: amount.value,
+      date: date.value,
+      title: title.value,
+      payee: payee.value,
+      description: description.value,
+    })
+  "
+>
+  <h2 id="transaction-title">
+    {{ t(transaction() ? 'editTransaction' : 'newTransaction') }}
+  </h2>
+
+  @if (messages().length > 0) {
+    <ul class="transaction__errors" role="alert">
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  }
+
+  <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
+  <label for="transaction-account">{{ t('account') }}</label>
+  <select
+    #accountChoice
+    id="transaction-account"
+    name="account"
+    (change)="choose(accountChoice.value)"
+  >
+    @for (choice of accounts(); track choice.id) {
+      <option
+        [value]="choice.id"
+        [attr.selected]="choice.id === initialAccount().id ? '' : null"
+        [textContent]="choice.name"
+      ></option>
+    }
+  </select>
+
+  <fieldset>
+    <legend>{{ t('kind') }}</legend>
+    <label>
+      <input
+        #expense
+        type="radio"
+        name="kind"
+        value="expense"
+        [attr.checked]="initial().isExpense ? '' : null"
+      />
+      {{ t('expense') }}
+    </label>
+    <label>
+      <input
+        type="radio"
+        name="kind"
+        value="income"
+        [attr.checked]="initial().isExpense ? null : ''"
+      />
+      {{ t('income') }}
+    </label>
+  </fieldset>
+
+  <!-- Not type="number", which would make an invalid amount look like an empty one. -->
+  <label for="transaction-amount">{{ t('amount') }}</label>
+  <input
+    #amount
+    id="transaction-amount"
+    name="amount"
+    type="text"
+    inputmode="decimal"
+    [attr.value]="initial().amount"
+    aria-describedby="transaction-amount-hint"
+  />
+  <p id="transaction-amount-hint" class="transaction__hint">
+    {{ t('amountHint', { currency: account().currency, example: example() }) }}
+  </p>
+
+  <label for="transaction-date">{{ t('date') }}</label>
+  <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
+  <input
+    #date
+    id="transaction-date"
+    name="date"
+    type="date"
+    max="9999-12-31"
+    [attr.value]="initial().date"
+  />
+
+  <label for="transaction-title-input">{{ t('title') }}</label>
+  <input
+    #title
+    id="transaction-title-input"
+    name="title"
+    type="text"
+    [attr.value]="initial().title"
+  />
+
+  <label for="transaction-payee">{{ t('payee') }}</label>
+  <input
+    #payee
+    id="transaction-payee"
+    name="payee"
+    type="text"
+    [attr.value]="initial().payee"
+    aria-describedby="transaction-payee-hint"
+  />
+  <p id="transaction-payee-hint" class="transaction__hint">
+    {{ t('optional') }}
+  </p>
+
+  <label for="transaction-description">{{ t('description') }}</label>
+  <!-- Its content is its starting value, like the attribute of the other fields. -->
+  <textarea
+    #description
+    id="transaction-description"
+    name="description"
+    rows="3"
+    [textContent]="initial().description"
+    aria-describedby="transaction-description-hint"
+  ></textarea>
+  <p id="transaction-description-hint" class="transaction__hint">
+    {{ t('optional') }}
+  </p>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ shared('save') }}
+  </button>
+  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+  @if (transaction()) {
+    <button
+      type="button"
+      [disabled]="saving() || !interactive()"
+      (click)="confirmsDeletion.set(true)"
+    >
+      {{ t('deleteTransaction') }}
+    </button>
+  }
+</form>
+
+@if (confirmsDeletion()) {
+  <kf-confirmation
+    [question]="t('deleteQuestion', { title: initial().title })"
+    [confirmLabel]="t('delete')"
+    (answered)="answerDeletion($event)"
+  >
+    <p>{{ t('deleteExplanation') }}</p>
+  </kf-confirmation>
+}
+
+@if (warning()) {
+  <kf-confirmation
+    [question]="t('beforeStartQuestion')"
+    [confirmLabel]="t('saveAnyway')"
+    [cancelLabel]="t('goBack')"
+    (answered)="answerWarning($event)"
+  >
+    <p>{{ t('beforeStartExplanation', { start: warningStart() }) }}</p>
+  </kf-confirmation>
+}

@@ -76,9 +76,22 @@ function symbolOf(currency: string): string {
   return parts.find(({ type }) => type === 'currency')?.value ?? currency;
 }
 
-/** An amount without its currency, as it can be typed, to show what the format looks like. */
+/** An amount without its currency and sign, as it can be typed, to show what the format looks like. */
 export function exampleAmount(currency: string, numbers: NumberFormat): string {
-  return formatNumber(123456n, decimalPlaces(currency), numbers);
+  return formatUnsigned({ amount: 123456, currency }, numbers);
+}
+
+/** An amount without its currency and sign, as it can be typed, for a field to edit it in. */
+export function formatUnsigned(
+  { amount, currency }: Money,
+  numbers: NumberFormat,
+): string {
+  const minorUnits = BigInt(amount);
+  return formatNumber(
+    minorUnits < 0n ? -minorUnits : minorUnits,
+    decimalPlaces(currency),
+    numbers,
+  );
 }
 
 function formatNumber(

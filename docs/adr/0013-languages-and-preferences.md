@@ -23,7 +23,7 @@ All text is English and hard-coded, and amounts follow the browser's language. U
 - **Transloco** translates the web app at runtime. Each domain has its own translation files, loaded with that domain (ADR 0008). The language isn't part of the URL.
 - **What Users enter is never translated.** The Workspace created at sign-up has no stored name; until it gets one, the web app calls it "Default" or "Standard".
 - **The time zone decides which day "today" is and how points in time are displayed.** There is one for both, so that a page never shows a time from one day next to a date from another. No page shows a point in time yet; the first one that does uses this time zone. Dates of transactions are never converted (ADR 0012).
-- **For the time zone, "Automatic" is the one the device in use is set to.** The server can't know it, so what it results in appears only once the page runs in the browser.
+- **For the time zone, "Automatic" is the one the device in use is set to.** The server can't know it from a request, but needs it to render what depends on "today", such as balances, without a number changing while the page loads. So the browser keeps it in a cookie, from the sign-in page on, and the server reads it there. Without the cookie, or if its value isn't a known name, the server uses UTC. If the device's time zone has changed, the browser updates the cookie, and what depends on the time zone follows.
 - **A chosen time zone is kept even if a browser doesn't know its name**, and is never replaced by the device's. The API decides which names exist.
 
 ## Considered options
@@ -32,6 +32,8 @@ All text is English and hard-coded, and amounts follow the browser's language. U
 - **Angular's built-in i18n**: needs a build for each language, and its translations can't be loaded per domain.
 - **ngx-translate**: also translates at runtime. It was the alternative in case Transloco didn't work with server-side rendering, but it does.
 - **Always the device's time zone**, as before: needs no setting, but Users can't keep their home time zone while travelling or correct a device that is set up wrongly.
+- **Render what depends on the time zone only in the browser**: needs no cookie, but balances would appear late, and never without JavaScript.
+- **Store the device's time zone with the User**: a User can use devices in different time zones at the same time.
 - **A chosen time zone only for displaying points in time**: an unchanged choice could then never put a transaction on another day than the device's, but two time zones would apply at once, and nobody could tell which one a date comes from.
 - **A component library or an own list for choosing the time zone**: looks the same in every browser, but the browser's text field with suggestions can already be searched, works with screen readers and needs no dependency.
 - **Reject `1,234` as ambiguous**, as before: safer, but it also rejects amounts written correctly in the User's format.
@@ -41,4 +43,5 @@ All text is English and hard-coded, and amounts follow the browser's language. U
 - With "Automatic", someone whose browser is set to English and who types `1,234` for 1.234 gets 1,234. The example in the form is the only protection.
 - A time zone left unchanged while travelling can put an opening transaction on another day than the device shows.
 - Server-side rendering needs the User's Preferences before it renders, so that the server and the browser show the same.
+- The first page in a browser without the cookie is rendered with UTC, and corrects itself once it runs there. The same happens once after the device's time zone has changed.
 - Right-to-left languages are out of scope. New styles use logical properties, such as `margin-inline-start`, to keep them possible.

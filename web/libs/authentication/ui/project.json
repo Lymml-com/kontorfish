@@ -6,5 +6,14 @@
   "projectType": "library",
   "tags": ["type:ui", "scope:authentication"],
   "// targets": "to see all targets run: nx show project authentication-ui --web",
-  "targets": {}
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p libs/authentication/ui/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
 }

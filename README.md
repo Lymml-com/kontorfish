@@ -2,18 +2,18 @@
 
 A self-hostable, open-source app for getting your personal finances in order.
 
-> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. The start page shows their balances and the total. Kontorfish is available in English and German, and you can choose the language, the formats and the time zone in your Preferences. You can't enter transactions yet.
+> Status: early development. You can sign up as the first User, sign in and out, and create and edit Accounts, with a starting balance if you like. Each Account has a page where you can record, edit and delete expenses and income and see its transactions, with upcoming ones in a section of their own. You can also record a transaction from the start page and choose its Account, move a transaction to another Account, and correct, delete or add an Account's starting balance. The start page shows the balances and the total, and what they will be after the upcoming transactions. Kontorfish is available in English and German, and you can choose the language, the formats and the time zone in your Preferences.
 
 ## Repository layout
 
-| Folder | Contents |
-|---|---|
-| `backend/` | .NET 11 API, Aspire AppHost and backend tests |
-| `web/` | Angular web app (SSR) in an Nx workspace |
-| `e2e/` | Playwright end-to-end tests against the built container image (or any base URL) |
-| `build/` | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; a `*.test.sh` for each, sharing `test-helpers.sh` |
-| `docker/` | Files baked into the image: s6-overlay services and the health check |
-| `docs/` | Documentation; architecture decisions live in `docs/adr/` |
+| Folder     | Contents                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/` | .NET 11 API, Aspire AppHost and backend tests                                                                                                                                                                                                                                                                                   |
+| `web/`     | Angular web app (SSR) in an Nx workspace                                                                                                                                                                                                                                                                                        |
+| `e2e/`     | Playwright end-to-end tests against the built container image (or any base URL)                                                                                                                                                                                                                                                 |
+| `build/`   | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; a `*.test.sh` for each, sharing `test-helpers.sh` |
+| `docker/`  | Files baked into the image: s6-overlay services and the health check                                                                                                                                                                                                                                                            |
+| `docs/`    | Documentation; architecture decisions live in `docs/adr/`                                                                                                                                                                                                                                                                       |
 
 The `Dockerfile` at the root builds the single image from the output of `build/artifacts.sh`.
 
@@ -63,11 +63,11 @@ Needs Docker with buildx, the .NET SDK from `backend/global.json` and Node 24. O
 
 Building takes two steps ([ADR 0009](docs/adr/0009-ci-versioning-and-releases.md)). `build/artifacts.sh` builds the Angular SSR output once and the API plus the migration bundle for each architecture into `artifacts/`. It runs `npm ci` and `dotnet tool restore` itself and cross-compiles on any machine. It computes the version once (`MinVerVersionOverride` if set, otherwise MinVer's for the commit), builds everything with it and writes it to `artifacts/version`. The Dockerfile only copies that output, so the image contains exactly what was built. Every run deletes `artifacts/` first.
 
-| What | Command |
-|---|---|
-| Build the artifacts for amd64 and arm64 | `build/artifacts.sh` |
-| Build the artifacts for some architectures only | `build/artifacts.sh amd64` (or `arm64`, or both) |
-| Build the image for this machine | `docker buildx build -t kontorfish:dev --load .` |
+| What                                                                                          | Command                                                                             |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Build the artifacts for amd64 and arm64                                                       | `build/artifacts.sh`                                                                |
+| Build the artifacts for some architectures only                                               | `build/artifacts.sh amd64` (or `arm64`, or both)                                    |
+| Build the image for this machine                                                              | `docker buildx build -t kontorfish:dev --load .`                                    |
 | Build for amd64 and arm64 (`--load` needs Docker's containerd image store; nothing is pushed) | `docker buildx build --platform linux/amd64,linux/arm64 -t kontorfish:dev --load .` |
 
 The image build fails with a "not found" error on `artifacts/linux-<arch>` if the artifacts for a target architecture are missing.
@@ -78,14 +78,14 @@ To release, a maintainer tags a commit on `main` (or on a `release/<major>.x` br
 
 The e2e tests live in `e2e/` (Node 24, its own `package.json`). Once per clone, from `e2e/`: `npm ci` and `npx playwright install chromium`.
 
-| What (from `e2e/`) | Command |
-|---|---|
-| Start `kontorfish:dev` plus Postgres, run the tests, remove everything | `npm run test:image` |
-| Start or stop that stack yourself (on http://localhost:8080) | `npm run image:up` / `npm run image:down` |
-| Run the tests against a running app (default `http://localhost:8080`) | `BASE_URL=<url> npm test` |
-| Against the Aspire stack | Start the AppHost (see `backend/README.md`), then `BASE_URL=<url of the web resource from the dashboard> npm test` |
+| What (from `e2e/`)                                                     | Command                                                                                                            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Start `kontorfish:dev` plus Postgres, run the tests, remove everything | `npm run test:image`                                                                                               |
+| Start or stop that stack yourself (on http://localhost:8080)           | `npm run image:up` / `npm run image:down`                                                                          |
+| Run the tests against a running app (default `http://localhost:8080`)  | `BASE_URL=<url> npm test`                                                                                          |
+| Against the Aspire stack                                               | Start the AppHost (see `backend/README.md`), then `BASE_URL=<url of the web resource from the dashboard> npm test` |
 
-Every run needs an empty database, because its first step is the first sign-up. The other tests run afterwards as the User it creates: most reuse that session, and those about signed-out visitors start without one. To run them again, restart the stack first (`npm run image:down && npm run image:up`, or the AppHost). The tests that save Preferences run on their own after those, because all share one User. The last test restarts and recreates the app's container; it is skipped when `BASE_URL` is set.
+Every run needs an empty database, because its first step is the first sign-up. The other tests run afterwards as the User it creates: most reuse that session, and those about signed-out visitors start without one. To run them again, restart the stack first (`npm run image:down && npm run image:up`, or the AppHost). Because all share one User, the tests of transactions run after those, and then the tests that save Preferences on their own. The last test restarts and recreates the app's container; it is skipped when `BASE_URL` is set.
 
 `KONTORFISH_IMAGE` and `KONTORFISH_PORT` change the image and host port that `npm run test:image` uses.
 

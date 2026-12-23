@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import {
   AccountsService,
@@ -11,9 +10,10 @@ import {
   listAccountsResource,
 } from '@kontorfish/accounts/api-client';
 import {
-  ChosenPreferences,
+  injectInTimeZone,
   injectRenderedAddress,
   InputError,
+  isOutcomeUnknown,
   readInputErrors,
   TIME_ZONE,
 } from '@kontorfish/shared/data-access';
@@ -25,7 +25,7 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { defer, firstValueFrom, from, Observable, switchMap } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 
 // A hung API must not hold up server-side rendering.
 const loadTimeoutMs = 5_000;
@@ -65,17 +65,24 @@ export const AccountsStore = signalStore(
   }),
   withProps(({ _listParams, _openedId, _openings }) => {
     const atRenderedAddress = injectRenderedAddress();
+    const timeZone = inject(TIME_ZONE);
     return {
       _api: inject(AccountsService),
-      _preferences: inject(ChosenPreferences),
-      _timeZone: inject(TIME_ZONE),
+      _inTimeZone: injectInTimeZone(),
       // The resource keeps server-side rendering waiting until the API has answered.
-      _list: listAccountsResource(_listParams, {
-        request: (request) => ({
-          ...atRenderedAddress(request),
-          timeout: loadTimeoutMs,
+      _list: listAccountsResource(
+        computed(() => {
+          const params = _listParams();
+          // It decides which day is today, so the list is loaded again when it changes.
+          return params && { ...params, timeZone: timeZone() };
         }),
-      }),
+        {
+          request: (request) => ({
+            ...atRenderedAddress(request),
+            timeout: loadTimeoutMs,
+          }),
+        },
+      ),
       _opened: getAccountResource(_openedId, {
         request: (request) => {
           _openings();
@@ -151,22 +158,21 @@ export const AccountsStore = signalStore(
         }),
       /** Resolves to whether the Account was created. */
       create: (account: NewAccount): Promise<boolean> => {
-        const request = defer(() =>
-          store._api.createAccount(
-            toRequest(account, store._timeZone),
-            undefined,
-            { timeout: saveTimeoutMs },
-          ),
-        );
-        // Otherwise the device's time zone would decide the day, although the User may have chosen another one.
-        const needsPreferences =
-          account.startingBalance !== null && store._preferences.unknown;
+        const send = (request: CreateAccountRequest) =>
+          store._api.createAccount(request, undefined, {
+            timeout: saveTimeoutMs,
+          });
+        const { startingBalance, ...rest } = account;
+        // Only a starting balance has a day, which the time zone decides.
         return save(
-          needsPreferences
-            ? from(store._preferences.loadIfUnknown()).pipe(
-                switchMap(() => request),
-              )
-            : request,
+          startingBalance === null
+            ? send({ ...rest, startingBalance: null })
+            : store._inTimeZone((timeZone) =>
+                send({
+                  ...rest,
+                  startingBalance: { amount: startingBalance, timeZone },
+                }),
+              ),
         );
       },
       /** Resolves to whether the changes were saved. */
@@ -175,25 +181,3 @@ export const AccountsStore = signalStore(
     };
   }),
 );
-
-/** The API works out from the time zone which day it is. */
-function toRequest(
-  { startingBalance, ...account }: NewAccount,
-  timeZone: () => string,
-): CreateAccountRequest {
-  return {
-    ...account,
-    startingBalance:
-      startingBalance === null
-        ? null
-        : { amount: startingBalance, timeZone: timeZone() },
-  };
-}
-
-/** Whether the request may have succeeded: it timed out, or its answer got lost on the way or in a proxy. */
-function isOutcomeUnknown(error: unknown): boolean {
-  return (
-    error instanceof HttpErrorResponse &&
-    (error.status < 400 || error.status === 502 || error.status === 504)
-  );
-}

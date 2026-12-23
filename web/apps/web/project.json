@@ -84,6 +84,14 @@
         "staticFilePath": "dist/apps/web/browser",
         "spa": true
       }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p apps/web/tsconfig.spec.json --noEmit"
+      }
     }
   }
 }

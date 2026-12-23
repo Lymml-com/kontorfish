@@ -11,6 +11,7 @@
     "test": "nx run-many -t test",
     "test:coverage": "vitest run --coverage",
     "translations:check": "node tools/translations.mjs",
+    "typecheck": "nx run-many -t typecheck",
     "contract:generate": "node tools/contract.mjs",
     "contract:check": "node tools/contract.mjs check",
     "storybook": "nx storybook storybook",

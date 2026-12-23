@@ -28,6 +28,13 @@ public static class TimeZoneName
     }
 
     /// <summary>
+    /// For reading, where a page must not fail because of the time zone: UTC if the name is missing or unknown, as the
+    /// web server does (ADR 0013).
+    /// </summary>
+    public static TimeZoneInfo FindOrUtc(string? name) =>
+        TryFind(name, "", out var timeZone, out _) ? timeZone : TimeZoneInfo.Utc;
+
+    /// <summary>
     /// .NET also finds IANA's placeholder <c>Factory</c>, and other files that Linux keeps next to its time zones.
     /// </summary>
     private static bool IsNoTimeZone(string name) =>
