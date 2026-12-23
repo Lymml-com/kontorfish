@@ -22,7 +22,7 @@ const meta = preview.meta({
     }),
   ],
   args: {
-    account: { name: 'Wallet', currency: 'EUR' },
+    account: { id: '1', name: 'Wallet', currency: 'EUR' },
     today: '2026-12-31',
     errors: [],
     format: {

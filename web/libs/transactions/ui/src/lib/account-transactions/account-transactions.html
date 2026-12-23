@@ -34,26 +34,69 @@
     </p>
   }
   @if (upcoming().length > 0) {
-    <h3 id="account-upcoming">{{ t('upcoming') }}</h3>
-    <kf-transaction-list
-      labelledBy="account-upcoming"
-      [accountId]="account().id"
-      [transactions]="upcoming()"
-      [currency]="account().currency"
-      [format]="format()"
-      [dateFormat]="dateFormat()"
+    <ng-container
+      *ngTemplateOutlet="
+        section;
+        context: {
+          id: 'account-upcoming',
+          name: 'upcoming',
+          section: 'upcoming',
+          transactions: upcoming(),
+          more: moreUpcoming(),
+        }
+      "
     />
   }
   @if (transactions().length > 0) {
-    <h3 id="account-transactions">{{ t('transactions') }}</h3>
-    <kf-transaction-list
-      labelledBy="account-transactions"
-      [accountId]="account().id"
-      [transactions]="transactions()"
-      [currency]="account().currency"
-      [format]="format()"
-      [dateFormat]="dateFormat()"
+    <ng-container
+      *ngTemplateOutlet="
+        section;
+        context: {
+          id: 'account-transactions',
+          name: 'transactions',
+          section: 'transactions',
+          transactions: transactions(),
+          more: moreTransactions(),
+        }
+      "
     />
   }
   <a routerLink="/">{{ shared('goToAccounts') }}</a>
 </section>
+
+<ng-template
+  #section
+  let-id="id"
+  let-name="name"
+  let-section="section"
+  let-transactions="transactions"
+  let-more="more"
+>
+  <div role="group" [attr.aria-labelledby]="id">
+    <h3 [id]="id">{{ t(name) }}</h3>
+    <kf-transaction-list
+      [labelledBy]="id"
+      [accountId]="account().id"
+      [transactions]="transactions"
+      [currency]="account().currency"
+      [format]="format()"
+      [dateFormat]="dateFormat()"
+    />
+    @switch (more) {
+      @case ('available') {
+        <button type="button" (click)="showMore.emit(section)">
+          {{ t('showMore') }}
+        </button>
+      }
+      @case ('loading') {
+        <p role="status">{{ shared('loading') }}</p>
+      }
+      @case ('failed') {
+        <p class="error" role="alert">{{ t('error.moreNotLoaded') }}</p>
+        <button type="button" (click)="showMore.emit(section)">
+          {{ shared('tryAgain') }}
+        </button>
+      }
+    }
+  </div>
+</ng-template>

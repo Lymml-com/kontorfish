@@ -8,10 +8,24 @@ import type { ListedTransaction } from './listedTransaction';
 import type { TransactionsAccount } from './transactionsAccount';
 
 export interface ListTransactionsResponse {
-  /** The Account, whose balances belong to exactly these transactions. */
+  /** The Account, whose balances count all its transactions, not only those listed. */
   account: TransactionsAccount;
-  /** The transactions after today, the nearest day first. Within a day, the order is the same as below. */
+  /** The first 50 transactions after today, the nearest day first. Within a day, the order is the same as below. */
   upcoming: ListedTransaction[];
-  /** Those up to today, the newest first. The opening transaction is the last of its day. */
+  /**
+   * If there are more upcoming transactions, where the next part starts: pass it to
+   * `/accounts/{accountId}/transactions/more`. Otherwise `null`.
+   * @nullable
+   */
+  moreUpcoming: string | null;
+  /**
+   * The first 50 up to today, the newest first. Within a day, the one entered last comes first, and the opening transaction
+   * is the last.
+   */
   transactions: ListedTransaction[];
+  /**
+   * The same as `moreUpcoming`, for the transactions up to today.
+   * @nullable
+   */
+  moreTransactions: string | null;
 }

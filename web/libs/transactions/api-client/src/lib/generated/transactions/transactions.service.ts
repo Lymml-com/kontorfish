@@ -19,6 +19,8 @@ import type {
   EditTransactionRequest,
   GetStartingBalanceResponse,
   GetTransactionResponse,
+  ListMoreTransactionsParams,
+  ListMoreTransactionsResponse,
   ListTransactionsParams,
   ListTransactionsResponse,
 } from '../model';
@@ -178,6 +180,25 @@ export class TransactionsService {
       },
     );
   }
+  listMoreTransactions<TData = ListMoreTransactionsResponse>(
+    accountId: string,
+    params?: ListMoreTransactionsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
+    return this.http.get<TData>(
+      `/api/accounts/${accountId}/transactions/more`,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,
+      },
+    );
+  }
   getTransaction<TData = GetTransactionResponse>(
     transactionId: string,
     options?: HttpClientBodyOptions,
@@ -265,6 +286,8 @@ export type ListTransactionsClientResult =
   NonNullable<ListTransactionsResponse>;
 export type CreateTransactionClientResult =
   NonNullable<CreateTransactionResponse>;
+export type ListMoreTransactionsClientResult =
+  NonNullable<ListMoreTransactionsResponse>;
 export type GetTransactionClientResult = NonNullable<GetTransactionResponse>;
 export type EditTransactionClientResult = NonNullable<void>;
 export type DeleteTransactionClientResult = NonNullable<void>;

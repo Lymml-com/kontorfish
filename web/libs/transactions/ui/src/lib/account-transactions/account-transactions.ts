@@ -3,7 +3,9 @@ import {
   Component,
   computed,
   input,
+  output,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   DateFormat,
@@ -30,10 +32,13 @@ export interface AccountView {
   hasStartingBalance: boolean;
 }
 
-/** An Account with its balances and its transactions. */
+/** Whether a section has more to load: `none` once everything is shown. */
+export type MoreView = 'none' | 'available' | 'loading' | 'failed';
+
+/** An Account with its balances and its transactions, which each section shows in parts. */
 @Component({
   selector: 'kf-account-transactions',
-  imports: [RouterLink, TransactionList],
+  imports: [NgTemplateOutlet, RouterLink, TransactionList],
   templateUrl: './account-transactions.html',
   styleUrl: './account-transactions.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,8 +49,12 @@ export class AccountTransactions {
   readonly upcoming = input.required<readonly TransactionView[]>();
   /** Those up to today, the newest first. */
   readonly transactions = input.required<readonly TransactionView[]>();
+  readonly moreUpcoming = input<MoreView>('none');
+  readonly moreTransactions = input<MoreView>('none');
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
+  /** The User asks for the next part of a section, also after loading it failed. */
+  readonly showMore = output<'upcoming' | 'transactions'>();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
