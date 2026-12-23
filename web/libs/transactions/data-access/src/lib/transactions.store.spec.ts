@@ -38,6 +38,12 @@ const groceries = {
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
+const startingBalanceUrl = '/api/accounts/1/starting-balance';
+const loadedStartingBalance = {
+  account: { id: '1', name: 'Wallet', currency: 'EUR' },
+  amount: 10000,
+  date: '2026-12-01',
+};
 const loadedTransaction = {
   id: 'a',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
@@ -189,12 +195,14 @@ describe('TransactionsStore', () => {
     store.load('../health');
     store.openForm('../health');
     store.openTransaction('../health');
+    store.openStartingBalance('../health');
     TestBed.tick();
 
     for (const path of [
       'accounts/..%2Fhealth/transactions?timeZone=America/New_York',
       'accounts/..%2Fhealth',
       'transactions/..%2Fhealth',
+      'accounts/..%2Fhealth/starting-balance',
     ]) {
       http
         .expectOne(`${origin}/api/${path}`)
@@ -204,6 +212,7 @@ describe('TransactionsStore', () => {
     expect(store.status()).toBe('missing');
     expect(store.formStatus()).toBe('missing');
     expect(store.openedStatus()).toBe('missing');
+    expect(store.startingBalanceStatus()).toBe('missing');
   });
 
   it("loads the form's Account each time, without the one before", async () => {
@@ -410,6 +419,94 @@ describe('TransactionsStore', () => {
       .flush(null, { status: 404, statusText: 'Not Found' });
     expect(await again).toBe(true);
     expect(store.errors()).toEqual([]);
+  });
+
+  it('loads the starting balance to correct each time, without the one before', async () => {
+    const { store, http } = setup();
+    store.openStartingBalance('1');
+    TestBed.tick();
+    http
+      .expectOne(`${origin}${startingBalanceUrl}`)
+      .flush(loadedStartingBalance);
+    await stable();
+    expect(store.startingBalanceStatus()).toBe('loaded');
+    expect(store.startingBalance()).toEqual(loadedStartingBalance);
+
+    store.openStartingBalance('1');
+    expect(store.startingBalanceStatus()).toBe('loading');
+    expect(store.startingBalance()).toBeUndefined();
+    TestBed.tick();
+    http
+      .expectOne(`${origin}${startingBalanceUrl}`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    await stable();
+    expect(store.startingBalanceStatus()).toBe('missing');
+  });
+
+  it.each([
+    ['adds', 'addStartingBalance', 'POST'],
+    ['corrects', 'editStartingBalance', 'PUT'],
+  ] as const)(
+    "%s a starting balance with the User's time zone, and loads an open list again",
+    async (_, save, method) => {
+      const { store, http } = await setupLoaded();
+
+      const saved = store[save]('1', { amount: -500, date: '2026-11-30' });
+      const request = http.expectOne({ method, url: startingBalanceUrl });
+      expect(request.request.body).toEqual({
+        amount: -500,
+        date: '2026-11-30',
+        timeZone: 'America/New_York',
+      });
+      request.flush(null);
+
+      expect(await saved).toBe(true);
+      TestBed.tick();
+      http
+        .expectOne({ method: 'GET', url: listUrl })
+        .flush({ account: wallet, transactions: [] });
+      await stable();
+    },
+  );
+
+  it('says why a starting balance was not saved', async () => {
+    const { store, http } = setup();
+    const entered = { amount: 500, date: '2026-12-01' };
+
+    const second = store.addStartingBalance('1', entered);
+    http.expectOne(startingBalanceUrl).flush(
+      {
+        errors: [{ pointer: '#', code: 'startingBalance.exists', params: {} }],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    expect(await second).toBe(false);
+    expect(store.errors()).toEqual([
+      { reason: 'invalidInput', code: 'startingBalance.exists', params: {} },
+    ]);
+
+    const deletedSince = store.editStartingBalance('1', entered);
+    http
+      .expectOne(startingBalanceUrl)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    expect(await deletedSince).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'missing' }]);
+  });
+
+  it('deletes a starting balance, also if it is already gone', async () => {
+    const { store, http } = await setupLoaded();
+
+    const deleted = store.deleteStartingBalance('1');
+    http
+      .expectOne({ method: 'DELETE', url: startingBalanceUrl })
+      .flush(null, { status: 404, statusText: 'Not Found' });
+
+    expect(await deleted).toBe(true);
+    TestBed.tick();
+    http
+      .expectOne({ method: 'GET', url: listUrl })
+      .flush({ account: wallet, transactions: [] });
+    await stable();
   });
 
   it("doesn't show in a form opened since why an earlier transaction failed", async () => {

@@ -26,6 +26,8 @@ export interface AccountView {
   balance: number;
   /** Including the upcoming transactions, or `null` if there are none. */
   projectedBalance: number | null;
+  /** Without one, it started at zero. */
+  hasStartingBalance: boolean;
 }
 
 /** An Account with its balances and its transactions. */

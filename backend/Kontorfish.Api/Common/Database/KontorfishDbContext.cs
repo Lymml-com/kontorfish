@@ -13,6 +13,9 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
 {
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    /// <summary>The unique index that allows an Account only one opening transaction.</summary>
+    public const string OneOpeningTransactionIndex = "IX_Transactions_AccountId_Opening";
+
     public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
 
     public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
@@ -64,7 +67,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             transaction.Property(t => t.Title).HasMaxLength(TransactionInput.MaxTitleLength);
             transaction.Property(t => t.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
             transaction.Property(t => t.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
-            transaction.HasIndex(t => t.AccountId, "IX_Transactions_AccountId_Opening")
+            transaction.HasIndex(t => t.AccountId, OneOpeningTransactionIndex)
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");
         });

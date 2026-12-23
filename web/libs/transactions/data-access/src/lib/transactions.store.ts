@@ -12,8 +12,11 @@ import {
 import {
   CreateTransactionRequest,
   EditTransactionRequest,
+  AddStartingBalanceRequest,
   getAccountResource,
   GetAccountResponse,
+  getStartingBalanceResource,
+  GetStartingBalanceResponse,
   getTransactionResource,
   GetTransactionResponse,
   ListedTransaction,
@@ -59,6 +62,12 @@ export type OpenedTransaction = GetTransactionResponse;
 /** Replaces everything that was saved. The amount is as in `NewTransaction`. */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
+/** The opening transaction of an Account, with the Account, to correct. */
+export type OpenedStartingBalance = GetStartingBalanceResponse;
+
+/** What a User enters for a starting balance. The amount is `null` if there is none that can be read. */
+export type StartingBalanceInput = Omit<AddStartingBalanceRequest, 'timeZone'>;
+
 /** Why a transaction wasn't saved or deleted. */
 export type TransactionsError =
   /** `maybeSaved`: no answer came. Trying again right away could record the transaction twice. */
@@ -81,8 +90,9 @@ export const TransactionsStore = signalStore(
     _listed: undefined as Opened | undefined,
     _form: undefined as Opened | undefined,
     _opened: undefined as Opened | undefined,
+    _startingBalanceOf: undefined as Opened | undefined,
   }),
-  withProps(({ _listed, _form, _opened }) => {
+  withProps(({ _listed, _form, _opened, _startingBalanceOf }) => {
     const atRenderedAddress = injectRenderedAddress();
     const timeZone = inject(TIME_ZONE);
     /** For the `request` option of the resource that loads this Account or transaction. */
@@ -113,9 +123,13 @@ export const TransactionsStore = signalStore(
         computed(() => _opened()?.id),
         { request: requestOf(_opened) },
       ),
+      _startingBalance: getStartingBalanceResource(
+        computed(() => _startingBalanceOf()?.id),
+        { request: requestOf(_startingBalanceOf) },
+      ),
     };
   }),
-  withComputed(({ _list, _formAccount, _transaction }) => ({
+  withComputed(({ _list, _formAccount, _transaction, _startingBalance }) => ({
     /** Of the Account's page. */
     status: computed(() => statusOf(_list)),
     /** The Account whose page is open, with its balances. */
@@ -139,6 +153,12 @@ export const TransactionsStore = signalStore(
     /** The transaction whose form is open. */
     opened: computed((): OpenedTransaction | undefined =>
       currentValueOf(_transaction),
+    ),
+    /** `missing` also if the Account has no starting balance. */
+    startingBalanceStatus: computed(() => statusOf(_startingBalance)),
+    /** The starting balance whose form is open. */
+    startingBalance: computed((): OpenedStartingBalance | undefined =>
+      currentValueOf(_startingBalance),
     ),
   })),
   withMethods((store) => {
@@ -193,6 +213,21 @@ export const TransactionsStore = signalStore(
         : sent;
     };
 
+    const editErrorsOf = (error: unknown): TransactionsError[] =>
+      isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error);
+
+    /** Resolves to whether it is gone, also if it already was. */
+    const remove = (request: Observable<unknown>): Promise<boolean> =>
+      send(
+        request.pipe(
+          catchError((error) =>
+            isNotFound(error) ? of(null) : throwError(() => error),
+          ),
+        ),
+        { reason: 'maybeDeleted' },
+        () => [{ reason: 'notDeleted' }],
+      );
+
     return {
       /** Loads an Account's page, without showing an earlier one. */
       load: (accountId: string) =>
@@ -229,21 +264,52 @@ export const TransactionsStore = signalStore(
               { timeout: saveTimeoutMs },
             ),
           ),
-          (error) =>
-            isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error),
+          editErrorsOf,
         ),
       /** Resolves to whether the transaction is gone, also if it already was. */
       delete: (id: string): Promise<boolean> =>
-        send(
-          store._api
-            .deleteTransaction(id, { timeout: saveTimeoutMs })
-            .pipe(
-              catchError((error) =>
-                isNotFound(error) ? of(null) : throwError(() => error),
-              ),
+        remove(store._api.deleteTransaction(id, { timeout: saveTimeoutMs })),
+      /** Loads an Account's starting balance for its form, which must not show why an earlier one failed. */
+      openStartingBalance: (accountId: string) =>
+        patchState(store, {
+          _startingBalanceOf: toOpened(accountId),
+          errors: [],
+        }),
+      /** Resolves to whether it was saved. An Account has at most one. */
+      addStartingBalance: (
+        accountId: string,
+        startingBalance: StartingBalanceInput,
+      ): Promise<boolean> =>
+        save(
+          withTimeZone((timeZone) =>
+            store._api.addStartingBalance(
+              accountId,
+              { ...startingBalance, timeZone },
+              { timeout: saveTimeoutMs },
             ),
-          { reason: 'maybeDeleted' },
-          () => [{ reason: 'notDeleted' }],
+          ),
+        ),
+      /** Resolves to whether the correction was saved. */
+      editStartingBalance: (
+        accountId: string,
+        startingBalance: StartingBalanceInput,
+      ): Promise<boolean> =>
+        save(
+          withTimeZone((timeZone) =>
+            store._api.editStartingBalance(
+              accountId,
+              { ...startingBalance, timeZone },
+              { timeout: saveTimeoutMs },
+            ),
+          ),
+          editErrorsOf,
+        ),
+      /** Resolves to whether the Account has none any more, also if it had none. */
+      deleteStartingBalance: (accountId: string): Promise<boolean> =>
+        remove(
+          store._api.deleteStartingBalance(accountId, {
+            timeout: saveTimeoutMs,
+          }),
         ),
     };
   }),

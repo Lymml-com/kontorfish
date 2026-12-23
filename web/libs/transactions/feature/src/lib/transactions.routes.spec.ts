@@ -69,7 +69,12 @@ describe('transactionsRoutes', () => {
           url: `${origin}/api/accounts/${account.id}/transactions?timeZone=Asia/Tokyo`,
         })
         .flush({
-          account: { ...account, balance, projectedBalance: null },
+          account: {
+            ...account,
+            balance,
+            projectedBalance: null,
+            hasStartingBalance: false,
+          },
           upcoming: [],
           transactions: balance ? [coffee] : [],
         });

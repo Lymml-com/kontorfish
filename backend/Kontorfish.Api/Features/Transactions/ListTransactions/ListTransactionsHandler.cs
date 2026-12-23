@@ -19,7 +19,12 @@ public sealed class ListTransactionsHandler(KontorfishDbContext db, TimeProvider
             .Select(found => new
             {
                 Account = new TransactionsAccount(
-                    found.Account.Id, found.Account.Name, found.Account.Currency, found.Balance, found.ProjectedBalance),
+                    found.Account.Id,
+                    found.Account.Name,
+                    found.Account.Currency,
+                    found.Balance,
+                    found.ProjectedBalance,
+                    found.Account.Transactions.Any(transaction => transaction.Type == TransactionType.Opening)),
                 Transactions = found.Account.Transactions
                     .OrderByDescending(transaction => transaction.Date)
                     // It holds the balance at the start of its day.

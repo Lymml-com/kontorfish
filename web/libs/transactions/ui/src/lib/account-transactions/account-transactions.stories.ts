@@ -29,6 +29,7 @@ const meta = preview.meta({
       currency: 'EUR',
       balance: 298750,
       projectedBalance: null,
+      hasStartingBalance: false,
     },
     upcoming: [],
     transactions: [],
@@ -43,6 +44,14 @@ const meta = preview.meta({
 
 export const WithTransactions = meta.story({
   args: {
+    account: {
+      id: '1',
+      name: 'Wallet',
+      currency: 'EUR',
+      balance: 298750,
+      projectedBalance: null,
+      hasStartingBalance: true,
+    },
     transactions: [
       {
         id: 'c',
@@ -92,7 +101,13 @@ export const WithTransactions = meta.story({
       expect.stringMatching(/\/accounts\/1\/transactions\/c\/edit$/),
     );
     await expect(
-      canvas.queryByRole('link', { name: 'Starting balance' }),
+      canvas.getByRole('link', { name: 'Starting balance' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/starting-balance\/edit$/),
+    );
+    await expect(
+      canvas.queryByRole('link', { name: 'Add a starting balance' }),
     ).toBeNull();
     await expect(
       canvas.getByRole('link', { name: 'Record a transaction' }),
@@ -127,6 +142,7 @@ export const WithUpcoming = meta.story({
       currency: 'EUR',
       balance: 298750,
       projectedBalance: 0,
+      hasStartingBalance: false,
     },
     upcoming: [rent],
     transactions: [
@@ -182,6 +198,12 @@ export const Empty = meta.story({
     ).toHaveAttribute(
       'href',
       expect.stringMatching(/\/accounts\/1\/transactions\/new$/),
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Add a starting balance' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/starting-balance\/new$/),
     );
   },
 });
