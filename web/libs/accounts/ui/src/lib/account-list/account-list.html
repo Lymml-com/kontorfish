@@ -26,7 +26,9 @@
               </th>
               @if (hasProjected()) {
                 <th scope="col" class="accounts__amount">
-                  {{ shared('projectedBalance') }}
+                  <span class="accounts__projected">{{
+                    shared('projectedBalance')
+                  }}</span>
                 </th>
               }
             </tr>

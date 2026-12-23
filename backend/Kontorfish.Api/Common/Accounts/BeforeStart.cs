@@ -24,7 +24,7 @@ public static class BeforeStart
         latestBefore is { } latest && !(latest < previous) ? Warning(start) : null;
 
     private static InputError Warning(DateOnly start) => new(
-        "#/date",
+        DatedInput.DateField,
         "date.beforeStart",
         new Dictionary<string, object> { ["start"] = start },
         string.Create(

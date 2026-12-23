@@ -41,7 +41,7 @@ Run from `web/`.
 | Unit tests with coverage, as CI runs them                       | `npm run test:coverage` (report in `coverage/`, HTML in `coverage/index.html`)                        |
 | Storybook on http://localhost:4400                              | `npm run storybook`                                                                                   |
 | Story interaction tests (Vitest, headless Chromium)             | `npm run test:storybook`; once per machine first `npx playwright install chromium`                    |
-| Type-check the stories                                          | `npx nx typecheck storybook`                                                                          |
+| Type-check the specs and stories, which Vitest only strips      | `npm run typecheck` (`nx run-many -t typecheck`)                                                      |
 | Build the static Storybook into `dist/storybook`                | `npm run storybook:build`                                                                             |
 | Run the production build                                        | `node dist/apps/web/server/server.mjs` (port from `PORT`, default 4000)                               |
 | Regenerate the API contract and client (needs the .NET SDK)     | `npm run contract:generate`                                                                           |

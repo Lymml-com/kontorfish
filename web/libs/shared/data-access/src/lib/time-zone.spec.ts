@@ -30,6 +30,11 @@ describe('the time zone of a page rendered on the server', () => {
     // Names that Node itself resolves to another one.
     ['kontorfish-time-zone=Asia%2FCalcutta', 'Asia/Calcutta'],
     ['kontorfish-time-zone=Asia%2FKolkata', 'Asia/Kolkata'],
+    // Older IANA names, which the API knows too.
+    ['kontorfish-time-zone=US%2FEastern', 'US/Eastern'],
+    ['kontorfish-time-zone=GB', 'GB'],
+    ['kontorfish-time-zone=EST5EDT', 'EST5EDT'],
+    ['kontorfish-time-zone=UTC', 'UTC'],
   ])("is the device's for the cookies %s", (cookie, timeZone) => {
     expect(render(cookie)).toMatchObject({
       applied: timeZone,
@@ -55,6 +60,11 @@ describe('the time zone of a page rendered on the server', () => {
     ['an offset', 'kontorfish-time-zone=%2B05%3A00'],
     ['a broken encoding', 'kontorfish-time-zone=%E0%A4%A'],
     ['markup', 'kontorfish-time-zone=%3Cscript%3E'],
+    // Node knows these, but they aren't IANA names, so the API doesn't.
+    ['an abbreviation', 'kontorfish-time-zone=PST'],
+    ['an old Java name', 'kontorfish-time-zone=IST'],
+    ['a System V name', 'kontorfish-time-zone=SystemV%2FEST5'],
+    ['an IANA name that is no time zone', 'kontorfish-time-zone=Factory'],
   ])('is UTC for %s', (_, cookie) => {
     expect(render(cookie)).toMatchObject({ applied: 'UTC', automatic: 'UTC' });
   });

@@ -12,10 +12,11 @@ import {
   getGetStartingBalanceMockHandler404,
 } from '@kontorfish/transactions/api-client/mocks';
 import {
-  AccountStatus,
+  AccountPageStore,
+  LoadStatus,
   OpenedStartingBalance,
   TransactionsError,
-  TransactionsStore,
+  StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
@@ -29,8 +30,8 @@ const startingBalance: OpenedStartingBalance = {
   date: '2026-12-01',
 };
 
-/** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: AccountStatus) {
+/** Stands in for StartingBalanceStore, so the page renders a fixed state without calling the API. */
+function fakeStore(status: LoadStatus) {
   return {
     startingBalanceStatus: signal(status).asReadonly(),
     startingBalance: signal(
@@ -46,7 +47,7 @@ function fakeStore(status: AccountStatus) {
 
 const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
   moduleMetadata({
-    providers: [{ provide: TransactionsStore, useValue: store }],
+    providers: [{ provide: StartingBalanceStore, useValue: store }],
   });
 
 const params = { accountId: '1' };
@@ -137,7 +138,9 @@ export const Failed = meta.story({
 
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const LoadedFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, StartingBalanceStore] }),
+  ],
   beforeEach: ({ msw }) => {
     msw.use(getGetStartingBalanceMockHandler(startingBalance));
   },
@@ -150,7 +153,9 @@ export const LoadedFromApi = meta.story({
 
 /** Also if the Account has none. */
 export const MissingFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, StartingBalanceStore] }),
+  ],
   beforeEach: ({ msw }) => {
     msw.use(getGetStartingBalanceMockHandler404());
   },

@@ -66,6 +66,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Vitest strips the types of specs and stories without checking them, and the build doesn't see them.
+      - name: Type-check specs and stories
+        run: npm run typecheck
+
       # --all: without it Nx checks only files changed against a local `main`, which a CI checkout lacks.
       - name: Check formatting
         run: npm run format:check -- --all

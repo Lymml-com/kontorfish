@@ -99,7 +99,10 @@ describe('transactionsRoutes', () => {
         });
       await settle();
     };
-    const answerTransaction = async (transaction: { id: string }) => {
+    const answerTransaction = async (transaction: {
+      id: string;
+      title: string;
+    }) => {
       TestBed.tick();
       http
         .expectOne({

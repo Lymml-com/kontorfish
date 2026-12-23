@@ -7,13 +7,10 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-  AUTOMATIC_TIME_ZONE,
-  ChosenPreferences,
-  Preferences,
-} from '@kontorfish/shared/data-access';
+import { ChosenPreferences, Preferences } from '@kontorfish/shared/data-access';
+import { AccountPageStore } from './account-page.store';
 import { NewTransaction, TransactionsStore } from './transactions.store';
 
 const url = '/api/accounts/1/transactions';
@@ -41,12 +38,6 @@ const groceries = {
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
-const startingBalanceUrl = '/api/accounts/1/starting-balance';
-const loadedStartingBalance = {
-  account: { id: '1', name: 'Wallet', currency: 'EUR' },
-  amount: 10000,
-  date: '2026-12-01',
-};
 const loadedTransaction = {
   id: 'a',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
@@ -76,18 +67,20 @@ describe('TransactionsStore', () => {
           provide: ChosenPreferences,
           useValue: { value: { timeZone } },
         },
+        AccountPageStore,
         TransactionsStore,
       ],
     });
     const store = TestBed.inject(TransactionsStore);
+    const page = TestBed.inject(AccountPageStore);
     TestBed.tick();
-    return { store, http: TestBed.inject(HttpTestingController) };
+    return { store, page, http: TestBed.inject(HttpTestingController) };
   }
 
   /** The page of the Wallet is open. */
   async function setupLoaded() {
-    const { store, http } = setup();
-    store.load('1');
+    const { store, page, http } = setup();
+    page.load('1');
     TestBed.tick();
     http.expectOne(listUrl).flush({
       account: wallet,
@@ -97,275 +90,12 @@ describe('TransactionsStore', () => {
       moreTransactions: null,
     });
     await stable();
-    return { store, http };
+    return { store, page, http };
   }
 
   afterEach(() => {
     vi.restoreAllMocks();
     TestBed.inject(HttpTestingController).verify();
-  });
-
-  it('is loading until the API has answered with the Account and its transactions', async () => {
-    const { store, http } = setup();
-    store.load('1');
-    TestBed.tick();
-    expect(store.status()).toBe('loading');
-    expect(store.account()).toBeUndefined();
-    expect(store.upcoming()).toEqual([]);
-    expect(store.transactions()).toEqual([]);
-
-    http.expectOne(listUrl).flush({
-      account: wallet,
-      upcoming: [rent],
-      moreUpcoming: null,
-      transactions: [groceries],
-      moreTransactions: null,
-    });
-    await stable();
-
-    expect(store.status()).toBe('loaded');
-    expect(store.account()).toEqual(wallet);
-    expect(store.upcoming()).toEqual([rent]);
-    expect(store.transactions()).toEqual([groceries]);
-  });
-
-  it("tells an Account that doesn't exist apart from one that couldn't be loaded, and recovers on a retry", async () => {
-    const { store, http } = setup();
-
-    store.load('1');
-    TestBed.tick();
-    http
-      .expectOne(listUrl)
-      .flush(null, { status: 404, statusText: 'Not Found' });
-    await stable();
-    expect(store.status()).toBe('missing');
-
-    store.load('1');
-    TestBed.tick();
-    http.expectOne(listUrl).error(new ProgressEvent('error'));
-    await stable();
-    expect(store.status()).toBe('failed');
-
-    store.load('1');
-    TestBed.tick();
-    http
-      .expectOne(listUrl)
-      .flush({ account: wallet, upcoming: [], transactions: [] });
-    await stable();
-    expect(store.status()).toBe('loaded');
-  });
-
-  describe('loading more', () => {
-    const moreUrl = (after: string) =>
-      `${url}/more?after=${encodeURIComponent(after)}`;
-    const salary = { ...groceries, id: 's', date: '2026-11-30', amount: 2000 };
-    const bonus = { ...groceries, id: 'b', date: '2026-11-01', amount: 500 };
-    const insurance = { ...rent, id: 'i', date: '2027-02-01' };
-
-    async function setupWithMore() {
-      const { store, http } = setup();
-      store.load('1');
-      TestBed.tick();
-      http.expectOne(listUrl).flush({
-        account: wallet,
-        upcoming: [rent],
-        moreUpcoming: 'u1',
-        transactions: [groceries],
-        moreTransactions: 't1',
-      });
-      await stable();
-      return { store, http };
-    }
-
-    it('adds the next part of one section until there are no more', async () => {
-      const { store, http } = await setupWithMore();
-      expect(store.moreTransactions()).toBe('available');
-      expect(store.moreUpcoming()).toBe('available');
-
-      store.loadMore('transactions');
-      expect(store.moreTransactions()).toBe('loading');
-      http
-        .expectOne(moreUrl('t1'))
-        .flush({ transactions: [salary], more: 't2' });
-      await stable();
-      expect(store.transactions()).toEqual([groceries, salary]);
-      expect(store.moreTransactions()).toBe('available');
-
-      store.loadMore('transactions');
-      http
-        .expectOne(moreUrl('t2'))
-        .flush({ transactions: [bonus], more: null });
-      await stable();
-      expect(store.transactions()).toEqual([groceries, salary, bonus]);
-      expect(store.moreTransactions()).toBe('none');
-      expect(store.upcoming()).toEqual([rent]);
-      expect(store.moreUpcoming()).toBe('available');
-
-      store.loadMore('upcoming');
-      http
-        .expectOne(moreUrl('u1'))
-        .flush({ transactions: [insurance], more: null });
-      await stable();
-      expect(store.upcoming()).toEqual([rent, insurance]);
-      expect(store.moreUpcoming()).toBe('none');
-    });
-
-    it('has nothing to load if the first part is all', async () => {
-      const { store } = await setupLoaded();
-
-      expect(store.moreUpcoming()).toBe('none');
-      expect(store.moreTransactions()).toBe('none');
-    });
-
-    it('never shows a transaction twice, even one that moved further down', async () => {
-      const { store, http } = await setupWithMore();
-
-      store.loadMore('transactions');
-      http.expectOne(moreUrl('t1')).flush({
-        transactions: [{ ...groceries, date: '2026-11-15' }, salary],
-        more: null,
-      });
-      await stable();
-
-      expect(store.transactions()).toEqual([groceries, salary]);
-    });
-
-    it('keeps the list if loading more fails, and can try again', async () => {
-      const { store, http } = await setupWithMore();
-
-      store.loadMore('transactions');
-      http.expectOne(moreUrl('t1')).error(new ProgressEvent('error'));
-      await stable();
-      expect(store.status()).toBe('loaded');
-      expect(store.transactions()).toEqual([groceries]);
-      expect(store.moreTransactions()).toBe('failed');
-
-      store.loadMore('transactions');
-      http
-        .expectOne(moreUrl('t1'))
-        .flush({ transactions: [salary], more: null });
-      await stable();
-      expect(store.transactions()).toEqual([groceries, salary]);
-      expect(store.moreTransactions()).toBe('none');
-    });
-
-    it('forgets the parts it added when the list is loaded again', async () => {
-      const { store, http } = await setupWithMore();
-      store.loadMore('transactions');
-      http
-        .expectOne(moreUrl('t1'))
-        .flush({ transactions: [salary], more: null });
-      await stable();
-
-      store.load('1');
-      TestBed.tick();
-      http.expectOne(listUrl).flush({
-        account: wallet,
-        upcoming: [],
-        moreUpcoming: null,
-        transactions: [groceries],
-        moreTransactions: 't1',
-      });
-      await stable();
-
-      expect(store.transactions()).toEqual([groceries]);
-      expect(store.moreTransactions()).toBe('available');
-    });
-
-    it('drops a part that arrives after the list was loaded again', async () => {
-      const { store, http } = await setupWithMore();
-      store.loadMore('transactions');
-      const part = http.expectOne(moreUrl('t1'));
-
-      store.load('1');
-      TestBed.tick();
-      http.expectOne(listUrl).flush({
-        account: wallet,
-        upcoming: [],
-        moreUpcoming: null,
-        transactions: [groceries],
-        moreTransactions: 't1',
-      });
-      await stable();
-      part.flush({ transactions: [salary], more: null });
-      await stable();
-
-      expect(store.transactions()).toEqual([groceries]);
-      expect(store.moreTransactions()).toBe('available');
-    });
-  });
-
-  it('never shows what was there before it was loaded again or unloaded', async () => {
-    const { store, http } = await setupLoaded();
-
-    store.load('1');
-    expect(store.status()).toBe('loading');
-    expect(store.account()).toBeUndefined();
-    expect(store.upcoming()).toEqual([]);
-    expect(store.transactions()).toEqual([]);
-    TestBed.tick();
-    http.expectOne(listUrl).flush({
-      account: wallet,
-      upcoming: [rent],
-      moreUpcoming: null,
-      transactions: [groceries],
-      moreTransactions: null,
-    });
-    await stable();
-
-    store.unload();
-    expect(store.status()).toBe('loading');
-    expect(store.account()).toBeUndefined();
-    expect(store.upcoming()).toEqual([]);
-    expect(store.transactions()).toEqual([]);
-  });
-
-  it('loads an open page again when the time zone changes, which can change what counts', async () => {
-    const device = signal('Pacific/Kiritimati');
-    TestBed.overrideProvider(AUTOMATIC_TIME_ZONE, { useValue: device });
-    const { store, http } = setup('automatic');
-    store.load('1');
-    TestBed.tick();
-    http
-      .expectOne(listIn('Pacific/Kiritimati'))
-      .flush({ account: wallet, upcoming: [], transactions: [rent] });
-    await stable();
-
-    // The sign has to arrive as one: a plain + would be read as a space.
-    device.set('Etc/GMT+5');
-    TestBed.tick();
-    expect(store.status()).toBe('loading');
-    http
-      .expectOne(listIn('Etc/GMT%2B5'))
-      .flush({ account: wallet, upcoming: [rent], transactions: [] });
-    await stable();
-
-    expect(store.upcoming()).toEqual([rent]);
-    expect(store.transactions()).toEqual([]);
-  });
-
-  it('asks only for an Account or a transaction, whatever the address of the page contains', async () => {
-    const { store, http } = setup();
-
-    store.load('../health');
-    store.openTransaction('../health');
-    store.openStartingBalance('../health');
-    TestBed.tick();
-
-    for (const path of [
-      'accounts/..%2Fhealth/transactions?timeZone=America/New_York',
-      'transactions/..%2Fhealth',
-      'accounts/..%2Fhealth/starting-balance',
-    ]) {
-      http
-        .expectOne(`${origin}/api/${path}`)
-        .flush(null, { status: 404, statusText: 'Not Found' });
-    }
-    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    await stable();
-    expect(store.status()).toBe('missing');
-    expect(store.openedStatus()).toBe('missing');
-    expect(store.startingBalanceStatus()).toBe('missing');
   });
 
   it("loads the form's Accounts each time, without those before", async () => {
@@ -413,7 +143,7 @@ describe('TransactionsStore', () => {
   });
 
   it("records a transaction with the User's time zone, and loads an open list again", async () => {
-    const { store, http } = await setupLoaded();
+    const { store, page, http } = await setupLoaded();
 
     const recorded = store.record('1', coffee);
     expect(store.saving()).toBe(true);
@@ -426,7 +156,7 @@ describe('TransactionsStore', () => {
 
     expect(await recorded).toBe(true);
     expect(store.saving()).toBe(false);
-    expect(store.status()).toBe('loading');
+    expect(page.status()).toBe('loading');
     TestBed.tick();
     http
       .expectOne({ method: 'GET', url: listUrl })
@@ -451,8 +181,8 @@ describe('TransactionsStore', () => {
   });
 
   it('loads no list after saving while no page shows one', async () => {
-    const { store, http } = await setupLoaded();
-    store.unload();
+    const { store, page, http } = await setupLoaded();
+    page.unload();
 
     const recorded = store.record('1', coffee);
     http.expectOne({ method: 'POST', url }).flush({ id: 'b' });
@@ -509,7 +239,7 @@ describe('TransactionsStore', () => {
 
   it('loads the transaction to edit each time, without the one before', async () => {
     const { store, http } = setup();
-    store.openTransaction('a');
+    store.openTransaction('1', 'a');
     TestBed.tick();
     http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
     http.expectOne(accountsUrl).flush({ accounts: [visa, wallet, yen] });
@@ -517,7 +247,7 @@ describe('TransactionsStore', () => {
     expect(store.openedStatus()).toBe('loaded');
     expect(store.opened()).toEqual(loadedTransaction);
 
-    store.openTransaction('a');
+    store.openTransaction('1', 'a');
     expect(store.openedStatus()).toBe('loading');
     expect(store.opened()).toBeUndefined();
     TestBed.tick();
@@ -529,10 +259,22 @@ describe('TransactionsStore', () => {
     expect(store.opened()?.title).toBe('Bread');
   });
 
+  it("says that a transaction doesn't exist if the page's address names another Account", async () => {
+    const { store, http } = setup();
+    store.openTransaction('2', 'a');
+    TestBed.tick();
+    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+    http.expectOne(accountsUrl).flush({ accounts: [visa, wallet] });
+    await stable();
+
+    expect(store.openedStatus()).toBe('missing');
+    expect(store.opened()).toBeUndefined();
+  });
+
   it('offers to move a transaction only to Accounts with its currency, and always its own', async () => {
     const { store, http } = setup();
     const openWith = async (accounts: object[]) => {
-      store.openTransaction('a');
+      store.openTransaction('1', 'a');
       TestBed.tick();
       http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
       http.expectOne(accountsUrl).flush({ accounts });
@@ -547,7 +289,7 @@ describe('TransactionsStore', () => {
 
   it("doesn't open a transaction without the Accounts to choose from", async () => {
     const { store, http } = setup();
-    store.openTransaction('a');
+    store.openTransaction('1', 'a');
     TestBed.tick();
     http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
     TestBed.tick();
@@ -637,53 +379,19 @@ describe('TransactionsStore', () => {
     expect(store.errors()).toEqual([]);
   });
 
-  it('loads the starting balance to correct each time, without the one before', async () => {
+  it('asks only for a transaction, whatever the address of the page contains', async () => {
     const { store, http } = setup();
-    store.openStartingBalance('1');
-    TestBed.tick();
-    http
-      .expectOne(`${origin}${startingBalanceUrl}`)
-      .flush(loadedStartingBalance);
-    await stable();
-    expect(store.startingBalanceStatus()).toBe('loaded');
-    expect(store.startingBalance()).toEqual(loadedStartingBalance);
 
-    store.openStartingBalance('1');
-    expect(store.startingBalanceStatus()).toBe('loading');
-    expect(store.startingBalance()).toBeUndefined();
+    store.openTransaction('1', '../health');
     TestBed.tick();
+
     http
-      .expectOne(`${origin}${startingBalanceUrl}`)
+      .expectOne(`${origin}/api/transactions/..%2Fhealth`)
       .flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
     await stable();
-    expect(store.startingBalanceStatus()).toBe('missing');
+    expect(store.openedStatus()).toBe('missing');
   });
-
-  it.each([
-    ['adds', 'addStartingBalance', 'POST'],
-    ['corrects', 'editStartingBalance', 'PUT'],
-  ] as const)(
-    "%s a starting balance with the User's time zone, and loads an open list again",
-    async (_, save, method) => {
-      const { store, http } = await setupLoaded();
-
-      const saved = store[save]('1', { amount: -500, date: '2026-11-30' });
-      const request = http.expectOne({ method, url: startingBalanceUrl });
-      expect(request.request.body).toEqual({
-        amount: -500,
-        date: '2026-11-30',
-        timeZone: 'America/New_York',
-      });
-      request.flush(null);
-
-      expect(await saved).toBe(true);
-      TestBed.tick();
-      http
-        .expectOne({ method: 'GET', url: listUrl })
-        .flush({ account: wallet, transactions: [] });
-      await stable();
-    },
-  );
 
   describe('before the starting balance', () => {
     const warning = {
@@ -711,26 +419,6 @@ describe('TransactionsStore', () => {
             acceptBeforeStart: accept,
           }),
         transactionUrl,
-      ],
-      [
-        'adding a starting balance',
-        (store: InstanceType<typeof TransactionsStore>, accept?: boolean) =>
-          store.addStartingBalance('1', {
-            amount: 500,
-            date: '2026-12-01',
-            acceptBeforeStart: accept,
-          }),
-        startingBalanceUrl,
-      ],
-      [
-        'correcting a starting balance',
-        (store: InstanceType<typeof TransactionsStore>, accept?: boolean) =>
-          store.editStartingBalance('1', {
-            amount: 500,
-            date: '2026-12-01',
-            acceptBeforeStart: accept,
-          }),
-        startingBalanceUrl,
       ],
     ] as const;
 
@@ -767,46 +455,6 @@ describe('TransactionsStore', () => {
     );
   });
 
-  it('says why a starting balance was not saved', async () => {
-    const { store, http } = setup();
-    const entered = { amount: 500, date: '2026-12-01' };
-
-    const second = store.addStartingBalance('1', entered);
-    http.expectOne(startingBalanceUrl).flush(
-      {
-        errors: [{ pointer: '#', code: 'startingBalance.exists', params: {} }],
-      },
-      { status: 400, statusText: 'Bad Request' },
-    );
-    expect(await second).toBe(false);
-    expect(store.errors()).toEqual([
-      { reason: 'invalidInput', code: 'startingBalance.exists', params: {} },
-    ]);
-
-    const deletedSince = store.editStartingBalance('1', entered);
-    http
-      .expectOne(startingBalanceUrl)
-      .flush(null, { status: 404, statusText: 'Not Found' });
-    expect(await deletedSince).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'missing' }]);
-  });
-
-  it('deletes a starting balance, also if it is already gone', async () => {
-    const { store, http } = await setupLoaded();
-
-    const deleted = store.deleteStartingBalance('1');
-    http
-      .expectOne({ method: 'DELETE', url: startingBalanceUrl })
-      .flush(null, { status: 404, statusText: 'Not Found' });
-
-    expect(await deleted).toBe(true);
-    TestBed.tick();
-    http
-      .expectOne({ method: 'GET', url: listUrl })
-      .flush({ account: wallet, transactions: [] });
-    await stable();
-  });
-
   it("doesn't show in a form opened since why an earlier transaction failed", async () => {
     const { store, http } = setup();
     const failed = store.record('1', coffee);
@@ -831,6 +479,7 @@ describe("TransactionsStore, if the User's Preferences couldn't be loaded", () =
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        AccountPageStore,
         TransactionsStore,
       ],
     });
@@ -890,18 +539,20 @@ describe('TransactionsStore against an API that never answers', () => {
     vi.useRealTimers();
   });
 
-  it('gives up loading after 5 seconds and saving after 10', async () => {
+  it('gives up loading the Accounts after 5 seconds and saving after 10', async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withFetch()), TransactionsStore],
+      providers: [
+        provideHttpClient(withFetch()),
+        AccountPageStore,
+        TransactionsStore,
+      ],
     });
     const store = TestBed.inject(TransactionsStore);
-    store.load('1');
     store.openForm('1');
     TestBed.tick();
     const recorded = store.record('1', coffee);
 
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(store.status()).toBe('failed');
     expect(store.formStatus()).toBe('failed');
 
     await vi.advanceTimersByTimeAsync(4_999);

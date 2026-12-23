@@ -15,7 +15,7 @@ import {
   getListTransactionsMockHandler,
   getListTransactionsMockHandler404,
 } from '@kontorfish/transactions/api-client/mocks';
-import { TransactionsStore } from '@kontorfish/transactions/data-access';
+import { AccountPageStore } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { HttpResponse } from 'msw';
@@ -50,7 +50,7 @@ const meta = preview.meta({
         },
       ],
     }),
-    moduleMetadata({ providers: [TransactionsStore] }),
+    moduleMetadata({ providers: [AccountPageStore] }),
   ],
 });
 

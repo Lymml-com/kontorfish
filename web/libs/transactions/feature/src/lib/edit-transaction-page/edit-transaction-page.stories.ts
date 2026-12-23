@@ -13,7 +13,8 @@ import {
   getListAccountsMockHandler,
 } from '@kontorfish/transactions/api-client/mocks';
 import {
-  AccountStatus,
+  AccountPageStore,
+  LoadStatus,
   OpenedTransaction,
   TransactionsError,
   TransactionsStore,
@@ -37,7 +38,7 @@ const coffee: OpenedTransaction = {
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 
 /** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: AccountStatus) {
+function fakeStore(status: LoadStatus) {
   return {
     openedStatus: signal(status).asReadonly(),
     opened: signal(status === 'loaded' ? coffee : undefined).asReadonly(),
@@ -91,6 +92,7 @@ export const Edit = meta.story({
   decorators: [withFakeStore(editedStore)],
   play: async ({ canvas, userEvent }) => {
     await expect(editedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
+      '1',
       'a',
     );
 
@@ -154,6 +156,7 @@ export const Failed = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
 
     await expect(failedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
+      '1',
       'a',
     );
   },
@@ -161,7 +164,9 @@ export const Failed = meta.story({
 
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const LoadedFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
   beforeEach: ({ msw }) => {
     msw.use(
       getGetTransactionMockHandler(coffee),
@@ -197,9 +202,32 @@ export const LoadedFromApi = meta.story({
 });
 
 export const MissingFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [TransactionsStore] })],
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
   beforeEach: ({ msw }) => {
     msw.use(getGetTransactionMockHandler404());
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', { name: 'Transaction not found' }),
+    ).toBeVisible();
+  },
+});
+
+/** The address names the Wallet, but the transaction belongs to another Account. */
+export const InAnotherAccountFromApi = meta.story({
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetTransactionMockHandler({
+        ...coffee,
+        account: { ...coffee.account, id: '2', name: 'Visa' },
+      }),
+      getListAccountsMockHandler({ accounts: [] }),
+    );
   },
   play: async ({ canvas }) => {
     await expect(
