@@ -189,7 +189,10 @@ export const Delete = meta.story({
       "The Account then starts at zero. This can't be undone.",
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
     await expect(args.deleted).not.toHaveBeenCalled();
     await expect(open).toHaveFocus();
 
@@ -263,7 +266,10 @@ export const BeforeStart = meta.story({
     await expect(canvas.queryByRole('alert')).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
-    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
     await expect(date).toHaveValue('2026-12-01');
 
     await userEvent.click(save);
