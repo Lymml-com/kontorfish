@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
@@ -7,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Features.Transactions.ListMoreTransactions;
 
-[ExcludeFromCodeCoverage(Justification = "Only a query, which the integration tests run on PostgreSQL.")]
 public sealed class ListMoreTransactionsHandler(KontorfishDbContext db)
 {
     /// <summary>
@@ -33,8 +31,8 @@ public sealed class ListMoreTransactionsHandler(KontorfishDbContext db)
                     .Where(transaction => transaction.Date > date
                         || (transaction.Date == date && !opening
                             && (transaction.Type == TransactionType.Opening
-                                || EF.Functions.LessThan(
-                                    ValueTuple.Create(transaction.CreatedAt, transaction.Id), ValueTuple.Create(createdAt, id)))))
+                                || transaction.CreatedAt < createdAt
+                                || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0))))
                     .OrderBy(transaction => transaction.Date)
                     .ThenBy(transaction => transaction.Type == TransactionType.Opening)
                     .ThenByDescending(transaction => transaction.CreatedAt)
@@ -53,8 +51,8 @@ public sealed class ListMoreTransactionsHandler(KontorfishDbContext db)
                     .Where(transaction => transaction.Date < date
                         || (transaction.Date == date && !opening
                             && (transaction.Type == TransactionType.Opening
-                                || EF.Functions.LessThan(
-                                    ValueTuple.Create(transaction.CreatedAt, transaction.Id), ValueTuple.Create(createdAt, id)))))
+                                || transaction.CreatedAt < createdAt
+                                || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0))))
                     .OrderByDescending(transaction => transaction.Date)
                     .ThenBy(transaction => transaction.Type == TransactionType.Opening)
                     .ThenByDescending(transaction => transaction.CreatedAt)
