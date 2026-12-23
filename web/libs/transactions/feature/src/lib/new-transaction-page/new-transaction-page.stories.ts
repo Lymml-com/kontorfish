@@ -18,13 +18,22 @@ import { of } from 'rxjs';
 import { expect, fn } from 'storybook/test';
 import { NewTransactionPage } from './new-transaction-page';
 
+const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
+const visa = { id: '2', name: 'Visa', currency: 'EUR' };
+
 /** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
-function fakeStore(formStatus: AccountStatus) {
-  const account = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
+/** `accountId`: the Account in the page's address, if any. */
+function fakeStore(
+  formStatus: AccountStatus,
+  accounts = [visa, wallet],
+  accountId: string | null = '1',
+) {
+  const isLoaded = formStatus === 'loaded';
   return {
     formStatus: signal(formStatus).asReadonly(),
+    formAccounts: signal(isLoaded ? accounts : []).asReadonly(),
     formAccount: signal(
-      formStatus === 'loaded' ? account : undefined,
+      isLoaded ? accounts.find(({ id }) => id === accountId) : undefined,
     ).asReadonly(),
     errors: signal<TransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
@@ -38,7 +47,11 @@ const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
     providers: [{ provide: TransactionsStore, useValue: store }],
   });
 
-const params = { accountId: '1' };
+/** Opened from the Wallet's page, or from the overview without `accountId`. */
+const routeTo = (params: Record<string, string>) => ({
+  provide: ActivatedRoute,
+  useValue: { paramMap: of(convertToParamMap(params)), snapshot: { params } },
+});
 
 const meta = preview.meta({
   title: 'Transactions/NewTransactionPage',
@@ -54,13 +67,7 @@ const meta = preview.meta({
         ),
         { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
         { provide: TIME_ZONE, useValue: signal('Pacific/Kiritimati') },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            paramMap: of(convertToParamMap(params)),
-            snapshot: { params },
-          },
-        },
+        routeTo({ accountId: '1' }),
       ],
     }),
   ],
@@ -76,6 +83,7 @@ export const Record = meta.story({
     const inKiritimati = new Date(Date.now() + 14 * 60 * 60 * 1000);
     const today = inKiritimati.toISOString().slice(0, 10);
     await expect(canvas.getByLabelText('Date')).toHaveValue(today);
+    await expect(canvas.getByLabelText('Account')).toHaveDisplayValue('Wallet');
 
     await userEvent.type(canvas.getByLabelText('Amount'), '3.50');
     await userEvent.type(canvas.getByLabelText('Title'), 'Coffee');
@@ -88,6 +96,54 @@ export const Record = meta.story({
       payee: '',
       description: '',
     });
+    await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1$/),
+    );
+  },
+});
+
+const overviewStore = fakeStore('loaded', [visa, wallet], null);
+
+/** From the overview, the User chooses the Account, and cancelling leads back there. */
+export const FromOverview = meta.story({
+  decorators: [
+    withFakeStore(overviewStore),
+    moduleMetadata({ providers: [routeTo({})] }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await expect(overviewStore.openForm).toHaveBeenCalledExactlyOnceWith(
+      undefined,
+    );
+    const account = canvas.getByLabelText('Account');
+    await expect(account).toHaveDisplayValue('Visa');
+    await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/$/),
+    );
+
+    await userEvent.selectOptions(account, 'Wallet');
+    await userEvent.type(canvas.getByLabelText('Amount'), '3.50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Coffee');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(overviewStore.record).toHaveBeenCalledExactlyOnceWith(
+      '1',
+      expect.objectContaining({ amount: -350, title: 'Coffee' }),
+    );
+  },
+});
+
+const emptyStore = fakeStore('loaded', []);
+
+/** Without any Account there is nothing to choose, so the page leads to creating one. */
+export const WithoutAccounts = meta.story({
+  decorators: [withFakeStore(emptyStore)],
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByLabelText('Account')).toBeNull();
+    await expect(
+      canvas.getByRole('link', { name: 'Create your first Account' }),
+    ).toBeVisible();
   },
 });
 

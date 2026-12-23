@@ -518,7 +518,8 @@
     "/api/accounts": {
       "get": {
         "tags": [
-          "Accounts"
+          "Accounts",
+          "Transactions"
         ],
         "operationId": "ListAccounts",
         "parameters": [
@@ -1314,6 +1315,7 @@
       },
       "EditTransactionRequest": {
         "required": [
+          "accountId",
           "amount",
           "date",
           "title",
@@ -1321,6 +1323,11 @@
         ],
         "type": "object",
         "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.",
+            "format": "uuid"
+          },
           "amount": {
             "type": [
               "null",

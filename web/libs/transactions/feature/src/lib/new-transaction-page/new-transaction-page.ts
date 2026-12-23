@@ -13,29 +13,34 @@ import {
 } from '@kontorfish/shared/data-access';
 import {
   injectToday,
-  NewTransaction,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import {
   AccountUnavailable,
+  NoAccounts,
   TransactionForm,
+  TransactionFormValue,
 } from '@kontorfish/transactions/ui';
 
+/** The form for a new transaction, opened from the overview or, with its Account chosen, from an Account's page. */
 @Component({
   selector: 'kf-new-transaction-page',
-  imports: [AccountUnavailable, TransactionForm],
+  imports: [AccountUnavailable, NoAccounts, TransactionForm],
   template: `
-    @if (store.formAccount(); as account) {
+    @if (store.formStatus() === 'loaded' && store.formAccounts().length > 0) {
       <kf-transaction-form
-        [account]="account"
+        [accounts]="store.formAccounts()"
+        [accountId]="store.formAccount()?.id"
         [today]="today()"
         [errors]="store.errors()"
         [format]="format"
         [dateFormat]="dateFormat"
         [saving]="store.saving()"
-        [returnTo]="returnTo(account.id)"
-        (submitted)="record(account.id, $event)"
+        [returnTo]="returnTo()"
+        (submitted)="record($event)"
       />
+    } @else if (store.formStatus() === 'loaded') {
+      <kf-no-accounts />
     } @else {
       <kf-account-unavailable [status]="store.formStatus()" (retry)="open()" />
     }
@@ -50,6 +55,8 @@ export class NewTransactionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  /** Counts the forms opened, so that saving one doesn't leave another. */
+  private openings = 0;
 
   constructor() {
     // The router keeps this page when the User goes straight from one Account's form to another's.
@@ -58,24 +65,31 @@ export class NewTransactionPage {
   }
 
   protected open(): void {
+    this.openings++;
     this.store.openForm(this.route.snapshot.params['accountId']);
   }
 
-  /** The page the form was opened from. The form's own address says which, so it survives reloading the page. */
-  protected returnTo(accountId: string): string {
-    return `/accounts/${accountId}`;
+  /**
+   * The page the form was opened from, also if another Account was chosen: the overview, or the Account's page. The
+   * form's own address says which, so it survives reloading the page.
+   */
+  protected returnTo(): string {
+    const { accountId } = this.route.snapshot.params;
+    return accountId === undefined
+      ? '/'
+      : `/accounts/${encodeURIComponent(accountId)}`;
   }
 
-  protected async record(
-    accountId: string,
-    transaction: NewTransaction,
-  ): Promise<void> {
+  protected async record({
+    accountId,
+    ...transaction
+  }: TransactionFormValue): Promise<void> {
+    const opening = this.openings;
     const recorded = await this.store.record(accountId, transaction);
-    // The User may have moved on to another page or Account in the meantime.
-    const isStillOpen =
-      !this.destroyRef.destroyed && this.store.formAccount()?.id === accountId;
+    // The User may have moved on to another page or form in the meantime.
+    const isStillOpen = !this.destroyRef.destroyed && this.openings === opening;
     if (recorded && isStillOpen) {
-      await this.router.navigateByUrl(this.returnTo(accountId));
+      await this.router.navigateByUrl(this.returnTo());
     }
   }
 }

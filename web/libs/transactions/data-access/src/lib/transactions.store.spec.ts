@@ -14,13 +14,14 @@ import {
   ChosenPreferences,
   Preferences,
 } from '@kontorfish/shared/data-access';
-import { TransactionInput, TransactionsStore } from './transactions.store';
+import { NewTransaction, TransactionsStore } from './transactions.store';
 
 const url = '/api/accounts/1/transactions';
 const origin = document.location.origin;
 /** The address of the list on the day it is in this time zone. */
 const listIn = (timeZone: string) => `${origin}${url}?timeZone=${timeZone}`;
 const listUrl = listIn('America/New_York');
+const accountsUrl = `${origin}/api/accounts`;
 const wallet = {
   id: '1',
   name: 'Wallet',
@@ -28,6 +29,8 @@ const wallet = {
   balance: -1250,
   projectedBalance: -121250,
 };
+const visa = { id: '2', name: 'Visa', currency: 'EUR', balance: 0 };
+const yen = { id: '3', name: 'Yen', currency: 'JPY', balance: 0 };
 const groceries = {
   id: 'a',
   type: 'ordinary',
@@ -53,7 +56,7 @@ const loadedTransaction = {
   payee: null,
   description: null,
 };
-const coffee: TransactionInput = {
+const coffee: NewTransaction = {
   amount: -350,
   date: '2026-12-02',
   title: 'Coffee',
@@ -193,14 +196,12 @@ describe('TransactionsStore', () => {
     const { store, http } = setup();
 
     store.load('../health');
-    store.openForm('../health');
     store.openTransaction('../health');
     store.openStartingBalance('../health');
     TestBed.tick();
 
     for (const path of [
       'accounts/..%2Fhealth/transactions?timeZone=America/New_York',
-      'accounts/..%2Fhealth',
       'transactions/..%2Fhealth',
       'accounts/..%2Fhealth/starting-balance',
     ]) {
@@ -208,30 +209,55 @@ describe('TransactionsStore', () => {
         .expectOne(`${origin}/api/${path}`)
         .flush(null, { status: 404, statusText: 'Not Found' });
     }
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
     await stable();
     expect(store.status()).toBe('missing');
-    expect(store.formStatus()).toBe('missing');
     expect(store.openedStatus()).toBe('missing');
     expect(store.startingBalanceStatus()).toBe('missing');
   });
 
-  it("loads the form's Account each time, without the one before", async () => {
+  it("loads the form's Accounts each time, without those before", async () => {
     const { store, http } = setup();
-    const formUrl = `${origin}/api/accounts/1`;
     store.openForm('1');
     TestBed.tick();
-    http.expectOne(formUrl).flush(wallet);
+    http.expectOne(accountsUrl).flush({ accounts: [visa, wallet] });
     await stable();
     expect(store.formStatus()).toBe('loaded');
     expect(store.formAccount()).toEqual(wallet);
+    expect(store.formAccounts()).toEqual([visa, wallet]);
 
     store.openForm('1');
     expect(store.formStatus()).toBe('loading');
     expect(store.formAccount()).toBeUndefined();
+    expect(store.formAccounts()).toEqual([]);
     TestBed.tick();
-    http.expectOne(formUrl).flush({ ...wallet, name: 'Purse' });
+    http
+      .expectOne(accountsUrl)
+      .flush({ accounts: [{ ...wallet, name: 'Purse' }] });
     await stable();
     expect(store.formAccount()?.name).toBe('Purse');
+  });
+
+  it('opens a form without an Account, but not for one that is missing', async () => {
+    const { store, http } = setup();
+    store.openForm();
+    TestBed.tick();
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    await stable();
+    expect(store.formStatus()).toBe('loaded');
+    expect(store.formAccount()).toBeUndefined();
+
+    store.openForm('9');
+    TestBed.tick();
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    await stable();
+    expect(store.formStatus()).toBe('missing');
+
+    store.openForm('1');
+    TestBed.tick();
+    http.expectOne(accountsUrl).error(new ProgressEvent('error'));
+    await stable();
+    expect(store.formStatus()).toBe('failed');
   });
 
   it("records a transaction with the User's time zone, and loads an open list again", async () => {
@@ -330,6 +356,7 @@ describe('TransactionsStore', () => {
     store.openTransaction('a');
     TestBed.tick();
     http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+    http.expectOne(accountsUrl).flush({ accounts: [visa, wallet, yen] });
     await stable();
     expect(store.openedStatus()).toBe('loaded');
     expect(store.opened()).toEqual(loadedTransaction);
@@ -341,18 +368,51 @@ describe('TransactionsStore', () => {
     http
       .expectOne(`${origin}${transactionUrl}`)
       .flush({ ...loadedTransaction, title: 'Bread' });
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
     await stable();
     expect(store.opened()?.title).toBe('Bread');
+  });
+
+  it('offers to move a transaction only to Accounts with its currency, and always its own', async () => {
+    const { store, http } = setup();
+    const openWith = async (accounts: object[]) => {
+      store.openTransaction('a');
+      TestBed.tick();
+      http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+      http.expectOne(accountsUrl).flush({ accounts });
+      await stable();
+      return store.openedAccounts().map(({ name }) => name);
+    };
+
+    expect(await openWith([visa, wallet, yen])).toEqual(['Visa', 'Wallet']);
+    // Otherwise the form would show another one, and saving would move the transaction there.
+    expect(await openWith([visa])).toEqual(['Wallet', 'Visa']);
+  });
+
+  it("doesn't open a transaction without the Accounts to choose from", async () => {
+    const { store, http } = setup();
+    store.openTransaction('a');
+    TestBed.tick();
+    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+    TestBed.tick();
+    expect(store.openedStatus()).toBe('loading');
+    expect(store.opened()).toBeUndefined();
+
+    http.expectOne(accountsUrl).error(new ProgressEvent('error'));
+    await stable();
+    expect(store.openedStatus()).toBe('failed');
+    expect(store.opened()).toBeUndefined();
   });
 
   it("edits a transaction with the User's time zone, and loads an open list again", async () => {
     const { store, http } = await setupLoaded();
 
-    const edited = store.edit('a', coffee);
+    const edited = store.edit('a', { ...coffee, accountId: '2' });
     expect(store.saving()).toBe(true);
     const request = http.expectOne({ method: 'PUT', url: transactionUrl });
     expect(request.request.body).toEqual({
       ...coffee,
+      accountId: '2',
       timeZone: 'America/New_York',
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
@@ -369,7 +429,7 @@ describe('TransactionsStore', () => {
   it('says that a transaction to edit has been deleted in the meantime', async () => {
     const { store, http } = setup();
 
-    const edited = store.edit('a', coffee);
+    const edited = store.edit('a', { ...coffee, accountId: '2' });
     http
       .expectOne(transactionUrl)
       .flush(null, { status: 404, statusText: 'Not Found' });
@@ -515,7 +575,7 @@ describe('TransactionsStore', () => {
 
     store.openForm('1');
     TestBed.tick();
-    http.expectOne(`${origin}/api/accounts/1`).flush(wallet);
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
     http.expectOne(url).flush(null, { status: 500, statusText: '-' });
 
     expect(await failed).toBe(false);

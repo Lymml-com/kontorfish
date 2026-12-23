@@ -9,6 +9,8 @@
  * Replaces everything that a User can change, so what is left out is removed.
  */
 export interface EditTransactionRequest {
+  /** The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency. */
+  accountId: string;
   /**
    * In the minor unit of the Account's currency, negative for an expense.
    * @nullable

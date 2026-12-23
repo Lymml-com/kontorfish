@@ -13,12 +13,13 @@ import {
   CreateTransactionRequest,
   EditTransactionRequest,
   AddStartingBalanceRequest,
-  getAccountResource,
-  GetAccountResponse,
   getStartingBalanceResource,
   GetStartingBalanceResponse,
   getTransactionResource,
   GetTransactionResponse,
+  ListAccountsParams,
+  listAccountsResource,
+  ListedAccount,
   ListedTransaction,
   listTransactionsResource,
   TransactionsAccount,
@@ -52,6 +53,9 @@ const saveTimeoutMs = 10_000;
 export type AccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
 export type Transaction = ListedTransaction;
+
+/** An Account to choose in a form. */
+export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
@@ -88,11 +92,14 @@ export const TransactionsStore = signalStore(
     saving: false,
     errors: [] as TransactionsError[],
     _listed: undefined as Opened | undefined,
-    _form: undefined as Opened | undefined,
+    /** The Account that the form for a new transaction was opened for, if any, as in the page's address. */
+    _formAccountId: undefined as string | undefined,
+    // Like `Opened`, a new object is a new request.
+    _accountsParams: undefined as ListAccountsParams | undefined,
     _opened: undefined as Opened | undefined,
     _startingBalanceOf: undefined as Opened | undefined,
   }),
-  withProps(({ _listed, _form, _opened, _startingBalanceOf }) => {
+  withProps(({ _listed, _accountsParams, _opened, _startingBalanceOf }) => {
     const atRenderedAddress = injectRenderedAddress();
     const timeZone = inject(TIME_ZONE);
     /** For the `request` option of the resource that loads this Account or transaction. */
@@ -115,10 +122,13 @@ export const TransactionsStore = signalStore(
         computed(() => ({ timeZone: timeZone() })),
         { request: requestOf(_listed) },
       ),
-      _formAccount: getAccountResource(
-        computed(() => _form()?.id),
-        { request: requestOf(_form) },
-      ),
+      /** To choose from in a form. */
+      _accounts: listAccountsResource(_accountsParams, {
+        request: (request) => ({
+          ...atRenderedAddress(request),
+          timeout: loadTimeoutMs,
+        }),
+      }),
       _transaction: getTransactionResource(
         computed(() => _opened()?.id),
         { request: requestOf(_opened) },
@@ -129,38 +139,76 @@ export const TransactionsStore = signalStore(
       ),
     };
   }),
-  withComputed(({ _list, _formAccount, _transaction, _startingBalance }) => ({
-    /** Of the Account's page. */
-    status: computed(() => statusOf(_list)),
-    /** The Account whose page is open, with its balances. */
-    account: computed(
-      (): TransactionsAccount | undefined => currentValueOf(_list)?.account,
-    ),
-    /** Those after today, the nearest first. */
-    upcoming: computed(
-      (): Transaction[] => currentValueOf(_list)?.upcoming ?? [],
-    ),
-    /** Those up to today, the newest first. */
-    transactions: computed(
-      (): Transaction[] => currentValueOf(_list)?.transactions ?? [],
-    ),
-    formStatus: computed(() => statusOf(_formAccount)),
-    /** The Account whose form is open. */
-    formAccount: computed((): GetAccountResponse | undefined =>
-      currentValueOf(_formAccount),
-    ),
-    openedStatus: computed(() => statusOf(_transaction)),
-    /** The transaction whose form is open. */
-    opened: computed((): OpenedTransaction | undefined =>
-      currentValueOf(_transaction),
-    ),
-    /** `missing` also if the Account has no starting balance. */
-    startingBalanceStatus: computed(() => statusOf(_startingBalance)),
-    /** The starting balance whose form is open. */
-    startingBalance: computed((): OpenedStartingBalance | undefined =>
-      currentValueOf(_startingBalance),
-    ),
-  })),
+  withComputed(
+    ({ _list, _accounts, _formAccountId, _transaction, _startingBalance }) => {
+      const formAccounts = computed(
+        (): AccountChoice[] => currentValueOf(_accounts)?.accounts ?? [],
+      );
+      const formAccount = computed(() =>
+        formAccounts().find(({ id }) => id === _formAccountId()),
+      );
+      const accountsStatus = computed(() => {
+        const status = statusOf(_accounts);
+        // It's about the whole list, not about the Account that the page's address names.
+        return status === 'missing' ? 'failed' : status;
+      });
+      const openedStatus = computed((): AccountStatus => {
+        const status = statusOf(_transaction);
+        return status === 'loaded' ? accountsStatus() : status;
+      });
+      /** The transaction whose form is open. */
+      const opened = computed((): OpenedTransaction | undefined =>
+        openedStatus() === 'loaded' ? currentValueOf(_transaction) : undefined,
+      );
+      return {
+        /** Of the Account's page. */
+        status: computed(() => statusOf(_list)),
+        /** The Account whose page is open, with its balances. */
+        account: computed(
+          (): TransactionsAccount | undefined => currentValueOf(_list)?.account,
+        ),
+        /** Those after today, the nearest first. */
+        upcoming: computed(
+          (): Transaction[] => currentValueOf(_list)?.upcoming ?? [],
+        ),
+        /** Those up to today, the newest first. */
+        transactions: computed(
+          (): Transaction[] => currentValueOf(_list)?.transactions ?? [],
+        ),
+        /** Of the form for a new transaction. */
+        formStatus: computed((): AccountStatus => {
+          const status = accountsStatus();
+          const isMissing =
+            _formAccountId() !== undefined && formAccount() === undefined;
+          return status === 'loaded' && isMissing ? 'missing' : status;
+        }),
+        /** Every Account that a new transaction can belong to. */
+        formAccounts,
+        /** The Account that the form was opened for. */
+        formAccount,
+        openedStatus,
+        opened,
+        /** The Accounts that the opened transaction can belong to: those with its currency. */
+        openedAccounts: computed((): AccountChoice[] => {
+          const own = opened()?.account;
+          if (!own) return [];
+          const accounts = formAccounts().filter(
+            ({ currency }) => currency === own.currency,
+          );
+          // Without its own, the form would show another one, and saving would move the transaction there.
+          return accounts.some(({ id }) => id === own.id)
+            ? accounts
+            : [own, ...accounts];
+        }),
+        /** `missing` also if the Account has no starting balance. */
+        startingBalanceStatus: computed(() => statusOf(_startingBalance)),
+        /** The starting balance whose form is open. */
+        startingBalance: computed((): OpenedStartingBalance | undefined =>
+          currentValueOf(_startingBalance),
+        ),
+      };
+    },
+  ),
   withMethods((store) => {
     /** For a page that was opened before the save was finished. */
     const loadIfShown = () => {
@@ -234,9 +282,16 @@ export const TransactionsStore = signalStore(
         patchState(store, { _listed: toOpened(accountId) }),
       /** For leaving the Account's page: forgets it, because it may be another User's by the next visit. */
       unload: () => patchState(store, { _listed: undefined }),
-      /** Loads the Account for a form, which must not show why an earlier one failed. */
-      openForm: (accountId: string) =>
-        patchState(store, { _form: toOpened(accountId), errors: [] }),
+      /**
+       * Loads the Accounts for the form for a new transaction, which must not show why an earlier one failed. The form
+       * is `missing` if it is opened for an Account that isn't among them.
+       */
+      openForm: (accountId?: string) =>
+        patchState(store, {
+          _formAccountId: accountId,
+          _accountsParams: {},
+          errors: [],
+        }),
       /** Resolves to whether the transaction was saved. */
       record: (
         accountId: string,
@@ -251,9 +306,13 @@ export const TransactionsStore = signalStore(
             ),
           ),
         ),
-      /** Loads a transaction for its form, which must not show why an earlier one failed. */
+      /** Loads a transaction and the Accounts for its form, which must not show why an earlier one failed. */
       openTransaction: (id: string) =>
-        patchState(store, { _opened: toOpened(id), errors: [] }),
+        patchState(store, {
+          _opened: toOpened(id),
+          _accountsParams: {},
+          errors: [],
+        }),
       /** Resolves to whether the changes were saved. */
       edit: (id: string, changes: TransactionChanges): Promise<boolean> =>
         save(

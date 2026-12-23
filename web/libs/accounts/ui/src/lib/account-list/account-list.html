@@ -71,7 +71,14 @@
             }
           </tfoot>
         </table>
-        <a routerLink="/accounts/new">{{ t('createAnother') }}</a>
+        <ul class="actions">
+          <li>
+            <a routerLink="/transactions/new">{{ t('recordTransaction') }}</a>
+          </li>
+          <li>
+            <a routerLink="/accounts/new">{{ t('createAnother') }}</a>
+          </li>
+        </ul>
       }
     }
   }

@@ -3,6 +3,7 @@
   "loadFailed": "Deine Konten konnten nicht geladen werden.",
   "empty": "Du hast noch keine Konten.",
   "createFirst": "Erstes Konto anlegen",
+  "recordTransaction": "Transaktion erfassen",
   "createAnother": "Konto anlegen",
   "total": "Gesamt",
   "newAccount": "Neues Konto",
