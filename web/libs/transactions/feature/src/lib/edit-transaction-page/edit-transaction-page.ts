@@ -15,14 +15,11 @@ import {
   TransactionChanges,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
-import {
-  TransactionForm,
-  TransactionUnavailable,
-} from '@kontorfish/transactions/ui';
+import { TransactionForm, Unavailable } from '@kontorfish/transactions/ui';
 
 @Component({
   selector: 'kf-edit-transaction-page',
-  imports: [TransactionForm, TransactionUnavailable],
+  imports: [TransactionForm, Unavailable],
   template: `
     @if (store.opened(); as transaction) {
       <kf-transaction-form
@@ -38,7 +35,8 @@ import {
         (deleted)="delete(transaction.id)"
       />
     } @else {
-      <kf-transaction-unavailable
+      <kf-unavailable
+        item="transaction"
         [status]="store.openedStatus()"
         (retry)="open()"
       />

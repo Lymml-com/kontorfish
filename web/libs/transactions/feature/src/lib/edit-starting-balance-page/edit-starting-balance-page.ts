@@ -15,14 +15,11 @@ import {
   StartingBalanceInput,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
-import {
-  StartingBalanceForm,
-  StartingBalanceUnavailable,
-} from '@kontorfish/transactions/ui';
+import { StartingBalanceForm, Unavailable } from '@kontorfish/transactions/ui';
 
 @Component({
   selector: 'kf-edit-starting-balance-page',
-  imports: [StartingBalanceForm, StartingBalanceUnavailable],
+  imports: [StartingBalanceForm, Unavailable],
   template: `
     @if (store.startingBalance(); as startingBalance) {
       <kf-starting-balance-form
@@ -37,7 +34,8 @@ import {
         (deleted)="delete(startingBalance.account.id)"
       />
     } @else {
-      <kf-starting-balance-unavailable
+      <kf-unavailable
+        item="startingBalance"
         [status]="store.startingBalanceStatus()"
         (retry)="open()"
       />

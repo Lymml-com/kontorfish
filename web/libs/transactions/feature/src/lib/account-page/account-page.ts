@@ -12,14 +12,11 @@ import {
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
 import { TransactionsStore } from '@kontorfish/transactions/data-access';
-import {
-  AccountTransactions,
-  AccountUnavailable,
-} from '@kontorfish/transactions/ui';
+import { AccountTransactions, Unavailable } from '@kontorfish/transactions/ui';
 
 @Component({
   selector: 'kf-account-page',
-  imports: [AccountTransactions, AccountUnavailable],
+  imports: [AccountTransactions, Unavailable],
   template: `
     @if (store.account(); as account) {
       <kf-account-transactions
@@ -33,7 +30,11 @@ import {
         (showMore)="store.loadMore($event)"
       />
     } @else {
-      <kf-account-unavailable [status]="store.status()" (retry)="load()" />
+      <kf-unavailable
+        item="account"
+        [status]="store.status()"
+        (retry)="load()"
+      />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

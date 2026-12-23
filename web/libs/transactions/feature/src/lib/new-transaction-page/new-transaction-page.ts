@@ -16,7 +16,7 @@ import {
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import {
-  AccountUnavailable,
+  Unavailable,
   NoAccounts,
   TransactionForm,
   TransactionFormValue,
@@ -25,7 +25,7 @@ import {
 /** The form for a new transaction, opened from the overview or, with its Account chosen, from an Account's page. */
 @Component({
   selector: 'kf-new-transaction-page',
-  imports: [AccountUnavailable, NoAccounts, TransactionForm],
+  imports: [Unavailable, NoAccounts, TransactionForm],
   template: `
     @if (store.formStatus() === 'loaded' && store.formAccounts().length > 0) {
       <kf-transaction-form
@@ -42,7 +42,11 @@ import {
     } @else if (store.formStatus() === 'loaded') {
       <kf-no-accounts />
     } @else {
-      <kf-account-unavailable [status]="store.formStatus()" (retry)="open()" />
+      <kf-unavailable
+        item="account"
+        [status]="store.formStatus()"
+        (retry)="open()"
+      />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
