@@ -14,15 +14,26 @@ public sealed class EditStartingBalanceHandler(KontorfishDbContext db, TimeProvi
         var found = db.TransactionsOf(userId, TransactionType.Opening).Where(transaction => transaction.AccountId == accountId);
 
         // Before the input, so that nobody learns from an error that the starting balance exists.
-        var currency = await found.Select(transaction => transaction.Currency).SingleOrDefaultAsync(cancellationToken);
-        if (currency is null)
+        var before = await found
+            .Select(transaction => new { transaction.Currency, transaction.Date })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (before is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (!request.TryRead(currency, time.GetUtcNow(), out var details, out var errors))
+        if (!request.TryRead(before.Currency, time.GetUtcNow(), out var details, out var errors))
         {
             return new InvalidInput(errors);
+        }
+
+        if (!request.AcceptBeforeStart
+            && BeforeStart.CheckStart(
+                before.Date,
+                details.Date,
+                await db.LatestBeforeAsync(userId, accountId, details.Date, cancellationToken)) is { } warning)
+        {
+            return new InvalidInput(warning);
         }
 
         // Always writes both fields, so that two overlapping edits never mix.

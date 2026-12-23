@@ -237,3 +237,46 @@ export const Saving = meta.story({
     ).toBeDisabled();
   },
 });
+
+export const BeforeStart = meta.story({
+  args: {
+    startingBalance: { amount: 10000, date: '2026-11-01' },
+    errors: [{ reason: 'beforeStart', start: '2026-12-01' }],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    const date = canvas.getByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-12-01');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+
+    const entered = { amount: 10000, date: '2026-12-01' };
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
+    await expect(
+      await canvas.findByRole('dialog', {
+        name: 'Start the Account after some of its transactions?',
+      }),
+    ).toHaveAccessibleDescription(
+      "With this date, the Account starts on 01.12.2026, after transactions that the starting balance may already include. They would then count twice. To avoid that, correct the amount so that it doesn't include them.",
+    );
+    await expect(canvas.queryByRole('alert')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(date).toHaveValue('2026-12-01');
+
+    await userEvent.click(save);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Save anyway' }),
+    );
+
+    await waitFor(() =>
+      expect(args.submitted).toHaveBeenLastCalledWith({
+        ...entered,
+        acceptBeforeStart: true,
+      }),
+    );
+    await expect(args.submitted).toHaveBeenCalledTimes(3);
+  },
+});

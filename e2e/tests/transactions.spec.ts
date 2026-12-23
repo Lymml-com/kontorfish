@@ -95,7 +95,12 @@ test('a User sees everything that is wrong with a transaction at once and keeps 
 });
 
 test('a User turns an expense into income and then deletes it', async ({ page, browser }) => {
-  const address = await createAccount(page, 'Corrections', 10000);
+  const address = await createAccount(page, 'Corrections');
+  // Before the transaction, which would otherwise need a warning.
+  const started = await page.request.post(`/api${address}/starting-balance`, {
+    data: { amount: 10000, date: '2026-11-01', timeZone: 'UTC' },
+  });
+  expect(started.status()).toBe(201);
   await page.goto(`${address}/transactions/new`);
   await page.getByLabel('Date').fill('2026-12-01');
   // The first line break would be lost if the rendered page left it to the HTML parser.
@@ -140,6 +145,32 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await expect(page.getByRole('row').filter({ hasText: 'Refund' })).toHaveCount(0);
   await page.goto(form);
   await expect(page.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+});
+
+test('a User is warned about a transaction before the starting balance and saves it anyway', async ({ page }) => {
+  // The starting balance is dated today.
+  const address = await createAccount(page, 'Late start', 10000);
+  await page.goto(`${address}/transactions/new`);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByLabel('Date').fill('2026-12-01');
+  await record(page, '12.50', 'Forgotten');
+
+  const warning = page.getByRole('dialog', { name: 'Save it before the Account starts?' });
+  await expect(warning).toContainText(/This Account starts on \d\d\/\d\d\/\d{4}\./);
+  await warning.getByRole('button', { name: 'Go back' }).click();
+  await expect(warning).toBeHidden();
+  await expect(page.getByLabel('Title')).toHaveValue('Forgotten');
+  await expect(page.getByLabel('Date')).toHaveValue('2026-12-01');
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await warning.getByRole('button', { name: 'Save anyway' }).click();
+
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole('definition')).toHaveText(/^€\s87\.50$/);
+  expect(await rows(page)).toEqual([
+    expect.stringMatching(/^[\d/]+ Starting balance € 100\.00$/),
+    '12/01/2026 Forgotten -€ 12.50',
+  ]);
 });
 
 test('a User is told that a transaction does not exist', async ({ page, browser }) => {

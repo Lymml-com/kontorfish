@@ -16,6 +16,10 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// IANA name of the User's time zone, such as <c>Europe/Berlin</c>. It only decides which day is today; the transaction
 /// keeps the time zone it was recorded with.
 /// </param>
+/// <param name="AcceptBeforeStart">
+/// Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
+/// Without it, the API answers <c>date.beforeStart</c> and saves nothing.
+/// </param>
 public sealed record EditTransactionRequest(
     Guid AccountId,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? Amount,
@@ -23,4 +27,5 @@ public sealed record EditTransactionRequest(
     string? Title,
     string TimeZone,
     string? Payee = null,
-    string? Description = null) : ITransactionInput;
+    string? Description = null,
+    bool AcceptBeforeStart = false) : ITransactionInput;

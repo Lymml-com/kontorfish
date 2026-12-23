@@ -74,3 +74,18 @@
     <p>{{ t('deleteStartingBalanceExplanation') }}</p>
   </kf-confirmation>
 }
+
+@if (warning()) {
+  <kf-confirmation
+    [question]="t('startingBalanceBeforeStartQuestion')"
+    [confirmLabel]="t('saveAnyway')"
+    [cancelLabel]="t('goBack')"
+    (answered)="answerWarning($event)"
+  >
+    <p>
+      {{
+        t('startingBalanceBeforeStartExplanation', { start: warningStart() })
+      }}
+    </p>
+  </kf-confirmation>
+}

@@ -64,11 +64,51 @@ public sealed class EditTransactionHandlerTests : IDisposable
         Assert.IsType<NotFound>((await HandleAsync(Alice, opening.Id, target.Id)).Result);
     }
 
-    private Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(Guid userId, Guid transactionId, Guid accountId) =>
+    [Fact]
+    public async Task Warns_about_a_new_date_before_the_starting_balance()
+    {
+        var account = await AddAccountAsync(await AddWorkspaceAsync(Alice), "EUR");
+        await AddExpenseAsync(account, TransactionType.Opening);
+        var expense = await AddExpenseAsync(account);
+
+        var result = await HandleAsync(Alice, expense.Id, account.Id, new DateOnly(2026, 11, 30));
+
+        var warning = Assert.Single(Assert.IsType<InvalidInput>(result.Result).Errors);
+        Assert.Equal(("date.beforeStart", new DateOnly(2026, 12, 1)), (warning.Code, warning.Params["start"]));
+    }
+
+    [Fact]
+    public async Task Warns_about_a_move_to_an_Account_that_starts_later()
+    {
+        var workspace = await AddWorkspaceAsync(Alice);
+        var expense = await AddExpenseAsync(await AddAccountAsync(workspace, "EUR"));
+        var target = await AddAccountAsync(workspace, "EUR");
+        await AddExpenseAsync(target, TransactionType.Opening, new DateOnly(2026, 12, 2));
+
+        var result = await HandleAsync(Alice, expense.Id, target.Id);
+
+        var warning = Assert.Single(Assert.IsType<InvalidInput>(result.Result).Errors);
+        Assert.Equal(("date.beforeStart", new DateOnly(2026, 12, 2)), (warning.Code, warning.Params["start"]));
+    }
+
+    [Fact]
+    public async Task Reports_invalid_input_without_the_warning()
+    {
+        var account = await AddAccountAsync(await AddWorkspaceAsync(Alice), "EUR");
+        await AddExpenseAsync(account, TransactionType.Opening);
+        var expense = await AddExpenseAsync(account);
+
+        var result = await HandleAsync(Alice, expense.Id, account.Id, new DateOnly(1899, 12, 31));
+
+        Assert.Equal(["date.tooEarly"], Assert.IsType<InvalidInput>(result.Result).Errors.Select(error => error.Code));
+    }
+
+    private Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
+        Guid userId, Guid transactionId, Guid accountId, DateOnly? date = null) =>
         new EditTransactionHandler(_db, TimeProvider.System).HandleAsync(
             userId,
             transactionId,
-            new EditTransactionRequest(accountId, -350, new DateOnly(2026, 12, 1), "Coffee", "UTC"),
+            new EditTransactionRequest(accountId, -350, date ?? new DateOnly(2026, 12, 1), "Coffee", "UTC"),
             TestContext.Current.CancellationToken);
 
     private async Task<Workspace> AddWorkspaceAsync(Guid member)
@@ -88,12 +128,13 @@ public sealed class EditTransactionHandlerTests : IDisposable
         return account;
     }
 
-    private async Task<Transaction> AddExpenseAsync(Account account, TransactionType type = TransactionType.Ordinary)
+    private async Task<Transaction> AddExpenseAsync(
+        Account account, TransactionType type = TransactionType.Ordinary, DateOnly? date = null)
     {
         var transaction = new Transaction
         {
             Type = type,
-            Date = new DateOnly(2026, 12, 1),
+            Date = date ?? new DateOnly(2026, 12, 1),
             Amount = -1250,
             Currency = account.Currency,
             Title = type == TransactionType.Ordinary ? "Groceries" : null,

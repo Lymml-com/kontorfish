@@ -33,4 +33,9 @@ export interface CreateTransactionRequest {
    * @nullable
    */
   description?: string | null;
+  /**
+   * Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
+   * Without it, the API answers `date.beforeStart` and saves nothing.
+   */
+  acceptBeforeStart?: boolean;
 }

@@ -18,4 +18,9 @@ export interface AddStartingBalanceRequest {
   date: string | null;
   /** IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today. */
   timeZone: string;
+  /**
+   * Whether the User has accepted that transactions end up before it, which it may already include. Without it, the API
+   * answers `date.beforeStart` and saves nothing.
+   */
+  acceptBeforeStart?: boolean;
 }

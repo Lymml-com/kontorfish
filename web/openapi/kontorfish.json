@@ -1134,6 +1134,11 @@
           "timeZone": {
             "type": "string",
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that transactions end up before it, which it may already include. Without it, the API\nanswers `date.beforeStart` and saves nothing.",
+            "default": false
           }
         }
       },
@@ -1227,6 +1232,11 @@
               "string"
             ],
             "description": "Anything else the User wants to remember."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "default": false
           }
         }
       },
@@ -1310,6 +1320,11 @@
           "timeZone": {
             "type": "string",
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the starting\nbalance keeps the time zone it was recorded with."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that transactions end up before it, which it may already include. Without it, the API\nanswers `date.beforeStart` and saves nothing.",
+            "default": false
           }
         }
       },
@@ -1368,6 +1383,11 @@
               "string"
             ],
             "description": "Anything else the User wants to remember."
+          },
+          "acceptBeforeStart": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "default": false
           }
         },
         "description": "Replaces everything that a User can change, so what is left out is removed."

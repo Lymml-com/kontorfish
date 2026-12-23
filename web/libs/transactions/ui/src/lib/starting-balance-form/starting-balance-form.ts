@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -25,7 +26,11 @@ import {
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { Confirmation } from '../confirmation/confirmation';
-import { FormAccountView } from '../transaction-form/transaction-form';
+import {
+  BeforeStartView,
+  FormAccountView,
+  isBeforeStart,
+} from '../transaction-form/transaction-form';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 export interface StartingBalanceFormValue {
@@ -33,6 +38,8 @@ export interface StartingBalanceFormValue {
   amount: number | null;
   /** A calendar day, such as `2026-12-31`. */
   date: string | null;
+  /** The User has accepted that transactions end up before it. */
+  acceptBeforeStart?: boolean;
 }
 
 /** What was saved of a starting balance. */
@@ -45,6 +52,8 @@ export interface EditedStartingBalanceView {
 export type StartingBalanceFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** It puts transactions before it. `start` is its day, such as `2026-12-01`. */
+  | BeforeStartView
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 type AmountError = Extract<ParsedMoney, { error: string }>['error'];
@@ -99,8 +108,25 @@ export class StartingBalanceForm {
 
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
-    distinctMessages(this.errors(), (error) => this.message(error)),
+    distinctMessages(
+      this.errors().filter((error) => !isBeforeStart(error)),
+      (error) => this.message(error),
+    ),
   );
+
+  private readonly lastSubmitted = signal<StartingBalanceFormValue | undefined>(
+    undefined,
+  );
+  /** The warning about what was submitted last, until the User answers it. */
+  protected readonly warning = linkedSignal({
+    source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
+    computation: ({ errors, submitted }) =>
+      submitted ? errors.find(isBeforeStart) : undefined,
+  });
+  protected readonly warningStart = computed(() => {
+    const warning = this.warning();
+    return warning ? formatDay(warning.start, this.dateFormat()) : '';
+  });
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
@@ -117,10 +143,21 @@ export class StartingBalanceForm {
       this.format().numbers,
     );
     this.amountError.set('error' in parsed ? parsed.error : null);
-    this.submitted.emit({
+    const value: StartingBalanceFormValue = {
       amount: 'error' in parsed ? null : parsed.amount,
       date: date || null,
-    });
+    };
+    this.lastSubmitted.set(value);
+    this.submitted.emit(value);
+  }
+
+  /** "Go back" leaves everything as it was entered. */
+  protected answerWarning(saveAnyway: boolean): void {
+    this.warning.set(undefined);
+    const value = this.lastSubmitted();
+    if (saveAnyway && value) {
+      this.submitted.emit({ ...value, acceptBeforeStart: true });
+    }
   }
 
   protected answerDeletion(confirmed: boolean): void {
@@ -128,7 +165,9 @@ export class StartingBalanceForm {
     if (confirmed) this.deleted.emit();
   }
 
-  private message(error: StartingBalanceFormError): string {
+  private message(
+    error: Exclude<StartingBalanceFormError, BeforeStartView>,
+  ): string {
     if (error.reason !== 'invalidInput') {
       return this.t(`startingBalanceError.${error.reason}`);
     }
