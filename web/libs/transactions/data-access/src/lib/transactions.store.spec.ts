@@ -80,9 +80,13 @@ describe('TransactionsStore', () => {
     const { store, http } = setup();
     store.load('1');
     TestBed.tick();
-    http
-      .expectOne(listUrl)
-      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
+    http.expectOne(listUrl).flush({
+      account: wallet,
+      upcoming: [rent],
+      moreUpcoming: null,
+      transactions: [groceries],
+      moreTransactions: null,
+    });
     await stable();
     return { store, http };
   }
@@ -101,9 +105,13 @@ describe('TransactionsStore', () => {
     expect(store.upcoming()).toEqual([]);
     expect(store.transactions()).toEqual([]);
 
-    http
-      .expectOne(listUrl)
-      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
+    http.expectOne(listUrl).flush({
+      account: wallet,
+      upcoming: [rent],
+      moreUpcoming: null,
+      transactions: [groceries],
+      moreTransactions: null,
+    });
     await stable();
 
     expect(store.status()).toBe('loaded');
@@ -138,6 +146,146 @@ describe('TransactionsStore', () => {
     expect(store.status()).toBe('loaded');
   });
 
+  describe('loading more', () => {
+    const moreUrl = (after: string) =>
+      `${url}/more?after=${encodeURIComponent(after)}`;
+    const salary = { ...groceries, id: 's', date: '2026-11-30', amount: 2000 };
+    const bonus = { ...groceries, id: 'b', date: '2026-11-01', amount: 500 };
+    const insurance = { ...rent, id: 'i', date: '2027-02-01' };
+
+    async function setupWithMore() {
+      const { store, http } = setup();
+      store.load('1');
+      TestBed.tick();
+      http.expectOne(listUrl).flush({
+        account: wallet,
+        upcoming: [rent],
+        moreUpcoming: 'u1',
+        transactions: [groceries],
+        moreTransactions: 't1',
+      });
+      await stable();
+      return { store, http };
+    }
+
+    it('adds the next part of one section until there are no more', async () => {
+      const { store, http } = await setupWithMore();
+      expect(store.moreTransactions()).toBe('available');
+      expect(store.moreUpcoming()).toBe('available');
+
+      store.loadMore('transactions');
+      expect(store.moreTransactions()).toBe('loading');
+      http
+        .expectOne(moreUrl('t1'))
+        .flush({ transactions: [salary], more: 't2' });
+      await stable();
+      expect(store.transactions()).toEqual([groceries, salary]);
+      expect(store.moreTransactions()).toBe('available');
+
+      store.loadMore('transactions');
+      http
+        .expectOne(moreUrl('t2'))
+        .flush({ transactions: [bonus], more: null });
+      await stable();
+      expect(store.transactions()).toEqual([groceries, salary, bonus]);
+      expect(store.moreTransactions()).toBe('none');
+      expect(store.upcoming()).toEqual([rent]);
+      expect(store.moreUpcoming()).toBe('available');
+
+      store.loadMore('upcoming');
+      http
+        .expectOne(moreUrl('u1'))
+        .flush({ transactions: [insurance], more: null });
+      await stable();
+      expect(store.upcoming()).toEqual([rent, insurance]);
+      expect(store.moreUpcoming()).toBe('none');
+    });
+
+    it('has nothing to load if the first part is all', async () => {
+      const { store } = await setupLoaded();
+
+      expect(store.moreUpcoming()).toBe('none');
+      expect(store.moreTransactions()).toBe('none');
+    });
+
+    it('never shows a transaction twice, even one that moved further down', async () => {
+      const { store, http } = await setupWithMore();
+
+      store.loadMore('transactions');
+      http.expectOne(moreUrl('t1')).flush({
+        transactions: [{ ...groceries, date: '2026-11-15' }, salary],
+        more: null,
+      });
+      await stable();
+
+      expect(store.transactions()).toEqual([groceries, salary]);
+    });
+
+    it('keeps the list if loading more fails, and can try again', async () => {
+      const { store, http } = await setupWithMore();
+
+      store.loadMore('transactions');
+      http.expectOne(moreUrl('t1')).error(new ProgressEvent('error'));
+      await stable();
+      expect(store.status()).toBe('loaded');
+      expect(store.transactions()).toEqual([groceries]);
+      expect(store.moreTransactions()).toBe('failed');
+
+      store.loadMore('transactions');
+      http
+        .expectOne(moreUrl('t1'))
+        .flush({ transactions: [salary], more: null });
+      await stable();
+      expect(store.transactions()).toEqual([groceries, salary]);
+      expect(store.moreTransactions()).toBe('none');
+    });
+
+    it('forgets the parts it added when the list is loaded again', async () => {
+      const { store, http } = await setupWithMore();
+      store.loadMore('transactions');
+      http
+        .expectOne(moreUrl('t1'))
+        .flush({ transactions: [salary], more: null });
+      await stable();
+
+      store.load('1');
+      TestBed.tick();
+      http.expectOne(listUrl).flush({
+        account: wallet,
+        upcoming: [],
+        moreUpcoming: null,
+        transactions: [groceries],
+        moreTransactions: 't1',
+      });
+      await stable();
+
+      expect(store.transactions()).toEqual([groceries]);
+      expect(store.moreTransactions()).toBe('available');
+    });
+
+    it('drops a part that arrives after the list was loaded again', async () => {
+      const { store, http } = await setupWithMore();
+      store.loadMore('transactions');
+      const part = http.expectOne(moreUrl('t1'));
+
+      store.load('1');
+      TestBed.tick();
+      http.expectOne(listUrl).flush({
+        account: wallet,
+        upcoming: [],
+        moreUpcoming: null,
+        transactions: [groceries],
+        moreTransactions: 't1',
+      });
+      await stable();
+      part.flush({ transactions: [salary], more: null });
+      await stable();
+
+      expect(store.transactions()).toEqual([groceries]);
+      expect(store.moreTransactions()).toBe('available');
+    });
+  });
+
   it('never shows what was there before it was loaded again or unloaded', async () => {
     const { store, http } = await setupLoaded();
 
@@ -147,9 +295,13 @@ describe('TransactionsStore', () => {
     expect(store.upcoming()).toEqual([]);
     expect(store.transactions()).toEqual([]);
     TestBed.tick();
-    http
-      .expectOne(listUrl)
-      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
+    http.expectOne(listUrl).flush({
+      account: wallet,
+      upcoming: [rent],
+      moreUpcoming: null,
+      transactions: [groceries],
+      moreTransactions: null,
+    });
     await stable();
 
     store.unload();
@@ -310,9 +462,13 @@ describe('TransactionsStore', () => {
     expect(await recorded).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
     TestBed.tick();
-    http
-      .expectOne({ method: 'GET', url: listUrl })
-      .flush({ account: wallet, upcoming: [rent], transactions: [groceries] });
+    http.expectOne({ method: 'GET', url: listUrl }).flush({
+      account: wallet,
+      upcoming: [rent],
+      moreUpcoming: null,
+      transactions: [groceries],
+      moreTransactions: null,
+    });
     await stable();
   });
 

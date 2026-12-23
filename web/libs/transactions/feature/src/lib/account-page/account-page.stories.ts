@@ -11,6 +11,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
+  getListMoreTransactionsMockHandler,
   getListTransactionsMockHandler,
   getListTransactionsMockHandler404,
 } from '@kontorfish/transactions/api-client/mocks';
@@ -81,6 +82,8 @@ const loaded = getListTransactionsMockHandler({
       payee: 'Corner shop',
     },
   ],
+  moreUpcoming: null,
+  moreTransactions: null,
 });
 
 export const Loaded = meta.story({
@@ -130,5 +133,97 @@ export const RecoversFromApiFailure = meta.story({
     await expect(
       await canvas.findByRole('heading', { name: 'Wallet' }),
     ).toBeVisible();
+  },
+});
+
+const withMore = getListTransactionsMockHandler({
+  account: {
+    id: '1',
+    name: 'Wallet',
+    currency: 'EUR',
+    balance: -700,
+    projectedBalance: null,
+  },
+  upcoming: [],
+  moreUpcoming: null,
+  transactions: [
+    {
+      id: 'a',
+      type: 'ordinary',
+      date: '2026-12-31',
+      amount: -350,
+      title: 'Coffee',
+      payee: null,
+    },
+  ],
+  moreTransactions: 'next',
+});
+const nextPart = getListMoreTransactionsMockHandler(({ request }) => {
+  if (new URL(request.url).searchParams.get('after') !== 'next') {
+    throw HttpResponse.json(null, { status: 400 });
+  }
+  return {
+    transactions: [
+      {
+        id: 'b',
+        type: 'ordinary',
+        date: '2026-12-30',
+        amount: -350,
+        title: 'Tea',
+        payee: null,
+      },
+    ],
+    more: null,
+  };
+});
+
+/** "Show more" adds the next part below the first, and disappears after the last. */
+export const ShowsMore = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(withMore, nextPart);
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Show more' }),
+    );
+
+    await expect(
+      await canvas.findByRole('row', { name: /^2026-12-30 Tea/ }),
+    ).toBeVisible();
+    const [, ...rows] = canvas.getAllByRole('row');
+    await expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Coffee'),
+      expect.stringContaining('Tea'),
+    ]);
+    await expect(
+      canvas.queryByRole('button', { name: 'Show more' }),
+    ).toBeNull();
+  },
+});
+
+/** The transactions shown stay, and trying again loads the next part. */
+export const ShowMoreFails = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      withMore,
+      getListMoreTransactionsMockHandler(() => {
+        throw HttpResponse.json(null, { status: 500 });
+      }),
+    );
+  },
+  play: async ({ canvas, msw, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Show more' }),
+    );
+
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "More transactions couldn't be loaded.",
+    );
+    await expect(canvas.getByText('Coffee')).toBeVisible();
+
+    msw.use(nextPart);
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(await canvas.findByText('Tea')).toBeVisible();
+    await expect(canvas.queryByRole('alert')).toBeNull();
   },
 });
