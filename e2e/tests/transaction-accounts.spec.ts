@@ -58,6 +58,7 @@ test('a User moves a transaction to another Account and both balances follow', a
   await expect(balance(page)).toHaveText(/^€\s70\.00$/);
 
   await page.getByRole('link', { name: 'Wrong Account' }).click();
+  await expect(page).toHaveURL(/\/edit$/);
   const form = page.url();
   // The server renders the transaction's own Account as chosen.
   const rendered = await (
