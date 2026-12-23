@@ -60,6 +60,7 @@ const loaded = getListTransactionsMockHandler({
     currency: 'EUR',
     balance: -350,
     projectedBalance: -120350,
+    hasStartingBalance: true,
   },
   upcoming: [
     {

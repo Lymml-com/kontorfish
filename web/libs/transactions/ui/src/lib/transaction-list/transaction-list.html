@@ -13,9 +13,16 @@
         <th scope="row" class="transactions__what">
           <div>
             @if (transaction.type === 'opening') {
-              <span class="transactions__title">{{
-                shared('startingBalance')
-              }}</span>
+              <a
+                class="transactions__title"
+                [routerLink]="[
+                  '/accounts',
+                  accountId(),
+                  'starting-balance',
+                  'edit',
+                ]"
+                >{{ shared('startingBalance') }}</a
+              >
             } @else {
               <a
                 class="transactions__title"

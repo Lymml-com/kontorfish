@@ -22,7 +22,7 @@ export interface TransactionView {
   payee: string | null;
 }
 
-/** Transactions of one Account, in the order given. Each expense and income leads to its form. */
+/** Transactions of one Account, in the order given. Each leads to its form. */
 @Component({
   selector: 'kf-transaction-list',
   imports: [RouterLink],
