@@ -22,7 +22,6 @@
   <h2 id="transaction-title">
     {{ t(transaction() ? 'editTransaction' : 'newTransaction') }}
   </h2>
-  <p class="transaction__account">{{ t('account') }}: {{ account().name }}</p>
 
   @if (messages().length > 0) {
     <ul class="transaction__errors" role="alert">
@@ -33,6 +32,22 @@
   }
 
   <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
+  <label for="transaction-account">{{ t('account') }}</label>
+  <select
+    #accountChoice
+    id="transaction-account"
+    name="account"
+    (change)="choose(accountChoice.value)"
+  >
+    @for (choice of accounts(); track choice.id) {
+      <option
+        [value]="choice.id"
+        [attr.selected]="choice.id === initialAccount().id ? '' : null"
+        [textContent]="choice.name"
+      ></option>
+    }
+  </select>
+
   <fieldset>
     <legend>{{ t('kind') }}</legend>
     <label>

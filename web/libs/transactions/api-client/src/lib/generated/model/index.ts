@@ -6,16 +6,23 @@
  */
 
 export * from './accountType';
+export * from './addStartingBalanceRequest';
 export * from './continuedTransaction';
 export * from './createTransactionRequest';
 export * from './createTransactionResponse';
+export * from './editStartingBalanceRequest';
 export * from './editTransactionRequest';
 export * from './getAccountResponse';
+export * from './getStartingBalanceAccount';
+export * from './getStartingBalanceResponse';
 export * from './getTransactionAccount';
 export * from './getTransactionResponse';
 export * from './inputError';
 export * from './inputErrorParams';
 export * from './invalidInputProblem';
+export * from './listAccountsParams';
+export * from './listAccountsResponse';
+export * from './listedAccount';
 export * from './listedTransaction';
 export * from './listMoreTransactionsParams';
 export * from './listMoreTransactionsResponse';

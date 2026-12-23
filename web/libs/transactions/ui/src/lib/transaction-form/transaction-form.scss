@@ -6,14 +6,10 @@
 }
 
 .transaction > input,
+.transaction > select,
 .transaction textarea {
   width: 100%;
   box-sizing: border-box;
-}
-
-.transaction__account {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .transaction__errors {

@@ -3,9 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
+  linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -27,12 +30,15 @@ import {
 import { Confirmation } from '../confirmation/confirmation';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
+/** An Account that the transaction can belong to. */
 export interface FormAccountView {
+  id: string;
   name: string;
   currency: string;
 }
 
 export interface TransactionFormValue {
+  accountId: string;
   /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
   amount: number | null;
   /** A calendar day, such as `2026-12-31`. */
@@ -80,7 +86,10 @@ type AmountError =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionForm {
-  readonly account = input.required<FormAccountView>();
+  /** To choose from, in this order. At least one. */
+  readonly accounts = input.required<readonly FormAccountView[]>();
+  /** The Account chosen at first, such as the transaction's own. Without it, or if it isn't among them, the first. */
+  readonly accountId = input<string>();
   readonly transaction = input<EditedTransactionView>();
   /** What the date of a new transaction starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
@@ -98,6 +107,18 @@ export class TransactionForm {
   protected readonly shared = injectTranslate(sharedTranslations);
   private readonly inputErrorMessage = injectInputErrorMessage(
     transactionsTranslations,
+  );
+
+  protected readonly initialAccount = computed((): FormAccountView => {
+    const accounts = this.accounts();
+    return accounts.find(({ id }) => id === this.accountId()) ?? accounts[0];
+  });
+  /** The amount is read in its currency. */
+  private readonly chosenId = linkedSignal(() => this.initialAccount().id);
+  protected readonly account = computed(
+    (): FormAccountView =>
+      this.accounts().find(({ id }) => id === this.chosenId()) ??
+      this.initialAccount(),
   );
 
   protected readonly example = computed(() =>
@@ -118,7 +139,8 @@ export class TransactionForm {
       };
     }
     const { amount, date, title, payee, description } = transaction;
-    const { currency } = this.account();
+    // Not the chosen one, which would turn what was entered into another text.
+    const { currency } = this.initialAccount();
     return {
       isExpense: amount < 0,
       amount: formatUnsigned({ amount, currency }, this.format().numbers),
@@ -139,8 +161,19 @@ export class TransactionForm {
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
 
+  private readonly accountSelect =
+    viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
+
   constructor() {
-    afterNextRender(() => this.interactive.set(true));
+    afterNextRender(() => {
+      // The User may have chosen another Account before the app ran in the browser.
+      this.chosenId.set(this.accountSelect().nativeElement.value);
+      this.interactive.set(true);
+    });
+  }
+
+  protected choose(accountId: string): void {
+    this.chosenId.set(accountId);
   }
 
   /**
@@ -152,6 +185,7 @@ export class TransactionForm {
     this.amountError.set('error' in parsed ? parsed.error : null);
     const entered = 'error' in parsed ? null : parsed.amount;
     this.submitted.emit({
+      accountId: this.account().id,
       amount: entered !== null && isExpense ? -entered : entered,
       date: date || null,
       ...texts,

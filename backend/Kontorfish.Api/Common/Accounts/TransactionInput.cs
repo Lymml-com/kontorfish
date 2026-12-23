@@ -55,7 +55,7 @@ public static class TransactionInput
         [
             CheckAmount(input.Amount, currency),
             // Without a time zone, nobody knows which day is today.
-            CheckDate(input.Date, timeZoneKnown ? timeZone!.DayAt(now) : null),
+            CheckDate(input.Date, timeZoneKnown ? timeZone!.DayAt(now).AddYears(MaxYearsAhead) : null),
             string.IsNullOrEmpty(title)
                 ? new InputError("#/title", "title.missing", "The title is missing.")
                 : CheckLength(title, "title", MaxTitleLength),
@@ -75,7 +75,7 @@ public static class TransactionInput
         return details is not null;
     }
 
-    private static InputError? CheckAmount(long? amount, string currency) => amount switch
+    internal static InputError? CheckAmount(long? amount, string currency) => amount switch
     {
         null => new InputError("#/amount", "amount.missing", "The amount is missing."),
         0 => new InputError("#/amount", "amount.zero", "The amount can't be 0."),
@@ -87,7 +87,8 @@ public static class TransactionInput
         _ => null,
     };
 
-    private static InputError? CheckDate(DateOnly? date, DateOnly? today)
+    /// <param name="max">The latest day allowed, or <c>null</c> if it isn't known.</param>
+    internal static InputError? CheckDate(DateOnly? date, DateOnly? max)
     {
         if (date is null)
         {
@@ -103,7 +104,6 @@ public static class TransactionInput
                 string.Create(CultureInfo.InvariantCulture, $"The date can't be before {MinDate:yyyy-MM-dd}."));
         }
 
-        var max = today?.AddYears(MaxYearsAhead);
         return date > max
             ? new InputError(
                 "#/date",

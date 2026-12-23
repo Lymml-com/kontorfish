@@ -14,21 +14,33 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
         var found = db.TransactionsOf(userId, TransactionType.Ordinary).Where(transaction => transaction.Id == transactionId);
 
         // Before the input, so that nobody learns from an error that the transaction exists.
-        var currency = await found.Select(transaction => transaction.Currency).SingleOrDefaultAsync(cancellationToken);
-        if (currency is null)
+        var from = await found
+            .Join(
+                db.Accounts,
+                transaction => transaction.AccountId,
+                account => account.Id,
+                (transaction, account) => new AccountScope(account.WorkspaceId, account.Currency))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (from is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (!request.TryRead(currency, time.GetUtcNow(), out var details, out var errors))
+        var to = await db.AccountsOf(userId)
+            .Where(account => account.Id == request.AccountId)
+            .Select(account => new AccountScope(account.WorkspaceId, account.Currency))
+            .SingleOrDefaultAsync(cancellationToken);
+        var accountError = AccountChange.Check(from, to);
+        if (!request.TryRead(from.Currency, time.GetUtcNow(), out var details, out var errors) || accountError is not null)
         {
-            return new InvalidInput(errors);
+            return new InvalidInput(accountError is null ? errors : [accountError, .. errors]);
         }
 
         // Always writes every field. SaveChanges writes only those that differ from what was read, which could mix two
         // overlapping edits.
         var saved = await found.ExecuteUpdateAsync(
             update => update
+                .SetProperty(transaction => transaction.AccountId, request.AccountId)
                 .SetProperty(transaction => transaction.Amount, details.Amount)
                 .SetProperty(transaction => transaction.Date, details.Date)
                 .SetProperty(transaction => transaction.Title, details.Title)

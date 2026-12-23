@@ -273,6 +273,167 @@
         }
       }
     },
+    "/api/accounts/{accountId}/starting-balance": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "GetStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetStartingBalanceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "EditStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditStartingBalanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "DeleteStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "AddStartingBalance",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStartingBalanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/preferences": {
       "put": {
         "tags": [
@@ -412,7 +573,8 @@
     "/api/accounts": {
       "get": {
         "tags": [
-          "Accounts"
+          "Accounts",
+          "Transactions"
         ],
         "operationId": "ListAccounts",
         "parameters": [
@@ -1000,6 +1162,36 @@
         ],
         "description": "A label the User chooses. It doesn't change how an Account behaves."
       },
+      "AddStartingBalanceRequest": {
+        "required": [
+          "amount",
+          "date",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day at whose start the Account held this amount.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today."
+          }
+        }
+      },
       "ContinuedTransaction": {
         "required": [
           "id",
@@ -1192,8 +1384,39 @@
           }
         }
       },
+      "EditStartingBalanceRequest": {
+        "required": [
+          "amount",
+          "date",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The calendar day at whose start the Account held this amount.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the starting\nbalance keeps the time zone it was recorded with."
+          }
+        }
+      },
       "EditTransactionRequest": {
         "required": [
+          "accountId",
           "amount",
           "date",
           "title",
@@ -1201,6 +1424,11 @@
         ],
         "type": "object",
         "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.",
+            "format": "uuid"
+          },
           "amount": {
             "type": [
               "null",
@@ -1332,6 +1560,53 @@
           "timeZone": {
             "type": "string",
             "description": "An IANA name, such as `Europe/Berlin`, or `automatic`."
+          }
+        }
+      },
+      "GetStartingBalanceAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
+      },
+      "GetStartingBalanceResponse": {
+        "required": [
+          "account",
+          "amount",
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The Account it belongs to.",
+            "$ref": "#/components/schemas/GetStartingBalanceAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for debt.",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day at whose start the Account held this amount.",
+            "format": "date"
           }
         }
       },
@@ -1960,7 +2235,8 @@
           "name",
           "currency",
           "balance",
-          "projectedBalance"
+          "projectedBalance",
+          "hasStartingBalance"
         ],
         "type": "object",
         "properties": {
@@ -1989,6 +2265,10 @@
             ],
             "description": "The sum of all transactions, or `null` if none is upcoming.",
             "format": "int64"
+          },
+          "hasStartingBalance": {
+            "type": "boolean",
+            "description": "Whether it has an opening transaction. Without one, it started at zero."
           }
         }
       },

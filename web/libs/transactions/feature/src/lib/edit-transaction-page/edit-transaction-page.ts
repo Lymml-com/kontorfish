@@ -26,7 +26,8 @@ import {
   template: `
     @if (store.opened(); as transaction) {
       <kf-transaction-form
-        [account]="transaction.account"
+        [accounts]="store.openedAccounts()"
+        [accountId]="transaction.account.id"
         [transaction]="transaction"
         [errors]="store.errors()"
         [format]="format"

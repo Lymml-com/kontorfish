@@ -25,6 +25,14 @@
       t(isEmpty() ? 'recordFirst' : 'recordAnother')
     }}</a>
   </p>
+  @if (!account().hasStartingBalance) {
+    <p>
+      <a
+        [routerLink]="['/accounts', account().id, 'starting-balance', 'new']"
+        >{{ t('addStartingBalance') }}</a
+      >
+    </p>
+  }
   @if (upcoming().length > 0) {
     <ng-container
       *ngTemplateOutlet="

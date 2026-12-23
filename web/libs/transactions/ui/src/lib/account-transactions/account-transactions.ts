@@ -28,6 +28,8 @@ export interface AccountView {
   balance: number;
   /** Including the upcoming transactions, or `null` if there are none. */
   projectedBalance: number | null;
+  /** Without one, it started at zero. */
+  hasStartingBalance: boolean;
 }
 
 /** Whether a section has more to load: `none` once everything is shown. */

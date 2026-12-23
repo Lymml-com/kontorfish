@@ -101,6 +101,9 @@ export const EveryType = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Create an Account' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/new$/));
+    await expect(
+      canvas.getByRole('link', { name: 'Record a transaction' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/transactions\/new$/));
   },
 });
 
@@ -198,6 +201,10 @@ export const Empty = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Create your first Account' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/accounts\/new$/));
+    // Without an Account, there is nothing to record a transaction in.
+    await expect(
+      canvas.queryByRole('link', { name: 'Record a transaction' }),
+    ).toBeNull();
   },
 });
 

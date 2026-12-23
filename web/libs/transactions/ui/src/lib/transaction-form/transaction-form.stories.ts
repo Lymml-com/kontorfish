@@ -6,6 +6,10 @@ import { expect, fn, waitFor } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
+const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
+const visa = { id: '2', name: 'Visa', currency: 'EUR' };
+const yen = { id: '3', name: 'Yen', currency: 'JPY' };
+
 const meta = preview.meta({
   title: 'Transactions/TransactionForm',
   component: TransactionForm,
@@ -22,7 +26,8 @@ const meta = preview.meta({
     }),
   ],
   args: {
-    account: { name: 'Wallet', currency: 'EUR' },
+    accounts: [visa, wallet],
+    accountId: wallet.id,
     today: '2026-12-31',
     errors: [],
     format: {
@@ -40,7 +45,7 @@ const meta = preview.meta({
 
 export const Expense = meta.story({
   play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByText('Account: Wallet')).toBeVisible();
+    await expect(canvas.getByLabelText('Account')).toHaveDisplayValue('Wallet');
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Date')).toHaveValue('2026-12-31');
     const amount = canvas.getByLabelText('Amount');
@@ -55,6 +60,7 @@ export const Expense = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      accountId: '1',
       amount: -121250,
       date: '2026-12-31',
       title: 'Rent',
@@ -86,6 +92,32 @@ export const Income = meta.story({
   },
 });
 
+/** Amounts are read in the currency of the chosen Account, and nothing that was entered is lost by choosing another. */
+export const OtherAccount = meta.story({
+  args: { accounts: [visa, wallet, yen], accountId: undefined },
+  play: async ({ args, canvas, userEvent }) => {
+    const account = canvas.getByLabelText('Account');
+    await expect(account).toHaveDisplayValue('Visa');
+    await expect(
+      [...account.querySelectorAll('option')].map((option) => option.text),
+    ).toEqual(['Visa', 'Wallet', 'Yen']);
+    const amount = canvas.getByLabelText('Amount');
+    await userEvent.type(amount, '500');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Tea');
+
+    await userEvent.selectOptions(account, 'Yen');
+    await expect(amount).toHaveAccessibleDescription(
+      'In JPY, without a sign, for example 123,456.',
+    );
+    await expect(canvas.getByLabelText('Title')).toHaveValue('Tea');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ accountId: '3', amount: -500, title: 'Tea' }),
+    );
+  },
+});
+
 /** Everything goes to the API, which says what is wrong. */
 export const LeftEmpty = meta.story({
   args: { today: null },
@@ -93,6 +125,7 @@ export const LeftEmpty = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      accountId: '1',
       amount: null,
       date: null,
       title: '',
@@ -143,6 +176,9 @@ export const UnreadableAmount = meta.story({
 export const Rejected = meta.story({
   args: {
     errors: [
+      { reason: 'invalidInput', code: 'account.unknown', params: {} },
+      { reason: 'invalidInput', code: 'account.otherWorkspace', params: {} },
+      { reason: 'invalidInput', code: 'account.otherCurrency', params: {} },
       { reason: 'invalidInput', code: 'amount.zero', params: {} },
       {
         reason: 'invalidInput',
@@ -177,6 +213,9 @@ export const Rejected = meta.story({
         .getAllByRole('listitem')
         .map((item) => item.textContent?.trim().replace(/\s/g, ' ')),
     ).toEqual([
+      "This Account doesn't exist any more. Choose another one.",
+      'This Account is in another Workspace. Choose another one.',
+      'This Account has another currency. Choose another one.',
       "The amount can't be 0.",
       'The amount can be at most € 10,000,000,000.00.',
       'Enter a date.',
@@ -209,15 +248,32 @@ export const Edit = meta.story({
     await expect(canvas.getByLabelText('Amount')).toHaveValue('1,234.50');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
-    await expect(args.submitted).toHaveBeenLastCalledWith(groceries);
+    await expect(args.submitted).toHaveBeenLastCalledWith({
+      accountId: '1',
+      ...groceries,
+    });
 
     await userEvent.click(canvas.getByLabelText('Income'));
     await userEvent.clear(canvas.getByLabelText('Description'));
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenLastCalledWith({
       ...groceries,
+      accountId: '1',
       amount: 123450,
       description: '',
+    });
+  },
+});
+
+export const MoveToAnotherAccount = meta.story({
+  args: { transaction: groceries },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByLabelText('Account'), 'Visa');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...groceries,
+      accountId: '2',
     });
   },
 });
@@ -234,6 +290,7 @@ export const EditIncome = meta.story({
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       ...groceries,
+      accountId: '1',
       amount: 5,
       payee: '',
       description: '',

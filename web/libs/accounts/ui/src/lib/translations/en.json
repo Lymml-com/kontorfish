@@ -3,6 +3,7 @@
   "loadFailed": "Your Accounts couldn't be loaded.",
   "empty": "You don't have any Accounts yet.",
   "createFirst": "Create your first Account",
+  "recordTransaction": "Record a transaction",
   "createAnother": "Create an Account",
   "total": "Total",
   "newAccount": "New Account",

@@ -10,6 +10,7 @@ import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
   getGetTransactionMockHandler,
   getGetTransactionMockHandler404,
+  getListAccountsMockHandler,
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountStatus,
@@ -33,11 +34,16 @@ const coffee: OpenedTransaction = {
   description: null,
 };
 
+const visa = { id: '2', name: 'Visa', currency: 'EUR' };
+
 /** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
 function fakeStore(status: AccountStatus) {
   return {
     openedStatus: signal(status).asReadonly(),
     opened: signal(status === 'loaded' ? coffee : undefined).asReadonly(),
+    openedAccounts: signal(
+      status === 'loaded' ? [coffee.account, visa] : [],
+    ).asReadonly(),
     errors: signal<TransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openTransaction: fn(),
@@ -92,12 +98,31 @@ export const Edit = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(editedStore.edit).toHaveBeenCalledExactlyOnceWith('a', {
+      accountId: '1',
       amount: -350,
       date: '2026-12-01',
       title: 'Coffee to go',
       payee: 'Corner shop',
       description: '',
     });
+  },
+});
+
+const movedStore = fakeStore('loaded');
+
+export const MoveToAnotherAccount = meta.story({
+  decorators: [withFakeStore(movedStore)],
+  play: async ({ canvas, userEvent }) => {
+    const account = canvas.getByLabelText('Account');
+    await expect(account).toHaveDisplayValue('Wallet');
+
+    await userEvent.selectOptions(account, 'Visa');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(movedStore.edit).toHaveBeenCalledExactlyOnceWith(
+      'a',
+      expect.objectContaining({ accountId: '2', title: 'Coffee' }),
+    );
   },
 });
 
@@ -138,13 +163,36 @@ export const Failed = meta.story({
 export const LoadedFromApi = meta.story({
   decorators: [moduleMetadata({ providers: [TransactionsStore] })],
   beforeEach: ({ msw }) => {
-    msw.use(getGetTransactionMockHandler(coffee));
+    msw.use(
+      getGetTransactionMockHandler(coffee),
+      getListAccountsMockHandler({
+        accounts: [
+          {
+            ...coffee.account,
+            type: 'cash',
+            balance: 0,
+            projectedBalance: null,
+          },
+          {
+            id: '3',
+            name: 'Yen',
+            type: 'cash',
+            currency: 'JPY',
+            balance: 0,
+            projectedBalance: null,
+          },
+        ],
+      }),
+    );
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText('Title')).toHaveValue('Coffee');
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('3.50');
-    await expect(canvas.getByText('Account: Wallet')).toBeVisible();
+    // Only Accounts with its currency.
+    const account = canvas.getByLabelText('Account');
+    await expect(account).toHaveDisplayValue('Wallet');
+    await expect(account.querySelectorAll('option')).toHaveLength(1);
   },
 });
 

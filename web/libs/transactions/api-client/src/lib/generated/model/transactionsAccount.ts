@@ -19,4 +19,6 @@ export interface TransactionsAccount {
    * @nullable
    */
   projectedBalance: number | null;
+  /** Whether it has an opening transaction. Without one, it started at zero. */
+  hasStartingBalance: boolean;
 }
