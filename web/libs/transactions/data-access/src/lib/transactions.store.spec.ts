@@ -239,7 +239,7 @@ describe('TransactionsStore', () => {
 
   it('loads the transaction to edit each time, without the one before', async () => {
     const { store, http } = setup();
-    store.openTransaction('a');
+    store.openTransaction('1', 'a');
     TestBed.tick();
     http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
     http.expectOne(accountsUrl).flush({ accounts: [visa, wallet, yen] });
@@ -247,7 +247,7 @@ describe('TransactionsStore', () => {
     expect(store.openedStatus()).toBe('loaded');
     expect(store.opened()).toEqual(loadedTransaction);
 
-    store.openTransaction('a');
+    store.openTransaction('1', 'a');
     expect(store.openedStatus()).toBe('loading');
     expect(store.opened()).toBeUndefined();
     TestBed.tick();
@@ -259,10 +259,22 @@ describe('TransactionsStore', () => {
     expect(store.opened()?.title).toBe('Bread');
   });
 
+  it("says that a transaction doesn't exist if the page's address names another Account", async () => {
+    const { store, http } = setup();
+    store.openTransaction('2', 'a');
+    TestBed.tick();
+    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+    http.expectOne(accountsUrl).flush({ accounts: [visa, wallet] });
+    await stable();
+
+    expect(store.openedStatus()).toBe('missing');
+    expect(store.opened()).toBeUndefined();
+  });
+
   it('offers to move a transaction only to Accounts with its currency, and always its own', async () => {
     const { store, http } = setup();
     const openWith = async (accounts: object[]) => {
-      store.openTransaction('a');
+      store.openTransaction('1', 'a');
       TestBed.tick();
       http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
       http.expectOne(accountsUrl).flush({ accounts });
@@ -277,7 +289,7 @@ describe('TransactionsStore', () => {
 
   it("doesn't open a transaction without the Accounts to choose from", async () => {
     const { store, http } = setup();
-    store.openTransaction('a');
+    store.openTransaction('1', 'a');
     TestBed.tick();
     http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
     TestBed.tick();
@@ -370,7 +382,7 @@ describe('TransactionsStore', () => {
   it('asks only for a transaction, whatever the address of the page contains', async () => {
     const { store, http } = setup();
 
-    store.openTransaction('../health');
+    store.openTransaction('1', '../health');
     TestBed.tick();
 
     http

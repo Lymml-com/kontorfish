@@ -188,6 +188,24 @@ test('a User is told that a transaction does not exist', async ({ page, browser 
   await rendered.context().close();
 });
 
+test("a User is told that a transaction does not exist in another Account's address", async ({ page, browser }) => {
+  const address = await createAccount(page, 'Owner of the transaction');
+  const other = await createAccount(page, 'Not its Account');
+  const recorded = await page.request.post(`/api${address}/transactions`, {
+    data: { amount: -100, date: '2026-12-01', title: 'Elsewhere', payee: null, description: null, timeZone: 'UTC' },
+  });
+  const { id } = await recorded.json();
+  const rendered = await openWithoutJavaScript(browser, page);
+
+  const response = await rendered.goto(`${other}/transactions/${id}/edit`);
+  expect(response?.status()).toBe(404);
+  await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+
+  await rendered.goto(`${address}/transactions/${id}/edit`);
+  await expect(rendered.getByLabel('Title')).toHaveValue('Elsewhere');
+  await rendered.context().close();
+});
+
 test.describe('in a German browser far ahead of UTC', () => {
   test.use({ locale: 'de-DE', timezoneId: 'Pacific/Kiritimati' });
 

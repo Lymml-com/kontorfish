@@ -52,7 +52,8 @@ export class EditTransactionPage {
   }
 
   protected open(): void {
-    this.store.openTransaction(this.route.snapshot.params['transactionId']);
+    const { accountId, transactionId } = this.route.snapshot.params;
+    this.store.openTransaction(accountId, transactionId);
   }
 
   /** The page of the Account in whose list the User opened the transaction, also if it belongs to another one by now. */

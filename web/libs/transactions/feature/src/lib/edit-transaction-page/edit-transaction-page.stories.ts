@@ -92,6 +92,7 @@ export const Edit = meta.story({
   decorators: [withFakeStore(editedStore)],
   play: async ({ canvas, userEvent }) => {
     await expect(editedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
+      '1',
       'a',
     );
 
@@ -155,6 +156,7 @@ export const Failed = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
 
     await expect(failedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
+      '1',
       'a',
     );
   },
@@ -205,6 +207,27 @@ export const MissingFromApi = meta.story({
   ],
   beforeEach: ({ msw }) => {
     msw.use(getGetTransactionMockHandler404());
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', { name: 'Transaction not found' }),
+    ).toBeVisible();
+  },
+});
+
+/** The address names the Wallet, but the transaction belongs to another Account. */
+export const InAnotherAccountFromApi = meta.story({
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetTransactionMockHandler({
+        ...coffee,
+        account: { ...coffee.account, id: '2', name: 'Visa' },
+      }),
+      getListAccountsMockHandler({ accounts: [] }),
+    );
   },
   play: async ({ canvas }) => {
     await expect(

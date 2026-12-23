@@ -37,7 +37,11 @@ export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
 /** The forms to record, edit and delete an expense or income, with the Accounts it can belong to. */
 export const TransactionsStore = signalStore(
-  withState({ _opened: undefined as Opened | undefined }),
+  withState({
+    _opened: undefined as Opened | undefined,
+    /** The Account that the page's address names, which must be the transaction's. */
+    _openedIn: undefined as string | undefined,
+  }),
   withAccountChoice(),
   withSaving(),
   withProps(({ _opened }) => {
@@ -55,10 +59,14 @@ export const TransactionsStore = signalStore(
       ),
     };
   }),
-  withComputed(({ _transaction, _accountsStatus, formAccounts }) => {
+  withComputed(({ _transaction, _openedIn, _accountsStatus, formAccounts }) => {
     const openedStatus = computed((): LoadStatus => {
       const status = statusOf(_transaction);
-      return status === 'loaded' ? _accountsStatus() : status;
+      if (status !== 'loaded') return status;
+      // As for another User's transaction: the address must not reveal that it exists.
+      const isElsewhere =
+        currentValueOf(_transaction)?.account.id !== _openedIn();
+      return isElsewhere ? 'missing' : _accountsStatus();
     });
     /** The transaction whose form is open. */
     const opened = computed((): OpenedTransaction | undefined =>
@@ -104,9 +112,12 @@ export const TransactionsStore = signalStore(
           ),
         ),
       ),
-    /** Loads a transaction and the Accounts for its form, which must not show why an earlier one failed. */
-    openTransaction: (id: string) => {
-      patchState(store, { _opened: toOpened(id) });
+    /**
+     * Loads a transaction and the Accounts for its form, which must not show why an earlier one failed. It is `missing`
+     * if it doesn't belong to the Account that the page's address names.
+     */
+    openTransaction: (accountId: string, id: string) => {
+      patchState(store, { _opened: toOpened(id), _openedIn: accountId });
       store._loadAccounts();
       store._clearErrors();
     },
