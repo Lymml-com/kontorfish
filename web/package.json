@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "~3.2.0",
-    "@analogjs/vitest-angular": "~2.7.3",
+    "@analogjs/vitest-angular": "~3.2.0",
     "@angular-devkit/core": "~22.3.2",
     "@angular-devkit/schematics": "~22.3.2",
     "@angular/build": "~22.3.2",
