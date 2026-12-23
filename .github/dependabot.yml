@@ -4,8 +4,6 @@ version: 2
 #   node digest changes (ADR 0009).
 # - Postgres in e2e/compose.yml: changing it changes which Postgres version Kontorfish supports.
 # - Node (Dockerfile, version files) and s6-overlay: Dependabot can't update them; they're updated by hand.
-# - backend/dotnet-tools.json: Dependabot reads only .config/dotnet-tools.json. Its tools are updated by hand
-#   along with their packages: dotnet-ef with EF Core, minver-cli with MinVer.
 updates:
   - package-ecosystem: npm
     directory: /web
@@ -94,6 +92,7 @@ updates:
           - "Microsoft.EntityFrameworkCore.*"
           - "Microsoft.Extensions.*"
           - "Npgsql*"
+          - "dotnet-ef"
         update-types: [minor, patch]
       aspire:
         applies-to: version-updates
@@ -103,6 +102,10 @@ updates:
         applies-to: version-updates
         patterns: ["OpenTelemetry.*"]
         update-types: [minor, patch]
+      # The package and the tool in .config/dotnet-tools.json, majors included.
+      minver:
+        applies-to: version-updates
+        patterns: ["MinVer", "minver-cli"]
       minor-and-patch:
         applies-to: version-updates
         patterns: ["*"]
@@ -116,6 +119,8 @@ updates:
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: dotnet-sdk
