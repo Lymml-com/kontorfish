@@ -8,7 +8,7 @@ import {
 import { FORMAT_LANGUAGE, TIME_ZONE } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
-  AccountStatus,
+  LoadStatus,
   TransactionsError,
   StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';
@@ -19,10 +19,7 @@ import { expect, fn } from 'storybook/test';
 import { NewStartingBalancePage } from './new-starting-balance-page';
 
 /** Stands in for StartingBalanceStore, so the page renders a fixed state without calling the API. */
-function fakeStore(
-  formStatus: AccountStatus,
-  errors: TransactionsError[] = [],
-) {
+function fakeStore(formStatus: LoadStatus, errors: TransactionsError[] = []) {
   const account = { id: '1', name: 'Wallet', type: 'cash', currency: 'EUR' };
   return {
     formStatus: signal(formStatus).asReadonly(),

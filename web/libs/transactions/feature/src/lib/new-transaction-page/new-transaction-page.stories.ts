@@ -8,7 +8,7 @@ import {
 import { FORMAT_LANGUAGE, TIME_ZONE } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
-  AccountStatus,
+  LoadStatus,
   TransactionsError,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
@@ -24,7 +24,7 @@ const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 /** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
 /** `accountId`: the Account in the page's address, if any. */
 function fakeStore(
-  formStatus: AccountStatus,
+  formStatus: LoadStatus,
   accounts = [visa, wallet],
   accountId: string | null = '1',
 ) {

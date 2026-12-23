@@ -14,7 +14,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import {
-  AccountStatus,
+  LoadStatus,
   currentValueOf,
   loadTimeoutMs,
   statusOf,
@@ -57,7 +57,7 @@ export function withAccountChoice() {
       return {
         _accountsStatus: accountsStatus,
         /** `missing` if the form was opened for an Account that isn't among them. */
-        formStatus: computed((): AccountStatus => {
+        formStatus: computed((): LoadStatus => {
           const status = accountsStatus();
           const isMissing =
             _formAccountId() !== undefined && formAccount() === undefined;

@@ -16,7 +16,7 @@ import {
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
 import {
-  AccountStatus,
+  LoadStatus,
   currentValueOf,
   loadTimeoutMs,
   Opened,
@@ -56,7 +56,7 @@ export const TransactionsStore = signalStore(
     };
   }),
   withComputed(({ _transaction, _accountsStatus, formAccounts }) => {
-    const openedStatus = computed((): AccountStatus => {
+    const openedStatus = computed((): LoadStatus => {
       const status = statusOf(_transaction);
       return status === 'loaded' ? _accountsStatus() : status;
     });

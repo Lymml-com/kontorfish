@@ -14,7 +14,7 @@ import {
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
-  AccountStatus,
+  LoadStatus,
   OpenedTransaction,
   TransactionsError,
   TransactionsStore,
@@ -38,7 +38,7 @@ const coffee: OpenedTransaction = {
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 
 /** Stands in for TransactionsStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: AccountStatus) {
+function fakeStore(status: LoadStatus) {
   return {
     openedStatus: signal(status).asReadonly(),
     opened: signal(status === 'loaded' ? coffee : undefined).asReadonly(),

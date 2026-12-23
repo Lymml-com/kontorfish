@@ -13,7 +13,7 @@ import {
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
-  AccountStatus,
+  LoadStatus,
   OpenedStartingBalance,
   TransactionsError,
   StartingBalanceStore,
@@ -31,7 +31,7 @@ const startingBalance: OpenedStartingBalance = {
 };
 
 /** Stands in for StartingBalanceStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: AccountStatus) {
+function fakeStore(status: LoadStatus) {
   return {
     startingBalanceStatus: signal(status).asReadonly(),
     startingBalance: signal(
