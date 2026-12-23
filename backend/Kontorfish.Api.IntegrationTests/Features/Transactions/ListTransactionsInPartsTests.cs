@@ -30,7 +30,8 @@ public sealed class ListTransactionsInPartsTests(SharedApp sharedApp)
             expected.Add(null);
             for (var daysAgo = 1; daysAgo <= PartSize + 5; daysAgo++)
             {
-                await TransactionsApi.RecordAsync(browser, account, $"{daysAgo} days ago", 1, today.AddDays(-daysAgo), ct);
+                await TransactionsApi.RecordAsync(
+                    browser, account, $"{daysAgo} days ago", 1, today.AddDays(-daysAgo), ct, acceptBeforeStart: true);
                 expected.Add($"{daysAgo} days ago");
             }
 
