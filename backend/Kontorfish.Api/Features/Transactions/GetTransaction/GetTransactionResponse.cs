@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Kontorfish.Api.Features.Transactions.GetTransaction;
@@ -10,7 +9,6 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// <param name="Title">What the User recognises it by.</param>
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
 /// <param name="Description">Anything else the User wanted to remember.</param>
-[ExcludeFromCodeCoverage(Justification = "Only what the query returns.")]
 public sealed record GetTransactionResponse(
     Guid Id,
     GetTransactionAccount Account,
@@ -23,5 +21,4 @@ public sealed record GetTransactionResponse(
 /// <param name="Id">The Account's ID.</param>
 /// <param name="Name">The Account's name.</param>
 /// <param name="Currency">ISO 4217 code.</param>
-[ExcludeFromCodeCoverage(Justification = "Only what the query returns.")]
 public sealed record GetTransactionAccount(Guid Id, string Name, string Currency);

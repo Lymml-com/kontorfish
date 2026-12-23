@@ -1,11 +1,9 @@
-using System.Diagnostics.CodeAnalysis;
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 
-[ExcludeFromCodeCoverage(Justification = "Only a query, which the integration tests run on PostgreSQL.")]
 public sealed class GetTransactionHandler(KontorfishDbContext db)
 {
     /// <summary>Returns <c>null</c> if there is no such expense or income, or the User can't reach its Workspace.</summary>

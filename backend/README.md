@@ -5,7 +5,7 @@
 | Project | Contents |
 |---|---|
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
-| `Kontorfish.Api.Tests` | Unit tests, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. |
+| `Kontorfish.Api.Tests` | Unit tests, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. Queries and handlers that read the database are tested on EF Core's in-memory database: `InMemoryDatabase.Create()` gives each test an empty `KontorfishDbContext` of its own (see `AccountAccessTests`). That shows which rows a query returns, such as what a User can and can't reach; whether its SQL runs on PostgreSQL, and the constraints, stay with the integration tests. |
 | `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; what no endpoint shows or does yet goes through `Database.cs`, the API's own `KontorfishDbContext` on that database. Only tests that stop a resource or depend on the startup boot their own. |
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
@@ -43,7 +43,7 @@ Run from `backend/`.
 
 CI shows the results of both test suites and the line coverage in the job summary and, on PRs, in a comment. The HTML coverage report is in the run's `test-report-backend` artifact. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage. The backend job fails if it is below `min-coverage` in `.github/workflows/_backend.yml`, the only place the minimum is set.
 
-`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out other code, mark it `[ExcludeFromCodeCoverage]`, as `GetTransactionHandler` does: it is only a query, which the integration tests run on PostgreSQL.
+`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out code that only wires up the framework, mark it `[ExcludeFromCodeCoverage]`. Queries are not left out: unit-test them on the in-memory database (see the table above).
 
 To measure it the way CI does, from `backend/` (after a build; the settings path must be absolute):
 
