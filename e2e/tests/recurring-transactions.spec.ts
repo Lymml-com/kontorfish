@@ -108,3 +108,56 @@ test('a recurring transaction that starts today creates its first transaction ri
   await expect(created).toContainText(shown(today));
   await expect(page.getByRole('definition')).toHaveText(/^\s*-€\s12\.50\s*$/);
 });
+
+test('a User changes a recurring transaction, which leaves its transactions alone, and ends it', async ({ page }) => {
+  const account = await createAccount(page, 'Changed');
+  const today = dayFromToday(0);
+  const created = await page.request.post(`/api${account}/recurring-transactions`, {
+    data: {
+      amount: -80000,
+      title: 'Changing rent',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      firstDate: today,
+      timeZone: 'Etc/UTC',
+    },
+  });
+  expect(created.status()).toBe(201);
+  const row = page.getByRole('row').filter({ hasText: 'Changing rent' });
+  const save = page.getByRole('button', { name: 'Save' });
+
+  await page.goto('/recurring-transactions');
+  await row.getByRole('link', { name: 'Changing rent' }).click();
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('800.00');
+  await expect(page.getByLabel('Account')).toHaveValue(account.replace('/accounts/', ''));
+  await expect(save).toBeEnabled();
+  await page.getByLabel('Amount', { exact: true }).fill('850');
+  await page.getByLabel('Every').fill('2');
+  await page.getByLabel('Weeks, months or years').selectOption({ label: 'weeks' });
+  await page.getByLabel('Next date').fill(dayFromToday(-3));
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText(/The next date can't be before today/);
+  await page.getByLabel('Next date').fill(dayFromToday(10));
+  await save.click();
+
+  await expect(page).toHaveURL('/recurring-transactions');
+  await expect(row).toContainText('-€\u00a0850.00');
+  await expect(row).toContainText('Every 2 weeks');
+  await expect(row).toContainText(shown(dayFromToday(10)));
+
+  // An end date before the next date ends it. The server renders the form with what was saved.
+  await row.getByRole('link', { name: 'Changing rent' }).click();
+  await expect(page).toHaveURL(/\/recurring-transactions\/[^/]+\/edit$/);
+  await page.reload();
+  await expect(page.getByLabel('Next date')).toHaveValue(dayFromToday(10));
+  await expect(save).toBeEnabled();
+  await page.getByLabel('End date').fill(dayFromToday(9));
+  await save.click();
+  await expect(page).toHaveURL('/recurring-transactions');
+  await expect(row).toContainText('Ended');
+
+  await page.goto(account);
+  const transaction = page.getByRole('row').filter({ hasText: 'Changing rent' });
+  await expect(transaction).toHaveCount(1);
+  await expect(transaction).toContainText('-€\u00a0800.00');
+});
