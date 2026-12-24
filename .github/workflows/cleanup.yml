@@ -12,10 +12,9 @@ on:
         type: boolean
         default: true
 
-      # A fixed list, because the action takes "0 days" as "no age limit". At least a day, so that an image
-      # being published is never a candidate.
+      # A fixed list, because the action takes "0 days" as "no age limit".
       older-than:
-        description: Only consider images older than this.
+        description: Only consider images older than this. Dry runs only; a run that deletes always uses 30 days.
         type: choice
         options: ['1 day', '3 days', '7 days', '14 days', '30 days']
         default: '30 days'
@@ -55,7 +54,7 @@ jobs:
           owner: ${{ env.OWNER }}
           package: ${{ env.PACKAGE }}
           dry-run: ${{ env.DRY_RUN }}
-          older-than: ${{ inputs.older-than || '30 days' }}
+          older-than: ${{ env.DRY_RUN == 'true' && inputs.older-than || '30 days' }}
           use-regex: true
           # Anything starting with a digit counts as a version. An excluded image keeps all its tags.
           exclude-tags: '^(edge|latest|[0-9].*)$'
@@ -66,7 +65,10 @@ jobs:
           delete-untagged: true
           # Attestations whose image no longer exists, whatever their age.
           delete-orphaned-images: true
+          # Warns about multi-arch images without all their platform images; doesn't fail the run.
           validate: true
+          # Replaced by the summary below, which names the versions.
+          write-summary: false
 
       - name: Summary
         if: ${{ !cancelled() && steps.cleanup.outcome != 'skipped' }}
