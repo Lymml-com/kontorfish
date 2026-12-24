@@ -1,11 +1,11 @@
 using Kontorfish.Api.Common.Errors;
 
-namespace Kontorfish.Api.Features.Transactions.EditTransaction;
+namespace Kontorfish.Api.Common.Accounts;
 
-/// <summary>What decides whether a transaction can be moved from one Account to another.</summary>
+/// <summary>What decides whether a transaction, or a recurring one, can be moved from one Account to another.</summary>
 public sealed record AccountScope(Guid WorkspaceId, string Currency);
 
-/// <summary>The rule for the Account of an existing transaction.</summary>
+/// <summary>The rule for the Account of an existing transaction or recurring transaction.</summary>
 public static class AccountChange
 {
     /// <param name="from">The Account it belongs to.</param>
