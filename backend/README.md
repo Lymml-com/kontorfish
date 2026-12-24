@@ -139,6 +139,8 @@ A recurring transaction is a rule, not a transaction, and never counts towards a
 - `shownNextDate` is the next date that the User saw before editing. If `nextDate` is the same, they haven't changed it: if it has been handled since, the rule goes on from it with the interval sent, instead of the request failing.
 - An `endDate` before the next date ends the rule. Continuing it needs a next date from today on, so that no gap is filled.
 
+`DELETE` on the same path removes one for good. It waits for the lock described below, and the database then empties the link of the transactions it has created, which otherwise stay as they are.
+
 What it creates is an ordinary transaction with a `RecurringTransactionId`, which can be edited, moved and deleted like any other. `DueTransactions.cs` is the only place that creates them and moves on to the next date: `CreateDue` handles every date up to and including today in the rule's time zone, but none after the end date. `POST` saves the first one together with the rule if it starts today. For an existing rule, lock its row first with `LockRecurringTransactionAsync`; `CreateDueAsync` does all of it in one database transaction. `LastHandledDate` is the last day that has been handled, even if its transaction was moved or deleted since.
 
 ## Preferences

@@ -631,6 +631,114 @@ export const getEditRecurringTransactionMockHandler404 = (
   );
 };
 
+export const getDeleteRecurringTransactionMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ recurringTransactionId: string }>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ recurringTransactionId: string }>(
+    '*/api/recurring-transactions/:recurringTransactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ recurringTransactionId: string }>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getDeleteRecurringTransactionMockHandler204 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ recurringTransactionId: string }>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ recurringTransactionId: string }>(
+    '*/api/recurring-transactions/:recurringTransactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ recurringTransactionId: string }>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getDeleteRecurringTransactionMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ recurringTransactionId: string }>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ recurringTransactionId: string }>(
+    '*/api/recurring-transactions/:recurringTransactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ recurringTransactionId: string }>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getDeleteRecurringTransactionMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ recurringTransactionId: string }>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ recurringTransactionId: string }>(
+    '*/api/recurring-transactions/:recurringTransactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ recurringTransactionId: string }>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
 export const getCreateRecurringTransactionMockHandler = (
   overrideResponse?:
     | CreateRecurringTransactionResponse
@@ -815,5 +923,6 @@ export const getRecurringTransactionsMock = () => [
   getListRecurringTransactionsMockHandler(),
   getGetRecurringTransactionMockHandler(),
   getEditRecurringTransactionMockHandler(),
+  getDeleteRecurringTransactionMockHandler(),
   getCreateRecurringTransactionMockHandler(),
 ];

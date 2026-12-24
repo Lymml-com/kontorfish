@@ -32,6 +32,9 @@ internal static class RecurringTransactionsApi
         HttpClient browser, Guid id, object recurringTransaction, CancellationToken ct) =>
         browser.PutAsJsonAsync(PathOf(id), recurringTransaction, ct);
 
+    public static Task<HttpResponseMessage> DeleteAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        browser.DeleteAsync(PathOf(id), ct);
+
     public static Task<HttpResponseMessage> GetListAsync(HttpClient browser, CancellationToken ct, Guid? workspaceId = null) =>
         browser.GetAsync(
             new Uri(

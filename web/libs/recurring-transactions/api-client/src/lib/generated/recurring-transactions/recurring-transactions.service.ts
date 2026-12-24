@@ -183,6 +183,18 @@ export class RecurringTransactionsService {
       },
     );
   }
+  deleteRecurringTransaction<TData = void>(
+    recurringTransactionId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.delete<TData>(
+      `/api/recurring-transactions/${recurringTransactionId}`,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
   createRecurringTransaction<TData = CreateRecurringTransactionResponse>(
     accountId: string,
     createRecurringTransactionRequest: CreateRecurringTransactionRequest,
@@ -204,5 +216,6 @@ export type ListRecurringTransactionsClientResult =
 export type GetRecurringTransactionClientResult =
   NonNullable<GetRecurringTransactionResponse>;
 export type EditRecurringTransactionClientResult = NonNullable<void>;
+export type DeleteRecurringTransactionClientResult = NonNullable<void>;
 export type CreateRecurringTransactionClientResult =
   NonNullable<CreateRecurringTransactionResponse>;

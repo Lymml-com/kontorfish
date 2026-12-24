@@ -553,6 +553,34 @@
             "description": "Not Found"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "DeleteRecurringTransaction",
+        "parameters": [
+          {
+            "name": "recurringTransactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
       }
     },
     "/api/accounts/{accountId}/recurring-transactions": {
