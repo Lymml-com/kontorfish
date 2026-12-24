@@ -74,6 +74,12 @@ jq -Rn '[inputs | capture("^(?<key>[^=]+)=(?<value>.*)$")] | from_entries | {con
 out="$(bash "$script" decide --current "$tmp/built.json" --commit c1 --bases "$tmp/bases" | grep '^publish=')"
 check "image with these labels, same inputs: skip" "publish=false" "$out"
 
+# --- annotations ---
+out="$(bash "$script" annotations --source https://github.com/Lymml-com/kontorfish)"
+check "annotations: on the index, with description, licence and source" "index:org.opencontainers.image.description=Self-hostable app for getting your personal finances in order.
+index:org.opencontainers.image.licenses=MIT
+index:org.opencontainers.image.source=https://github.com/Lymml-com/kontorfish" "$out"
+
 # --- bases ---
 # A stand-in for `docker buildx imagetools inspect <ref> --format '{{json .Manifest}}'`.
 mkdir -p "$tmp/bin"
