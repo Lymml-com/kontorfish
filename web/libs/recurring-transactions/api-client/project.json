@@ -1,0 +1,10 @@
+{
+  "name": "recurring-transactions-api-client",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/recurring-transactions/api-client/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:api-client", "scope:recurring-transactions"],
+  "// targets": "to see all targets run: nx show project recurring-transactions-api-client --web",
+  "targets": {}
+}

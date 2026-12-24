@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223191648_TransactionListIndex";
+    public override string LastMigrationId => "20261224165741_RecurringTransactions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -238,6 +238,63 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserPreferences");
             });
 
+        modelBuilder.Entity("Kontorfish.Api.Common.RecurringTransactions.RecurringTransaction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("Amount")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)");
+
+                b.Property<DateOnly?>("EndDate")
+                    .HasColumnType("date");
+
+                b.Property<int>("IntervalCount")
+                    .HasColumnType("integer");
+
+                b.Property<string>("IntervalUnit")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateOnly>("NextDate")
+                    .HasColumnType("date");
+
+                b.Property<int>("OriginalDay")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Payee")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("TimeZone")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId", "Currency");
+
+                b.ToTable("RecurringTransactions");
+            });
+
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.Workspace", b =>
             {
                 b.Property<Guid>("Id")
@@ -374,6 +431,16 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Kontorfish.Api.Common.Authentication.User", null)
                     .WithOne()
                     .HasForeignKey("Kontorfish.Api.Common.Preferences.UserPreferences", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Kontorfish.Api.Common.RecurringTransactions.RecurringTransaction", b =>
+            {
+                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId", "Currency")
+                    .HasPrincipalKey("Id", "Currency")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

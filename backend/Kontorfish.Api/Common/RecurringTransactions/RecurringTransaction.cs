@@ -1,0 +1,50 @@
+namespace Kontorfish.Api.Common.RecurringTransactions;
+
+/// <summary>
+/// A rule that adds the same expense or income to an Account at regular intervals (ADR 0015). It is not a transaction and
+/// never counts towards a balance.
+/// </summary>
+public sealed class RecurringTransaction
+{
+    public Guid Id { get; private set; }
+
+    public required Guid AccountId { get; set; }
+
+    /// <summary>In the minor unit of <see cref="Currency"/> (ADR 0003), negative for an expense.</summary>
+    public required long Amount { get; set; }
+
+    /// <summary>ISO 4217 code. The database only accepts the Account's currency.</summary>
+    public required string Currency { get; init; }
+
+    public required string Title { get; set; }
+
+    public string? Payee { get; set; }
+
+    public string? Description { get; set; }
+
+    /// <summary>It repeats every this many <see cref="IntervalUnit"/>.</summary>
+    public required int IntervalCount { get; set; }
+
+    public required IntervalUnit IntervalUnit { get; set; }
+
+    /// <summary>The first day that hasn't been handled yet.</summary>
+    public required DateOnly NextDate { get; set; }
+
+    /// <summary>
+    /// The day of the month that the User chose, from 1 to 31. <see cref="NextDate"/> is earlier in a month that doesn't
+    /// have it, and returns to it afterwards.
+    /// </summary>
+    public required int OriginalDay { get; set; }
+
+    /// <summary>The last day it can create a transaction on, or <c>null</c> if it goes on.</summary>
+    public DateOnly? EndDate { get; set; }
+
+    /// <summary>
+    /// IANA name of the time zone that applied to the User when they created it. It decides when a day begins and never
+    /// changes.
+    /// </summary>
+    public required string TimeZone { get; init; }
+
+    /// <summary>Whether it creates nothing any more, unless its dates are changed.</summary>
+    public bool IsEnded => NextDate > EndDate;
+}

@@ -124,6 +124,14 @@ The rules for the input are in `Common/Accounts/TransactionInput.cs` and apply t
 
 `/api/accounts/{accountId}/starting-balance` is the Account's opening transaction: `GET` reads it with its Account, `PUT` corrects its `amount` and `date` (keeping the moment of entry and the time zone), `DELETE` removes it, and `POST` adds one to an Account that has none. The amount can be negative but not 0, and the date can't be after today in the request's `timeZone` (`Common/Accounts/StartingBalanceInput.cs`). The first three answer 404 if the Account has none. A unique index allows one per Account, so of two `POST`s at the same time the second gets 400 with the code `startingBalance.exists`. The list of transactions says in `hasStartingBalance` whether there is one.
 
+## Recurring transactions
+
+A recurring transaction is a rule, not a transaction, and never counts towards a balance ([ADR 0015](../docs/adr/0015-recurring-transactions.md)). `Common/RecurringTransactions/` holds the entity and the rules for the interval.
+
+`POST /api/accounts/{accountId}/recurring-transactions` sets one up: an `amount`, `title`, `payee` and `description` with the rules for transactions, an interval of `intervalCount` (1 to 100) `intervalUnit` (`weeks`, `months` or `years`), a `firstDate` from today up to 10 years after today, an optional inclusive `endDate`, and the `timeZone` that decides which day is today. That time zone is stored and never changes. So is the day of the month of the first date (`OriginalDay`), because the next date is earlier in a month that doesn't have it.
+
+`GET /api/recurring-transactions` lists those of a Workspace: the active ones first, the nearest next date at the top, then the ended ones (`isEnded`), whose next date would be after their end date. Both answer 404 if the User can't reach the Workspace.
+
 ## Preferences
 
 `GET /api/preferences` reads the signed-in User's Preferences ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)) and `PUT` replaces all of them; unknown or missing values are answered with 400. `Common/Preferences/` holds the entity and one enum per Preference, except for the time zone: that is `automatic` or an IANA name, which `Common/TimeZones/TimeZoneName.cs` checks like the one of a starting balance. They have a table of their own, and a User without a row has everything on `Automatic`. The API only stores them: the web app applies them and works out what "Automatic" means. To add one, see [`web/CLAUDE.md`](../web/CLAUDE.md#adding-a-preference).

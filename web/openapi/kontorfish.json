@@ -434,6 +434,99 @@
         }
       }
     },
+    "/api/recurring-transactions": {
+      "get": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "ListRecurringTransactions",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListRecurringTransactionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/recurring-transactions": {
+      "post": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "CreateRecurringTransaction",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecurringTransactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateRecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/preferences": {
       "put": {
         "tags": [
@@ -574,7 +667,8 @@
       "get": {
         "tags": [
           "Accounts",
-          "Transactions"
+          "Transactions",
+          "RecurringTransactions"
         ],
         "operationId": "ListAccounts",
         "parameters": [
@@ -1284,6 +1378,99 @@
           }
         }
       },
+      "CreateRecurringTransactionRequest": {
+        "required": [
+          "amount",
+          "title",
+          "intervalCount",
+          "intervalUnit",
+          "firstDate",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it and its transactions by."
+          },
+          "intervalCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "It repeats every this many units, from 1 to 100.",
+            "format": "int64"
+          },
+          "intervalUnit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What IntervalCount counts.",
+                "$ref": "#/components/schemas/IntervalUnit"
+              }
+            ]
+          },
+          "firstDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is due, from today up to 10 years after today.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today, now and whenever the\nrecurring transaction is due."
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who is paid or who pays."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wants to remember."
+          }
+        }
+      },
+      "CreateRecurringTransactionResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreateTransactionRequest": {
         "required": [
           "amount",
@@ -1836,6 +2023,14 @@
         },
         "description": "Why a value in the request was rejected."
       },
+      "IntervalUnit": {
+        "enum": [
+          "weeks",
+          "months",
+          "years"
+        ],
+        "description": "What the number in a recurring transaction's interval counts."
+      },
       "InvalidInputProblem": {
         "required": [
           "errors"
@@ -1950,6 +2145,74 @@
           }
         }
       },
+      "ListedRecurringTransaction": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "title",
+          "payee",
+          "intervalCount",
+          "intervalUnit",
+          "nextDate",
+          "endDate",
+          "isEnded"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it adds transactions to.",
+            "$ref": "#/components/schemas/RecurringTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who is paid or who pays, if the User has entered it."
+          },
+          "intervalCount": {
+            "type": "integer",
+            "description": "It repeats every this many units.",
+            "format": "int32"
+          },
+          "intervalUnit": {
+            "description": "What IntervalCount counts.",
+            "$ref": "#/components/schemas/IntervalUnit"
+          },
+          "nextDate": {
+            "type": "string",
+            "description": "The next day it is due. If it has ended, it isn't due on that day any more.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          },
+          "isEnded": {
+            "type": "boolean",
+            "description": "Whether its next date would be after its end date."
+          }
+        }
+      },
       "ListedTransaction": {
         "required": [
           "id",
@@ -2016,6 +2279,21 @@
               "string"
             ],
             "description": "Where the next part starts, or `null` if this is the last one."
+          }
+        }
+      },
+      "ListRecurringTransactionsResponse": {
+        "required": [
+          "recurringTransactions"
+        ],
+        "type": "object",
+        "properties": {
+          "recurringTransactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedRecurringTransaction"
+            },
+            "description": "The active ones first, the nearest next date at the top, then the ended ones, the one that ended last at the top."
           }
         }
       },
@@ -2135,6 +2413,29 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecurringTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
           }
         }
       },
@@ -2375,6 +2676,9 @@
     },
     {
       "name": "Preferences"
+    },
+    {
+      "name": "RecurringTransactions"
     },
     {
       "name": "Transactions"
