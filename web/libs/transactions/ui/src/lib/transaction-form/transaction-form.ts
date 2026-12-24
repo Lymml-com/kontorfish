@@ -60,7 +60,7 @@ export interface EditedTransactionView {
 }
 
 /** The recurring transaction that created the edited one. */
-export interface RecurringTransactionView {
+export interface TransactionOriginView {
   id: string;
   title: string;
 }
@@ -106,7 +106,7 @@ export class TransactionForm {
   readonly accountId = input<string>();
   readonly transaction = input<EditedTransactionView>();
   /** What created the `transaction`, unless a User entered it. */
-  readonly recurringTransaction = input<RecurringTransactionView | null>(null);
+  readonly recurringTransaction = input<TransactionOriginView | null>(null);
   /** What the date of a new transaction starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
   readonly errors = input<readonly TransactionFormError[]>([]);
