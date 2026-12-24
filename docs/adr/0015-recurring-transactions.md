@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-24
+- Amends: [ADR 0005](0005-code-structure.md) (the worker is a backend project of its own), [ADR 0006](0006-aspire-for-development-and-integration-tests.md) (the AppHost and the integration tests also run the worker)
 
 ## Context
 Rent, salaries and subscriptions repeat, and Users shouldn't have to enter them each time. Balances are sums of transactions (ADR 0012), so whatever repeats has to fit into that. It also has to happen without anyone opening Kontorfish, which has no background processing yet.
