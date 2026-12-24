@@ -25,4 +25,9 @@ export interface ContinuedTransaction {
    * @nullable
    */
   payee: string | null;
+  /**
+   * The recurring transaction that created it, or `null` if there is none.
+   * @nullable
+   */
+  recurringTransactionId: string | null;
 }

@@ -105,6 +105,85 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
         }
     }
 
+    [Fact]
+    public async Task A_created_transaction_says_where_it_comes_from_until_the_rule_is_deleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 200_000);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var rule = await SetUpWeeklyRentAsync(browser, account, today, ct);
+            var byHand = await TransactionsApi.RecordAsync(browser, account, "By hand", -1_000, today, ct);
+
+            var transactions = (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions;
+            Assert.Equal(
+                [("By hand", null), ("Rent", rule), (null, null)],
+                transactions.Select(transaction => (transaction.GetProperty("title").GetString(), RuleIdOf(transaction))));
+            var id = IdOf(transactions, "Rent");
+            Assert.Equal((rule, "Rent"), await ReadRuleAsync(browser, id, ct));
+            Assert.Null(await ReadRuleAsync(browser, byHand, ct));
+
+            // Upcoming in its new Account, which the list reads separately. The rule keeps its own title.
+            using var edited = await TransactionsApi.PutAsync(
+                browser,
+                id,
+                new { accountId = other, amount = -110_000, date = today.AddDays(3), title = "Less rent", timeZone = "UTC" },
+                ct);
+            Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+            Assert.Equal(rule, RuleIdOf(await ReadOnlyUpcomingAsync(browser, other, ct)));
+            Assert.Equal((rule, "Rent"), await ReadRuleAsync(browser, id, ct));
+
+            await using var db = await Database.OpenAsync(app, ct);
+            Assert.Equal(1, await db.RecurringTransactions.Where(recurring => recurring.Id == rule).ExecuteDeleteAsync(ct));
+
+            var kept = await ReadOnlyUpcomingAsync(browser, other, ct);
+            Assert.Equal((id, null), (kept.GetProperty("id").GetGuid(), RuleIdOf(kept)));
+            Assert.Null(await ReadRuleAsync(browser, id, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Later_parts_of_the_list_say_it_too()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var rule = await SetUpWeeklyRentAsync(browser, account, TransactionsApi.Today, ct);
+            for (var i = 1; i <= 50; i++)
+            {
+                await TransactionsApi.RecordAsync(browser, account, $"By hand {i}", -1, TransactionsApi.Today, ct);
+            }
+
+            var page = await TransactionsApi.ReadPageAsync(browser, account, "UTC", ct);
+            Assert.All(page.GetProperty("transactions").EnumerateArray(), transaction => Assert.Null(RuleIdOf(transaction)));
+            var part = await TransactionsApi.ReadMoreAsync(browser, account, page.GetProperty("moreTransactions").GetString()!, ct);
+
+            Assert.Equal(rule, RuleIdOf(Assert.Single(part.GetProperty("transactions").EnumerateArray())));
+        }
+    }
+
+    private static Guid? RuleIdOf(JsonElement listed)
+    {
+        var id = listed.GetProperty("recurringTransactionId");
+        return id.ValueKind == JsonValueKind.Null ? null : id.GetGuid();
+    }
+
+    private static async Task<(Guid Id, string? Title)?> ReadRuleAsync(HttpClient browser, Guid transactionId, CancellationToken ct)
+    {
+        var rule = (await TransactionsApi.ReadTransactionAsync(browser, transactionId, ct)).GetProperty("recurringTransaction");
+        return rule.ValueKind == JsonValueKind.Null
+            ? null
+            : (rule.GetProperty("id").GetGuid(), rule.GetProperty("title").GetString());
+    }
+
+    private static async Task<JsonElement> ReadOnlyUpcomingAsync(HttpClient browser, Guid account, CancellationToken ct) =>
+        Assert.Single((await TransactionsApi.ReadPageAsync(browser, account, "UTC", ct)).GetProperty("upcoming").EnumerateArray());
+
     private static async Task CreateDueAsync(DistributedApplication app, Guid id, CancellationToken ct)
     {
         await using var db = await Database.OpenAsync(app, ct);
