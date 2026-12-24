@@ -1,0 +1,154 @@
+<!--
+  The API checks the values (novalidate), so there is one set of rules and messages. Only the amount is also checked
+  here, because it has to be converted first.
+-->
+<form
+  class="recurring"
+  novalidate
+  autocomplete="off"
+  aria-labelledby="recurring-title"
+  (submit)="
+    $event.preventDefault();
+    submit({
+      isExpense: expense.checked,
+      amount: amount.value,
+      title: title.value,
+      payee: payee.value,
+      description: description.value,
+      intervalCount: intervalCount.value,
+      intervalUnit: intervalUnit.value,
+      firstDate: firstDate.value,
+      endDate: endDate.value,
+    })
+  "
+>
+  <h2 id="recurring-title">{{ t('newRecurringTransaction') }}</h2>
+
+  @if (messages().length > 0) {
+    <ul class="recurring__errors" role="alert">
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  }
+
+  <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
+  <label for="recurring-account">{{ t('account') }}</label>
+  <select
+    #accountChoice
+    id="recurring-account"
+    name="account"
+    (change)="chosenId.set(accountChoice.value)"
+  >
+    @for (choice of accounts(); track choice.id) {
+      <option [value]="choice.id" [textContent]="choice.name"></option>
+    }
+  </select>
+
+  <fieldset>
+    <legend>{{ t('kind') }}</legend>
+    <label>
+      <input #expense type="radio" name="kind" value="expense" checked />
+      {{ t('expense') }}
+    </label>
+    <label>
+      <input type="radio" name="kind" value="income" />
+      {{ t('income') }}
+    </label>
+  </fieldset>
+
+  <!-- Not type="number", which would make an invalid amount look like an empty one. -->
+  <label for="recurring-amount">{{ t('amount') }}</label>
+  <input
+    #amount
+    id="recurring-amount"
+    name="amount"
+    type="text"
+    inputmode="decimal"
+    aria-describedby="recurring-amount-hint"
+  />
+  <p id="recurring-amount-hint" class="recurring__hint">
+    {{ t('amountHint', { currency: account().currency, example: example() }) }}
+  </p>
+
+  <label for="recurring-title-input">{{ t('title') }}</label>
+  <input #title id="recurring-title-input" name="title" type="text" />
+
+  <label for="recurring-payee">{{ t('payee') }}</label>
+  <input
+    #payee
+    id="recurring-payee"
+    name="payee"
+    type="text"
+    aria-describedby="recurring-payee-hint"
+  />
+  <p id="recurring-payee-hint" class="recurring__hint">{{ t('optional') }}</p>
+
+  <label for="recurring-description">{{ t('description') }}</label>
+  <textarea
+    #description
+    id="recurring-description"
+    name="description"
+    rows="3"
+    aria-describedby="recurring-description-hint"
+  ></textarea>
+  <p id="recurring-description-hint" class="recurring__hint">
+    {{ t('optional') }}
+  </p>
+
+  <fieldset>
+    <legend>{{ t('interval') }}</legend>
+    <label for="recurring-interval-count">{{ t('every') }}</label>
+    <input
+      #intervalCount
+      id="recurring-interval-count"
+      name="intervalCount"
+      type="number"
+      min="1"
+      max="100"
+      value="1"
+    />
+    <select #intervalUnit name="intervalUnit" [attr.aria-label]="t('unit')">
+      @for (unit of units; track unit) {
+        <option
+          [value]="unit"
+          [attr.selected]="unit === 'months' ? '' : null"
+          [textContent]="t(`unit.${unit}`)"
+        ></option>
+      }
+    </select>
+  </fieldset>
+
+  <label for="recurring-first-date">{{ t('firstDate') }}</label>
+  <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
+  <input
+    #firstDate
+    id="recurring-first-date"
+    name="firstDate"
+    type="date"
+    max="9999-12-31"
+    [attr.value]="today()"
+    aria-describedby="recurring-first-date-hint"
+  />
+  <p id="recurring-first-date-hint" class="recurring__hint">
+    {{ t('firstDateHint') }}
+  </p>
+
+  <label for="recurring-end-date">{{ t('endDate') }}</label>
+  <input
+    #endDate
+    id="recurring-end-date"
+    name="endDate"
+    type="date"
+    max="9999-12-31"
+    aria-describedby="recurring-end-date-hint"
+  />
+  <p id="recurring-end-date-hint" class="recurring__hint">
+    {{ t('endDateHint') }}
+  </p>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ shared('save') }}
+  </button>
+  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+</form>

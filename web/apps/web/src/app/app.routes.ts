@@ -26,6 +26,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'recurring-transactions',
+        loadChildren: () =>
+          import('@kontorfish/recurring-transactions/feature').then(
+            (m) => m.recurringTransactionsRoutes,
+          ),
+      },
+      {
         // The overview at / and the forms for an Account.
         path: '',
         loadChildren: () =>

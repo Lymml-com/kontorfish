@@ -4,6 +4,7 @@
   "empty": "You don't have any Accounts yet.",
   "createFirst": "Create your first Account",
   "recordTransaction": "Record a transaction",
+  "recurringTransactions": "Recurring transactions",
   "createAnother": "Create an Account",
   "total": "Total",
   "newAccount": "New Account",

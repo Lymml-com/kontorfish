@@ -1,0 +1,43 @@
+.scroller {
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+
+.recurring th,
+.recurring td {
+  padding: 0.25rem 1rem 0.25rem 0;
+  text-align: start;
+}
+
+.recurring tbody th {
+  min-width: 8rem;
+  font-weight: normal;
+}
+
+.recurring tbody th,
+.recurring .recurring__account {
+  overflow-wrap: anywhere;
+}
+
+.recurring .recurring__account {
+  min-width: 6rem;
+}
+
+.recurring__payee {
+  margin-inline-start: 0.5rem;
+  color: #59636e;
+}
+
+.recurring .recurring__amount {
+  text-align: end;
+}
+
+.recurring__amount,
+.recurring__date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+[role='alert'] {
+  color: #cf222e;
+}

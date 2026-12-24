@@ -1,0 +1,203 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  DateFormat,
+  decimalPlaces,
+  distinctMessages,
+  exampleAmount,
+  formatDay,
+  formatMoney,
+  injectInputErrorMessage,
+  injectTranslate,
+  InputErrorView,
+  MoneyFormat,
+  ParsedMoney,
+  parseMoney,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
+import { intervalUnits, IntervalUnitView } from '../interval-unit';
+import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
+
+/** An Account that the recurring transaction can belong to. */
+export interface FormAccountView {
+  id: string;
+  name: string;
+  currency: string;
+}
+
+export interface RecurringTransactionFormValue {
+  accountId: string;
+  /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
+  amount: number | null;
+  title: string;
+  payee: string;
+  description: string;
+  /** `null` if it is missing or not a whole number. */
+  intervalCount: number | null;
+  intervalUnit: IntervalUnitView;
+  /** A calendar day, such as `2026-12-31`. */
+  firstDate: string | null;
+  endDate: string | null;
+}
+
+/** Why the recurring transaction wasn't saved. */
+export type RecurringTransactionFormError =
+  | { reason: 'notSaved' | 'maybeSaved' }
+  | ({ reason: 'invalidInput' } & InputErrorView);
+
+/** What the fields hold. */
+interface Entered {
+  isExpense: boolean;
+  amount: string;
+  title: string;
+  payee: string;
+  description: string;
+  intervalCount: string;
+  intervalUnit: string;
+  firstDate: string;
+  endDate: string;
+}
+
+/** Why the amount can't be read. */
+type AmountError =
+  Extract<ParsedMoney, { error: string }>['error'] | 'negative';
+
+/** The form for a new recurring transaction. */
+@Component({
+  selector: 'kf-recurring-transaction-form',
+  imports: [RouterLink],
+  templateUrl: './recurring-transaction-form.html',
+  styleUrl: './recurring-transaction-form.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RecurringTransactionForm {
+  /** To choose from, in this order. At least one. */
+  readonly accounts = input.required<readonly FormAccountView[]>();
+  /** What the first date starts as. If it changes, it never replaces a date that was entered. */
+  readonly today = input<string | null>(null);
+  readonly errors = input<readonly RecurringTransactionFormError[]>([]);
+  readonly format = input.required<MoneyFormat>();
+  readonly dateFormat = input.required<DateFormat>();
+  readonly saving = input(false);
+  /** The page that cancelling leads to. */
+  readonly returnTo = input.required<string>();
+  readonly submitted = output<RecurringTransactionFormValue>();
+
+  protected readonly t = injectTranslate(recurringTransactionsTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly inputErrorMessage = injectInputErrorMessage(
+    recurringTransactionsTranslations,
+  );
+  protected readonly units = intervalUnits;
+
+  protected readonly chosenId = signal<string | undefined>(undefined);
+  /** The amount is read in its currency. */
+  protected readonly account = computed((): FormAccountView => {
+    const accounts = this.accounts();
+    return accounts.find(({ id }) => id === this.chosenId()) ?? accounts[0];
+  });
+  protected readonly example = computed(() =>
+    exampleAmount(this.account().currency, this.format().numbers),
+  );
+
+  private readonly amountError = signal<AmountError | null>(null);
+  protected readonly messages = computed(() =>
+    distinctMessages(this.errors(), (error) => this.message(error)),
+  );
+
+  // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
+  protected readonly interactive = signal(false);
+
+  private readonly accountSelect =
+    viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
+
+  constructor() {
+    afterNextRender(() => {
+      // The User may have chosen another Account before the app ran in the browser.
+      this.chosenId.set(this.accountSelect().nativeElement.value);
+      this.interactive.set(true);
+    });
+  }
+
+  /**
+   * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything
+   * else that is wrong. For the amount, `message` says what is wrong with it.
+   */
+  protected submit(entered: Entered): void {
+    const parsed = this.parse(entered.amount);
+    this.amountError.set('error' in parsed ? parsed.error : null);
+    const amount = 'error' in parsed ? null : parsed.amount;
+    const count = Number(entered.intervalCount || NaN);
+    this.submitted.emit({
+      accountId: this.account().id,
+      amount: amount !== null && entered.isExpense ? -amount : amount,
+      title: entered.title,
+      payee: entered.payee,
+      description: entered.description,
+      intervalCount: Number.isSafeInteger(count) ? count : null,
+      intervalUnit: entered.intervalUnit as IntervalUnitView,
+      firstDate: entered.firstDate || null,
+      endDate: entered.endDate || null,
+    });
+  }
+
+  private parse(text: string): ParsedMoney | { error: 'negative' } {
+    const { currency } = this.account();
+    const parsed = parseMoney(text, currency, this.format().numbers);
+    const isNegative =
+      'amount' in parsed && parsed.amount !== null && parsed.amount < 0;
+    return isNegative ? { error: 'negative' } : parsed;
+  }
+
+  private message(error: RecurringTransactionFormError): string {
+    if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
+
+    const amountError = this.amountError();
+    if (error.code === 'amount.missing' && amountError) {
+      return this.amountMessage(amountError);
+    }
+    return this.inputErrorMessage({
+      code: error.code,
+      params: this.shownParams(error),
+    });
+  }
+
+  /** The values for a message, with amounts and days in the User's formats. */
+  private shownParams({ code, params = {} }: InputErrorView) {
+    const { min, max } = params;
+    const dateFormat = this.dateFormat();
+    switch (code) {
+      case 'amount.tooLarge':
+        return {
+          max: formatMoney(
+            { amount: Number(max), currency: this.account().currency },
+            this.format(),
+          ),
+        };
+      case 'firstDate.beforeToday':
+        return { min: formatDay(String(min), dateFormat) };
+      case 'firstDate.tooLate':
+        return { max: formatDay(String(max), dateFormat) };
+      default:
+        return params;
+    }
+  }
+
+  private amountMessage(error: AmountError): string {
+    const places = decimalPlaces(this.account().currency);
+    const example = this.example();
+    return error === 'tooManyDecimals' && places === 0
+      ? this.t('amountError.noDecimals', { example })
+      : this.t(`amountError.${error}`, { places, example });
+  }
+}
