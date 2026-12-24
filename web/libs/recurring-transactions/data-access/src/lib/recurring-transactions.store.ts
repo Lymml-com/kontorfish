@@ -35,7 +35,7 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { firstValueFrom, Observable } from 'rxjs';
+import { catchError, firstValueFrom, Observable, of, throwError } from 'rxjs';
 
 export type RecurringTransaction = ListedRecurringTransaction;
 
@@ -54,15 +54,17 @@ export type RecurringTransactionChanges = EditRecurringTransactionRequest;
 /** An Account to choose in the form. */
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
-/** Why a recurring transaction wasn't saved. */
+/** Why a recurring transaction wasn't saved or deleted. */
 export type RecurringTransactionsError =
   /** `maybeSaved`: no answer came. Trying again right away could set it up twice. */
   | { reason: 'notSaved' | 'maybeSaved' }
   /** What was to be edited has been deleted in the meantime. */
   | { reason: 'missing' }
+  /** `maybeDeleted`: no answer came. */
+  | { reason: 'notDeleted' | 'maybeDeleted' }
   | InputError;
 
-/** The recurring transactions of the User's Workspace, and the forms to set one up and to edit it. */
+/** The recurring transactions of the User's Workspace, and the forms to set one up and to edit or delete it. */
 export const RecurringTransactionsStore = signalStore(
   withState({
     /** One is being saved; `errors` says why the last attempt failed. */
@@ -144,10 +146,11 @@ export const RecurringTransactionsStore = signalStore(
     const loadIfShown = () => {
       if (store._listParams()) load();
     };
-    /** Resolves to whether it was saved. `errorsOf` says why it was rejected. */
+    /** Resolves to whether it was saved. `errorsOf` says why it was rejected, `unanswered` that no answer came. */
     const save = async (
       request: Observable<unknown>,
       errorsOf: (error: unknown) => RecurringTransactionsError[],
+      unanswered: RecurringTransactionsError = { reason: 'maybeSaved' },
     ): Promise<boolean> => {
       const errors: RecurringTransactionsError[] = [];
       patchState(store, { saving: true, errors });
@@ -161,7 +164,7 @@ export const RecurringTransactionsStore = signalStore(
         // Opening a form replaces the array, and that form must not show why an earlier one failed.
         if (store.errors() === errors) {
           patchState(store, {
-            errors: unknown ? [{ reason: 'maybeSaved' }] : errorsOf(error),
+            errors: unknown ? [unanswered] : errorsOf(error),
           });
         }
         return false;
@@ -209,6 +212,19 @@ export const RecurringTransactionsStore = signalStore(
           }),
           editErrorsOf,
         ),
+      /** Resolves to whether the recurring transaction is gone, also if it already was. */
+      delete: (id: string): Promise<boolean> =>
+        save(
+          store._api
+            .deleteRecurringTransaction(id, { timeout: saveTimeoutMs })
+            .pipe(
+              catchError((error) =>
+                isNotFound(error) ? of(null) : throwError(() => error),
+              ),
+            ),
+          () => [{ reason: 'notDeleted' }],
+          { reason: 'maybeDeleted' },
+        ),
     };
   }),
 );
@@ -219,9 +235,11 @@ function saveErrorsOf(error: unknown): RecurringTransactionsError[] {
 
 /** For saving what was opened before: it may have been deleted since. */
 function editErrorsOf(error: unknown): RecurringTransactionsError[] {
-  return error instanceof HttpErrorResponse && error.status === 404
-    ? [{ reason: 'missing' }]
-    : saveErrorsOf(error);
+  return isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error);
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
 }
 
 /** For a whole list, which can't be missing: the API answers 404 only if the User has no Workspace of their own. */

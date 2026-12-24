@@ -21,6 +21,7 @@ import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
         [accounts]="store.openedAccounts()"
         [accountId]="transaction.account.id"
         [transaction]="transaction"
+        [recurringTransaction]="transaction.recurringTransaction"
         [errors]="store.errors()"
         [format]="format"
         [dateFormat]="dateFormat"

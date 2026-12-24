@@ -12,6 +12,8 @@
   "payee": "Payee",
   "description": "Description",
   "optional": "Optional.",
+  "recurring": "Recurring",
+  "createdByRecurring": "Created by the recurring transaction:",
   "newTransaction": "New transaction",
   "editTransaction": "Edit transaction",
   "deleteTransaction": "Delete transaction",

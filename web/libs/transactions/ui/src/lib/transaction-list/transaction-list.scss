@@ -50,6 +50,14 @@ a.transactions__title:focus-visible {
   color: #59636e;
 }
 
+// Below the texts, so that long ones never push it out of the row.
+.transactions__mark {
+  font-size: 0.75rem;
+  padding: 0 0.375rem;
+  border: 1px solid;
+  border-radius: 0.25rem;
+}
+
 .transactions .transactions__amount {
   text-align: end;
   white-space: nowrap;

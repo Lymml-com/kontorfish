@@ -553,6 +553,34 @@
             "description": "Not Found"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "DeleteRecurringTransaction",
+        "parameters": [
+          {
+            "name": "recurringTransactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
       }
     },
     "/api/accounts/{accountId}/recurring-transactions": {
@@ -1383,7 +1411,8 @@
           "date",
           "amount",
           "title",
-          "payee"
+          "payee",
+          "recurringTransactionId"
         ],
         "type": "object",
         "properties": {
@@ -1419,6 +1448,14 @@
               "string"
             ],
             "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "recurringTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "format": "uuid"
           }
         }
       },
@@ -2110,6 +2147,24 @@
           }
         }
       },
+      "GetTransactionRecurringTransaction": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its own title, which the transaction's can differ from."
+          }
+        }
+      },
       "GetTransactionResponse": {
         "required": [
           "id",
@@ -2118,7 +2173,8 @@
           "date",
           "title",
           "payee",
-          "description"
+          "description",
+          "recurringTransaction"
         ],
         "type": "object",
         "properties": {
@@ -2158,6 +2214,17 @@
               "string"
             ],
             "description": "Anything else the User wanted to remember."
+          },
+          "recurringTransaction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recurring transaction that created it, or `null` if there is none.",
+                "$ref": "#/components/schemas/GetTransactionRecurringTransaction"
+              }
+            ]
           }
         }
       },
@@ -2490,7 +2557,8 @@
           "date",
           "amount",
           "title",
-          "payee"
+          "payee",
+          "recurringTransactionId"
         ],
         "type": "object",
         "properties": {
@@ -2526,6 +2594,14 @@
               "string"
             ],
             "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "recurringTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "format": "uuid"
           }
         }
       },

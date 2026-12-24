@@ -1,11 +1,12 @@
 import preview from '#storybook/preview';
-import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn, waitFor } from 'storybook/test';
+import { sharedTranslations } from '../translations/shared.translations';
+import { provideTranslations } from '../translations/translations';
 import { Confirmation } from './confirmation';
 
 const meta = preview.meta({
-  title: 'Transactions/Confirmation',
+  title: 'Shared/Confirmation',
   component: Confirmation,
   decorators: [
     applicationConfig({
