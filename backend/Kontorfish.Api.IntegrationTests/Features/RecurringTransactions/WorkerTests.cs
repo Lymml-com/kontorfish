@@ -9,8 +9,7 @@ namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 /// <summary>What the worker does by itself. Tests can only make something due in the database.</summary>
 public sealed class WorkerTests(SharedApp sharedApp)
 {
-    /// <summary>The worker checks every minute.</summary>
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);
 
     [Fact]
     public async Task Creates_every_missed_date_once_and_goes_on_after_one_that_fails()
@@ -35,6 +34,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             await MakeDueAsync(db, broken, today.AddDays(-28), ct);
             await MakeDueAsync(db, ending, today.AddDays(-21), ct);
             await MakeDueAsync(db, missed, today.AddDays(-14), ct);
+            await CheckNowAsync(app, ct);
 
             var created = await WaitForTransactionsAsync(browser, account, 5, ct);
             Assert.Equal(
@@ -57,6 +57,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             File.Delete(sharedApp.WorkerHeartbeatFile);
             // Once this one is created, the worker has checked again.
             await MakeDueAsync(db, later, today, ct);
+            await CheckNowAsync(app, ct);
 
             var afterwards = await WaitForTransactionsAsync(browser, account, 5, ct);
             Assert.Contains($"Later {today:yyyy-MM-dd}", afterwards.Select(Describe));
@@ -80,6 +81,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             await EditAsync(browser, id, other, -2_000, "Flat", today.AddDays(7), ct);
             await using var db = await Database.OpenAsync(app, ct);
             await MakeDueAsync(db, id, today.AddDays(-7), ct);
+            await CheckNowAsync(app, ct);
 
             var created = await WaitForTransactionsAsync(browser, other, 2, ct);
             Assert.Equal([$"Flat {today:yyyy-MM-dd}", $"Flat {today.AddDays(-7):yyyy-MM-dd}"], created.Select(Describe));
@@ -110,6 +112,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             var kept = await SetUpWeeklyAsync(browser, account, "Kept", ct);
             await using var db = await Database.OpenAsync(app, ct);
             await MakeDueAsync(db, deletedRule, today, ct);
+            await CheckNowAsync(app, ct);
             var created = Assert.Single(await WaitForTransactionsAsync(browser, account, 1, ct));
             Assert.Equal(deletedRule, created.GetProperty("recurringTransactionId").GetGuid());
 
@@ -117,6 +120,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
             // Once this one is created, the worker has checked again.
             await MakeDueAsync(db, kept, today, ct);
+            await CheckNowAsync(app, ct);
 
             var afterwards = (await WaitForTransactionsAsync(browser, account, 2, ct)).ToDictionary(Describe);
             Assert.Equal([$"Deleted {today:yyyy-MM-dd}", $"Kept {today:yyyy-MM-dd}"], afterwards.Keys.Order());
@@ -227,6 +231,10 @@ public sealed class WorkerTests(SharedApp sharedApp)
 
     private static string Describe(JsonElement transaction) =>
         $"{transaction.GetProperty("title").GetString()} {transaction.GetProperty("date").GetString()}";
+
+    /// <summary>Restarts the worker, which checks directly after starting, instead of waiting up to a minute for its next check.</summary>
+    private static Task CheckNowAsync(DistributedApplication app, CancellationToken ct) =>
+        RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.RestartCommand, ct);
 
     private static async Task RunAsync(DistributedApplication app, string resource, string command, CancellationToken ct)
     {

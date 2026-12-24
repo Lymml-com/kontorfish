@@ -155,7 +155,7 @@ What it creates is an ordinary transaction with a `RecurringTransactionId`, whic
 - The container's health check (`docker/healthcheck.mjs`) fails if the process isn't running, no check has worked since it started, or the last one that worked was more than five minutes ago.
 - It gets the API's `appsettings.json` through the project reference and can't have its own: publishing fails if both exist.
 
-The integration tests wait for the real worker (`WorkerTests`), so a test there can take over a minute. In every other test it runs along, too.
+The integration tests use the real worker (`WorkerTests`). After making something due in the database, they restart it, because it checks directly after starting; waiting for its next check would take up to a minute each time. In every other test it runs along, too.
 
 ## Preferences
 
