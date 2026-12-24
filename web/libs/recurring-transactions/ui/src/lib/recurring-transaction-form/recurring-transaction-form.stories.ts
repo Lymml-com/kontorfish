@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 import {
   EditedRecurringTransactionView,
@@ -40,6 +40,7 @@ const meta = preview.meta({
     saving: false,
     returnTo: '/recurring-transactions',
     submitted: fn(),
+    deleted: fn(),
   },
 });
 
@@ -79,6 +80,7 @@ export const Expense = meta.story({
       'href',
       expect.stringMatching(/\/recurring-transactions$/),
     );
+    await expect(canvas.queryByRole('button', { name: /Delete/ })).toBeNull();
   },
 });
 
@@ -183,6 +185,38 @@ export const EditWithoutOptionalFields = meta.story({
     for (const label of ['Payee', 'Description', 'End date']) {
       await expect(canvas.getByLabelText(label)).toHaveValue('');
     }
+  },
+});
+
+export const DeletingAsksFirst = meta.story({
+  args: { accounts: [savings], recurringTransaction: salary },
+  play: async ({ args, canvas, userEvent }) => {
+    const title = canvas.getByLabelText('Title');
+    await userEvent.type(title, ' raise');
+    const button = canvas.getByRole('button', {
+      name: 'Delete recurring transaction',
+    });
+
+    await userEvent.click(button);
+    const dialog = await canvas.findByRole('dialog', {
+      name: 'Delete “Salary”?',
+    });
+    await expect(dialog).toHaveAccessibleDescription(
+      "The transactions it has already created stay. This can't be undone.",
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(args.deleted).not.toHaveBeenCalled();
+    await expect(title).toHaveValue('Salary raise');
+
+    await userEvent.click(button);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Delete' }),
+    );
+    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+    await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
 
@@ -356,10 +390,33 @@ export const NotSaved = meta.story({
   },
 });
 
+export const NotDeleted = meta.story({
+  args: { errors: [{ reason: 'notDeleted' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "Your recurring transaction couldn't be deleted.",
+    );
+  },
+});
+
+export const MaybeDeleted = meta.story({
+  args: { errors: [{ reason: 'maybeDeleted' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'your recurring transaction may have been deleted or not',
+    );
+  },
+});
+
 export const Saving = meta.story({
-  args: { saving: true },
+  args: {
+    accounts: [savings],
+    recurringTransaction: salary,
+    saving: true,
+  },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: /Delete/ })).toBeDisabled();
   },
 });
 

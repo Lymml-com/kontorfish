@@ -40,6 +40,7 @@ const saveButton = 'kf-recurring-transaction-form button[type="submit"]';
         [saving]="store.saving()"
         [returnTo]="returnTo"
         (submitted)="save(recurringTransaction, $event)"
+        (deleted)="delete(recurringTransaction.id)"
       />
     } @else {
       <kf-recurring-transaction-unavailable
@@ -99,6 +100,10 @@ export class EditRecurringTransactionPage {
     return applyTo && this.isStillOpen(id)
       ? this.edit(id, { ...changes, applyTo })
       : false;
+  }
+
+  protected delete(id: string): Promise<void> {
+    return this.returnAfter(id, this.store.delete(id));
   }
 
   /** Goes to the list once it has succeeded, unless the User has moved on in the meantime. */

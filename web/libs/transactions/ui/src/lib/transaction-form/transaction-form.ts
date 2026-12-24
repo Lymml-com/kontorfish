@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  Confirmation,
   DateFormat,
   decimalPlaces,
   distinctMessages,
@@ -27,7 +28,6 @@ import {
   parseMoney,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { Confirmation } from '../confirmation/confirmation';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 /** An Account that the transaction can belong to. */

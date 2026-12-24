@@ -314,5 +314,45 @@ describe('RecurringTransactionsStore', () => {
       await open(context);
       expect(store.errors()).toEqual([]);
     });
+
+    it.each([
+      [204, 'No Content'],
+      [404, 'Not Found'],
+    ])(
+      'is gone after deleting it (%i), and an open list is loaded again',
+      async (status, statusText) => {
+        const { store, http, answerList } = setup();
+        store.load();
+        await answerList([listedRent]);
+
+        const deleted = store.delete('r');
+        expect(store.saving()).toBe(true);
+        http
+          .expectOne({ method: 'DELETE', url: editUrl })
+          .flush(null, { status, statusText });
+
+        expect(await deleted).toBe(true);
+        expect(store.saving()).toBe(false);
+        expect(store.errors()).toEqual([]);
+        await answerList([]);
+        expect(store.recurringTransactions()).toEqual([]);
+      },
+    );
+
+    it("says why it wasn't deleted", async () => {
+      const { store, http } = setup();
+
+      const failed = store.delete('r');
+      http
+        .expectOne(editUrl)
+        .flush(null, { status: 500, statusText: 'Internal Server Error' });
+      expect(await failed).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
+
+      const unanswered = store.delete('r');
+      http.expectOne(editUrl).error(new ProgressEvent('error'));
+      expect(await unanswered).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
+    });
   });
 });
