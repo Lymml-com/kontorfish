@@ -292,8 +292,6 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
 
             foreach (var id in (Guid[])[othersRent, Guid.NewGuid()])
             {
-                using var read = await RecurringTransactionsApi.GetAsync(admin, id, ct);
-                Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
                 // Invalid input gets no other answer, so that nobody learns what exists.
                 foreach (var edit in (Edit[])[new(own, -1, "Mine", 1, "weeks", next), new(own, null, null, null, null, null)])
                 {

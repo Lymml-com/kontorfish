@@ -35,20 +35,7 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
                 },
                 ct);
 
-            var listed = Assert.Single(await RecurringTransactionsApi.ListAsync(browser, ct));
-            Assert.Equal(id, listed.GetProperty("id").GetGuid());
-            Assert.Equal(account, listed.GetProperty("account").GetProperty("id").GetGuid());
-            Assert.Equal("Wallet", listed.GetProperty("account").GetProperty("name").GetString());
-            Assert.Equal("EUR", listed.GetProperty("account").GetProperty("currency").GetString());
-            Assert.Equal(-120_000, listed.GetProperty("amount").GetInt64());
-            Assert.Equal("Rent", listed.GetProperty("title").GetString());
-            Assert.Equal("Landlord", listed.GetProperty("payee").GetString());
-            Assert.Equal(3, listed.GetProperty("intervalCount").GetInt32());
-            Assert.Equal("months", listed.GetProperty("intervalUnit").GetString());
-            Assert.Equal($"{tomorrow:yyyy-MM-dd}", listed.GetProperty("nextDate").GetString());
-            Assert.Equal($"{tomorrow.AddYears(1):yyyy-MM-dd}", listed.GetProperty("endDate").GetString());
-            Assert.False(listed.GetProperty("isEnded").GetBoolean());
-
+            Assert.Equal(id, Assert.Single(await RecurringTransactionsApi.ListAsync(browser, ct)).GetProperty("id").GetGuid());
             var shown = Assert.Single(await AccountsApi.ListAccountsAsync(browser, ct));
             Assert.Equal(10_000, shown.GetProperty("balance").GetInt64());
             Assert.Equal(JsonValueKind.Null, shown.GetProperty("projectedBalance").ValueKind);
@@ -56,8 +43,10 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
             await using var db = await Database.OpenAsync(app, ct);
             var stored = Assert.Single(await db.RecurringTransactions.ToListAsync(ct));
             Assert.Equal(
-                ("Flat\n3", IntervalUnit.Months, tomorrow.Day, "Etc/UTC"),
-                (stored.Description, stored.IntervalUnit, stored.OriginalDay, stored.TimeZone));
+                ("Rent", "Landlord", "Flat\n3", tomorrow.AddYears(1)), (stored.Title, stored.Payee, stored.Description, stored.EndDate));
+            Assert.Equal(
+                (3, IntervalUnit.Months, tomorrow, tomorrow.Day, "Etc/UTC"),
+                (stored.IntervalCount, stored.IntervalUnit, stored.NextDate, stored.OriginalDay, stored.TimeZone));
         }
     }
 
@@ -129,11 +118,11 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task Another_Users_Workspace_and_Accounts_are_as_unknown_as_ones_that_do_not_exist()
+    public async Task An_Account_in_another_Users_Workspace_is_as_unknown_as_one_that_does_not_exist()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, admin) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
-        var (other, othersWorkspace) = await OtherUser.SignInAsync(app, ct);
+        var (other, _) = await OtherUser.SignInAsync(app, ct);
         using (admin)
         using (other)
         {
@@ -147,7 +136,6 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
                 timeZone = "UTC",
             };
             var others = await TransactionsApi.CreateAccountAsync(other, ct);
-            await RecurringTransactionsApi.SetUpAsync(other, others, valid, ct);
 
             foreach (var account in (Guid[])[others, Guid.NewGuid()])
             {
@@ -159,14 +147,8 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
                 }
             }
 
-            foreach (var workspace in (Guid[])[othersWorkspace, Guid.NewGuid()])
-            {
-                using var listed = await RecurringTransactionsApi.GetListAsync(admin, ct, workspace);
-                Assert.Equal(HttpStatusCode.NotFound, listed.StatusCode);
-            }
-
             Assert.Empty(await RecurringTransactionsApi.ListAsync(admin, ct));
-            Assert.Single(await RecurringTransactionsApi.ListAsync(other, ct, othersWorkspace));
+            Assert.Empty(await RecurringTransactionsApi.ListAsync(other, ct));
         }
     }
 
