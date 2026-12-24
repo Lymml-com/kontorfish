@@ -73,3 +73,38 @@ test('a User sets up a recurring transaction and finds it in the list', async ({
   await expect(page.getByText("This Account doesn't have any transactions yet.")).toBeVisible();
   await expect(page.getByRole('definition')).toHaveText(/^€\s0\.00$/);
 });
+
+test('a recurring transaction that starts today creates its first transaction right away', async ({ page }) => {
+  const account = await createAccount(page, 'Starts today');
+  await page.goto('/recurring-transactions/new');
+  const save = page.getByRole('button', { name: 'Save' });
+  // Enabled once the app runs in the browser.
+  await expect(save).toBeEnabled();
+  // As the form sees it, in the time zone of the browser.
+  const [today, nextWeek] = await page.evaluate(() =>
+    [0, 7].map((days) => {
+      const now = new Date();
+      const day = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days));
+      return day.toISOString().slice(0, 10);
+    }),
+  );
+  await page.getByLabel('Account').selectOption({ label: 'Starts today' });
+  await page.getByLabel('Amount', { exact: true }).fill('12.50');
+  await page.getByLabel('Title').fill('Weekly box');
+  await page.getByLabel('Payee').fill('Farm');
+  await page.getByLabel('Every').fill('1');
+  await page.getByLabel('Weeks, months or years').selectOption({ label: 'weeks' });
+  await page.getByLabel('First date').fill(today);
+  await save.click();
+
+  await expect(page).toHaveURL('/recurring-transactions');
+  const row = page.getByRole('row').filter({ hasText: 'Weekly box' });
+  await expect(row).toContainText(shown(nextWeek));
+
+  await page.goto(account);
+  const created = page.getByRole('row').filter({ hasText: 'Weekly box' });
+  await expect(created).toHaveCount(1);
+  await expect(created).toContainText('Farm');
+  await expect(created).toContainText(shown(today));
+  await expect(page.getByRole('definition')).toHaveText(/^\s*-€\s12\.50\s*$/);
+});
