@@ -24,8 +24,8 @@ import {
   injectTranslate,
   InputErrorView,
   MoneyFormat,
-  ParsedMoney,
-  parseMoney,
+  ParsedUnsigned,
+  parseUnsigned,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
@@ -88,8 +88,7 @@ interface Entered {
 }
 
 /** Why the amount can't be read. */
-type AmountError =
-  Extract<ParsedMoney, { error: string }>['error'] | 'negative';
+type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
 /** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
 @Component({
@@ -214,7 +213,11 @@ export class TransactionForm {
    * else that is wrong, and `message` says what is wrong with the amount.
    */
   protected submit({ isExpense, amount, date, ...texts }: Entered): void {
-    const parsed = this.parse(amount);
+    const parsed = parseUnsigned(
+      amount,
+      this.account().currency,
+      this.format().numbers,
+    );
     this.amountError.set('error' in parsed ? parsed.error : null);
     const entered = 'error' in parsed ? null : parsed.amount;
     const value: TransactionFormValue = {
@@ -239,14 +242,6 @@ export class TransactionForm {
   protected answerDeletion(confirmed: boolean): void {
     this.confirmsDeletion.set(false);
     if (confirmed) this.deleted.emit();
-  }
-
-  private parse(text: string): ParsedMoney | { error: 'negative' } {
-    const { currency } = this.account();
-    const parsed = parseMoney(text, currency, this.format().numbers);
-    const isNegative =
-      'amount' in parsed && parsed.amount !== null && parsed.amount < 0;
-    return isNegative ? { error: 'negative' } : parsed;
   }
 
   private message(

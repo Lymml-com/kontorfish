@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import {
   CreateRecurringTransactionRequest,
@@ -14,18 +13,21 @@ import {
   RecurringTransactionsService,
 } from '@kontorfish/recurring-transactions/api-client';
 import {
+  choicesInCurrencyOf,
   currentValueOf,
+  editErrorsOf,
   injectInTimeZone,
   injectRenderedAddress,
-  InputError,
-  isOutcomeUnknown,
   LoadStatus,
   loadTimeoutMs,
   Opened,
   readInputErrors,
+  saveErrorsOf,
   saveTimeoutMs,
+  SavingError,
   statusOf,
   toOpened,
+  withSaving,
 } from '@kontorfish/shared/data-access';
 import {
   patchState,
@@ -35,7 +37,6 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { catchError, firstValueFrom, Observable, of, throwError } from 'rxjs';
 
 export type RecurringTransaction = ListedRecurringTransaction;
 
@@ -63,21 +64,11 @@ export interface ApplyToNeeded {
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
 /** Why a recurring transaction wasn't saved or deleted. */
-export type RecurringTransactionsError =
-  /** `maybeSaved`: no answer came. Trying again right away could set it up twice. */
-  | { reason: 'notSaved' | 'maybeSaved' }
-  /** What was to be edited has been deleted in the meantime. */
-  | { reason: 'missing' }
-  /** `maybeDeleted`: no answer came. */
-  | { reason: 'notDeleted' | 'maybeDeleted' }
-  | InputError;
+export type RecurringTransactionsError = SavingError;
 
 /** The recurring transactions of the User's Workspace, and the forms to set one up and to edit or delete it. */
 export const RecurringTransactionsStore = signalStore(
   withState({
-    /** One is being saved; `errors` says why the last attempt failed. */
-    saving: false,
-    errors: [] as RecurringTransactionsError[],
     // A new object is a new request. Unlike `reload()`, that drops the old value and an answer still to come.
     _listParams: undefined as ListRecurringTransactionsParams | undefined,
     _accountsParams: undefined as ListAccountsParams | undefined,
@@ -135,66 +126,39 @@ export const RecurringTransactionsStore = signalStore(
       openedStatus,
       opened,
       /** The Accounts that the opened one can belong to: those with its currency. */
-      openedAccounts: computed((): AccountChoice[] => {
-        const own = opened()?.account;
-        if (!own) return [];
-        const accounts = formAccounts().filter(
-          ({ currency }) => currency === own.currency,
-        );
-        // Without its own, the form would show another one, and saving would move it there.
-        return accounts.some(({ id }) => id === own.id)
-          ? accounts
-          : [own, ...accounts];
-      }),
+      openedAccounts: computed((): AccountChoice[] =>
+        choicesInCurrencyOf(opened()?.account, formAccounts()),
+      ),
     };
   }),
   withMethods((store) => {
     const load = () => patchState(store, { _listParams: {} });
-    /** For a list that was opened before the save was finished. */
-    const loadIfShown = () => {
-      if (store._listParams()) load();
-    };
-    /** Resolves to whether it was saved. `errorsOf` says why it was rejected, `unanswered` that no answer came. */
-    const save = async (
-      request: Observable<unknown>,
-      errorsOf: (error: unknown) => RecurringTransactionsError[],
-      unanswered: RecurringTransactionsError = { reason: 'maybeSaved' },
-    ): Promise<boolean> => {
-      const errors: RecurringTransactionsError[] = [];
-      patchState(store, { saving: true, errors });
-      try {
-        await firstValueFrom(request);
-        loadIfShown();
-        return true;
-      } catch (error) {
-        const unknown = isOutcomeUnknown(error);
-        if (unknown) loadIfShown();
-        // Opening a form replaces the array, and that form must not show why an earlier one failed.
-        if (store.errors() === errors) {
-          patchState(store, {
-            errors: unknown ? [unanswered] : errorsOf(error),
-          });
-        }
-        return false;
-      } finally {
-        patchState(store, { saving: false });
-      }
-    };
-    /** Loads the Accounts for the form, which must not show why an earlier one failed. */
-    const openForm = () =>
-      patchState(store, { _accountsParams: {}, errors: [] });
     return {
       /** Loads the list for its page, without showing an earlier one. */
       load,
       /** For leaving the list's page: forgets the list, which may be another User's by the next visit. */
       unload: () => patchState(store, { _listParams: undefined }),
+      /** For a list that was opened before a save was finished. */
+      _loadIfShown: () => {
+        if (store._listParams()) load();
+      },
+    };
+  }),
+  withSaving(),
+  withMethods((store) => {
+    /** Loads the Accounts for the form, which must not show why an earlier one failed. */
+    const openForm = () => {
+      patchState(store, { _accountsParams: {} });
+      store._clearErrors();
+    };
+    return {
       openForm,
       /** Resolves to whether the recurring transaction was saved. */
       create: (
         accountId: string,
         recurringTransaction: NewRecurringTransaction,
       ): Promise<boolean> =>
-        save(
+        store._save(
           store._inTimeZone((timeZone) =>
             store._api.createRecurringTransaction(
               accountId,
@@ -215,7 +179,7 @@ export const RecurringTransactionsStore = signalStore(
         changes: RecurringTransactionChanges,
       ): Promise<boolean | ApplyToNeeded> => {
         let needed: ApplyToNeeded | undefined;
-        const saved = await save(
+        const saved = await store._save(
           store._api.editRecurringTransaction(id, changes, {
             timeout: saveTimeoutMs,
           }),
@@ -228,33 +192,12 @@ export const RecurringTransactionsStore = signalStore(
       },
       /** Resolves to whether the recurring transaction is gone, also if it already was. */
       delete: (id: string): Promise<boolean> =>
-        save(
-          store._api
-            .deleteRecurringTransaction(id, { timeout: saveTimeoutMs })
-            .pipe(
-              catchError((error) =>
-                isNotFound(error) ? of(null) : throwError(() => error),
-              ),
-            ),
-          () => [{ reason: 'notDeleted' }],
-          { reason: 'maybeDeleted' },
+        store._remove(
+          store._api.deleteRecurringTransaction(id, { timeout: saveTimeoutMs }),
         ),
     };
   }),
 );
-
-function saveErrorsOf(error: unknown): RecurringTransactionsError[] {
-  return readInputErrors(error) ?? [{ reason: 'notSaved' }];
-}
-
-/** For saving what was opened before: it may have been deleted since. */
-function editErrorsOf(error: unknown): RecurringTransactionsError[] {
-  return isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error);
-}
-
-function isNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 404;
-}
 
 function applyToNeededBy(error: unknown): ApplyToNeeded | undefined {
   const count = readInputErrors(error)?.find(

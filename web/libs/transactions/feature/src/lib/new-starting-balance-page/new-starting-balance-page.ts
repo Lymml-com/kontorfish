@@ -3,15 +3,17 @@ import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
+  injectReturnAfter,
   injectToday,
   MONEY_FORMAT,
+  openForEachAddress,
 } from '@kontorfish/shared/data-access';
 import {
   StartingBalanceInput,
   StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';
 import { Unavailable, StartingBalanceForm } from '@kontorfish/transactions/ui';
-import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
+import { accountAddress } from '../page';
 
 @Component({
   selector: 'kf-new-starting-balance-page',

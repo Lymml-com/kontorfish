@@ -1,5 +1,6 @@
 import { computed } from '@angular/core';
 import {
+  choicesInCurrencyOf,
   currentValueOf,
   injectRenderedAddress,
   LoadStatus,
@@ -24,7 +25,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
-import { editErrorsOf, withSaving } from './saving';
+import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
@@ -43,7 +44,7 @@ export const TransactionsStore = signalStore(
     _openedIn: undefined as string | undefined,
   }),
   withAccountChoice(),
-  withSaving(),
+  withTransactionSaving(),
   withProps(({ _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -76,17 +77,9 @@ export const TransactionsStore = signalStore(
       openedStatus,
       opened,
       /** The Accounts that the opened transaction can belong to: those with its currency. */
-      openedAccounts: computed((): AccountChoice[] => {
-        const own = opened()?.account;
-        if (!own) return [];
-        const accounts = formAccounts().filter(
-          ({ currency }) => currency === own.currency,
-        );
-        // Without its own, the form would show another one, and saving would move the transaction there.
-        return accounts.some(({ id }) => id === own.id)
-          ? accounts
-          : [own, ...accounts];
-      }),
+      openedAccounts: computed((): AccountChoice[] =>
+        choicesInCurrencyOf(opened()?.account, formAccounts()),
+      ),
     };
   }),
   withMethods((store) => ({
@@ -111,6 +104,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
+        saveErrorsOf,
       ),
     /**
      * Loads a transaction and the Accounts for its form, which must not show why an earlier one failed. It is `missing`

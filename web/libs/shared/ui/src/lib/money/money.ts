@@ -139,6 +139,21 @@ export function parseMoney(
   return { amount: Number(sign ? -minorUnits : minorUnits) };
 }
 
+/** Like `ParsedMoney`, for an amount whose sign is chosen elsewhere. */
+export type ParsedUnsigned = ParsedMoney | { error: 'negative' };
+
+/** Like `parseMoney`, but rejects an amount below 0. */
+export function parseUnsigned(
+  input: string,
+  currency: string,
+  numbers: NumberFormat,
+): ParsedUnsigned {
+  const parsed = parseMoney(input, currency, numbers);
+  const isNegative =
+    'amount' in parsed && parsed.amount !== null && parsed.amount < 0;
+  return isNegative ? { error: 'negative' } : parsed;
+}
+
 /** One total for each currency, in the order in which the currencies first appear. */
 export function totalPerCurrency(amounts: readonly Money[]): Money[] {
   const totals = new Map<string, bigint>();

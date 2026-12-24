@@ -24,8 +24,8 @@ import {
   injectTranslate,
   InputErrorView,
   MoneyFormat,
-  ParsedMoney,
-  parseMoney,
+  ParsedUnsigned,
+  parseUnsigned,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { intervalUnits, IntervalUnitView } from '../interval-unit';
@@ -86,8 +86,7 @@ interface Entered {
 }
 
 /** Why the amount can't be read. */
-type AmountError =
-  Extract<ParsedMoney, { error: string }>['error'] | 'negative';
+type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
 /** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
 @Component({
@@ -182,9 +181,9 @@ export class RecurringTransactionForm {
 
   private readonly accountSelect =
     viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
+
   private readonly saveButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('save');
-
 
   constructor() {
     afterNextRender(() => {
@@ -193,18 +192,22 @@ export class RecurringTransactionForm {
       this.interactive.set(true);
     });
   }
+
   /** For after a question that saving led to: the browser takes the focus from a button that is disabled while it saves. */
   focusSave(): void {
     this.saveButton().nativeElement.focus();
   }
-
 
   /**
    * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything
    * else that is wrong. For the amount, `message` says what is wrong with it.
    */
   protected submit(entered: Entered): void {
-    const parsed = this.parse(entered.amount);
+    const parsed = parseUnsigned(
+      entered.amount,
+      this.account().currency,
+      this.format().numbers,
+    );
     this.amountError.set('error' in parsed ? parsed.error : null);
     const amount = 'error' in parsed ? null : parsed.amount;
     const count = Number(entered.intervalCount || NaN);
@@ -224,14 +227,6 @@ export class RecurringTransactionForm {
   protected answerDeletion(confirmed: boolean): void {
     this.confirmsDeletion.set(false);
     if (confirmed) this.deleted.emit();
-  }
-
-  private parse(text: string): ParsedMoney | { error: 'negative' } {
-    const { currency } = this.account();
-    const parsed = parseMoney(text, currency, this.format().numbers);
-    const isNegative =
-      'amount' in parsed && parsed.amount !== null && parsed.amount < 0;
-    return isNegative ? { error: 'negative' } : parsed;
   }
 
   private message(error: RecurringTransactionFormError): string {

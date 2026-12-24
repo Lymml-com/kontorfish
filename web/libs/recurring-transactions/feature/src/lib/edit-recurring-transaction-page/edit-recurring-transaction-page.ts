@@ -5,8 +5,7 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import {
   OpenedRecurringTransaction,
   RecurringTransactionChanges,
@@ -21,7 +20,9 @@ import {
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
+  injectReturnAfter,
   MONEY_FORMAT,
+  openForEachAddress,
 } from '@kontorfish/shared/data-access';
 
 const listAddress = '/recurring-transactions';
@@ -58,13 +59,12 @@ export class EditRecurringTransactionPage {
   protected readonly returnTo = listAddress;
   private readonly askApplyTo = injectAskApplyTo();
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly return = injectReturnAfter();
   private readonly destroyRef = inject(DestroyRef);
-
   private readonly form = viewChild(RecurringTransactionForm);
+
   constructor() {
-    // The router keeps the page when the User goes straight from one recurring transaction to another.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.open());
+    openForEachAddress(() => this.open());
     answerNotFoundWhen(() => this.store.openedStatus() === 'missing');
   }
 
@@ -84,8 +84,8 @@ export class EditRecurringTransactionPage {
         ...changes,
         nextDate: date,
         shownNextDate: nextDate,
-      }),
         shownOriginalDay: originalDay,
+      }),
     );
   }
 
@@ -111,13 +111,8 @@ export class EditRecurringTransactionPage {
   }
 
   /** Goes to the list once it has succeeded, unless the User has moved on in the meantime. */
-  private async returnAfter(
-    id: string,
-    succeeded: Promise<boolean>,
-  ): Promise<void> {
-    if ((await succeeded) && this.isStillOpen(id)) {
-      await this.router.navigateByUrl(listAddress);
-    }
+  private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {
+    return this.return(succeeded, listAddress, () => this.isStillOpen(id));
   }
 
   private isStillOpen(id: string): boolean {

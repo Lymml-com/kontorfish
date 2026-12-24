@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-} from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RecurringTransactionsStore } from '@kontorfish/recurring-transactions/data-access';
 import {
   AccountsUnavailable,
@@ -14,6 +8,7 @@ import {
 } from '@kontorfish/recurring-transactions/ui';
 import {
   DATE_FORMAT,
+  injectReturnAfter,
   injectToday,
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
@@ -54,25 +49,23 @@ export class NewRecurringTransactionPage {
   protected readonly dateFormat = inject(DATE_FORMAT);
   protected readonly today = injectToday();
   protected readonly returnTo = listAddress;
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly returnAfter = injectReturnAfter();
 
   constructor() {
     this.store.openForm();
   }
 
-  protected async create({
+  protected create({
     accountId,
     date,
     ...recurringTransaction
   }: RecurringTransactionFormValue): Promise<void> {
-    const created = await this.store.create(accountId, {
-      ...recurringTransaction,
-      firstDate: date,
-    });
-    // The User may have moved on to another page in the meantime.
-    if (created && !this.destroyRef.destroyed) {
-      await this.router.navigateByUrl(listAddress);
-    }
+    return this.returnAfter(
+      this.store.create(accountId, {
+        ...recurringTransaction,
+        firstDate: date,
+      }),
+      listAddress,
+    );
   }
 }

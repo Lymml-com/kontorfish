@@ -3,14 +3,16 @@ import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
+  injectReturnAfter,
   MONEY_FORMAT,
+  openForEachAddress,
 } from '@kontorfish/shared/data-access';
 import {
   TransactionChanges,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { TransactionForm, Unavailable } from '@kontorfish/transactions/ui';
-import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
+import { accountAddress } from '../page';
 
 @Component({
   selector: 'kf-edit-transaction-page',
