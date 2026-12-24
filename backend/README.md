@@ -149,9 +149,10 @@ What it creates is an ordinary transaction with a `RecurringTransactionId`, whic
 
 `Kontorfish.Worker` creates the transactions that are due, directly after starting and then every minute. In the image it is an s6 service that starts after the migrations (`docker/rootfs/etc/s6-overlay/s6-rc.d/worker/`); the AppHost starts it as the resource `worker`. It needs only the database connection and opens no port.
 
-- `FindPossiblyDueAsync` finds what is due in any time zone. `CreateDueAsync` then locks each recurring transaction and decides in its own time zone. Several workers can therefore run on one database.
+- `FindDueAsync` finds what is due, each in its own time zone. `CreateDueAsync` then locks each recurring transaction and decides again. Several workers can therefore run on one database.
 - If one recurring transaction fails, the worker logs it and goes on with the next. If the whole check fails, for example because the database is unreachable, it logs that. It tries both again a minute later.
-- After every check that reached the database, also if single recurring transactions failed, it writes the file in `Kontorfish:WorkerHeartbeatFile`. Only the image sets that. The container's health check (`docker/healthcheck.mjs`) fails if the process isn't running, has not finished a check since it started, or finished the last one more than five minutes ago.
+- After every check that worked, it writes the file in `Kontorfish:WorkerHeartbeatFile`. Only the image sets that. A check works if nothing was due or at least one recurring transaction could be processed; it doesn't if the database was unreachable or everything that was due failed, for example because the database is read-only. A single broken recurring transaction therefore also counts as a failure while it is the only one due. That is accepted: from the worker's side it looks the same.
+- The container's health check (`docker/healthcheck.mjs`) fails if the process isn't running, no check has worked since it started, or the last one that worked was more than five minutes ago.
 - It gets the API's `appsettings.json` through the project reference and can't have its own: publishing fails if both exist.
 
 The integration tests wait for the real worker (`WorkerTests`), so a test there can take over a minute. In every other test it runs along, too.

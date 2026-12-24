@@ -17,7 +17,7 @@ namespace Kontorfish.Api.Tests.Worker;
 /// </summary>
 public sealed class DueTransactionsWorkerTests : IDisposable
 {
-    private static readonly DateTimeOffset Now = new(2027, 1, 31, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now = new(2027, 1, 31, 11, 0, 0, TimeSpan.Zero);
 
     private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory();
     private readonly FakeTimeProvider _time = new(Now);
@@ -46,11 +46,13 @@ public sealed class DueTransactionsWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task One_that_fails_is_logged_and_does_not_stop_the_others()
+    public async Task One_that_fails_does_not_stop_the_others_but_there_is_no_heartbeat_while_all_of_them_fail()
     {
         var ct = TestContext.Current.CancellationToken;
         var database = new DbContextOptionsBuilder<KontorfishDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new KontorfishDbContext(database);
+        // Not due yet: the day begins there an hour later. It would fail too.
+        db.RecurringTransactions.Add(Recurring(new DateOnly(2027, 2, 1), "Pacific/Kwajalein"));
         RecurringTransaction[] due = [Recurring(new DateOnly(2027, 1, 30)), Recurring(new DateOnly(2027, 1, 31))];
         db.RecurringTransactions.AddRange(due);
         await db.SaveChangesAsync(ct);
@@ -60,6 +62,16 @@ public sealed class DueTransactionsWorkerTests : IDisposable
 
         Assert.Contains($"{due[0].Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
         Assert.Contains($"{due[1].Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
+        db.RecurringTransactions.Remove(due[0]);
+        await db.SaveChangesAsync(ct);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        // By now, the check before it is over.
+        Assert.Contains($"{due[1].Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
+        Assert.False(File.Exists(HeartbeatFile));
+
+        db.RecurringTransactions.Remove(due[1]);
+        await db.SaveChangesAsync(ct);
+        _time.Advance(TimeSpan.FromMinutes(1));
         await WaitForHeartbeatAsync(ct);
 
         await worker.StopAsync(ct);
@@ -68,7 +80,7 @@ public sealed class DueTransactionsWorkerTests : IDisposable
     private static KontorfishDbContext Unreachable() =>
         new(new DbContextOptionsBuilder<KontorfishDbContext>().UseNpgsql(FakePostgres.UnreachableConnectionString).Options);
 
-    private static RecurringTransaction Recurring(DateOnly next) => new()
+    private static RecurringTransaction Recurring(DateOnly next, string timeZone = "UTC") => new()
     {
         AccountId = Guid.NewGuid(),
         Amount = -1,
@@ -78,7 +90,7 @@ public sealed class DueTransactionsWorkerTests : IDisposable
         IntervalUnit = IntervalUnit.Months,
         NextDate = next,
         OriginalDay = next.Day,
-        TimeZone = "UTC",
+        TimeZone = timeZone,
     };
 
     private DueTransactionsWorker CreateWorker(Func<KontorfishDbContext> openDatabase)

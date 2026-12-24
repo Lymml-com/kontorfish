@@ -14,7 +14,7 @@ async function checkPage(path) {
   }
 }
 
-// The process has to run, and to have finished a check recently: it can also hang or restart again and again.
+// The process has to run, and a check has to have worked recently: it can also hang, fail or restart again and again.
 function checkWorker() {
   const isUp = execFileSync('/command/s6-svstat', ['-o', 'up', '/run/service/worker'], { encoding: 'utf8' }).trim();
   if (isUp !== 'true') {

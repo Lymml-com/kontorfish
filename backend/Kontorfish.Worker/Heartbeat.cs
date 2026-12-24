@@ -1,8 +1,8 @@
 namespace Kontorfish.Worker;
 
 /// <summary>
-/// Tells the container's health check that the worker still does its work: a file that is written after every check. The
-/// worker has no port to ask.
+/// Tells the container's health check that the worker still does its work: a file that is written after every check that
+/// worked. The worker has no port to ask.
 /// </summary>
 public sealed class Heartbeat(IConfiguration configuration)
 {

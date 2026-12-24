@@ -17,8 +17,10 @@ public sealed partial class DueTransactionsWorker(
         {
             try
             {
-                await CreateAllDueAsync(stoppingToken);
-                await heartbeat.BeatAsync(stoppingToken);
+                if (await CreateAllDueAsync(stoppingToken))
+                {
+                    await heartbeat.BeatAsync(stoppingToken);
+                }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
@@ -28,14 +30,16 @@ public sealed partial class DueTransactionsWorker(
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    private async Task CreateAllDueAsync(CancellationToken cancellationToken)
+    /// <summary>Returns whether it works: nothing was due, or at least one recurring transaction could be processed.</summary>
+    private async Task<bool> CreateAllDueAsync(CancellationToken cancellationToken)
     {
         List<Guid> ids;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            ids = await DatabaseOf(scope).FindPossiblyDueAsync(time.GetUtcNow(), cancellationToken);
+            ids = await DatabaseOf(scope).FindDueAsync(time.GetUtcNow(), cancellationToken);
         }
 
+        var works = ids.Count == 0;
         foreach (var id in ids)
         {
             // Each has its own DbContext, so that nothing of one that failed is saved with the next.
@@ -43,12 +47,15 @@ public sealed partial class DueTransactionsWorker(
             try
             {
                 await DatabaseOf(scope).CreateDueAsync(id, time, cancellationToken);
+                works = true;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 LogCreatingFailed(exception, id);
             }
         }
+
+        return works;
     }
 
     private static KontorfishDbContext DatabaseOf(AsyncServiceScope scope) =>

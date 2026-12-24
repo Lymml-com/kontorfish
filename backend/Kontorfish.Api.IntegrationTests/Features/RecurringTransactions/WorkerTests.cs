@@ -53,12 +53,75 @@ public sealed class WorkerTests(SharedApp sharedApp)
             var unwanted = created.Single(t => Describe(t) == $"Missed {today:yyyy-MM-dd}").GetProperty("id").GetGuid();
             using var deleted = await TransactionsApi.DeleteAsync(browser, unwanted, ct);
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            // Without a heartbeat from now on, because only the broken one is due.
+            File.Delete(sharedApp.WorkerHeartbeatFile);
             // Once this one is created, the worker has checked again.
             await MakeDueAsync(db, later, today, ct);
 
             var afterwards = await WaitForTransactionsAsync(browser, account, 5, ct);
             Assert.Contains($"Later {today:yyyy-MM-dd}", afterwards.Select(Describe));
             Assert.DoesNotContain($"Missed {today:yyyy-MM-dd}", afterwards.Select(Describe));
+            // One of the two that were due could be processed.
+            await WaitForHeartbeatAsync(ct);
+        }
+    }
+
+    [Fact]
+    public async Task What_the_worker_creates_follows_an_edit_and_an_edit_of_an_outdated_form_repeats_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var id = await SetUpWeeklyAsync(browser, account, "Rent", ct);
+            await EditAsync(browser, id, other, -2_000, "Flat", today.AddDays(7), ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            await MakeDueAsync(db, id, today.AddDays(-7), ct);
+
+            var created = await WaitForTransactionsAsync(browser, other, 2, ct);
+            Assert.Equal([$"Flat {today:yyyy-MM-dd}", $"Flat {today.AddDays(-7):yyyy-MM-dd}"], created.Select(Describe));
+            Assert.All(created, transaction => Assert.Equal(-2_000, transaction.GetProperty("amount").GetInt64()));
+
+            // The User opened the form before the worker created them.
+            await EditAsync(browser, id, other, -3_000, "Flat", today.AddDays(-7), ct);
+
+            var changed = await WaitForTransactionsAsync(browser, other, 2, ct);
+            Assert.Equal(created.Select(Describe), changed.Select(Describe));
+            Assert.All(changed, transaction => Assert.Equal(-3_000, transaction.GetProperty("amount").GetInt64()));
+            var edited = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
+            Assert.Equal($"{today.AddDays(7):yyyy-MM-dd}", edited.GetProperty("nextDate").GetString());
+            Assert.Empty((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions);
+        }
+    }
+
+    [Fact]
+    public async Task What_the_worker_created_stays_after_the_deletion_and_the_worker_goes_on()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var deletedRule = await SetUpWeeklyAsync(browser, account, "Deleted", ct);
+            var kept = await SetUpWeeklyAsync(browser, account, "Kept", ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            await MakeDueAsync(db, deletedRule, today, ct);
+            var created = Assert.Single(await WaitForTransactionsAsync(browser, account, 1, ct));
+            Assert.Equal(deletedRule, created.GetProperty("recurringTransactionId").GetGuid());
+
+            using var deleted = await RecurringTransactionsApi.DeleteAsync(browser, deletedRule, ct);
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            // Once this one is created, the worker has checked again.
+            await MakeDueAsync(db, kept, today, ct);
+
+            var afterwards = (await WaitForTransactionsAsync(browser, account, 2, ct)).ToDictionary(Describe);
+            Assert.Equal([$"Deleted {today:yyyy-MM-dd}", $"Kept {today:yyyy-MM-dd}"], afterwards.Keys.Order());
+            Assert.Equal(
+                JsonValueKind.Null, afterwards[$"Deleted {today:yyyy-MM-dd}"].GetProperty("recurringTransactionId").ValueKind);
         }
     }
 
@@ -107,6 +170,28 @@ public sealed class WorkerTests(SharedApp sharedApp)
             },
             ct);
 
+    /// <summary>Changes the amount of all transactions and keeps the interval and the next date that was shown.</summary>
+    private static async Task EditAsync(
+        HttpClient browser, Guid id, Guid accountId, long amount, string title, DateOnly shownNextDate, CancellationToken ct)
+    {
+        using var response = await RecurringTransactionsApi.PutAsync(
+            browser,
+            id,
+            new
+            {
+                accountId,
+                amount,
+                title,
+                intervalCount = 1,
+                intervalUnit = "weeks",
+                nextDate = shownNextDate,
+                shownNextDate,
+                applyTo = "all",
+            },
+            ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
     private static Task<int> MakeDueAsync(DbContext db, Guid id, DateOnly nextDate, CancellationToken ct) =>
         db.Set<RecurringTransaction>().Where(r => r.Id == id)
             .ExecuteUpdateAsync(set => set.SetProperty(r => r.NextDate, nextDate), ct);
@@ -127,6 +212,16 @@ public sealed class WorkerTests(SharedApp sharedApp)
             }
 
             await Task.Delay(TimeSpan.FromSeconds(1), timeout.Token);
+        }
+    }
+
+    private async Task WaitForHeartbeatAsync(CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!File.Exists(sharedApp.WorkerHeartbeatFile))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), timeout.Token);
         }
     }
 
