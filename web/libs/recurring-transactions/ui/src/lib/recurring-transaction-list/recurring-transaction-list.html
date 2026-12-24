@@ -40,7 +40,13 @@
               @for (recurring of recurringTransactions(); track recurring.id) {
                 <tr>
                   <th scope="row">
-                    {{ recurring.title }}
+                    <a
+                      [routerLink]="[
+                        '/recurring-transactions',
+                        recurring.id,
+                        'edit',
+                      ]"
+                      >{{ recurring.title }}</a>&ngsp;
                     @if (recurring.payee) {
                       <span class="recurring__payee">{{
                         recurring.payee

@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -17,6 +18,7 @@ import {
   exampleAmount,
   formatDay,
   formatMoney,
+  formatUnsigned,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -45,14 +47,27 @@ export interface RecurringTransactionFormValue {
   /** `null` if it is missing or not a whole number. */
   intervalCount: number | null;
   intervalUnit: IntervalUnitView;
-  /** A calendar day, such as `2026-12-31`. */
-  firstDate: string | null;
+  /** The first date of a new one, otherwise the next date. A calendar day, such as `2026-12-31`. */
+  date: string | null;
+  endDate: string | null;
+}
+
+/** What was saved of a recurring transaction, as in `RecurringTransactionFormValue`. */
+export interface EditedRecurringTransactionView {
+  account: FormAccountView;
+  amount: number;
+  title: string;
+  payee: string | null;
+  description: string | null;
+  intervalCount: number;
+  intervalUnit: IntervalUnitView;
+  nextDate: string;
   endDate: string | null;
 }
 
 /** Why the recurring transaction wasn't saved. */
 export type RecurringTransactionFormError =
-  | { reason: 'notSaved' | 'maybeSaved' }
+  | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold. */
@@ -64,7 +79,7 @@ interface Entered {
   description: string;
   intervalCount: string;
   intervalUnit: string;
-  firstDate: string;
+  date: string;
   endDate: string;
 }
 
@@ -72,7 +87,7 @@ interface Entered {
 type AmountError =
   Extract<ParsedMoney, { error: string }>['error'] | 'negative';
 
-/** The form for a new recurring transaction. */
+/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
   imports: [RouterLink],
@@ -83,7 +98,9 @@ type AmountError =
 export class RecurringTransactionForm {
   /** To choose from, in this order. At least one. */
   readonly accounts = input.required<readonly FormAccountView[]>();
-  /** What the first date starts as. If it changes, it never replaces a date that was entered. */
+  /** Its Account is chosen at first, otherwise the first one. */
+  readonly recurringTransaction = input<EditedRecurringTransactionView>();
+  /** What the first date of a new one starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
   readonly errors = input<readonly RecurringTransactionFormError[]>([]);
   readonly format = input.required<MoneyFormat>();
@@ -100,15 +117,54 @@ export class RecurringTransactionForm {
   );
   protected readonly units = intervalUnits;
 
-  protected readonly chosenId = signal<string | undefined>(undefined);
-  /** The amount is read in its currency. */
-  protected readonly account = computed((): FormAccountView => {
+  protected readonly initialAccount = computed((): FormAccountView => {
     const accounts = this.accounts();
-    return accounts.find(({ id }) => id === this.chosenId()) ?? accounts[0];
+    const own = this.recurringTransaction()?.account.id;
+    return accounts.find(({ id }) => id === own) ?? accounts[0];
   });
+  protected readonly chosenId = linkedSignal(() => this.initialAccount().id);
+  /** The amount is read in its currency. */
+  protected readonly account = computed(
+    (): FormAccountView =>
+      this.accounts().find(({ id }) => id === this.chosenId()) ??
+      this.initialAccount(),
+  );
   protected readonly example = computed(() =>
     exampleAmount(this.account().currency, this.format().numbers),
   );
+
+  /** What the fields start with. */
+  protected readonly initial = computed((): Entered => {
+    const saved = this.recurringTransaction();
+    if (!saved) {
+      return {
+        isExpense: true,
+        amount: '',
+        title: '',
+        payee: '',
+        description: '',
+        intervalCount: '1',
+        intervalUnit: 'months',
+        date: this.today() ?? '',
+        endDate: '',
+      };
+    }
+    const { amount, account } = saved;
+    return {
+      isExpense: amount < 0,
+      amount: formatUnsigned(
+        { amount, currency: account.currency },
+        this.format().numbers,
+      ),
+      title: saved.title,
+      payee: saved.payee ?? '',
+      description: saved.description ?? '',
+      intervalCount: String(saved.intervalCount),
+      intervalUnit: saved.intervalUnit,
+      date: saved.nextDate,
+      endDate: saved.endDate ?? '',
+    };
+  });
 
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
@@ -146,7 +202,7 @@ export class RecurringTransactionForm {
       description: entered.description,
       intervalCount: Number.isSafeInteger(count) ? count : null,
       intervalUnit: entered.intervalUnit as IntervalUnitView,
-      firstDate: entered.firstDate || null,
+      date: entered.date || null,
       endDate: entered.endDate || null,
     });
   }
@@ -174,7 +230,7 @@ export class RecurringTransactionForm {
 
   /** The values for a message, with amounts and days in the User's formats. */
   private shownParams({ code, params = {} }: InputErrorView) {
-    const { min, max } = params;
+    const { min, max, last } = params;
     const dateFormat = this.dateFormat();
     switch (code) {
       case 'amount.tooLarge':
@@ -185,8 +241,12 @@ export class RecurringTransactionForm {
           ),
         };
       case 'firstDate.beforeToday':
+      case 'nextDate.beforeToday':
         return { min: formatDay(String(min), dateFormat) };
+      case 'nextDate.alreadyHandled':
+        return { last: formatDay(String(last), dateFormat) };
       case 'firstDate.tooLate':
+      case 'nextDate.tooLate':
         return { max: formatDay(String(max), dateFormat) };
       default:
         return params;

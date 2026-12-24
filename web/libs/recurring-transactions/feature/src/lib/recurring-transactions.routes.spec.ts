@@ -121,4 +121,73 @@ describe('recurringTransactionsRoutes', () => {
 
     expect(router.url).toBe('/');
   });
+
+  /** Goes from the form for a new one to this one's, which is loaded, and submits it with this title. */
+  async function edit(
+    {
+      http,
+      page,
+      settle,
+      router,
+      save,
+    }: Awaited<ReturnType<typeof submitForm>>,
+    id: string,
+    title: string,
+  ) {
+    save.flush(null, { status: 500, statusText: 'Error' });
+    await router.navigateByUrl(`/recurring-transactions/${id}/edit`);
+    TestBed.tick();
+    http
+      .expectOne(`${origin}/api/recurring-transactions/${id}`)
+      .flush({ ...rent, id, description: null });
+    http
+      .expectOne(`${origin}/api/accounts`)
+      .flush({ accounts: [rent.account] });
+    await settle();
+    const input = page().querySelector<HTMLInputElement>('input[name=title]');
+    if (input) input.value = title;
+    page()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    return http.expectOne({
+      method: 'PUT',
+      url: `/api/recurring-transactions/${id}`,
+    });
+  }
+
+  it('leads from the form for editing to the list, which shows the changes', async () => {
+    const context = await submitForm('Rent');
+    const { http, page, settle, router } = context;
+
+    const save = await edit(context, 'r', 'Flat');
+    save.flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => expect(router.url).toBe('/recurring-transactions'));
+    TestBed.tick();
+    http
+      .expectOne(`${origin}/api/recurring-transactions`)
+      .flush({ recurringTransactions: [{ ...rent, title: 'Flat' }] });
+    await settle();
+
+    expect(page().querySelector('tbody')?.textContent).toContain('Flat');
+  });
+
+  it('leaves a User alone who has opened another one while the changes were being saved', async () => {
+    const context = await submitForm('Rent');
+    const { http, settle, router } = context;
+
+    const save = await edit(context, 'r', 'Flat');
+    await router.navigateByUrl('/recurring-transactions/s/edit');
+    TestBed.tick();
+    http
+      .expectOne(`${origin}/api/recurring-transactions/s`)
+      .flush({ ...rent, id: 's', description: null });
+    http
+      .expectOne(`${origin}/api/accounts`)
+      .flush({ accounts: [rent.account] });
+    await settle();
+    save.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    expect(router.url).toBe('/recurring-transactions/s/edit');
+  });
 });

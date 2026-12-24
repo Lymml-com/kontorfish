@@ -4,7 +4,10 @@ import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn } from 'storybook/test';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
-import { RecurringTransactionForm } from './recurring-transaction-form';
+import {
+  EditedRecurringTransactionView,
+  RecurringTransactionForm,
+} from './recurring-transaction-form';
 
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const yen = { id: '2', name: 'Yen', currency: 'JPY' };
@@ -69,7 +72,7 @@ export const Expense = meta.story({
       description: 'Flat 3',
       intervalCount: 1,
       intervalUnit: 'months',
-      firstDate: '2026-12-31',
+      date: '2026-12-31',
       endDate: null,
     });
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
@@ -104,10 +107,82 @@ export const IncomeInAnotherCurrency = meta.story({
         amount: 3000,
         intervalCount: 2,
         intervalUnit: 'weeks',
-        firstDate: '2027-01-15',
+        date: '2027-01-15',
         endDate: '2027-12-31',
       }),
     );
+  },
+});
+
+const savings = { id: '3', name: 'Savings', currency: 'EUR' };
+
+const salary: EditedRecurringTransactionView = {
+  account: savings,
+  amount: 250000,
+  title: 'Salary',
+  payee: 'Employer',
+  description: 'Net\npay',
+  intervalCount: 2,
+  intervalUnit: 'weeks',
+  nextDate: '2027-02-28',
+  endDate: '2027-12-31',
+};
+
+/** It starts with everything that was saved. */
+export const Edit = meta.story({
+  args: { accounts: [wallet, savings], recurringTransaction: salary },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Edit recurring transaction' }),
+    ).toBeVisible();
+    await expect(canvas.queryByLabelText('First date')).toBeNull();
+    await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-02-28');
+    await expect(canvas.getByLabelText('End date')).toHaveAccessibleDescription(
+      'Optional. The last day it can be due. A day before the next date ends it.',
+    );
+    const save = canvas.getByRole('button', { name: 'Save' });
+
+    await userEvent.click(save);
+    const unchanged = {
+      accountId: '3',
+      amount: 250000,
+      title: 'Salary',
+      payee: 'Employer',
+      description: 'Net\npay',
+      intervalCount: 2,
+      intervalUnit: 'weeks',
+      date: '2027-02-28',
+      endDate: '2027-12-31',
+    };
+    await expect(args.submitted).toHaveBeenLastCalledWith(unchanged);
+
+    await userEvent.selectOptions(canvas.getByLabelText('Account'), 'Wallet');
+    await userEvent.click(canvas.getByLabelText('Expense'));
+    await userEvent.clear(canvas.getByLabelText('End date'));
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith({
+      ...unchanged,
+      accountId: '1',
+      amount: -250000,
+      endDate: null,
+    });
+  },
+});
+
+export const EditWithoutOptionalFields = meta.story({
+  args: {
+    accounts: [savings],
+    recurringTransaction: {
+      ...salary,
+      payee: null,
+      description: null,
+      endDate: null,
+    },
+  },
+  play: async ({ canvas }) => {
+    for (const label of ['Payee', 'Description', 'End date']) {
+      await expect(canvas.getByLabelText(label)).toHaveValue('');
+    }
   },
 });
 
@@ -127,7 +202,7 @@ export const LeftEmpty = meta.story({
       description: '',
       intervalCount: null,
       intervalUnit: 'months',
-      firstDate: null,
+      date: null,
       endDate: null,
     });
 
@@ -175,6 +250,9 @@ export const UnreadableAmount = meta.story({
 export const Rejected = meta.story({
   args: {
     errors: [
+      { reason: 'invalidInput', code: 'account.unknown', params: {} },
+      { reason: 'invalidInput', code: 'account.otherWorkspace', params: {} },
+      { reason: 'invalidInput', code: 'account.otherCurrency', params: {} },
       { reason: 'invalidInput', code: 'amount.zero', params: {} },
       {
         reason: 'invalidInput',
@@ -207,6 +285,22 @@ export const Rejected = meta.story({
         code: 'firstDate.tooLate',
         params: { max: '2036-12-31' },
       },
+      { reason: 'invalidInput', code: 'nextDate.missing', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'nextDate.beforeToday',
+        params: { min: '2026-12-31' },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'nextDate.alreadyHandled',
+        params: { last: '2026-12-31' },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'nextDate.tooLate',
+        params: { max: '2036-12-31' },
+      },
       { reason: 'invalidInput', code: 'endDate.beforeFirstDate', params: {} },
       { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
       { reason: 'invalidInput' },
@@ -218,6 +312,9 @@ export const Rejected = meta.story({
         .getAllByRole('listitem')
         .map((item) => item.textContent?.trim().replace(/\s/g, ' ')),
     ).toEqual([
+      "This Account doesn't exist any more. Choose another one.",
+      'This Account is in another Workspace. Choose another one.',
+      'This Account has another currency. Choose another one.',
       "The amount can't be 0.",
       'The amount can be at most € 10,000,000,000.00.',
       'Enter a title.',
@@ -230,6 +327,10 @@ export const Rejected = meta.story({
       'Enter the first date.',
       "The first date can't be before today, 31.12.2026.",
       "The first date can't be after 31.12.2036.",
+      'Enter the next date.',
+      "The next date can't be before today, 31.12.2026.",
+      'The next date has to be after 31.12.2026, because it was already due on that day.',
+      "The next date can't be after 31.12.2036.",
       "The end date can't be before the first date.",
       "Kontorfish doesn't know your time zone. Choose another one in your Preferences.",
       'Kontorfish rejected your input. Check it and try again.',
@@ -259,5 +360,19 @@ export const Saving = meta.story({
   args: { saving: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+  },
+});
+
+/** It was deleted while its form was open. */
+export const Missing = meta.story({
+  args: {
+    accounts: [savings],
+    recurringTransaction: salary,
+    errors: [{ reason: 'missing' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "this recurring transaction doesn't exist any more",
+    );
   },
 });

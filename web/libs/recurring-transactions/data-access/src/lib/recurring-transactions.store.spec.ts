@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChosenPreferences } from '@kontorfish/shared/data-access';
 import {
   NewRecurringTransaction,
+  RecurringTransactionChanges,
   RecurringTransactionsStore,
 } from './recurring-transactions.store';
 
@@ -27,6 +28,21 @@ const rent: NewRecurringTransaction = {
   endDate: null,
 };
 const listedRent = { id: 'r', title: 'Rent', account: wallet };
+const openedUrl = `${origin}/api/recurring-transactions/r`;
+const editUrl = '/api/recurring-transactions/r';
+const visa = { id: '2', name: 'Visa', currency: 'EUR' };
+const yen = { id: '3', name: 'Yen', currency: 'JPY' };
+const openedRent = { id: 'r', title: 'Rent', account: wallet };
+const changes: RecurringTransactionChanges = {
+  accountId: '2',
+  amount: -130000,
+  title: 'Rent',
+  intervalCount: 1,
+  intervalUnit: 'months',
+  nextDate: '2027-02-28',
+  shownNextDate: '2027-01-31',
+  endDate: null,
+};
 
 describe('RecurringTransactionsStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -174,5 +190,108 @@ describe('RecurringTransactionsStore', () => {
     await created;
 
     expect(store.errors()).toEqual([]);
+  });
+
+  describe('for one that is opened', () => {
+    /** Opens it and answers both requests, or only the first if it fails. */
+    async function open(
+      { store, http }: ReturnType<typeof setup>,
+      { status = 200, accounts = [visa, wallet, yen], title = 'Rent' } = {},
+    ) {
+      store.openRecurringTransaction('r');
+      expect(store.openedStatus()).toBe('loading');
+      expect(store.opened()).toBeUndefined();
+      TestBed.tick();
+      http
+        .expectOne(openedUrl)
+        .flush(status === 200 ? { ...openedRent, title } : null, {
+          status,
+          statusText: 'Answer',
+        });
+      http.expectOne(accountsUrl).flush({ accounts });
+      await stable();
+    }
+
+    it('loads it anew each time, with the Accounts in its currency', async () => {
+      const context = setup();
+      const { store } = context;
+      await open(context);
+      expect(store.openedStatus()).toBe('loaded');
+      expect(store.opened()).toEqual(openedRent);
+      expect(store.openedAccounts()).toEqual([visa, wallet]);
+
+      await open(context, { title: 'Flat' });
+      expect(store.opened()?.title).toBe('Flat');
+    });
+
+    it('offers its own Account even if that is not in the list', async () => {
+      const context = setup();
+      await open(context, { accounts: [visa] });
+      expect(context.store.openedAccounts()).toEqual([wallet, visa]);
+    });
+
+    it.each([
+      [404, 'missing'],
+      [500, 'failed'],
+    ])('answers a %i with %s', async (status, expected) => {
+      const context = setup();
+      await open(context, { status });
+      expect(context.store.openedStatus()).toBe(expected);
+      expect(context.store.opened()).toBeUndefined();
+      expect(context.store.openedAccounts()).toEqual([]);
+    });
+
+    it('never lets the ID lead to another endpoint', () => {
+      const { store, http } = setup();
+      store.openRecurringTransaction('../accounts');
+      TestBed.tick();
+      http.expectOne(`${origin}/api/recurring-transactions/..%2Faccounts`);
+      http.expectOne(accountsUrl);
+    });
+
+    it('saves the changes and loads an open list again', async () => {
+      const { store, http, answerList } = setup();
+      store.load();
+      await answerList([listedRent]);
+
+      const edited = store.edit('r', changes);
+      expect(store.saving()).toBe(true);
+      const request = http.expectOne({ method: 'PUT', url: editUrl });
+      expect(request.request.body).toEqual(changes);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(await edited).toBe(true);
+      expect(store.saving()).toBe(false);
+      await answerList([]);
+    });
+
+    it("says why the changes weren't saved, until it is opened again", async () => {
+      const context = setup();
+      const { store, http } = context;
+      const code = 'nextDate.beforeToday';
+      const params = { min: '2027-01-15' };
+      for (const [status, body, errors] of [
+        [
+          400,
+          { errors: [{ pointer: '#/nextDate', code, params }] },
+          [{ reason: 'invalidInput', code, params }],
+        ],
+        [404, null, [{ reason: 'missing' }]],
+        [500, null, [{ reason: 'notSaved' }]],
+      ] as const) {
+        const edited = store.edit('r', changes);
+        http.expectOne(editUrl).flush(body, { status, statusText: 'Error' });
+        expect(await edited).toBe(false);
+        expect(store.errors()).toEqual(errors);
+      }
+
+      const edited = store.edit('r', changes);
+      http.expectOne(editUrl).error(new ProgressEvent('error'));
+      expect(await edited).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
+
+      await open(context);
+      expect(store.errors()).toEqual([]);
+    });
   });
 });
