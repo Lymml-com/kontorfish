@@ -4,6 +4,7 @@ using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.TimeZones;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction;
 
@@ -13,24 +14,29 @@ public static class RecurringTransactionChange
     private const string NextDateField = "#/nextDate";
 
     /// <summary>
-    /// Changes the recurring transaction and creates what is due, or says everything that is wrong with the input. The
-    /// caller holds the lock and saves only if there are no errors.
+    /// Changes the recurring transaction, if chosen also the transactions it has created, and creates what is due. Or says
+    /// everything that is wrong with the input. Part of it is already saved then, so the caller holds the lock in a database
+    /// transaction, and saves the rest and commits only if there are no errors.
     /// </summary>
     /// <param name="db">Has to track the recurring transaction.</param>
     /// <param name="recurring">The recurring transaction as it is now.</param>
     /// <param name="request">What the User entered.</param>
     /// <param name="accountError">What is wrong with the Account, if anything.</param>
     /// <param name="now">The current moment.</param>
-    public static IReadOnlyList<InputError> Change(
+    /// <param name="cancellationToken">Cancels reading and saving.</param>
+    public static async Task<IReadOnlyList<InputError>> ChangeAsync(
         this KontorfishDbContext db,
         RecurringTransaction recurring,
         EditRecurringTransactionRequest request,
         InputError? accountError,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var shownNextDate = request.ShownNextDate ?? recurring.NextDate;
         // What was due before the edit gets the values from before it, no matter whether the worker was on time.
         db.CreateDue(recurring, now);
+        // Now, so that they count as created below.
+        await db.SaveChangesAsync(cancellationToken);
 
         var texts = TransactionTexts.Read(request.Title, request.Payee, request.Description, out var textErrors);
         InputError[] intervalErrors = [.. IntervalInput.Check(request.IntervalCount, request.IntervalUnit)];
@@ -56,14 +62,62 @@ public static class RecurringTransactionChange
             return errors;
         }
 
+        var before = new PassedOn(
+            recurring.Amount, new TransactionTexts(recurring.Title, recurring.Payee, recurring.Description));
+        var after = new PassedOn(request.Amount!.Value, texts);
+        if (after != before)
+        {
+            var created = db.Transactions.Where(transaction => transaction.RecurringTransactionId == recurring.Id);
+            if (request.ApplyTo is null && await created.CountAsync(cancellationToken) is > 0 and var count)
+            {
+                return [ApplyToMissing(count)];
+            }
+
+            if (request.ApplyTo is ApplyTo.All)
+            {
+                await OverwriteAsync(created, before, after, cancellationToken);
+            }
+        }
+
         recurring.AccountId = request.AccountId;
-        recurring.Amount = request.Amount!.Value;
+        recurring.Amount = after.Amount;
         recurring.Title = texts.Title;
         recurring.Payee = texts.Payee;
         recurring.Description = texts.Description;
         db.CreateDue(recurring, now);
         return [];
     }
+
+    /// <summary>What a recurring transaction passes on to those it creates and that can be changed there afterwards.</summary>
+    private sealed record PassedOn(long Amount, TransactionTexts Texts);
+
+    /// <summary>Sets only what the edit changes, so that other corrections stay.</summary>
+    private static Task<int> OverwriteAsync(
+        IQueryable<Transaction> created, PassedOn before, PassedOn after, CancellationToken cancellationToken) =>
+        created.ExecuteUpdateAsync(
+            update =>
+            {
+                if (after.Amount != before.Amount)
+                {
+                    update.SetProperty(transaction => transaction.Amount, after.Amount);
+                }
+
+                if (after.Texts.Title != before.Texts.Title)
+                {
+                    update.SetProperty(transaction => transaction.Title, after.Texts.Title);
+                }
+
+                if (after.Texts.Payee != before.Texts.Payee)
+                {
+                    update.SetProperty(transaction => transaction.Payee, after.Texts.Payee);
+                }
+
+                if (after.Texts.Description != before.Texts.Description)
+                {
+                    update.SetProperty(transaction => transaction.Description, after.Texts.Description);
+                }
+            },
+            cancellationToken);
 
     private static InputError? ChangeNextDate(RecurringTransaction recurring, DateOnly? next, DateOnly shown, DateOnly today)
     {
@@ -109,6 +163,14 @@ public static class RecurringTransactionChange
         recurring.StartAnewOn(date);
         return null;
     }
+
+    private static InputError ApplyToMissing(int count) => new(
+        "#/applyTo",
+        "applyTo.missing",
+        new Dictionary<string, object> { ["count"] = count },
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"Choose whether the change applies to future transactions only or also to the {count} already created."));
 
     private static InputError BeforeToday(DateOnly today) => new(
         NextDateField,

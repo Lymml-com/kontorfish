@@ -29,7 +29,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var rent = await AddAsync("2027-01-31");
         var savings = Guid.NewGuid();
 
-        Edit(rent, new(savings, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), null, Day("2027-06-30"), " ", "Net"));
+        await EditAsync(rent, new(savings, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), null, Day("2027-06-30"), " ", "Net"));
 
         Assert.Equal((savings, 5_000, "Salary", null, "Net"), (rent.AccountId, rent.Amount, rent.Title, rent.Payee, rent.Description));
         Assert.Equal((2, IntervalUnit.Weeks), (rent.IntervalCount, rent.IntervalUnit));
@@ -43,7 +43,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-02-28", originalDay: 31);
 
-        Edit(rent, Unchanged(rent) with { Title = "Flat" });
+        await EditAsync(rent, Unchanged(rent) with { Title = "Flat" });
 
         Assert.Equal((Day("2027-02-28"), 31), (rent.NextDate, rent.OriginalDay));
     }
@@ -53,7 +53,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-02-28", originalDay: 31);
 
-        Edit(rent, Unchanged(rent) with { NextDate = Day("2027-04-30") });
+        await EditAsync(rent, Unchanged(rent) with { NextDate = Day("2027-04-30") });
 
         Assert.Equal((Day("2027-04-30"), 30), (rent.NextDate, rent.OriginalDay));
     }
@@ -68,7 +68,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         async Task<string[]> CheckAsync(DateOnly next)
         {
             var rent = await AddAsync("2027-01-31", timeZone: timeZone);
-            return Errors(rent, Unchanged(rent) with { NextDate = next });
+            return await ErrorsAsync(rent, Unchanged(rent) with { NextDate = next });
         }
 
         var (min, max) = (Day(today), Day(today).AddYears(10));
@@ -83,7 +83,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-01-31");
 
-        Edit(rent, Unchanged(rent) with { Amount = -130_000, NextDate = Day("2027-01-15") });
+        await EditAsync(rent, Unchanged(rent) with { Amount = -130_000, NextDate = Day("2027-01-15") });
 
         Assert.Equal("2027-01-15 -130000", await CreatedAsync());
         Assert.Equal((Day("2027-02-15"), 15), (rent.NextDate, rent.OriginalDay));
@@ -95,8 +95,8 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var rent = await AddAsync("2027-01-15");
         _db.CreateDue(rent, Now);
 
-        Assert.Equal(["nextDate.alreadyHandled 2027-01-15"], Errors(rent, Unchanged(rent) with { NextDate = Day("2027-01-15") }));
-        Assert.Empty(Errors(rent, Unchanged(rent) with { NextDate = Day("2027-01-16") }));
+        Assert.Equal(["nextDate.alreadyHandled 2027-01-15"], await ErrorsAsync(rent, Unchanged(rent) with { NextDate = Day("2027-01-15") }));
+        Assert.Empty(await ErrorsAsync(rent, Unchanged(rent) with { NextDate = Day("2027-01-16") }));
     }
 
     [Fact]
@@ -105,7 +105,13 @@ public sealed class EditRecurringTransactionTests : IDisposable
         // The worker is late: it hasn't handled these days yet.
         var rent = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
 
-        Edit(rent, Unchanged(rent) with { Amount = -130_000, NextDate = Day("2027-01-20"), EndDate = Day("2027-01-01") });
+        await EditAsync(rent, Unchanged(rent) with
+        {
+            Amount = -130_000,
+            NextDate = Day("2027-01-20"),
+            EndDate = Day("2027-01-01"),
+            ApplyTo = ApplyTo.Future,
+        });
 
         Assert.Equal("2027-01-08 -120000, 2027-01-15 -120000", await CreatedAsync());
         Assert.Equal(Day("2027-01-20"), rent.NextDate);
@@ -121,7 +127,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var seen = Unchanged(rent);
         _db.CreateDue(rent, Now);
 
-        Edit(rent, seen with { Amount = -130_000, IntervalUnit = unit });
+        await EditAsync(rent, seen with { Amount = -130_000, IntervalUnit = unit, ApplyTo = ApplyTo.Future });
 
         Assert.Equal("2027-01-15 -120000", await CreatedAsync());
         Assert.Equal((-130_000, Day(next)), (rent.Amount, rent.NextDate));
@@ -132,9 +138,9 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-01-31");
         var seen = Unchanged(rent);
-        Edit(rent, seen with { NextDate = Day("2027-03-10") });
+        await EditAsync(rent, seen with { NextDate = Day("2027-03-10") });
 
-        Edit(rent, seen with { Title = "Flat" });
+        await EditAsync(rent, seen with { Title = "Flat" });
 
         Assert.Equal((Day("2027-01-31"), 31, "Flat"), (rent.NextDate, rent.OriginalDay, rent.Title));
     }
@@ -144,11 +150,11 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-01-31");
 
-        Edit(rent, Unchanged(rent) with { EndDate = Day("2027-01-30") });
+        await EditAsync(rent, Unchanged(rent) with { EndDate = Day("2027-01-30") });
         Assert.True(rent.IsEnded);
 
         var old = await AddAsync("2026-12-31", end: "2026-12-30");
-        Edit(old, Unchanged(old) with { Title = "Old flat", EndDate = Day("2026-12-29") });
+        await EditAsync(old, Unchanged(old) with { Title = "Old flat", EndDate = Day("2026-12-29") });
         Assert.Equal(("Old flat", Day("2026-12-31")), (old.Title, old.NextDate));
         Assert.Equal("", await CreatedAsync());
     }
@@ -158,9 +164,9 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2026-10-31", end: "2026-10-30");
 
-        Assert.Equal(["nextDate.beforeToday 2027-01-15"], Errors(rent, Unchanged(rent) with { EndDate = null }));
+        Assert.Equal(["nextDate.beforeToday 2027-01-15"], await ErrorsAsync(rent, Unchanged(rent) with { EndDate = null }));
         rent.EndDate = Day("2026-10-30");
-        Edit(rent, Unchanged(rent) with { EndDate = null, NextDate = Day("2027-01-15") });
+        await EditAsync(rent, Unchanged(rent) with { EndDate = null, NextDate = Day("2027-01-15") });
 
         Assert.Equal("2027-01-15 -120000", await CreatedAsync());
         Assert.False(rent.IsEnded);
@@ -171,9 +177,67 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2127-01-15");
 
-        Assert.Empty(Errors(rent, Unchanged(rent)));
+        Assert.Empty(await ErrorsAsync(rent, Unchanged(rent)));
         var later = Day("2127-01-16");
-        Assert.Equal(["nextDate.tooLate 2037-01-15"], Errors(rent, Unchanged(rent) with { NextDate = later, ShownNextDate = later }));
+        Assert.Equal(["nextDate.tooLate 2037-01-15"], await ErrorsAsync(rent, Unchanged(rent) with { NextDate = later, ShownNextDate = later }));
+    }
+
+    [Fact]
+    public async Task A_change_that_created_transactions_could_get_too_needs_a_choice_and_says_how_many_there_are()
+    {
+        // The worker is late: it hasn't handled these days yet, but they count.
+        var rent = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
+        var other = await AddAsync("2027-01-15");
+        await EditAsync(other, Unchanged(other));
+        var unchanged = Unchanged(rent);
+
+        foreach (var request in (EditRecurringTransactionRequest[])
+            [
+                unchanged with { Amount = -130_000 },
+                unchanged with { Title = "Flat" },
+                unchanged with { Payee = null },
+                unchanged with { Description = "Flat 3" },
+            ])
+        {
+            var error = Assert.Single(await _db.ChangeAsync(rent, request, null, Now, TestContext.Current.CancellationToken));
+            Assert.Equal(("#/applyTo", "applyTo.missing", 2), (error.Pointer, error.Code, error.Params["count"]));
+        }
+
+        Assert.Equal((-120_000, "Rent", "Landlord", null), (rent.Amount, rent.Title, rent.Payee, rent.Description));
+        await EditAsync(rent, unchanged with { Amount = -130_000, ApplyTo = ApplyTo.Future });
+        Assert.Equal(-130_000, rent.Amount);
+        Assert.Equal("2027-01-08 -120000, 2027-01-15 -120000, 2027-01-15 -120000", await CreatedAsync());
+    }
+
+    [Fact]
+    public async Task No_choice_is_needed_if_only_the_schedule_end_date_or_Account_changes()
+    {
+        var rent = await AddAsync("2027-01-15");
+
+        await EditAsync(rent, Unchanged(rent) with
+        {
+            AccountId = Guid.NewGuid(),
+            Title = " Rent ",
+            Description = " ",
+            IntervalCount = 2,
+            NextDate = Day("2027-01-20"),
+            EndDate = Day("2027-12-31"),
+        });
+
+        Assert.Equal("2027-01-15 -120000", await CreatedAsync());
+    }
+
+    [Fact]
+    public async Task No_choice_is_needed_if_no_created_transaction_is_left()
+    {
+        var rent = await AddAsync("2027-01-15");
+        await EditAsync(rent, Unchanged(rent));
+        _db.Transactions.RemoveRange(_db.Transactions);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await EditAsync(rent, Unchanged(rent) with { Title = "Flat" });
+
+        Assert.Equal("Flat", rent.Title);
     }
 
     [Fact]
@@ -181,11 +245,12 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-01-31");
 
-        var errors = _db.Change(
+        var errors = await _db.ChangeAsync(
             rent,
             new(Guid.NewGuid(), null, " ", null, null, null, null, null, new string('p', 101), new string('d', 5_001)),
             AccountChange.Check(new AccountScope(Guid.NewGuid(), "EUR"), null),
-            Now);
+            Now,
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -230,13 +295,13 @@ public sealed class EditRecurringTransactionTests : IDisposable
         recurring.Payee,
         recurring.Description);
 
-    private void Edit(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
-        Assert.Empty(Errors(recurring, request));
+    private async Task EditAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
+        Assert.Empty(await ErrorsAsync(recurring, request));
 
     /// <summary>Each error's code and the day that its message names.</summary>
-    private string[] Errors(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
+    private async Task<string[]> ErrorsAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
     [
-        .. _db.Change(recurring, request, null, Now).Select(error =>
+        .. (await _db.ChangeAsync(recurring, request, null, Now, TestContext.Current.CancellationToken)).Select(error =>
             string.Create(CultureInfo.InvariantCulture, $"{error.Code} {error.Params.Values.Single():yyyy-MM-dd}")),
     ];
 

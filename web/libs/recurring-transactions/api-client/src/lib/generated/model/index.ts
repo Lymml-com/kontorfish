@@ -6,6 +6,7 @@
  */
 
 export * from './accountType';
+export * from './applyTo';
 export * from './createRecurringTransactionRequest';
 export * from './createRecurringTransactionResponse';
 export * from './editRecurringTransactionRequest';

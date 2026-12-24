@@ -26,6 +26,10 @@ namespace Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction
 /// <param name="EndDate">The last day it can be due, or <c>null</c> if it goes on. Before the next date, it ends it.</param>
 /// <param name="Payee">Who is paid or who pays.</param>
 /// <param name="Description">Anything else the User wants to remember.</param>
+/// <param name="ApplyTo">
+/// Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has
+/// created transactions that still exist, otherwise ignored.
+/// </param>
 public sealed record EditRecurringTransactionRequest(
     Guid AccountId,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? Amount,
@@ -36,4 +40,5 @@ public sealed record EditRecurringTransactionRequest(
     DateOnly? ShownNextDate = null,
     DateOnly? EndDate = null,
     string? Payee = null,
-    string? Description = null);
+    string? Description = null,
+    ApplyTo? ApplyTo = null);

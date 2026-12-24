@@ -1376,6 +1376,13 @@
           }
         }
       },
+      "ApplyTo": {
+        "enum": [
+          "future",
+          "all",
+          null
+        ]
+      },
       "ContinuedTransaction": {
         "required": [
           "id",
@@ -1753,6 +1760,17 @@
               "string"
             ],
             "description": "Anything else the User wants to remember."
+          },
+          "applyTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist, otherwise ignored.",
+                "$ref": "#/components/schemas/ApplyTo"
+              }
+            ]
           }
         },
         "description": "Replaces everything that a User can change, so what is left out is removed. Its time zone stays the one it was created\nwith and decides which day is today."
