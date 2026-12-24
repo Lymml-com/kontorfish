@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TIME_ZONE } from '@kontorfish/shared/data-access';
+import { TIME_ZONE } from './time-zone';
 import { injectToday } from './today';
 
 describe('injectToday', () => {

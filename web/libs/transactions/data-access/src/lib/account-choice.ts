@@ -1,5 +1,11 @@
 import { computed } from '@angular/core';
-import { injectRenderedAddress } from '@kontorfish/shared/data-access';
+import {
+  currentValueOf,
+  injectRenderedAddress,
+  LoadStatus,
+  loadTimeoutMs,
+  statusOf,
+} from '@kontorfish/shared/data-access';
 import {
   ListAccountsParams,
   listAccountsResource,
@@ -13,12 +19,6 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import {
-  LoadStatus,
-  currentValueOf,
-  loadTimeoutMs,
-  statusOf,
-} from './resources';
 
 /** An Account to choose in a form. */
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;

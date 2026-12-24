@@ -1,5 +1,13 @@
 import { computed } from '@angular/core';
-import { injectRenderedAddress } from '@kontorfish/shared/data-access';
+import {
+  currentValueOf,
+  injectRenderedAddress,
+  loadTimeoutMs,
+  Opened,
+  saveTimeoutMs,
+  statusOf,
+  toOpened,
+} from '@kontorfish/shared/data-access';
 import {
   AddStartingBalanceRequest,
   getStartingBalanceResource,
@@ -14,14 +22,6 @@ import {
   withState,
 } from '@ngrx/signals';
 import { withAccountChoice } from './account-choice';
-import {
-  currentValueOf,
-  loadTimeoutMs,
-  Opened,
-  saveTimeoutMs,
-  statusOf,
-  toOpened,
-} from './resources';
 import { editErrorsOf, withSaving } from './saving';
 
 /** The opening transaction of an Account, with the Account, to correct. */

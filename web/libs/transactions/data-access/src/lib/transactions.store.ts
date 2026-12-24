@@ -1,5 +1,14 @@
 import { computed } from '@angular/core';
-import { injectRenderedAddress } from '@kontorfish/shared/data-access';
+import {
+  currentValueOf,
+  injectRenderedAddress,
+  LoadStatus,
+  loadTimeoutMs,
+  Opened,
+  saveTimeoutMs,
+  statusOf,
+  toOpened,
+} from '@kontorfish/shared/data-access';
 import {
   CreateTransactionRequest,
   EditTransactionRequest,
@@ -15,15 +24,6 @@ import {
   withState,
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
-import {
-  LoadStatus,
-  currentValueOf,
-  loadTimeoutMs,
-  Opened,
-  saveTimeoutMs,
-  statusOf,
-  toOpened,
-} from './resources';
 import { editErrorsOf, withSaving } from './saving';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */

@@ -5,7 +5,7 @@ export const loadTimeoutMs = 5_000;
 // For requests a User is waiting for.
 export const saveTimeoutMs = 10_000;
 
-/** `missing`: the Account, transaction or starting balance doesn't exist, or the User can't reach it. */
+/** `missing`: what was to be loaded doesn't exist, or the User can't reach it. */
 export type LoadStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
 /** Something to load. A new object is a new request, which drops the old answer and one still to come. */

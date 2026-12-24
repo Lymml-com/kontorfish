@@ -3,10 +3,10 @@ import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
+  injectToday,
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
 import {
-  injectToday,
   StartingBalanceInput,
   StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';

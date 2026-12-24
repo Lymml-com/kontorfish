@@ -10,4 +10,6 @@ export * from './lib/number-format';
 export * from './lib/outcome';
 export * from './lib/preferences';
 export * from './lib/provide-api';
+export * from './lib/resources';
 export * from './lib/time-zone';
+export * from './lib/today';

@@ -3,12 +3,10 @@ import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
+  injectToday,
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
-import {
-  injectToday,
-  TransactionsStore,
-} from '@kontorfish/transactions/data-access';
+import { TransactionsStore } from '@kontorfish/transactions/data-access';
 import {
   Unavailable,
   NoAccounts,

@@ -1,5 +1,5 @@
 import { computed, inject, Signal } from '@angular/core';
-import { TIME_ZONE } from '@kontorfish/shared/data-access';
+import { TIME_ZONE } from './time-zone';
 
 /**
  * The day it is in the User's time zone when the page opens, such as `2026-12-31`, or `null` if this browser doesn't
