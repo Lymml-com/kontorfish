@@ -133,6 +133,13 @@ A recurring transaction is a rule, not a transaction, and never counts towards a
 
 `GET /api/recurring-transactions` lists those of a Workspace: the active ones first, the nearest next date at the top, then the ended ones (`isEnded`), whose next date would be after their end date. Both answer 404 if the User can't reach the Workspace.
 
+`GET /api/recurring-transactions/{recurringTransactionId}` reads one, and `PUT` on the same path replaces everything but its time zone; `db.RecurringTransactionsOf(userId)` in `RecurringTransactionAccess.cs` finds those a User can reach. `PUT` runs under the lock described below:
+
+- It first creates what was due before the edit, with the old values, so that the result is the same whether or not the worker was on time.
+- A changed `nextDate` has to be from today up to 10 years after today and after `LastHandledDate`, and sets a new `OriginalDay`. If it is today, its transaction is created with the edit.
+- `shownNextDate` is the next date that the User saw before editing. If `nextDate` is the same, they haven't changed it: if it has been handled since, the rule goes on from it with the interval sent, instead of the request failing.
+- An `endDate` before the next date ends the rule. Continuing it needs a next date from today on, so that no gap is filled.
+
 What it creates is an ordinary transaction with a `RecurringTransactionId`, which can be edited, moved and deleted like any other. `DueTransactions.cs` is the only place that creates them and moves on to the next date: `CreateDue` handles every date up to and including today in the rule's time zone, but none after the end date. `POST` saves the first one together with the rule if it starts today. For an existing rule, lock its row first with `LockRecurringTransactionAsync`; `CreateDueAsync` does all of it in one database transaction. `LastHandledDate` is the last day that has been handled, even if its transaction was moved or deleted since.
 
 ## The worker

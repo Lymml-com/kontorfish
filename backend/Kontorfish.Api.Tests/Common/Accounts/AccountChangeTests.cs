@@ -1,6 +1,6 @@
-using Kontorfish.Api.Features.Transactions.EditTransaction;
+using Kontorfish.Api.Common.Accounts;
 
-namespace Kontorfish.Api.Tests.Features.Transactions;
+namespace Kontorfish.Api.Tests.Common.Accounts;
 
 public sealed class AccountChangeTests
 {

@@ -14,6 +14,8 @@ import type { Observable } from 'rxjs';
 import type {
   CreateRecurringTransactionRequest,
   CreateRecurringTransactionResponse,
+  EditRecurringTransactionRequest,
+  GetRecurringTransactionResponse,
   ListRecurringTransactionsParams,
   ListRecurringTransactionsResponse,
 } from '../model';
@@ -155,6 +157,32 @@ export class RecurringTransactionsService {
       params: filteredParams,
     });
   }
+  getRecurringTransaction<TData = GetRecurringTransactionResponse>(
+    recurringTransactionId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.get<TData>(
+      `/api/recurring-transactions/${recurringTransactionId}`,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  editRecurringTransaction<TData = void>(
+    recurringTransactionId: string,
+    editRecurringTransactionRequest: EditRecurringTransactionRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.put<TData>(
+      `/api/recurring-transactions/${recurringTransactionId}`,
+      editRecurringTransactionRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
   createRecurringTransaction<TData = CreateRecurringTransactionResponse>(
     accountId: string,
     createRecurringTransactionRequest: CreateRecurringTransactionRequest,
@@ -173,5 +201,8 @@ export class RecurringTransactionsService {
 
 export type ListRecurringTransactionsClientResult =
   NonNullable<ListRecurringTransactionsResponse>;
+export type GetRecurringTransactionClientResult =
+  NonNullable<GetRecurringTransactionResponse>;
+export type EditRecurringTransactionClientResult = NonNullable<void>;
 export type CreateRecurringTransactionClientResult =
   NonNullable<CreateRecurringTransactionResponse>;

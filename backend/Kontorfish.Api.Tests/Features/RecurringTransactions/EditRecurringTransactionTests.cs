@@ -1,0 +1,277 @@
+using System.Globalization;
+using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
+using Kontorfish.Api.Common.Workspaces;
+using Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction;
+using Kontorfish.Api.Tests.Testing;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace Kontorfish.Api.Tests.Features.RecurringTransactions;
+
+/// <summary>
+/// What an edit changes, and who can edit. Locking and saving need PostgreSQL, so only the integration tests cover them.
+/// </summary>
+public sealed class EditRecurringTransactionTests : IDisposable
+{
+    private static readonly Guid Alice = Guid.NewGuid();
+
+    /// <summary>15 January 2027 in UTC.</summary>
+    private static readonly DateTimeOffset Now = new(2027, 1, 15, 10, 30, 0, TimeSpan.Zero);
+
+    private readonly KontorfishDbContext _db = InMemoryDatabase.Create();
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task Changes_everything_but_the_time_zone_and_creates_nothing_that_is_not_due()
+    {
+        var rent = await AddAsync("2027-01-31");
+        var savings = Guid.NewGuid();
+
+        Edit(rent, new(savings, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), null, Day("2027-06-30"), " ", "Net"));
+
+        Assert.Equal((savings, 5_000, "Salary", null, "Net"), (rent.AccountId, rent.Amount, rent.Title, rent.Payee, rent.Description));
+        Assert.Equal((2, IntervalUnit.Weeks), (rent.IntervalCount, rent.IntervalUnit));
+        Assert.Equal((Day("2027-01-22"), 22, Day("2027-06-30")), (rent.NextDate, rent.OriginalDay, rent.EndDate));
+        Assert.Equal("Europe/Berlin", rent.TimeZone);
+        Assert.Equal("", await CreatedAsync());
+    }
+
+    [Fact]
+    public async Task A_next_date_that_stays_keeps_the_day_that_later_dates_return_to()
+    {
+        var rent = await AddAsync("2027-02-28", originalDay: 31);
+
+        Edit(rent, Unchanged(rent) with { Title = "Flat" });
+
+        Assert.Equal((Day("2027-02-28"), 31), (rent.NextDate, rent.OriginalDay));
+    }
+
+    [Fact]
+    public async Task A_new_next_date_sets_the_day_that_later_dates_follow()
+    {
+        var rent = await AddAsync("2027-02-28", originalDay: 31);
+
+        Edit(rent, Unchanged(rent) with { NextDate = Day("2027-04-30") });
+
+        Assert.Equal((Day("2027-04-30"), 30), (rent.NextDate, rent.OriginalDay));
+    }
+
+    [Theory]
+    [InlineData("Pacific/Pago_Pago", "2027-01-14")]
+    [InlineData("Europe/Berlin", "2027-01-15")]
+    [InlineData("Pacific/Kiritimati", "2027-01-16")]
+    public async Task A_new_next_date_is_from_today_to_10_years_after_today_in_the_time_zone_of_the_rule(
+        string timeZone, string today)
+    {
+        async Task<string[]> CheckAsync(DateOnly next)
+        {
+            var rent = await AddAsync("2027-01-31", timeZone: timeZone);
+            return Errors(rent, Unchanged(rent) with { NextDate = next });
+        }
+
+        var (min, max) = (Day(today), Day(today).AddYears(10));
+        Assert.Empty(await CheckAsync(min));
+        Assert.Empty(await CheckAsync(max));
+        Assert.Equal([$"nextDate.beforeToday {today}"], await CheckAsync(min.AddDays(-1)));
+        Assert.Equal([$"nextDate.tooLate {max:yyyy-MM-dd}"], await CheckAsync(max.AddDays(1)));
+    }
+
+    [Fact]
+    public async Task A_next_date_of_today_creates_the_transaction_with_the_new_values()
+    {
+        var rent = await AddAsync("2027-01-31");
+
+        Edit(rent, Unchanged(rent) with { Amount = -130_000, NextDate = Day("2027-01-15") });
+
+        Assert.Equal("2027-01-15 -130000", await CreatedAsync());
+        Assert.Equal((Day("2027-02-15"), 15), (rent.NextDate, rent.OriginalDay));
+    }
+
+    [Fact]
+    public async Task A_day_that_has_been_handled_cannot_be_the_next_date_again()
+    {
+        var rent = await AddAsync("2027-01-15");
+        _db.CreateDue(rent, Now);
+
+        Assert.Equal(["nextDate.alreadyHandled 2027-01-15"], Errors(rent, Unchanged(rent) with { NextDate = Day("2027-01-15") }));
+        Assert.Empty(Errors(rent, Unchanged(rent) with { NextDate = Day("2027-01-16") }));
+    }
+
+    [Fact]
+    public async Task What_was_due_before_the_edit_is_created_as_it_was_then()
+    {
+        // The worker is late: it hasn't handled these days yet.
+        var rent = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
+
+        Edit(rent, Unchanged(rent) with { Amount = -130_000, NextDate = Day("2027-01-20"), EndDate = Day("2027-01-01") });
+
+        Assert.Equal("2027-01-08 -120000, 2027-01-15 -120000", await CreatedAsync());
+        Assert.Equal(Day("2027-01-20"), rent.NextDate);
+        Assert.True(rent.IsEnded);
+    }
+
+    [Theory]
+    [InlineData(IntervalUnit.Months, "2027-02-15")]
+    [InlineData(IntervalUnit.Weeks, "2027-01-22")]
+    public async Task A_next_date_handled_since_the_User_saw_it_goes_on_with_the_new_interval(IntervalUnit unit, string next)
+    {
+        var rent = await AddAsync("2027-01-15");
+        var seen = Unchanged(rent);
+        _db.CreateDue(rent, Now);
+
+        Edit(rent, seen with { Amount = -130_000, IntervalUnit = unit });
+
+        Assert.Equal("2027-01-15 -120000", await CreatedAsync());
+        Assert.Equal((-130_000, Day(next)), (rent.Amount, rent.NextDate));
+    }
+
+    [Fact]
+    public async Task The_last_of_two_overlapping_edits_sets_the_next_date_too()
+    {
+        var rent = await AddAsync("2027-01-31");
+        var seen = Unchanged(rent);
+        Edit(rent, seen with { NextDate = Day("2027-03-10") });
+
+        Edit(rent, seen with { Title = "Flat" });
+
+        Assert.Equal((Day("2027-01-31"), 31, "Flat"), (rent.NextDate, rent.OriginalDay, rent.Title));
+    }
+
+    [Fact]
+    public async Task An_end_date_before_the_next_date_ends_it_and_an_ended_one_can_be_edited()
+    {
+        var rent = await AddAsync("2027-01-31");
+
+        Edit(rent, Unchanged(rent) with { EndDate = Day("2027-01-30") });
+        Assert.True(rent.IsEnded);
+
+        var old = await AddAsync("2026-12-31", end: "2026-12-30");
+        Edit(old, Unchanged(old) with { Title = "Old flat", EndDate = Day("2026-12-29") });
+        Assert.Equal(("Old flat", Day("2026-12-31")), (old.Title, old.NextDate));
+        Assert.Equal("", await CreatedAsync());
+    }
+
+    [Fact]
+    public async Task Continuing_an_ended_one_needs_a_next_date_from_today_on_and_leaves_the_gap()
+    {
+        var rent = await AddAsync("2026-10-31", end: "2026-10-30");
+
+        Assert.Equal(["nextDate.beforeToday 2027-01-15"], Errors(rent, Unchanged(rent) with { EndDate = null }));
+        rent.EndDate = Day("2026-10-30");
+        Edit(rent, Unchanged(rent) with { EndDate = null, NextDate = Day("2027-01-15") });
+
+        Assert.Equal("2027-01-15 -120000", await CreatedAsync());
+        Assert.False(rent.IsEnded);
+    }
+
+    [Fact]
+    public async Task A_next_date_later_than_10_years_after_today_can_stay_but_not_be_set()
+    {
+        var rent = await AddAsync("2127-01-15");
+
+        Assert.Empty(Errors(rent, Unchanged(rent)));
+        var later = Day("2127-01-16");
+        Assert.Equal(["nextDate.tooLate 2037-01-15"], Errors(rent, Unchanged(rent) with { NextDate = later, ShownNextDate = later }));
+    }
+
+    [Fact]
+    public async Task Everything_that_is_wrong_is_reported_in_the_order_of_the_form()
+    {
+        var rent = await AddAsync("2027-01-31");
+
+        var errors = _db.Change(
+            rent,
+            new(Guid.NewGuid(), null, " ", null, null, null, null, null, new string('p', 101), new string('d', 5_001)),
+            AccountChange.Check(new AccountScope(Guid.NewGuid(), "EUR"), null),
+            Now);
+
+        Assert.Equal(
+            [
+                "account.unknown", "amount.missing", "title.missing", "payee.tooLong", "description.tooLong",
+                "intervalCount.missing", "intervalUnit.missing", "nextDate.missing",
+            ],
+            errors.Select(error => error.Code));
+    }
+
+    [Fact]
+    public async Task Answers_not_found_for_one_in_another_Users_Workspace_whatever_the_input()
+    {
+        var workspace = new Workspace();
+        workspace.Members.Add(new WorkspaceMember { UserId = Guid.NewGuid() });
+        _db.Workspaces.Add(workspace);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var account = new Account { WorkspaceId = workspace.Id, Name = "Checking", Type = AccountType.Checking, Currency = "EUR" };
+        _db.Accounts.Add(account);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var rent = await AddAsync("2027-01-31", accountId: account.Id);
+
+        foreach (var request in (EditRecurringTransactionRequest[])[Unchanged(rent), Unchanged(rent) with { Title = null }])
+        {
+            var result = await new EditRecurringTransactionHandler(_db, TimeProvider.System)
+                .HandleAsync(Alice, rent.Id, request, TestContext.Current.CancellationToken);
+            Assert.IsType<NotFound>(result.Result);
+        }
+    }
+
+    private static DateOnly Day(string day) => DateOnly.Parse(day, CultureInfo.InvariantCulture);
+
+    /// <summary>What the form sends if the User changes nothing.</summary>
+    private static EditRecurringTransactionRequest Unchanged(RecurringTransaction recurring) => new(
+        recurring.AccountId,
+        recurring.Amount,
+        recurring.Title,
+        recurring.IntervalCount,
+        recurring.IntervalUnit,
+        recurring.NextDate,
+        recurring.NextDate,
+        recurring.EndDate,
+        recurring.Payee,
+        recurring.Description);
+
+    private void Edit(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
+        Assert.Empty(Errors(recurring, request));
+
+    /// <summary>Each error's code and the day that its message names.</summary>
+    private string[] Errors(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
+    [
+        .. _db.Change(recurring, request, null, Now).Select(error =>
+            string.Create(CultureInfo.InvariantCulture, $"{error.Code} {error.Params.Values.Single():yyyy-MM-dd}")),
+    ];
+
+    /// <summary>The day and amount of every created transaction.</summary>
+    private async Task<string> CreatedAsync()
+    {
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return string.Join(", ", _db.Transactions.AsEnumerable().OrderBy(transaction => transaction.Date)
+            .Select(transaction => string.Create(CultureInfo.InvariantCulture, $"{transaction.Date:yyyy-MM-dd} {transaction.Amount}")));
+    }
+
+    private async Task<RecurringTransaction> AddAsync(
+        string next,
+        int? originalDay = null,
+        IntervalUnit unit = IntervalUnit.Months,
+        string? end = null,
+        string timeZone = "Europe/Berlin",
+        Guid? accountId = null)
+    {
+        var recurring = new RecurringTransaction
+        {
+            AccountId = accountId ?? Guid.NewGuid(),
+            Amount = -120_000,
+            Currency = "EUR",
+            Title = "Rent",
+            Payee = "Landlord",
+            IntervalCount = 1,
+            IntervalUnit = unit,
+            NextDate = Day(next),
+            OriginalDay = originalDay ?? Day(next).Day,
+            EndDate = end is null ? null : Day(end),
+            TimeZone = timeZone,
+        };
+        _db.RecurringTransactions.Add(recurring);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return recurring;
+    }
+}

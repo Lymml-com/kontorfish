@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { RecurringTransactionsStore } from '@kontorfish/recurring-transactions/data-access';
 import { recurringTransactionsTranslations } from '@kontorfish/recurring-transactions/ui';
 import { loadTranslations } from '@kontorfish/shared/ui';
+import { EditRecurringTransactionPage } from './edit-recurring-transaction-page/edit-recurring-transaction-page';
 import { NewRecurringTransactionPage } from './new-recurring-transaction-page/new-recurring-transaction-page';
 import { RecurringTransactionsPage } from './recurring-transactions-page/recurring-transactions-page';
 
@@ -17,6 +18,10 @@ export const recurringTransactionsRoutes: Route[] = [
     children: [
       { path: '', pathMatch: 'full', component: RecurringTransactionsPage },
       { path: 'new', component: NewRecurringTransactionPage },
+      {
+        path: ':recurringTransactionId/edit',
+        component: EditRecurringTransactionPage,
+      },
     ],
   },
 ];

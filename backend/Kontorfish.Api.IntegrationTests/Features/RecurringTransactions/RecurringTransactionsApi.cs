@@ -18,6 +18,20 @@ internal static class RecurringTransactionsApi
         return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
     }
 
+    public static Task<HttpResponseMessage> GetAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        browser.GetAsync(PathOf(id), ct);
+
+    public static async Task<JsonElement> ReadAsync(HttpClient browser, Guid id, CancellationToken ct)
+    {
+        using var response = await GetAsync(browser, id, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
+    public static Task<HttpResponseMessage> PutAsync(
+        HttpClient browser, Guid id, object recurringTransaction, CancellationToken ct) =>
+        browser.PutAsJsonAsync(PathOf(id), recurringTransaction, ct);
+
     public static Task<HttpResponseMessage> GetListAsync(HttpClient browser, CancellationToken ct, Guid? workspaceId = null) =>
         browser.GetAsync(
             new Uri(
@@ -32,4 +46,6 @@ internal static class RecurringTransactionsApi
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
         return [.. body.GetProperty("recurringTransactions").EnumerateArray()];
     }
+
+    private static Uri PathOf(Guid id) => new($"/api/recurring-transactions/{id}", UriKind.Relative);
 }

@@ -1,0 +1,276 @@
+using System.Text.Json;
+using Kontorfish.Api.Common.RecurringTransactions;
+using Kontorfish.Api.IntegrationTests.Features.Accounts;
+using Kontorfish.Api.IntegrationTests.Features.Authentication;
+using Kontorfish.Api.IntegrationTests.Features.Transactions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
+
+public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
+{
+    /// <summary>What the tests send, with the fields of the API.</summary>
+    private sealed record Edit(
+        Guid AccountId,
+        long? Amount,
+        string? Title,
+        int? IntervalCount,
+        string? IntervalUnit,
+        DateOnly? NextDate,
+        DateOnly? ShownNextDate = null,
+        DateOnly? EndDate = null,
+        string? Payee = null,
+        string? Description = null);
+
+    [Fact]
+    public async Task Everything_can_change_and_created_transactions_stay_as_they_are()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var id = await SetUpRentAsync(browser, account, today, ct);
+            var created = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions).GetRawText();
+
+            await SaveAsync(
+                browser,
+                id,
+                new(other, 5_000, " Salary ", 3, "months", today.AddDays(2), today.AddDays(7), today.AddYears(1), " Employer ", "Net\npay"),
+                ct);
+
+            var edited = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
+            Assert.Equal(id, edited.GetProperty("id").GetGuid());
+            Assert.Equal(other, edited.GetProperty("account").GetProperty("id").GetGuid());
+            Assert.Equal("Wallet", edited.GetProperty("account").GetProperty("name").GetString());
+            Assert.Equal("EUR", edited.GetProperty("account").GetProperty("currency").GetString());
+            Assert.Equal(5_000, edited.GetProperty("amount").GetInt64());
+            Assert.Equal("Salary", edited.GetProperty("title").GetString());
+            Assert.Equal("Employer", edited.GetProperty("payee").GetString());
+            Assert.Equal("Net\npay", edited.GetProperty("description").GetString());
+            Assert.Equal(3, edited.GetProperty("intervalCount").GetInt32());
+            Assert.Equal("months", edited.GetProperty("intervalUnit").GetString());
+            Assert.Equal($"{today.AddDays(2):yyyy-MM-dd}", edited.GetProperty("nextDate").GetString());
+            Assert.Equal($"{today.AddYears(1):yyyy-MM-dd}", edited.GetProperty("endDate").GetString());
+
+            Assert.Equal(created, Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions).GetRawText());
+            Assert.Empty((await TransactionsApi.ReadAsync(browser, other, ct)).Transactions);
+            await using var db = await Database.OpenAsync(app, ct);
+            var stored = await db.RecurringTransactions.SingleAsync(ct);
+            Assert.Equal((today.AddDays(2).Day, "Etc/UTC"), (stored.OriginalDay, stored.TimeZone));
+        }
+    }
+
+    [Fact]
+    public async Task One_that_has_ended_continues_today_without_filling_the_gap()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var id = await SetUpRentAsync(browser, account, today.AddDays(7), ct);
+            var ended = new Edit(account, -120_000, "Rent", 1, "weeks", today.AddDays(7), today.AddDays(7), today.AddDays(6));
+            await SaveAsync(browser, id, ended, ct);
+            Assert.True(Assert.Single(await RecurringTransactionsApi.ListAsync(browser, ct)).GetProperty("isEnded").GetBoolean());
+
+            // It ended a while ago.
+            await using (var db = await Database.OpenAsync(app, ct))
+            {
+                await db.RecurringTransactions.ExecuteUpdateAsync(
+                    update => update
+                        .SetProperty(recurring => recurring.EndDate, today.AddDays(-22))
+                        .SetProperty(recurring => recurring.NextDate, today.AddDays(-21)),
+                    ct);
+            }
+
+            var continued = ended with { NextDate = today.AddDays(-21), ShownNextDate = today.AddDays(-21), EndDate = null };
+            await AssertRejectedAsync(
+                browser, id, continued, [$$"""#/nextDate nextDate.beforeToday {"min":"{{today:yyyy-MM-dd}}"}"""], ct);
+            Assert.Empty((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions);
+
+            await SaveAsync(browser, id, continued with { NextDate = today }, ct);
+
+            var created = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions);
+            Assert.Equal($"{today:yyyy-MM-dd}", created.GetProperty("date").GetString());
+            var listed = Assert.Single(await RecurringTransactionsApi.ListAsync(browser, ct));
+            Assert.False(listed.GetProperty("isEnded").GetBoolean());
+            Assert.Equal($"{today.AddDays(7):yyyy-MM-dd}", listed.GetProperty("nextDate").GetString());
+
+            // Today has been handled, even after its transaction is deleted.
+            using var deleted = await TransactionsApi.DeleteAsync(browser, created.GetProperty("id").GetGuid(), ct);
+            await AssertRejectedAsync(
+                browser,
+                id,
+                continued with { NextDate = today, ShownNextDate = today.AddDays(7) },
+                [$$"""#/nextDate nextDate.alreadyHandled {"last":"{{today:yyyy-MM-dd}}"}"""],
+                ct);
+        }
+    }
+
+    [Fact]
+    public async Task Everything_that_is_wrong_is_reported_at_once_and_nothing_is_saved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var id = await SetUpRentAsync(browser, account, today.AddDays(7), ct);
+            var before = (await RecurringTransactionsApi.ReadAsync(browser, id, ct)).GetRawText();
+
+            await AssertRejectedAsync(
+                browser,
+                id,
+                new(Guid.NewGuid(), null, null, null, null, null),
+                [
+                    "#/accountId account.unknown {}",
+                    "#/amount amount.missing {}",
+                    "#/title title.missing {}",
+                    "#/intervalCount intervalCount.missing {}",
+                    "#/intervalUnit intervalUnit.missing {}",
+                    "#/nextDate nextDate.missing {}",
+                ],
+                ct);
+            await AssertRejectedAsync(
+                browser,
+                id,
+                new(account, 1, "Too late", 1, "weeks", today.AddYears(10).AddDays(1)),
+                [$$"""#/nextDate nextDate.tooLate {"max":"{{today.AddYears(10):yyyy-MM-dd}}"}"""],
+                ct);
+            Assert.Equal(before, (await RecurringTransactionsApi.ReadAsync(browser, id, ct)).GetRawText());
+        }
+    }
+
+    [Fact]
+    public async Task One_in_another_Users_Workspace_is_as_unknown_as_one_that_does_not_exist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, admin) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        var (other, _) = await OtherUser.SignInAsync(app, ct);
+        using (admin)
+        using (other)
+        {
+            var next = TransactionsApi.Today.AddDays(7);
+            var own = await TransactionsApi.CreateAccountAsync(admin, ct);
+            var ownRent = await SetUpRentAsync(admin, own, next, ct);
+            var others = await TransactionsApi.CreateAccountAsync(other, ct);
+            var othersRent = await SetUpRentAsync(other, others, next, ct);
+
+            foreach (var id in (Guid[])[othersRent, Guid.NewGuid()])
+            {
+                using var read = await RecurringTransactionsApi.GetAsync(admin, id, ct);
+                Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+                // Invalid input gets no other answer, so that nobody learns what exists.
+                foreach (var edit in (Edit[])[new(own, -1, "Mine", 1, "weeks", next), new(own, null, null, null, null, null)])
+                {
+                    using var saved = await RecurringTransactionsApi.PutAsync(admin, id, edit, ct);
+                    Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
+                }
+            }
+
+            await AssertRejectedAsync(
+                admin, ownRent, new(others, -1, "Theirs", 1, "weeks", next), ["#/accountId account.unknown {}"], ct);
+            Assert.Equal("Rent", (await RecurringTransactionsApi.ReadAsync(other, othersRent, ct)).GetProperty("title").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task An_edit_waits_for_whoever_creates_what_is_due_and_repeats_no_date()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var id = await SetUpRentAsync(browser, account, today.AddDays(7), ct);
+
+            // Someone else holds the lock and creates three missed dates, of which the User has seen the first.
+            await using var creator = await Database.OpenAsync(app, ct);
+            await using var creating = await creator.Database.BeginTransactionAsync(ct);
+            var rent = await creator.LockRecurringTransactionAsync(id, ct);
+            rent!.NextDate = today.AddDays(-14);
+            creator.CreateDue(rent, DateTimeOffset.UtcNow);
+            await creator.SaveChangesAsync(ct);
+            var saving = SaveAsync(
+                browser, id, new(account, -130_000, "Rent", 1, "weeks", today.AddDays(-14), today.AddDays(-14)), ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(saving.IsCompleted);
+            await creating.CommitAsync(ct);
+            await saving;
+
+            Assert.Equal(
+                new[] { today, today.AddDays(-7), today.AddDays(-14) }.Select(date => (-120_000L, $"{date:yyyy-MM-dd}")),
+                Created(await TransactionsApi.ReadAsync(browser, account, ct)));
+            var edited = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
+            Assert.Equal(-130_000, edited.GetProperty("amount").GetInt64());
+            Assert.Equal($"{today.AddDays(7):yyyy-MM-dd}", edited.GetProperty("nextDate").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Overlapping_edits_never_mix_and_create_today_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var shown = today.AddDays(7);
+            var id = await SetUpRentAsync(browser, account, shown, ct);
+
+            async Task SaveNumberAsync(int number)
+            {
+                using var response = await RecurringTransactionsApi.PutAsync(
+                    browser,
+                    id,
+                    new Edit(account, -number, $"Edit {number}", number, "weeks", today, shown, today.AddYears(number), $"{number}"),
+                    ct);
+                // Once one of them has created today's, the others can't choose today any more.
+                Assert.Contains(response.StatusCode, (HttpStatusCode[])[HttpStatusCode.NoContent, HttpStatusCode.BadRequest]);
+            }
+
+            await Task.WhenAll(Enumerable.Range(1, 10).Select(SaveNumberAsync));
+
+            var (amount, date) = Assert.Single(Created(await TransactionsApi.ReadAsync(browser, account, ct)));
+            var edited = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
+            var winner = edited.GetProperty("intervalCount").GetInt32();
+            Assert.Equal((-winner, $"{today:yyyy-MM-dd}"), (amount, date));
+            Assert.Equal(-winner, edited.GetProperty("amount").GetInt64());
+            Assert.Equal($"Edit {winner}", edited.GetProperty("title").GetString());
+            Assert.Equal($"{winner}", edited.GetProperty("payee").GetString());
+            Assert.Equal($"{today.AddDays(7 * winner):yyyy-MM-dd}", edited.GetProperty("nextDate").GetString());
+            Assert.Equal($"{today.AddYears(winner):yyyy-MM-dd}", edited.GetProperty("endDate").GetString());
+        }
+    }
+
+    private static IEnumerable<(long Amount, string Date)> Created((JsonElement Account, List<JsonElement> Transactions) page) =>
+        page.Transactions.Select(transaction =>
+            (transaction.GetProperty("amount").GetInt64(), transaction.GetProperty("date").GetString()!));
+
+    private static async Task SaveAsync(HttpClient browser, Guid id, Edit edit, CancellationToken ct)
+    {
+        using var response = await RecurringTransactionsApi.PutAsync(browser, id, edit, ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    private static async Task AssertRejectedAsync(
+        HttpClient browser, Guid id, Edit edit, string[] errors, CancellationToken ct)
+    {
+        using var response = await RecurringTransactionsApi.PutAsync(browser, id, edit, ct);
+        Assert.Equal(errors, await InputErrors.ReadAsync(response, ct));
+    }
+
+    private static Task<Guid> SetUpRentAsync(HttpClient browser, Guid account, DateOnly firstDate, CancellationToken ct) =>
+        RecurringTransactionsApi.SetUpAsync(
+            browser,
+            account,
+            new { amount = -120_000, title = "Rent", intervalCount = 1, intervalUnit = "weeks", firstDate, timeZone = "Etc/UTC" },
+            ct);
+}

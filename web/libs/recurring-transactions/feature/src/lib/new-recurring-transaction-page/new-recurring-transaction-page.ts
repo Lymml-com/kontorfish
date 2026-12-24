@@ -63,9 +63,13 @@ export class NewRecurringTransactionPage {
 
   protected async create({
     accountId,
+    date,
     ...recurringTransaction
   }: RecurringTransactionFormValue): Promise<void> {
-    const created = await this.store.create(accountId, recurringTransaction);
+    const created = await this.store.create(accountId, {
+      ...recurringTransaction,
+      firstDate: date,
+    });
     // The User may have moved on to another page in the meantime.
     if (created && !this.destroyRef.destroyed) {
       await this.router.navigateByUrl(listAddress);

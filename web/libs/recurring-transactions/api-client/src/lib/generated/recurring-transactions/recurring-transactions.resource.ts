@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetRecurringTransactionResponse,
   ListRecurringTransactionsParams,
   ListRecurringTransactionsResponse,
 } from '../model';
@@ -211,8 +212,40 @@ export function listRecurringTransactionsResource(
   }, options);
 }
 
+/**
+ * @remarks httpResource is available in Angular 19.2 and later.
+ */
+export function getRecurringTransactionResource(
+  recurringTransactionId: Signal<string | undefined>,
+  options: OrvalHttpResourceOptions<
+    GetRecurringTransactionResponse,
+    unknown
+  > & { defaultValue: NoInfer<GetRecurringTransactionResponse> },
+): HttpResourceRef<GetRecurringTransactionResponse>;
+export function getRecurringTransactionResource(
+  recurringTransactionId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetRecurringTransactionResponse, unknown>,
+): HttpResourceRef<GetRecurringTransactionResponse | undefined>;
+export function getRecurringTransactionResource(
+  recurringTransactionId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetRecurringTransactionResponse, unknown>,
+): HttpResourceRef<GetRecurringTransactionResponse | undefined> {
+  return httpResource<GetRecurringTransactionResponse>(
+    () =>
+      recurringTransactionId() === undefined
+        ? undefined
+        : applyOrvalRequestExtension(
+            `/api/recurring-transactions/${recurringTransactionId()}`,
+            options,
+          ),
+    options,
+  );
+}
+
 export type ListRecurringTransactionsResourceResult =
   NonNullable<ListRecurringTransactionsResponse>;
+export type GetRecurringTransactionResourceResult =
+  NonNullable<GetRecurringTransactionResponse>;
 
 /**
  * Utility type for httpResource results with status tracking.

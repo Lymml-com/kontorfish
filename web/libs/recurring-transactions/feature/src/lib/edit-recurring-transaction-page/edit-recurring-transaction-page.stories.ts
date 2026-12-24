@@ -1,0 +1,171 @@
+import preview from '#storybook/preview';
+import { signal } from '@angular/core';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import {
+  getGetRecurringTransactionMockHandler,
+  getGetRecurringTransactionMockHandler404,
+  getListAccountsMockHandler,
+} from '@kontorfish/recurring-transactions/api-client/mocks';
+import {
+  OpenedRecurringTransaction,
+  RecurringTransactionsError,
+  RecurringTransactionsStore,
+} from '@kontorfish/recurring-transactions/data-access';
+import { recurringTransactionsTranslations } from '@kontorfish/recurring-transactions/ui';
+import {
+  FORMAT_LANGUAGE,
+  LoadStatus,
+  provideApi,
+} from '@kontorfish/shared/data-access';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { of } from 'rxjs';
+import { expect, fn } from 'storybook/test';
+import { EditRecurringTransactionPage } from './edit-recurring-transaction-page';
+
+const rent: OpenedRecurringTransaction = {
+  id: 'r',
+  account: { id: '1', name: 'Wallet', currency: 'EUR' },
+  amount: -120000,
+  title: 'Rent',
+  payee: 'Landlord',
+  description: null,
+  intervalCount: 1,
+  intervalUnit: 'months',
+  nextDate: '2027-01-31',
+  endDate: null,
+};
+const visa = { id: '2', name: 'Visa', currency: 'EUR' };
+
+/** Stands in for RecurringTransactionsStore, so the page renders a fixed state without calling the API. */
+function fakeStore(status: LoadStatus) {
+  const isLoaded = status === 'loaded';
+  return {
+    openedStatus: signal(status).asReadonly(),
+    opened: signal(isLoaded ? rent : undefined).asReadonly(),
+    openedAccounts: signal(isLoaded ? [visa, rent.account] : []).asReadonly(),
+    errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
+    saving: signal(false).asReadonly(),
+    openRecurringTransaction: fn(),
+    edit: fn(async () => false),
+  };
+}
+
+const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
+  moduleMetadata({
+    providers: [{ provide: RecurringTransactionsStore, useValue: store }],
+  });
+
+const params = { recurringTransactionId: 'r' };
+
+const meta = preview.meta({
+  title: 'RecurringTransactions/EditRecurringTransactionPage',
+  component: EditRecurringTransactionPage,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          recurringTransactionsTranslations,
+        ),
+        provideApi(),
+        { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap(params)),
+            snapshot: { params },
+          },
+        },
+      ],
+    }),
+  ],
+});
+
+const editedStore = fakeStore('loaded');
+
+export const Edit = meta.story({
+  decorators: [withFakeStore(editedStore)],
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      editedStore.openRecurringTransaction,
+    ).toHaveBeenCalledExactlyOnceWith('r');
+    await expect(canvas.getByLabelText('Account')).toHaveDisplayValue('Wallet');
+
+    const nextDate = canvas.getByLabelText('Next date');
+    await userEvent.clear(nextDate);
+    await userEvent.type(nextDate, '2027-02-15');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(editedStore.edit).toHaveBeenCalledExactlyOnceWith('r', {
+      accountId: '1',
+      amount: -120000,
+      title: 'Rent',
+      payee: 'Landlord',
+      description: '',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      nextDate: '2027-02-15',
+      shownNextDate: '2027-01-31',
+      endDate: null,
+    });
+  },
+});
+
+const failedStore = fakeStore('failed');
+
+export const Failed = meta.story({
+  decorators: [withFakeStore(failedStore)],
+  play: async ({ canvas, userEvent }) => {
+    failedStore.openRecurringTransaction.mockClear();
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+
+    await expect(
+      failedStore.openRecurringTransaction,
+    ).toHaveBeenCalledExactlyOnceWith('r');
+  },
+});
+
+/** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
+export const LoadedFromApi = meta.story({
+  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetRecurringTransactionMockHandler(rent),
+      getListAccountsMockHandler({
+        accounts: [
+          { ...rent.account, type: 'cash', balance: 0, projectedBalance: null },
+        ],
+      }),
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByLabelText('Title')).toHaveValue('Rent');
+    await expect(canvas.getByLabelText('Expense')).toBeChecked();
+    await expect(canvas.getByLabelText('Amount')).toHaveValue('1,200.00');
+    await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-01-31');
+  },
+});
+
+export const MissingFromApi = meta.story({
+  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetRecurringTransactionMockHandler404(),
+      getListAccountsMockHandler({ accounts: [] }),
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('heading', {
+        name: 'Recurring transaction not found',
+      }),
+    ).toBeVisible();
+  },
+});
