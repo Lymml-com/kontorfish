@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224165741_RecurringTransactions";
+    public override string LastMigrationId => "20261224170717_CreatedTransactions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -88,6 +88,9 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
+                b.Property<Guid?>("RecurringTransactionId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("TimeZone")
                     .IsRequired()
                     .HasColumnType("text");
@@ -101,6 +104,8 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text");
 
                 b.HasKey("Id");
+
+                b.HasIndex("RecurringTransactionId");
 
                 b.HasIndex("AccountId", "Currency");
 
@@ -269,6 +274,9 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<DateOnly?>("LastHandledDate")
+                    .HasColumnType("date");
+
                 b.Property<DateOnly>("NextDate")
                     .HasColumnType("date");
 
@@ -418,6 +426,11 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Transaction", b =>
             {
+                b.HasOne("Kontorfish.Api.Common.RecurringTransactions.RecurringTransaction", null)
+                    .WithMany()
+                    .HasForeignKey("RecurringTransactionId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
                     .WithMany("Transactions")
                     .HasForeignKey("AccountId", "Currency")

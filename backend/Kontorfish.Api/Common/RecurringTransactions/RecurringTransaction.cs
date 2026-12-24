@@ -36,6 +36,12 @@ public sealed class RecurringTransaction
     /// </summary>
     public required int OriginalDay { get; set; }
 
+    /// <summary>
+    /// The last day it created a transaction on, or <c>null</c> if there is none. It stays when that transaction is moved or
+    /// deleted, so that no day is handled twice.
+    /// </summary>
+    public DateOnly? LastHandledDate { get; private set; }
+
     /// <summary>The last day it can create a transaction on, or <c>null</c> if it goes on.</summary>
     public DateOnly? EndDate { get; set; }
 
@@ -47,4 +53,28 @@ public sealed class RecurringTransaction
 
     /// <summary>Whether it creates nothing any more, unless its dates are changed.</summary>
     public bool IsEnded => NextDate > EndDate;
+
+    /// <summary>Marks <see cref="NextDate"/> as handled and goes to the one after it.</summary>
+    public void MoveOn()
+    {
+        LastHandledDate = NextDate;
+        NextDate = IntervalUnit switch
+        {
+            IntervalUnit.Weeks => NextDate.AddDays(7 * IntervalCount),
+            IntervalUnit.Months => InMonthsOnOriginalDay(IntervalCount),
+            IntervalUnit.Years => InMonthsOnOriginalDay(12 * IntervalCount),
+            _ => throw new InvalidOperationException($"Unknown interval unit {IntervalUnit}."),
+        };
+        if (IntervalUnit is IntervalUnit.Weeks)
+        {
+            // For when the User changes the interval to months or years later.
+            OriginalDay = NextDate.Day;
+        }
+    }
+
+    private DateOnly InMonthsOnOriginalDay(int months)
+    {
+        var month = NextDate.AddMonths(months);
+        return new DateOnly(month.Year, month.Month, Math.Min(OriginalDay, DateTime.DaysInMonth(month.Year, month.Month)));
+    }
 }

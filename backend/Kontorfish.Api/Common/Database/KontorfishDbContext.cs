@@ -73,6 +73,9 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             transaction.HasIndex(t => t.AccountId, OneOpeningTransactionIndex)
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");
+            transaction.HasOne<RecurringTransaction>().WithMany()
+                .HasForeignKey(t => t.RecurringTransactionId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<RecurringTransaction>(recurring =>
         {

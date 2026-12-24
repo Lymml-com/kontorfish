@@ -41,6 +41,25 @@ public sealed class CreateRecurringTransactionHandlerTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Pacific/Pago_Pago", "2026-12-31", "2027-01-31")]
+    [InlineData("Europe/Berlin", "2027-01-01", "2027-02-01")]
+    [InlineData("Pacific/Kiritimati", "2027-01-02", "2027-02-02")]
+    public async Task Creates_the_first_transaction_if_the_first_date_is_today_in_the_time_zone(
+        string timeZone, string today, string next)
+    {
+        var account = await AddAccountAsync(Alice);
+
+        var result = await HandleAsync(
+            account.Id, Rent with { FirstDate = DateOnly.Parse(today, CultureInfo.InvariantCulture), TimeZone = timeZone });
+
+        var id = Assert.IsType<Created<CreateRecurringTransactionResponse>>(result.Result).Value!.Id;
+        var created = Assert.Single(_db.Transactions);
+        Assert.Equal((id, account.Id, "Rent"), (created.RecurringTransactionId, created.AccountId, created.Title));
+        Assert.Equal((DateOnly.Parse(today, CultureInfo.InvariantCulture), Now), (created.Date, created.CreatedAt));
+        Assert.Equal(DateOnly.Parse(next, CultureInfo.InvariantCulture), Assert.Single(_db.RecurringTransactions).NextDate);
+    }
+
+    [Theory]
     [InlineData("Pacific/Pago_Pago", "2026-12-31", "2036-12-31")]
     [InlineData("Europe/Berlin", "2027-01-01", "2037-01-01")]
     [InlineData("Pacific/Kiritimati", "2027-01-02", "2037-01-02")]

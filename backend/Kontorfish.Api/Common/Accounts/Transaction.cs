@@ -11,7 +11,10 @@ public sealed class Transaction
 
     public Guid Id { get; private set; }
 
-    public Guid AccountId { get; private set; }
+    public Guid AccountId { get; init; }
+
+    /// <summary>The recurring transaction that created it, or <c>null</c> if a User entered it or that one was deleted.</summary>
+    public Guid? RecurringTransactionId { get; init; }
 
     public required TransactionType Type { get; init; }
 
@@ -32,9 +35,11 @@ public sealed class Transaction
 
     public string? Description { get; set; }
 
-    /// <summary>When it was entered, in UTC.</summary>
+    /// <summary>When it was entered or created, in UTC.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
-    /// <summary>IANA name of the time zone that applied to the User when it was entered.</summary>
+    /// <summary>
+    /// IANA name of the time zone that applied to the User when it was entered, or the recurring transaction's.
+    /// </summary>
     public required string TimeZone { get; init; }
 }

@@ -126,11 +126,13 @@ The rules for the input are in `Common/Accounts/TransactionInput.cs` and apply t
 
 ## Recurring transactions
 
-A recurring transaction is a rule, not a transaction, and never counts towards a balance ([ADR 0015](../docs/adr/0015-recurring-transactions.md)). `Common/RecurringTransactions/` holds the entity and the rules for the interval.
+A recurring transaction is a rule, not a transaction, and never counts towards a balance ([ADR 0015](../docs/adr/0015-recurring-transactions.md)). `Common/RecurringTransactions/` holds the entity, the rules for the interval and what creates the transactions.
 
 `POST /api/accounts/{accountId}/recurring-transactions` sets one up: an `amount`, `title`, `payee` and `description` with the rules for transactions, an interval of `intervalCount` (1 to 100) `intervalUnit` (`weeks`, `months` or `years`), a `firstDate` from today up to 10 years after today, an optional inclusive `endDate`, and the `timeZone` that decides which day is today. That time zone is stored and never changes. So is the day of the month of the first date (`OriginalDay`), because the next date is earlier in a month that doesn't have it.
 
 `GET /api/recurring-transactions` lists those of a Workspace: the active ones first, the nearest next date at the top, then the ended ones (`isEnded`), whose next date would be after their end date. Both answer 404 if the User can't reach the Workspace.
+
+What it creates is an ordinary transaction with a `RecurringTransactionId`, which can be edited, moved and deleted like any other. `DueTransactions.cs` is the only place that creates them and moves on to the next date: `CreateDue` handles every date up to and including today in the rule's time zone, but none after the end date. `POST` saves the first one together with the rule if it starts today. For an existing rule, lock its row first with `LockRecurringTransactionAsync`; `CreateDueAsync` does all of it in one database transaction. `LastHandledDate` is the last day that has been handled, even if its transaction was moved or deleted since.
 
 ## Preferences
 

@@ -20,6 +20,8 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             return TypedResults.NotFound();
         }
 
+        // The same moment for both, so that a first date that was today when checked is also created.
+        var now = time.GetUtcNow();
         TimeZoneName.TryFind(request.TimeZone, DatedInput.TimeZoneField, out var timeZone, out var timeZoneError);
         var texts = TransactionTexts.Read(request.Title, request.Payee, request.Description, out var textErrors);
         InputError?[] found =
@@ -27,7 +29,7 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             DatedInput.CheckAmount(request.Amount, account.Currency),
             .. textErrors,
             .. IntervalInput.Check(request.IntervalCount, request.IntervalUnit),
-            .. FirstDates.Check(request.FirstDate, request.EndDate, timeZone?.DayAt(time.GetUtcNow())),
+            .. FirstDates.Check(request.FirstDate, request.EndDate, timeZone?.DayAt(now)),
             timeZoneError,
         ];
         InputError[] errors = [.. found.OfType<InputError>()];
@@ -53,6 +55,7 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             TimeZone = request.TimeZone,
         };
         db.RecurringTransactions.Add(recurring);
+        db.CreateDue(recurring, now);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created((string?)null, new CreateRecurringTransactionResponse(recurring.Id));
     }
