@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.Features.Transactions.GetTransaction;
 using Kontorfish.Api.Tests.Testing;
@@ -30,8 +31,22 @@ public sealed class GetTransactionHandlerTests : IDisposable
                 new DateOnly(2026, 12, 1),
                 "Groceries",
                 "Corner shop",
-                "For the party"),
+                "For the party",
+                RecurringTransaction: null),
             response);
+    }
+
+    [Fact]
+    public async Task Names_the_recurring_transaction_that_created_it()
+    {
+        var account = await AddAccountAsync(Alice);
+        var rent = await AddRecurringTransactionAsync(account, "Rent");
+        await AddRecurringTransactionAsync(account, "Insurance");
+        var created = await AddTransactionAsync(account, TransactionType.Ordinary, "Rent with repairs", createdBy: rent);
+
+        var response = await HandleAsync(Alice, created.Id);
+
+        Assert.Equal(new GetTransactionRecurringTransaction(rent.Id, "Rent"), response?.RecurringTransaction);
     }
 
     [Fact]
@@ -77,11 +92,36 @@ public sealed class GetTransactionHandlerTests : IDisposable
         return account;
     }
 
+    private async Task<RecurringTransaction> AddRecurringTransactionAsync(Account account, string title)
+    {
+        var recurring = new RecurringTransaction
+        {
+            AccountId = account.Id,
+            Amount = -120_000,
+            Currency = account.Currency,
+            Title = title,
+            IntervalCount = 1,
+            IntervalUnit = IntervalUnit.Months,
+            NextDate = new DateOnly(2027, 1, 1),
+            OriginalDay = 1,
+            TimeZone = "Europe/Berlin",
+        };
+        _db.RecurringTransactions.Add(recurring);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return recurring;
+    }
+
     private async Task<Transaction> AddTransactionAsync(
-        Account account, TransactionType type, string? title, string? payee = null, string? description = null)
+        Account account,
+        TransactionType type,
+        string? title,
+        string? payee = null,
+        string? description = null,
+        RecurringTransaction? createdBy = null)
     {
         var transaction = new Transaction
         {
+            RecurringTransactionId = createdBy?.Id,
             Type = type,
             Date = new DateOnly(2026, 12, 1),
             Amount = -1250,

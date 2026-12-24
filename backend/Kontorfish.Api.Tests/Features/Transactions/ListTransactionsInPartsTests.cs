@@ -58,6 +58,26 @@ public sealed class ListTransactionsInPartsTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_part_says_which_recurring_transaction_created_a_transaction()
+    {
+        var account = await AddAccountAsync(Alice);
+        var (rent, salary, insurance) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await AddAsync(account, "Rent", Today.AddDays(1), recurringTransactionId: rent);
+        await AddAsync(account, "Salary", Today, recurringTransactionId: salary);
+        await AddPastAsync(account, 49);
+        await AddAsync(account, "Insurance", Today.AddDays(-60), recurringTransactionId: insurance);
+
+        var list = await ListAsync(Alice, account.Id);
+        var next = await MoreAsync(Alice, account.Id, list!.MoreTransactions);
+
+        Assert.Equal(rent, Assert.Single(list.Upcoming).RecurringTransactionId);
+        Assert.Equal(
+            [("Salary", salary)],
+            list.Transactions.Where(t => t.RecurringTransactionId is not null).Select(t => (t.Title, t.RecurringTransactionId!.Value)));
+        Assert.Equal(insurance, Assert.Single(next.Transactions).RecurringTransactionId);
+    }
+
+    [Fact]
     public async Task The_next_part_continues_after_a_deleted_transaction_that_ended_the_previous_one()
     {
         var account = await AddAccountAsync(Alice);
@@ -151,10 +171,12 @@ public sealed class ListTransactionsInPartsTests : IDisposable
         string? title,
         DateOnly date,
         TransactionType type = TransactionType.Ordinary,
-        DateTimeOffset? createdAt = null)
+        DateTimeOffset? createdAt = null,
+        Guid? recurringTransactionId = null)
     {
         account.Transactions.Add(new Transaction
         {
+            RecurringTransactionId = recurringTransactionId,
             Type = type,
             Date = date,
             Amount = 1,

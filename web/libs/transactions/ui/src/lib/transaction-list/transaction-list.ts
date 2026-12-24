@@ -20,9 +20,11 @@ export interface TransactionView {
   amount: number;
   title: string | null;
   payee: string | null;
+  /** The recurring transaction that created it, if any. */
+  recurringTransactionId: string | null;
 }
 
-/** Transactions of one Account, in the order given. Each leads to its form. */
+/** Transactions of one Account, in the order given. Each leads to its form. Those of a recurring one are marked. */
 @Component({
   selector: 'kf-transaction-list',
   imports: [RouterLink],

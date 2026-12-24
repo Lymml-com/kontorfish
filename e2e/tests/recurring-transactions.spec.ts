@@ -245,3 +245,44 @@ test('a User deletes a recurring transaction, and what it has created stays', as
   await expect(row).toContainText('-€\u00a015.00');
   await expect(page.getByRole('definition')).toHaveText(/^\s*-€\s15\.00\s*$/);
 });
+
+test('a User recognises a created transaction and gets from it to its recurring transaction', async ({ page }) => {
+  const account = await createAccount(page, 'Marked');
+  const recorded = await page.request.post(`/api${account}/recurring-transactions`, {
+    data: {
+      amount: -1999,
+      title: 'Marked subscription',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      firstDate: dayFromToday(0),
+      timeZone: 'Etc/UTC',
+    },
+  });
+  expect(recorded.status()).toBe(201);
+  const byHand = await page.request.post(`/api${account}/transactions`, {
+    data: { amount: -500, date: dayFromToday(-1), title: 'Entered by hand', timeZone: 'Etc/UTC' },
+  });
+  expect(byHand.status()).toBe(201);
+
+  await page.goto(account);
+  await expect(page.getByRole('rowheader')).toHaveText([
+    /^\s*Marked subscription\s*Recurring\s*$/,
+    /^\s*Entered by hand\s*$/,
+  ]);
+
+  // The mark stays when the transaction is edited.
+  await page.getByRole('link', { name: 'Marked subscription' }).click();
+  const save = page.getByRole('button', { name: 'Save' });
+  await expect(save).toBeEnabled();
+  await page.getByLabel('Title').fill('More expensive this month');
+  await save.click();
+  await expect(page).toHaveURL(account);
+  await expect(page.getByRole('rowheader').first()).toHaveText(/^\s*More expensive this month\s*Recurring\s*$/);
+
+  await page.getByRole('link', { name: 'More expensive this month' }).click();
+  await page.getByRole('link', { name: 'Marked subscription' }).click();
+
+  await expect(page).toHaveURL(/\/recurring-transactions\/[^/]+\/edit$/);
+  await expect(page.getByLabel('Title')).toHaveValue('Marked subscription');
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('19.99');
+});

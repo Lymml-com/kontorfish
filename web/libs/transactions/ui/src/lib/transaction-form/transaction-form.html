@@ -23,6 +23,15 @@
     {{ t(transaction() ? 'editTransaction' : 'newTransaction') }}
   </h2>
 
+  @if (recurringTransaction(); as recurring) {
+    <p class="transaction__origin">
+      {{ t('createdByRecurring') }}
+      <a [routerLink]="['/recurring-transactions', recurring.id, 'edit']">{{
+        recurring.title
+      }}</a>
+    </p>
+  }
+
   @if (messages().length > 0) {
     <ul class="transaction__errors" role="alert">
       @for (message of messages(); track message) {
