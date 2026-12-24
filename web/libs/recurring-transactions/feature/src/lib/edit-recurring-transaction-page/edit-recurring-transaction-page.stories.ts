@@ -39,6 +39,7 @@ const rent: OpenedRecurringTransaction = {
   intervalCount: 1,
   intervalUnit: 'months',
   nextDate: '2027-01-31',
+  originalDay: 31,
   endDate: null,
 };
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
@@ -116,6 +117,7 @@ export const Edit = meta.story({
       intervalUnit: 'months',
       nextDate: '2027-02-15',
       shownNextDate: '2027-01-31',
+      shownOriginalDay: 31,
       endDate: null,
     });
   },

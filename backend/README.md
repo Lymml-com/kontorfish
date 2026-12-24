@@ -137,7 +137,7 @@ A recurring transaction is a rule, not a transaction, and never counts towards a
 
 - It first creates what was due before the edit, with the old values, so that the result is the same whether or not the worker was on time.
 - A changed `nextDate` has to be from today up to 10 years after today and after `LastHandledDate`, and sets a new `OriginalDay`. If it is today, its transaction is created with the edit.
-- `shownNextDate` is the next date that the User saw before editing. If `nextDate` is the same, they haven't changed it: if it has been handled since, the rule goes on from it with the interval sent, instead of the request failing.
+- `shownNextDate` is the next date that the User saw before editing. If `nextDate` is the same, they haven't changed it: if it has been handled since, the rule goes on from it with the interval sent, instead of the request failing. `shownOriginalDay` belongs to it: the `originalDay` that `GET` returned. The rule gets it back if another edit has changed the next date since, because 28 February alone doesn't say that the rule is due on the 31st.
 - An `endDate` before the next date ends the rule. Continuing it needs a next date from today on, so that no gap is filled.
 - If the amount, title, payee or description changes and created transactions still exist, the request has to say in `applyTo` which ones the change applies to. `future` leaves them alone; `all` sets the changed fields, and only those, on every linked one, including those corrected by hand or moved to another Account. Without `applyTo`, the answer is 400 with the code `applyTo.missing` and their number in `count`, and nothing is saved. What is wrong with the input is reported first, without this code.
 

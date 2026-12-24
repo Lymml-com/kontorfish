@@ -1776,6 +1776,14 @@
             "description": "The next date the User saw before their changes. If it is the same as NextDate but has been handled\nsince, the recurring transaction goes on with the date after it. Without it, the current next date counts.",
             "format": "date"
           },
+          "shownOriginalDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The original day that came with ShownNextDate. If the User keeps that next date, it applies again, even\nif another edit has changed both since. Without it, or if it doesn't fit the next date, the current one counts.",
+            "format": "int32"
+          },
           "endDate": {
             "type": [
               "null",
@@ -2035,6 +2043,7 @@
           "intervalCount",
           "intervalUnit",
           "nextDate",
+          "originalDay",
           "endDate"
         ],
         "type": "object",
@@ -2084,6 +2093,11 @@
             "type": "string",
             "description": "The next day it is due. If that is after the end date, it has ended.",
             "format": "date"
+          },
+          "originalDay": {
+            "type": "integer",
+            "description": "The day of the month, from 1 to 31, that later dates return to. The next date is earlier in a month that doesn't have it.",
+            "format": "int32"
           },
           "endDate": {
             "type": [

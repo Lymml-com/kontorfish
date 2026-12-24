@@ -71,13 +71,14 @@ public sealed class RecurringTransaction
     /// <summary>
     /// Makes a date of the schedule the next one, or the first one after it that hasn't been handled. Set the interval first.
     /// </summary>
-    public void ContinueFrom(DateOnly date)
+    /// <param name="date">The date of the schedule.</param>
+    /// <param name="originalDay">The day of the month that later dates return to, unless the date can't come from it.</param>
+    public void ContinueFrom(DateOnly date, int originalDay)
     {
         NextDate = date;
-        if (date.Day != Math.Min(OriginalDay, DateTime.DaysInMonth(date.Year, date.Month)))
-        {
-            OriginalDay = date.Day;
-        }
+        var isFromOriginalDay = originalDay is >= 1 and <= 31
+            && date.Day == Math.Min(originalDay, DateTime.DaysInMonth(date.Year, date.Month));
+        OriginalDay = isFromOriginalDay ? originalDay : date.Day;
 
         while (NextDate <= LastHandledDate)
         {

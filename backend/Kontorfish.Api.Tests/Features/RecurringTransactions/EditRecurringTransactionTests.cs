@@ -29,7 +29,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var rent = await AddAsync("2027-01-31");
         var savings = Guid.NewGuid();
 
-        await EditAsync(rent, new(savings, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), null, Day("2027-06-30"), " ", "Net"));
+        await EditAsync(rent, new(savings, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), null, null, Day("2027-06-30"), " ", "Net"));
 
         Assert.Equal((savings, 5_000, "Salary", null, "Net"), (rent.AccountId, rent.Amount, rent.Title, rent.Payee, rent.Description));
         Assert.Equal((2, IntervalUnit.Weeks), (rent.IntervalCount, rent.IntervalUnit));
@@ -146,6 +146,34 @@ public sealed class EditRecurringTransactionTests : IDisposable
     }
 
     [Fact]
+    public async Task An_edit_that_keeps_the_next_date_it_was_shown_also_keeps_the_day_that_later_dates_return_to()
+    {
+        var rent = await AddAsync("2027-02-28", originalDay: 31);
+        var seen = Unchanged(rent);
+        await EditAsync(rent, seen with { NextDate = Day("2027-03-10") });
+
+        await EditAsync(rent, seen with { Title = "Flat" });
+
+        Assert.Equal((Day("2027-02-28"), 31), (rent.NextDate, rent.OriginalDay));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(30)]
+    [InlineData(0)]
+    [InlineData(32)]
+    public async Task An_original_day_that_is_missing_or_does_not_fit_the_next_date_falls_back_to_its_day(int? shown)
+    {
+        var rent = await AddAsync("2027-01-31");
+        var seen = Unchanged(rent);
+        await EditAsync(rent, seen with { NextDate = Day("2027-03-10") });
+
+        await EditAsync(rent, seen with { ShownOriginalDay = shown });
+
+        Assert.Equal((Day("2027-01-31"), 31), (rent.NextDate, rent.OriginalDay));
+    }
+
+    [Fact]
     public async Task An_end_date_before_the_next_date_ends_it_and_an_ended_one_can_be_edited()
     {
         var rent = await AddAsync("2027-01-31");
@@ -199,7 +227,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
                 unchanged with { Description = "Flat 3" },
             ])
         {
-            var error = Assert.Single(await _db.ChangeAsync(rent, request, null, Now, TestContext.Current.CancellationToken));
+            var error = Assert.Single(await _db.CheckAndApplyEditAsync(rent, request, null, Now, TestContext.Current.CancellationToken));
             Assert.Equal(("#/applyTo", "applyTo.missing", 2), (error.Pointer, error.Code, error.Params["count"]));
         }
 
@@ -245,9 +273,9 @@ public sealed class EditRecurringTransactionTests : IDisposable
     {
         var rent = await AddAsync("2027-01-31");
 
-        var errors = await _db.ChangeAsync(
+        var errors = await _db.CheckAndApplyEditAsync(
             rent,
-            new(Guid.NewGuid(), null, " ", null, null, null, null, null, new string('p', 101), new string('d', 5_001)),
+            new(Guid.NewGuid(), null, " ", null, null, null, null, null, null, new string('p', 101), new string('d', 5_001)),
             AccountChange.Check(new AccountScope(Guid.NewGuid(), "EUR"), null),
             Now,
             TestContext.Current.CancellationToken);
@@ -291,6 +319,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         recurring.IntervalUnit,
         recurring.NextDate,
         recurring.NextDate,
+        recurring.OriginalDay,
         recurring.EndDate,
         recurring.Payee,
         recurring.Description);
@@ -301,7 +330,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
     /// <summary>Each error's code and the day that its message names.</summary>
     private async Task<string[]> ErrorsAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
     [
-        .. (await _db.ChangeAsync(recurring, request, null, Now, TestContext.Current.CancellationToken)).Select(error =>
+        .. (await _db.CheckAndApplyEditAsync(recurring, request, null, Now, TestContext.Current.CancellationToken)).Select(error =>
             string.Create(CultureInfo.InvariantCulture, $"{error.Code} {error.Params.Values.Single():yyyy-MM-dd}")),
     ];
 

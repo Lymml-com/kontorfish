@@ -23,6 +23,10 @@ namespace Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction
 /// The next date the User saw before their changes. If it is the same as <paramref name="NextDate"/> but has been handled
 /// since, the recurring transaction goes on with the date after it. Without it, the current next date counts.
 /// </param>
+/// <param name="ShownOriginalDay">
+/// The original day that came with <paramref name="ShownNextDate"/>. If the User keeps that next date, it applies again, even
+/// if another edit has changed both since. Without it, or if it doesn't fit the next date, the current one counts.
+/// </param>
 /// <param name="EndDate">The last day it can be due, or <c>null</c> if it goes on. Before the next date, it ends it.</param>
 /// <param name="Payee">Who is paid or who pays.</param>
 /// <param name="Description">Anything else the User wants to remember.</param>
@@ -38,6 +42,7 @@ public sealed record EditRecurringTransactionRequest(
     IntervalUnit? IntervalUnit,
     DateOnly? NextDate,
     DateOnly? ShownNextDate = null,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] int? ShownOriginalDay = null,
     DateOnly? EndDate = null,
     string? Payee = null,
     string? Description = null,

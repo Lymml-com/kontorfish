@@ -46,6 +46,12 @@ export interface EditRecurringTransactionRequest {
    */
   shownNextDate?: string | null;
   /**
+   * The original day that came with ShownNextDate. If the User keeps that next date, it applies again, even
+   * if another edit has changed both since. Without it, or if it doesn't fit the next date, the current one counts.
+   * @nullable
+   */
+  shownOriginalDay?: number | null;
+  /**
    * The last day it can be due, or `null` if it goes on. Before the next date, it ends it.
    * @nullable
    */

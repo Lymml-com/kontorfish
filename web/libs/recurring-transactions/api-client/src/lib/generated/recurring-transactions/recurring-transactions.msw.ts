@@ -109,6 +109,7 @@ export const getGetRecurringTransactionResponseMock = (
   intervalCount: faker.number.int(),
   intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
   nextDate: faker.date.past().toISOString().slice(0, 10),
+  originalDay: faker.number.int(),
   endDate: faker.helpers.arrayElement([
     faker.date.past().toISOString().slice(0, 10),
     null,
@@ -140,6 +141,7 @@ export const getGetRecurringTransactionResponseMock200 = (
   intervalCount: faker.number.int(),
   intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
   nextDate: faker.date.past().toISOString().slice(0, 10),
+  originalDay: faker.number.int(),
   endDate: faker.helpers.arrayElement([
     faker.date.past().toISOString().slice(0, 10),
     null,

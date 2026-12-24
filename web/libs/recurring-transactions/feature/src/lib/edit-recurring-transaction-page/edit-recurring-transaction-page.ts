@@ -74,7 +74,7 @@ export class EditRecurringTransactionPage {
   }
 
   protected save(
-    { id, nextDate }: OpenedRecurringTransaction,
+    { id, nextDate, originalDay }: OpenedRecurringTransaction,
     { date, ...changes }: RecurringTransactionFormValue,
   ): Promise<void> {
     return this.returnAfter(
@@ -84,6 +84,7 @@ export class EditRecurringTransactionPage {
         nextDate: date,
         shownNextDate: nextDate,
       }),
+        shownOriginalDay: originalDay,
     );
   }
 

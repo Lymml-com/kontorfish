@@ -25,6 +25,7 @@ public sealed class GetRecurringTransactionHandler(KontorfishDbContext db)
                     recurring.IntervalCount,
                     recurring.IntervalUnit,
                     recurring.NextDate,
+                    recurring.OriginalDay,
                     recurring.EndDate))
             .SingleOrDefaultAsync(cancellationToken);
 }

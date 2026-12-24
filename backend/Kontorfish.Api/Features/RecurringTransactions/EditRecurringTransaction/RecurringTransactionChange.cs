@@ -24,7 +24,7 @@ public static class RecurringTransactionChange
     /// <param name="accountError">What is wrong with the Account, if anything.</param>
     /// <param name="now">The current moment.</param>
     /// <param name="cancellationToken">Cancels reading and saving.</param>
-    public static async Task<IReadOnlyList<InputError>> ChangeAsync(
+    public static async Task<IReadOnlyList<InputError>> CheckAndApplyEditAsync(
         this KontorfishDbContext db,
         RecurringTransaction recurring,
         EditRecurringTransactionRequest request,
@@ -54,7 +54,7 @@ public static class RecurringTransactionChange
             DatedInput.CheckAmount(request.Amount, recurring.Currency),
             .. textErrors,
             .. intervalErrors,
-            ChangeNextDate(recurring, request.NextDate, shownNextDate, today),
+            CheckAndSetNextDate(recurring, request.NextDate, shownNextDate, request.ShownOriginalDay, today),
         ];
         InputError[] errors = [.. found.OfType<InputError>()];
         if (errors.Length > 0)
@@ -119,7 +119,8 @@ public static class RecurringTransactionChange
             },
             cancellationToken);
 
-    private static InputError? ChangeNextDate(RecurringTransaction recurring, DateOnly? next, DateOnly shown, DateOnly today)
+    private static InputError? CheckAndSetNextDate(
+        RecurringTransaction recurring, DateOnly? next, DateOnly shown, int? shownOriginalDay, DateOnly today)
     {
         if (next is not { } date)
         {
@@ -139,7 +140,7 @@ public static class RecurringTransactionChange
 
         if (date == shown)
         {
-            recurring.ContinueFrom(date);
+            recurring.ContinueFrom(date, shownOriginalDay ?? recurring.OriginalDay);
             // Otherwise, one that continues would fill the gap.
             return recurring.NextDate < today && !recurring.IsEnded ? BeforeToday(today) : null;
         }

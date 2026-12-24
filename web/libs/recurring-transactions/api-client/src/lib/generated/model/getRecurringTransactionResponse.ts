@@ -32,6 +32,8 @@ export interface GetRecurringTransactionResponse {
   intervalUnit: IntervalUnit;
   /** The next day it is due. If that is after the end date, it has ended. */
   nextDate: string;
+  /** The day of the month, from 1 to 31, that later dates return to. The next date is earlier in a month that doesn't have it. */
+  originalDay: number;
   /**
    * The last day it can be due, or `null` if it goes on.
    * @nullable

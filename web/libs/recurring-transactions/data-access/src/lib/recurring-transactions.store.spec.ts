@@ -41,6 +41,7 @@ const changes: RecurringTransactionChanges = {
   intervalUnit: 'months',
   nextDate: '2027-02-28',
   shownNextDate: '2027-01-31',
+  shownOriginalDay: 31,
   endDate: null,
 };
 
