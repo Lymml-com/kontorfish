@@ -1,0 +1,27 @@
+using System.Text.Json.Serialization;
+using Kontorfish.Api.Common.RecurringTransactions;
+
+namespace Kontorfish.Api.Features.RecurringTransactions.CreateRecurringTransaction;
+
+/// <param name="Amount">In the minor unit of the Account's currency, negative for an expense.</param>
+/// <param name="Title">What the User recognises it and its transactions by.</param>
+/// <param name="IntervalCount">It repeats every this many units, from 1 to 100.</param>
+/// <param name="IntervalUnit">What <paramref name="IntervalCount"/> counts.</param>
+/// <param name="FirstDate">The first day it is due, from today up to 10 years after today.</param>
+/// <param name="TimeZone">
+/// IANA name of the User's time zone, such as <c>Europe/Berlin</c>. It decides which day is today, now and whenever the
+/// recurring transaction is due.
+/// </param>
+/// <param name="EndDate">The last day it can be due, or <c>null</c> if it goes on.</param>
+/// <param name="Payee">Who is paid or who pays.</param>
+/// <param name="Description">Anything else the User wants to remember.</param>
+public sealed record CreateRecurringTransactionRequest(
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? Amount,
+    string? Title,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? IntervalCount,
+    IntervalUnit? IntervalUnit,
+    DateOnly? FirstDate,
+    string TimeZone,
+    DateOnly? EndDate = null,
+    string? Payee = null,
+    string? Description = null);

@@ -1,6 +1,6 @@
 # 5. Code structure: vertical slices in the backend, layered libraries in the web app
 
-- Status: accepted, amended by [ADR 0010](0010-authentication.md)
+- Status: accepted, amended by [ADR 0010](0010-authentication.md) and [ADR 0015](0015-recurring-transactions.md)
 - Date: 2026-12-18
 
 ## Context

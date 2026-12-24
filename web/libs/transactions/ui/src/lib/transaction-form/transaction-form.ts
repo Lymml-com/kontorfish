@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  Confirmation,
   DateFormat,
   decimalPlaces,
   distinctMessages,
@@ -23,11 +24,10 @@ import {
   injectTranslate,
   InputErrorView,
   MoneyFormat,
-  ParsedMoney,
-  parseMoney,
+  ParsedUnsigned,
+  parseUnsigned,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { Confirmation } from '../confirmation/confirmation';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 /** An Account that the transaction can belong to. */
@@ -59,6 +59,12 @@ export interface EditedTransactionView {
   description: string | null;
 }
 
+/** The recurring transaction that created the edited one. */
+export interface TransactionOriginView {
+  id: string;
+  title: string;
+}
+
 /** Why the transaction wasn't saved or deleted. */
 export type TransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
@@ -82,8 +88,7 @@ interface Entered {
 }
 
 /** Why the amount can't be read. */
-type AmountError =
-  Extract<ParsedMoney, { error: string }>['error'] | 'negative';
+type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
 /** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
 @Component({
@@ -99,6 +104,8 @@ export class TransactionForm {
   /** The Account chosen at first, such as the transaction's own. Without it, or if it isn't among them, the first. */
   readonly accountId = input<string>();
   readonly transaction = input<EditedTransactionView>();
+  /** What created the `transaction`, unless a User entered it. */
+  readonly recurringTransaction = input<TransactionOriginView | null>(null);
   /** What the date of a new transaction starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
   readonly errors = input<readonly TransactionFormError[]>([]);
@@ -206,7 +213,11 @@ export class TransactionForm {
    * else that is wrong, and `message` says what is wrong with the amount.
    */
   protected submit({ isExpense, amount, date, ...texts }: Entered): void {
-    const parsed = this.parse(amount);
+    const parsed = parseUnsigned(
+      amount,
+      this.account().currency,
+      this.format().numbers,
+    );
     this.amountError.set('error' in parsed ? parsed.error : null);
     const entered = 'error' in parsed ? null : parsed.amount;
     const value: TransactionFormValue = {
@@ -231,14 +242,6 @@ export class TransactionForm {
   protected answerDeletion(confirmed: boolean): void {
     this.confirmsDeletion.set(false);
     if (confirmed) this.deleted.emit();
-  }
-
-  private parse(text: string): ParsedMoney | { error: 'negative' } {
-    const { currency } = this.account();
-    const parsed = parseMoney(text, currency, this.format().numbers);
-    const isNegative =
-      'amount' in parsed && parsed.amount !== null && parsed.amount < 0;
-    return isNegative ? { error: 'negative' } : parsed;
   }
 
   private message(

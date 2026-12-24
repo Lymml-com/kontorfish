@@ -2,6 +2,7 @@
 # Builds everything the container image copies (ADR 0009) into artifacts/:
 #   artifacts/web/                    Angular SSR production build (platform-independent)
 #   artifacts/linux-<arch>/api/       framework-dependent API publish
+#   artifacts/linux-<arch>/worker/    framework-dependent publish of the background worker
 #   artifacts/linux-<arch>/migrate/   EF Core migration bundle (efbundle)
 #   artifacts/version                 the version every .NET build got: $MinVerVersionOverride if set,
 #                                     otherwise MinVer's for the checked-out commit
@@ -26,7 +27,7 @@ mkdir -p "$out"
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 (cd "$root/backend" && dotnet tool restore)
-# Computed once, so the API, the migration bundle and every architecture report the same version.
+# Computed once, so the API, the worker, the migration bundle and every architecture report the same version.
 version="${MinVerVersionOverride:-$(cd "$root/backend" && dotnet minver --tag-prefix v --verbosity warn)}"
 export MinVerVersionOverride="$version"
 echo "$version" >"$out/version"
@@ -50,6 +51,7 @@ for arch in "${archs[@]}"; do
   dest="$out/linux-$arch"
   echo "==> $rid"
   dotnet publish Kontorfish.Api -c Release -r "$rid" --no-self-contained -o "$dest/api"
+  dotnet publish Kontorfish.Worker -c Release -r "$rid" --no-self-contained -o "$dest/worker"
   dotnet ef migrations bundle -p Kontorfish.Api -s Kontorfish.Api --configuration Release \
     -r "$rid" -o "$dest/migrate/efbundle" --force
 done

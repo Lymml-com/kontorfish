@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { GetTransactionAccount } from './getTransactionAccount';
+import type { GetTransactionRecurringTransaction } from './getTransactionRecurringTransaction';
 
 export interface GetTransactionResponse {
   /** The transaction's ID. */
@@ -27,4 +28,5 @@ export interface GetTransactionResponse {
    * @nullable
    */
   description: string | null;
+  recurringTransaction: null | GetTransactionRecurringTransaction;
 }

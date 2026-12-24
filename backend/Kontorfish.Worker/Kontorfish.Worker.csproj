@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <!-- The runtimes build/artifacts.sh publishes for; the lock file must cover them for locked restore in CI. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <!-- The Worker SDK would publish every JSON file. -->
+  <ItemGroup>
+    <Content Remove="packages.lock.json" />
+  </ItemGroup>
+
+  <!-- Also brings the API's appsettings.json, so the worker can't have one of its own. -->
+  <ItemGroup>
+    <ProjectReference Include="../Kontorfish.Api/Kontorfish.Api.csproj" />
+    <ProjectReference Include="../Kontorfish.ServiceDefaults/Kontorfish.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

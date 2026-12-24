@@ -43,8 +43,7 @@ public static class TransactionInput
         [NotNullWhen(true)] out TransactionDetails? details,
         out IReadOnlyList<InputError> errors)
     {
-        var title = input.Title?.Trim();
-        var payee = input.Payee?.Trim();
+        var texts = TransactionTexts.Read(input.Title, input.Payee, input.Description, out var textErrors);
         return DatedInput.TryRead(
             input.Amount,
             input.Date,
@@ -52,28 +51,9 @@ public static class TransactionInput
             currency,
             now,
             latestDay: today => today.AddYears(MaxYearsAhead),
-            [
-                string.IsNullOrEmpty(title)
-                    ? new InputError("#/title", "title.missing", "The title is missing.")
-                    : CheckLength(title, "title", MaxTitleLength),
-                CheckLength(payee, "payee", MaxPayeeLength),
-                CheckLength(input.Description, "description", MaxDescriptionLength),
-            ],
-            (amount, date) => new TransactionDetails(
-                amount,
-                date,
-                title!,
-                string.IsNullOrEmpty(payee) ? null : payee,
-                string.IsNullOrWhiteSpace(input.Description) ? null : input.Description),
+            textErrors,
+            (amount, date) => new TransactionDetails(amount, date, texts.Title, texts.Payee, texts.Description),
             out details,
             out errors);
     }
-
-    private static InputError? CheckLength(string? text, string field, int max) => text?.Length > max
-        ? new InputError(
-            $"#/{field}",
-            $"{field}.tooLong",
-            new Dictionary<string, object> { ["max"] = max },
-            $"The {field} can have at most {max} characters.")
-        : null;
 }

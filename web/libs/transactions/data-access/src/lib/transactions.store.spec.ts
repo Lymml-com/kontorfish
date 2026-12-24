@@ -35,6 +35,7 @@ const groceries = {
   amount: -1250,
   title: 'Groceries',
   payee: null,
+  recurringTransactionId: null,
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
@@ -46,6 +47,7 @@ const loadedTransaction = {
   title: 'Groceries',
   payee: null,
   description: null,
+  recurringTransaction: { id: 'x', title: 'Weekly box' },
 };
 const coffee: NewTransaction = {
   amount: -350,

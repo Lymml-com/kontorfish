@@ -1,11 +1,23 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
-import { applicationConfig } from '@storybook/angular-vite';
+import { applicationConfig, Decorator } from '@storybook/angular-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionView } from '../transaction-list/transaction-list';
 import { AccountTransactions } from './account-transactions';
+
+/** The width of a small phone. */
+const inPhoneWidth: Decorator = (story) => {
+  const { template, ...rest } = story();
+  return {
+    ...rest,
+    template: `<div style="width: 320px">${template}</div>`,
+  };
+};
+
+const isCutOff = ({ scrollWidth, clientWidth }: HTMLElement) =>
+  scrollWidth > clientWidth;
 
 const meta = preview.meta({
   title: 'Transactions/AccountTransactions',
@@ -61,6 +73,7 @@ export const WithTransactions = meta.story({
         amount: 300000,
         title: 'Salary',
         payee: 'Employer',
+        recurringTransactionId: null,
       },
       {
         id: 'b',
@@ -69,6 +82,7 @@ export const WithTransactions = meta.story({
         amount: -11250,
         title: 'Groceries',
         payee: null,
+        recurringTransactionId: null,
       },
       {
         id: 'a',
@@ -77,6 +91,7 @@ export const WithTransactions = meta.story({
         amount: 10000,
         title: null,
         payee: null,
+        recurringTransactionId: null,
       },
     ],
   },
@@ -132,6 +147,7 @@ const rent: TransactionView = {
   amount: -298750,
   title: 'Rent',
   payee: null,
+  recurringTransactionId: null,
 };
 
 /** They come first, and the projected balance counts them. It is shown even if it is 0. */
@@ -177,6 +193,44 @@ export const WithUpcoming = meta.story({
   },
 });
 
+/** The mark is a word of its own, which stays readable next to long texts. */
+export const FromRecurringTransaction = meta.story({
+  decorators: [inPhoneWidth],
+  args: {
+    upcoming: [{ ...rent, recurringTransactionId: 'x' }],
+    transactions: [
+      {
+        ...rent,
+        id: 's',
+        date: '2026-12-01',
+        title: 'A title that is far too long for a phone',
+        payee: 'Landlord',
+        recurringTransactionId: 'x',
+      },
+      { ...rent, id: 't', date: '2026-12-01', title: 'By hand' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas
+        .getAllByRole('rowheader')
+        .map((header) => header.textContent?.trim().replace(/\s+/g, ' ')),
+    ).toEqual([
+      expect.stringMatching(/^Rent ?Recurring$/),
+      expect.stringMatching(/^A title .* phone ?Landlord ?Recurring$/),
+      'By hand',
+    ]);
+    for (const mark of canvas.getAllByText('Recurring')) {
+      await expect(mark).toBeVisible();
+      await expect(isCutOff(mark)).toBe(false);
+      const row = mark.closest('th')?.getBoundingClientRect();
+      const { right, bottom } = mark.getBoundingClientRect();
+      await expect(right).toBeLessThanOrEqual(row?.right ?? 0);
+      await expect(bottom).toBeLessThanOrEqual(row?.bottom ?? 0);
+    }
+  },
+});
+
 export const OnlyUpcoming = meta.story({
   args: { upcoming: [rent] },
   play: async ({ canvas }) => {
@@ -209,20 +263,9 @@ export const Empty = meta.story({
   },
 });
 
-const isCutOff = ({ scrollWidth, clientWidth }: HTMLElement) =>
-  scrollWidth > clientWidth;
-
 /** In the width of a small phone. The payee is cut off before the title is, and the amount never. */
 export const LongTexts = meta.story({
-  decorators: [
-    (story) => {
-      const { template, ...rest } = story();
-      return {
-        ...rest,
-        template: `<div style="width: 320px">${template}</div>`,
-      };
-    },
-  ],
+  decorators: [inPhoneWidth],
   args: {
     transactions: [
       {
@@ -232,6 +275,7 @@ export const LongTexts = meta.story({
         amount: -1250,
         title: 'Groceries',
         payee: 'The corner shop with the very long name '.repeat(2).trim(),
+        recurringTransactionId: null,
       },
       {
         id: 'a',
@@ -240,6 +284,7 @@ export const LongTexts = meta.story({
         amount: -123456,
         title: 'A title that is far too long for a phone '.repeat(2).trim(),
         payee: 'Corner shop',
+        recurringTransactionId: null,
       },
     ],
   },

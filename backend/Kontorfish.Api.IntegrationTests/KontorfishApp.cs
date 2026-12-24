@@ -1,6 +1,6 @@
 namespace Kontorfish.Api.IntegrationTests;
 
-// Boots the real AppHost with Postgres, the migration step and the API, but without the web app.
+// Boots the real AppHost with Postgres, the migration step, the API and the worker, but without the web app.
 internal static class KontorfishApp
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(3);
@@ -10,10 +10,14 @@ internal static class KontorfishApp
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Kontorfish_AppHost>(
             [$"--{KontorfishResources.IncludeWebKey}=false"], ct);
 
-        // Tests have no Aspire dashboard to receive telemetry. With an endpoint set, the API retries its last export
-        // when it stops, which adds over 10 seconds to every test.
-        var api = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == KontorfishResources.Api);
-        builder.CreateResourceBuilder(api).WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        // Tests have no Aspire dashboard to receive telemetry. With an endpoint set, the API and the worker retry their
+        // last export when they stop, which adds over 10 seconds to every test.
+        foreach (var resource in builder.Resources.OfType<IResourceWithEnvironment>()
+            .Where(r => r.Name is KontorfishResources.Api or KontorfishResources.Worker).ToList())
+        {
+            builder.CreateResourceBuilder(resource).WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        }
+
         return builder;
     }
 

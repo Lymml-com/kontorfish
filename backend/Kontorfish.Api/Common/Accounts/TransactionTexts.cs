@@ -1,0 +1,39 @@
+using Kontorfish.Api.Common.Errors;
+
+namespace Kontorfish.Api.Common.Accounts;
+
+/// <summary>
+/// The texts of an expense or income, with the title and payee trimmed and <c>null</c> for what was left blank. A
+/// recurring transaction has the same ones, because it passes them on to the transactions it creates.
+/// </summary>
+public sealed record TransactionTexts(string Title, string? Payee, string? Description)
+{
+    /// <summary>Reads the texts and says everything that is wrong with them. Use them only if there are no errors.</summary>
+    public static TransactionTexts Read(
+        string? title, string? payee, string? description, out IReadOnlyList<InputError> errors)
+    {
+        title = title?.Trim();
+        payee = payee?.Trim();
+        InputError?[] found =
+        [
+            string.IsNullOrEmpty(title)
+                ? new InputError("#/title", "title.missing", "The title is missing.")
+                : CheckLength(title, "title", TransactionInput.MaxTitleLength),
+            CheckLength(payee, "payee", TransactionInput.MaxPayeeLength),
+            CheckLength(description, "description", TransactionInput.MaxDescriptionLength),
+        ];
+        errors = [.. found.OfType<InputError>()];
+        return new TransactionTexts(
+            title ?? "",
+            string.IsNullOrEmpty(payee) ? null : payee,
+            string.IsNullOrWhiteSpace(description) ? null : description);
+    }
+
+    private static InputError? CheckLength(string? text, string field, int max) => text?.Length > max
+        ? new InputError(
+            $"#/{field}",
+            $"{field}.tooLong",
+            new Dictionary<string, object> { ["max"] = max },
+            $"The {field} can have at most {max} characters.")
+        : null;
+}

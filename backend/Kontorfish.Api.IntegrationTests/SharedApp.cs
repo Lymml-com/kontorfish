@@ -17,9 +17,13 @@ public sealed class SharedApp : IAsyncDisposable
         END $$
         """;
 
+    private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory();
     private readonly OtherApi _otherApi = new();
     private DistributedApplication? _app;
     private Task<DistributedApplication>? _start;
+
+    /// <summary>What the worker writes after every check that worked, as in the image.</summary>
+    public string WorkerHeartbeatFile => Path.Combine(_files.FullName, "worker-heartbeat");
 
     /// <summary>The app as a new instance: no User exists yet. Starts it on first use.</summary>
     /// <remarks><see cref="OtherApi"/> runs too, but a test that uses it has to wait until it is healthy.</remarks>
@@ -44,11 +48,20 @@ public sealed class SharedApp : IAsyncDisposable
         }
 
         _otherApi.Dispose();
+        _files.Delete(recursive: true);
     }
 
     private async Task<DistributedApplication> StartAsync(CancellationToken ct)
     {
-        _app = await KontorfishApp.StartAsync(_otherApi.AddTo, ct);
+        _app = await KontorfishApp.StartAsync(
+            builder =>
+            {
+                _otherApi.AddTo(builder);
+                OtherWorker.AddTo(builder);
+                var worker = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == KontorfishResources.Worker);
+                builder.CreateResourceBuilder(worker).WithEnvironment("Kontorfish__WorkerHeartbeatFile", WorkerHeartbeatFile);
+            },
+            ct);
         await KontorfishApp.WaitForHealthyAsync(_app, KontorfishResources.Api, ct);
         return _app;
     }

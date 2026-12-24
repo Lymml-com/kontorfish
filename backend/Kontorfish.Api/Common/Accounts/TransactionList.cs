@@ -2,7 +2,14 @@ namespace Kontorfish.Api.Common.Accounts;
 
 /// <summary>A transaction as an Account's list shows it, with what decides its position.</summary>
 public sealed record LoadedTransaction(
-    Guid Id, TransactionType Type, DateOnly Date, long Amount, string? Title, string? Payee, DateTimeOffset CreatedAt)
+    Guid Id,
+    TransactionType Type,
+    DateOnly Date,
+    long Amount,
+    string? Title,
+    string? Payee,
+    Guid? RecurringTransactionId,
+    DateTimeOffset CreatedAt)
 {
     public TransactionPosition PositionIn(bool upcoming) =>
         new(upcoming, Date, Type == TransactionType.Opening, CreatedAt, Id);
@@ -62,5 +69,6 @@ public static class TransactionList
                 transaction.Amount,
                 transaction.Title,
                 transaction.Payee,
+                transaction.RecurringTransactionId,
                 transaction.CreatedAt));
 }

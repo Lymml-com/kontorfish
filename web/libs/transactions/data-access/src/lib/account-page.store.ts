@@ -1,7 +1,12 @@
 import { computed, inject } from '@angular/core';
 import {
+  currentValueOf,
   injectRenderedAddress,
+  loadTimeoutMs,
+  Opened,
+  statusOf,
   TIME_ZONE,
+  toOpened,
 } from '@kontorfish/shared/data-access';
 import {
   ListedTransaction,
@@ -19,13 +24,6 @@ import {
   withState,
 } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
-import {
-  currentValueOf,
-  loadTimeoutMs,
-  Opened,
-  statusOf,
-  toOpened,
-} from './resources';
 
 export type Transaction = ListedTransaction;
 

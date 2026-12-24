@@ -1,4 +1,5 @@
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Endpoints;
 using Kontorfish.Api.Common.Web;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
@@ -9,12 +10,13 @@ namespace Kontorfish.Api.Tests.Testing;
 
 /// <summary>
 /// Runs the API's real Program.cs in memory. Without a <see cref="FakePostgres"/> its database is unreachable.
+/// <see cref="IEndpoint"/> only names the API's assembly: the worker has a <c>Program</c> too.
 /// </summary>
 internal sealed class ApiFactory(
     FakePostgres? postgres = null,
     string environment = "Production",
     Dictionary<string, string>? settings = null,
-    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<IEndpoint>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

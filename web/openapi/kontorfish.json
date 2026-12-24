@@ -434,6 +434,212 @@
         }
       }
     },
+    "/api/recurring-transactions": {
+      "get": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "ListRecurringTransactions",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListRecurringTransactionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/recurring-transactions/{recurringTransactionId}": {
+      "get": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "GetRecurringTransaction",
+        "parameters": [
+          {
+            "name": "recurringTransactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetRecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "EditRecurringTransaction",
+        "parameters": [
+          {
+            "name": "recurringTransactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRecurringTransactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "DeleteRecurringTransaction",
+        "parameters": [
+          {
+            "name": "recurringTransactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/accounts/{accountId}/recurring-transactions": {
+      "post": {
+        "tags": [
+          "RecurringTransactions"
+        ],
+        "operationId": "CreateRecurringTransaction",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecurringTransactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateRecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/preferences": {
       "put": {
         "tags": [
@@ -574,7 +780,8 @@
       "get": {
         "tags": [
           "Accounts",
-          "Transactions"
+          "Transactions",
+          "RecurringTransactions"
         ],
         "operationId": "ListAccounts",
         "parameters": [
@@ -1197,6 +1404,13 @@
           }
         }
       },
+      "ApplyTo": {
+        "enum": [
+          "future",
+          "all",
+          null
+        ]
+      },
       "ContinuedTransaction": {
         "required": [
           "id",
@@ -1204,7 +1418,8 @@
           "date",
           "amount",
           "title",
-          "payee"
+          "payee",
+          "recurringTransactionId"
         ],
         "type": "object",
         "properties": {
@@ -1240,6 +1455,14 @@
               "string"
             ],
             "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "recurringTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "format": "uuid"
           }
         }
       },
@@ -1273,6 +1496,99 @@
         }
       },
       "CreateAccountResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateRecurringTransactionRequest": {
+        "required": [
+          "amount",
+          "title",
+          "intervalCount",
+          "intervalUnit",
+          "firstDate",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it and its transactions by."
+          },
+          "intervalCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "It repeats every this many units, from 1 to 100.",
+            "format": "int64"
+          },
+          "intervalUnit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What IntervalCount counts.",
+                "$ref": "#/components/schemas/IntervalUnit"
+              }
+            ]
+          },
+          "firstDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is due, from today up to 10 years after today.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today, now and whenever the\nrecurring transaction is due."
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who is paid or who pays."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wants to remember."
+          }
+        }
+      },
+      "CreateRecurringTransactionResponse": {
         "required": [
           "id"
         ],
@@ -1393,6 +1709,116 @@
             "$ref": "#/components/schemas/AccountType"
           }
         }
+      },
+      "EditRecurringTransactionRequest": {
+        "required": [
+          "accountId",
+          "amount",
+          "title",
+          "intervalCount",
+          "intervalUnit",
+          "nextDate"
+        ],
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The Account it adds transactions to from now on: the same as before, or another one in the same Workspace with the same\ncurrency.",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it and its transactions by."
+          },
+          "intervalCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "It repeats every this many units, from 1 to 100.",
+            "format": "int64"
+          },
+          "intervalUnit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What IntervalCount counts.",
+                "$ref": "#/components/schemas/IntervalUnit"
+              }
+            ]
+          },
+          "nextDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The next day it is due. If changed, it has to be from today up to 10 years after today and after the last day already\nhandled. An ended one that continues also needs one from today on.",
+            "format": "date"
+          },
+          "shownNextDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The next date the User saw before their changes. If it is the same as NextDate but has been handled\nsince, the recurring transaction goes on with the date after it. Without it, the current next date counts.",
+            "format": "date"
+          },
+          "shownOriginalDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The original day that came with ShownNextDate. If the User keeps that next date, it applies again, even\nif another edit has changed both since. Without it, or if it doesn't fit the next date, the current one counts.",
+            "format": "int32"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on. Before the next date, it ends it.",
+            "format": "date"
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who is paid or who pays."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wants to remember."
+          },
+          "applyTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist, otherwise ignored.",
+                "$ref": "#/components/schemas/ApplyTo"
+              }
+            ]
+          }
+        },
+        "description": "Replaces everything that a User can change, so what is left out is removed. Its time zone stays the one it was created\nwith and decides which day is today."
       },
       "EditStartingBalanceRequest": {
         "required": [
@@ -1583,6 +2009,106 @@
           }
         }
       },
+      "GetRecurringTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
+      },
+      "GetRecurringTransactionResponse": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "title",
+          "payee",
+          "description",
+          "intervalCount",
+          "intervalUnit",
+          "nextDate",
+          "originalDay",
+          "endDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it adds transactions to.",
+            "$ref": "#/components/schemas/GetRecurringTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it and its transactions by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who is paid or who pays, if the User has entered it."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Anything else the User wanted to remember."
+          },
+          "intervalCount": {
+            "type": "integer",
+            "description": "It repeats every this many units.",
+            "format": "int32"
+          },
+          "intervalUnit": {
+            "description": "What IntervalCount counts.",
+            "$ref": "#/components/schemas/IntervalUnit"
+          },
+          "nextDate": {
+            "type": "string",
+            "description": "The next day it is due. If that is after the end date, it has ended.",
+            "format": "date"
+          },
+          "originalDay": {
+            "type": "integer",
+            "description": "The day of the month, from 1 to 31, that later dates return to. The next date is earlier in a month that doesn't have it.",
+            "format": "int32"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          }
+        }
+      },
       "GetStartingBalanceAccount": {
         "required": [
           "id",
@@ -1653,6 +2179,24 @@
           }
         }
       },
+      "GetTransactionRecurringTransaction": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its own title, which the transaction's can differ from."
+          }
+        }
+      },
       "GetTransactionResponse": {
         "required": [
           "id",
@@ -1661,7 +2205,8 @@
           "date",
           "title",
           "payee",
-          "description"
+          "description",
+          "recurringTransaction"
         ],
         "type": "object",
         "properties": {
@@ -1701,6 +2246,17 @@
               "string"
             ],
             "description": "Anything else the User wanted to remember."
+          },
+          "recurringTransaction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recurring transaction that created it, or `null` if there is none.",
+                "$ref": "#/components/schemas/GetTransactionRecurringTransaction"
+              }
+            ]
           }
         }
       },
@@ -1836,6 +2392,14 @@
         },
         "description": "Why a value in the request was rejected."
       },
+      "IntervalUnit": {
+        "enum": [
+          "weeks",
+          "months",
+          "years"
+        ],
+        "description": "What the number in a recurring transaction's interval counts."
+      },
       "InvalidInputProblem": {
         "required": [
           "errors"
@@ -1950,6 +2514,74 @@
           }
         }
       },
+      "ListedRecurringTransaction": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "title",
+          "payee",
+          "intervalCount",
+          "intervalUnit",
+          "nextDate",
+          "endDate",
+          "isEnded"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it adds transactions to.",
+            "$ref": "#/components/schemas/RecurringTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it by."
+          },
+          "payee": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who is paid or who pays, if the User has entered it."
+          },
+          "intervalCount": {
+            "type": "integer",
+            "description": "It repeats every this many units.",
+            "format": "int32"
+          },
+          "intervalUnit": {
+            "description": "What IntervalCount counts.",
+            "$ref": "#/components/schemas/IntervalUnit"
+          },
+          "nextDate": {
+            "type": "string",
+            "description": "The next day it is due. If it has ended, it isn't due on that day any more.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          },
+          "isEnded": {
+            "type": "boolean",
+            "description": "Whether its next date would be after its end date."
+          }
+        }
+      },
       "ListedTransaction": {
         "required": [
           "id",
@@ -1957,7 +2589,8 @@
           "date",
           "amount",
           "title",
-          "payee"
+          "payee",
+          "recurringTransactionId"
         ],
         "type": "object",
         "properties": {
@@ -1993,6 +2626,14 @@
               "string"
             ],
             "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "recurringTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "format": "uuid"
           }
         }
       },
@@ -2016,6 +2657,21 @@
               "string"
             ],
             "description": "Where the next part starts, or `null` if this is the last one."
+          }
+        }
+      },
+      "ListRecurringTransactionsResponse": {
+        "required": [
+          "recurringTransactions"
+        ],
+        "type": "object",
+        "properties": {
+          "recurringTransactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedRecurringTransaction"
+            },
+            "description": "The active ones first, the nearest next date at the top, then the ended ones, the one that ended last at the top."
           }
         }
       },
@@ -2135,6 +2791,29 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecurringTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
           }
         }
       },
@@ -2375,6 +3054,9 @@
     },
     {
       "name": "Preferences"
+    },
+    {
+      "name": "RecurringTransactions"
     },
     {
       "name": "Transactions"

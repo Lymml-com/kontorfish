@@ -12,6 +12,8 @@
   "payee": "Empfänger oder Auftraggeber",
   "description": "Beschreibung",
   "optional": "Optional.",
+  "recurring": "Wiederkehrend",
+  "createdByRecurring": "Erstellt von der wiederkehrenden Transaktion:",
   "newTransaction": "Neue Transaktion",
   "editTransaction": "Transaktion bearbeiten",
   "deleteTransaction": "Transaktion löschen",

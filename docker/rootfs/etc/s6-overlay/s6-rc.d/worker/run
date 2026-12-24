@@ -1,0 +1,7 @@
+#!/command/with-contenv sh
+# The background worker, which creates the transactions of recurring ones (ADR 0015). It has no port.
+export HOME=/home/app
+# So that the health check doesn't take the last run's heartbeat for this one's.
+rm -f "$Kontorfish__WorkerHeartbeatFile"
+cd /app/worker || exit 1
+exec s6-setuidgid app dotnet Kontorfish.Worker.dll

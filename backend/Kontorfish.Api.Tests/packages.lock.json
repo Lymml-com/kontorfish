@@ -24,6 +24,12 @@
           "Microsoft.Extensions.Logging": "11.0.1"
         }
       },
+      "Microsoft.Extensions.TimeProvider.Testing": {
+        "type": "Direct",
+        "requested": "[11.1.0, )",
+        "resolved": "11.1.0",
+        "contentHash": "MkFvvv18k1EvIai6dwQp3n6QblZL5CI1awwbADbB5qqni6uUxyi+xgodfw4MgGfFDkOQzgZbvMYpZ2Q1Wz5IqQ=="
+      },
       "Microsoft.Testing.Extensions.CodeCoverage": {
         "type": "Direct",
         "requested": "[18.12.0, )",
@@ -687,6 +693,13 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.22.0, )"
+        }
+      },
+      "kontorfish.worker": {
+        "type": "Project",
+        "dependencies": {
+          "Kontorfish.Api": "[1.0.0, )",
+          "Kontorfish.ServiceDefaults": "[1.0.0, )"
         }
       },
       "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": {

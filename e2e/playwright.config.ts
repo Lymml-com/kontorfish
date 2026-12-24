@@ -27,7 +27,9 @@ export default defineConfig({
         "upcoming-transactions.spec.ts",
         "starting-balance.spec.ts",
         "transaction-accounts.spec.ts",
+        "recurring-transactions.spec.ts",
         "preferences.spec.ts",
+        "worker.spec.ts",
         "container-restart.spec.ts",
       ],
       dependencies: ["first-sign-up"],
@@ -41,6 +43,7 @@ export default defineConfig({
         "upcoming-transactions.spec.ts",
         "starting-balance.spec.ts",
         "transaction-accounts.spec.ts",
+        "recurring-transactions.spec.ts",
       ],
       dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"], storageState: firstUserSession },
@@ -52,11 +55,18 @@ export default defineConfig({
       dependencies: ["transactions"],
       use: { ...devices["Desktop Chrome"], storageState: firstUserSession },
     },
+    // On its own, because the container is unhealthy while its worker is stopped.
+    {
+      name: "worker",
+      testMatch: "worker.spec.ts",
+      dependencies: ["preferences"],
+      use: { ...devices["Desktop Chrome"], storageState: firstUserSession },
+    },
     // Last and on its own, because the app is down while its container restarts.
     {
       name: "container-restart",
       testMatch: "container-restart.spec.ts",
-      dependencies: ["preferences"],
+      dependencies: ["worker"],
       use: { ...devices["Desktop Chrome"], storageState: firstUserSession },
     },
   ],

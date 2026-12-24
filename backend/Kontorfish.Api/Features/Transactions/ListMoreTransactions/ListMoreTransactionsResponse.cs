@@ -16,10 +16,12 @@ public sealed record ListMoreTransactionsResponse(IReadOnlyList<ContinuedTransac
 /// <param name="Amount">In the currency's minor unit, negative for an expense.</param>
 /// <param name="Title">What the User recognises it by.</param>
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
+/// <param name="RecurringTransactionId">The recurring transaction that created it, or <c>null</c> if there is none.</param>
 public sealed record ContinuedTransaction(
     Guid Id,
     TransactionType Type,
     DateOnly Date,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     string? Title,
-    string? Payee);
+    string? Payee,
+    Guid? RecurringTransactionId);

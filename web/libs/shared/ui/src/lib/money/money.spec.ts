@@ -7,6 +7,7 @@ import {
   MoneyFormat,
   NumberFormat,
   parseMoney,
+  parseUnsigned,
   totalPerCurrency,
 } from './money';
 
@@ -190,6 +191,18 @@ describe('parseMoney', () => {
     ['commaPoint', '-90071992547409.92', 'EUR', 'tooLarge'],
   ])('in %s rejects %j in %s as %s', (f, input, currency, error) => {
     expect(parseMoney(input, currency, f)).toEqual({ error });
+  });
+});
+
+describe('parseUnsigned', () => {
+  it.each([
+    ['12.30', { amount: 1230 }],
+    ['-0.00', { amount: 0 }],
+    ['', { amount: null }],
+    ['-0.01', { error: 'negative' }],
+    ['1.234', { error: 'tooManyDecimals' }],
+  ])('reads %j as %j', (input, parsed) => {
+    expect(parseUnsigned(input, 'EUR', 'commaPoint')).toEqual(parsed);
   });
 });
 

@@ -12,6 +12,11 @@
   box-sizing: border-box;
 }
 
+.transaction__origin {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .transaction__errors {
   margin: 0;
   color: #cf222e;

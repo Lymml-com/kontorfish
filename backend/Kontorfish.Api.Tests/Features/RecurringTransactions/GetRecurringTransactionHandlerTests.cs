@@ -1,0 +1,79 @@
+using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
+using Kontorfish.Api.Common.Workspaces;
+using Kontorfish.Api.Features.RecurringTransactions.GetRecurringTransaction;
+using Kontorfish.Api.Tests.Testing;
+
+namespace Kontorfish.Api.Tests.Features.RecurringTransactions;
+
+public sealed class GetRecurringTransactionHandlerTests : IDisposable
+{
+    private static readonly Guid Alice = Guid.NewGuid();
+
+    private readonly KontorfishDbContext _db = InMemoryDatabase.Create();
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task Reads_everything_the_form_shows()
+    {
+        var rent = await AddAsync(Alice);
+
+        Assert.Equal(
+            new GetRecurringTransactionResponse(
+                rent.Id,
+                new GetRecurringTransactionAccount(rent.AccountId, "Checking", "EUR"),
+                -120_000,
+                "Rent",
+                "Landlord",
+                "Flat 3",
+                3,
+                IntervalUnit.Months,
+                new DateOnly(2027, 2, 28),
+                31,
+                new DateOnly(2027, 12, 31)),
+            await HandleAsync(rent.Id));
+    }
+
+    [Fact]
+    public async Task Finds_none_in_another_Users_Workspace()
+    {
+        var others = await AddAsync(Guid.NewGuid());
+
+        Assert.Null(await HandleAsync(others.Id));
+        Assert.Null(await HandleAsync(Guid.NewGuid()));
+    }
+
+    private Task<GetRecurringTransactionResponse?> HandleAsync(Guid id) =>
+        new GetRecurringTransactionHandler(_db).HandleAsync(Alice, id, TestContext.Current.CancellationToken);
+
+    private async Task<RecurringTransaction> AddAsync(Guid member)
+    {
+        var workspace = new Workspace();
+        workspace.Members.Add(new WorkspaceMember { UserId = member });
+        _db.Workspaces.Add(workspace);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var account = new Account { WorkspaceId = workspace.Id, Name = "Checking", Type = AccountType.Checking, Currency = "EUR" };
+        _db.Accounts.Add(account);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var recurring = new RecurringTransaction
+        {
+            AccountId = account.Id,
+            Amount = -120_000,
+            Currency = "EUR",
+            Title = "Rent",
+            Payee = "Landlord",
+            Description = "Flat 3",
+            IntervalCount = 3,
+            IntervalUnit = IntervalUnit.Months,
+            NextDate = new DateOnly(2027, 2, 28),
+            OriginalDay = 31,
+            EndDate = new DateOnly(2027, 12, 31),
+            TimeZone = "UTC",
+        };
+        _db.RecurringTransactions.Add(recurring);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return recurring;
+    }
+}

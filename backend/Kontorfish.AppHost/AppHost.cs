@@ -33,6 +33,11 @@ var api = builder.AddDotnetProject(KontorfishResources.Api, "../Kontorfish.Api/K
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/api/health");
 
+builder.AddDotnetProject(KontorfishResources.Worker, "../Kontorfish.Worker/Kontorfish.Worker.csproj")
+    .WithReference(database)
+    .WaitFor(database)
+    .WaitForCompletion(migrations);
+
 // Both build the API, which writes the OpenAPI document, and one can fail if they do so at the same time.
 // AddDotnetProject adds this build resource.
 var apiBuild = builder.Resources.Single(resource => resource.Name == "__dotnet-project-build");

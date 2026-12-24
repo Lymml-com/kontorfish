@@ -1,0 +1,62 @@
+using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Errors;
+using Kontorfish.Api.Common.RecurringTransactions;
+using Kontorfish.Api.Common.TimeZones;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kontorfish.Api.Features.RecurringTransactions.CreateRecurringTransaction;
+
+public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, TimeProvider time)
+{
+    public async Task<Results<Created<CreateRecurringTransactionResponse>, InvalidInput, NotFound>> HandleAsync(
+        Guid userId, Guid accountId, CreateRecurringTransactionRequest request, CancellationToken cancellationToken)
+    {
+        // Before the input, so that nobody learns from an error that the Account exists.
+        var account = await db.AccountsOf(userId).SingleOrDefaultAsync(account => account.Id == accountId, cancellationToken);
+        if (account is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // The same moment for both, so that a first date that was today when checked is also created.
+        var now = time.GetUtcNow();
+        TimeZoneName.TryFind(request.TimeZone, DatedInput.TimeZoneField, out var timeZone, out var timeZoneError);
+        var texts = TransactionTexts.Read(request.Title, request.Payee, request.Description, out var textErrors);
+        InputError?[] found =
+        [
+            DatedInput.CheckAmount(request.Amount, account.Currency),
+            .. textErrors,
+            .. IntervalInput.Check(request.IntervalCount, request.IntervalUnit),
+            .. FirstDates.Check(request.FirstDate, request.EndDate, timeZone?.DayAt(now)),
+            timeZoneError,
+        ];
+        InputError[] errors = [.. found.OfType<InputError>()];
+        if (errors.Length > 0)
+        {
+            return new InvalidInput(errors);
+        }
+
+        var firstDate = request.FirstDate!.Value;
+        var recurring = new RecurringTransaction
+        {
+            AccountId = account.Id,
+            Amount = request.Amount!.Value,
+            Currency = account.Currency,
+            Title = texts.Title,
+            Payee = texts.Payee,
+            Description = texts.Description,
+            IntervalCount = (int)request.IntervalCount!.Value,
+            IntervalUnit = request.IntervalUnit!.Value,
+            NextDate = firstDate,
+            OriginalDay = firstDate.Day,
+            EndDate = request.EndDate,
+            TimeZone = request.TimeZone,
+        };
+        db.RecurringTransactions.Add(recurring);
+        db.CreateDue(recurring, now);
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Created((string?)null, new CreateRecurringTransactionResponse(recurring.Id));
+    }
+}
