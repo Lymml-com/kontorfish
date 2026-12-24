@@ -187,4 +187,23 @@
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+  @if (recurringTransaction()) {
+    <button
+      type="button"
+      [disabled]="saving() || !interactive()"
+      (click)="confirmsDeletion.set(true)"
+    >
+      {{ t('deleteRecurringTransaction') }}
+    </button>
+  }
 </form>
+
+@if (confirmsDeletion()) {
+  <kf-confirmation
+    [question]="t('deleteQuestion', { title: initial().title })"
+    [confirmLabel]="t('delete')"
+    (answered)="answerDeletion($event)"
+  >
+    <p>{{ t('deleteExplanation') }}</p>
+  </kf-confirmation>
+}

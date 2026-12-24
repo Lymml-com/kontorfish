@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  Confirmation,
   DateFormat,
   decimalPlaces,
   distinctMessages,
@@ -65,9 +66,10 @@ export interface EditedRecurringTransactionView {
   endDate: string | null;
 }
 
-/** Why the recurring transaction wasn't saved. */
+/** Why the recurring transaction wasn't saved or deleted. */
 export type RecurringTransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
+  | { reason: 'notDeleted' | 'maybeDeleted' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold. */
@@ -87,10 +89,10 @@ interface Entered {
 type AmountError =
   Extract<ParsedMoney, { error: string }>['error'] | 'negative';
 
-/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing it. */
+/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
-  imports: [RouterLink],
+  imports: [Confirmation, RouterLink],
   templateUrl: './recurring-transaction-form.html',
   styleUrl: './recurring-transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,6 +111,8 @@ export class RecurringTransactionForm {
   /** The page that cancelling leads to. */
   readonly returnTo = input.required<string>();
   readonly submitted = output<RecurringTransactionFormValue>();
+  /** The User has confirmed it. */
+  readonly deleted = output();
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -166,6 +170,8 @@ export class RecurringTransactionForm {
     };
   });
 
+  protected readonly confirmsDeletion = signal(false);
+
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(this.errors(), (error) => this.message(error)),
@@ -205,6 +211,11 @@ export class RecurringTransactionForm {
       date: entered.date || null,
       endDate: entered.endDate || null,
     });
+  }
+
+  protected answerDeletion(confirmed: boolean): void {
+    this.confirmsDeletion.set(false);
+    if (confirmed) this.deleted.emit();
   }
 
   private parse(text: string): ParsedMoney | { error: 'negative' } {

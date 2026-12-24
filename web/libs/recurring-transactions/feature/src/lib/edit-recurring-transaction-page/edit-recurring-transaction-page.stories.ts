@@ -4,6 +4,7 @@ import {
   ActivatedRoute,
   convertToParamMap,
   provideRouter,
+  Router,
 } from '@angular/router';
 import {
   getGetRecurringTransactionMockHandler,
@@ -24,7 +25,7 @@ import {
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { of } from 'rxjs';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, spyOn, waitFor } from 'storybook/test';
 import { EditRecurringTransactionPage } from './edit-recurring-transaction-page';
 
 const rent: OpenedRecurringTransaction = {
@@ -52,6 +53,7 @@ function fakeStore(status: LoadStatus) {
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
     edit: fn(async () => false),
+    delete: fn(async () => false),
   };
 }
 
@@ -115,6 +117,41 @@ export const Edit = meta.story({
       shownNextDate: '2027-01-31',
       endDate: null,
     });
+  },
+});
+
+const deletedStore = fakeStore('loaded');
+
+/** It stays on the form if that fails, and goes to the list once it has worked. */
+export const Delete = meta.story({
+  decorators: [withFakeStore(deletedStore)],
+  play: async ({ canvas, userEvent }) => {
+    const navigate = spyOn(Router.prototype, 'navigateByUrl').mockResolvedValue(
+      true,
+    );
+    const confirmDeletion = async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Delete recurring transaction' }),
+      );
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Delete' }),
+      );
+    };
+
+    await confirmDeletion();
+    await waitFor(() =>
+      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('r'),
+    );
+    await expect(navigate).not.toHaveBeenCalled();
+
+    deletedStore.delete.mockResolvedValueOnce(true);
+    await confirmDeletion();
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(
+        '/recurring-transactions',
+      ),
+    );
+    await expect(deletedStore.edit).not.toHaveBeenCalled();
   },
 });
 
