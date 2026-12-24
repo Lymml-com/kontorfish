@@ -8,9 +8,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   OpenedRecurringTransaction,
+  RecurringTransactionChanges,
   RecurringTransactionsStore,
 } from '@kontorfish/recurring-transactions/data-access';
 import {
+  injectAskApplyTo,
   RecurringTransactionForm,
   RecurringTransactionFormValue,
   RecurringTransactionUnavailable,
@@ -22,6 +24,7 @@ import {
 } from '@kontorfish/shared/data-access';
 
 const listAddress = '/recurring-transactions';
+const saveButton = 'kf-recurring-transaction-form button[type="submit"]';
 
 @Component({
   selector: 'kf-edit-recurring-transaction-page',
@@ -52,6 +55,7 @@ export class EditRecurringTransactionPage {
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   protected readonly returnTo = listAddress;
+  private readonly askApplyTo = injectAskApplyTo();
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -74,7 +78,7 @@ export class EditRecurringTransactionPage {
   ): Promise<void> {
     return this.returnAfter(
       id,
-      this.store.edit(id, {
+      this.edit(id, {
         ...changes,
         nextDate: date,
         shownNextDate: nextDate,
@@ -82,17 +86,32 @@ export class EditRecurringTransactionPage {
     );
   }
 
+  /** Resolves to whether the changes were saved, which they aren't if the User closes the question. */
+  private async edit(
+    id: string,
+    changes: RecurringTransactionChanges,
+  ): Promise<boolean> {
+    const result = await this.store.edit(id, changes);
+    if (typeof result === 'boolean') return result;
+    if (!this.isStillOpen(id)) return false;
+
+    const applyTo = await this.askApplyTo(result.transactionCount, saveButton);
+    return applyTo && this.isStillOpen(id)
+      ? this.edit(id, { ...changes, applyTo })
+      : false;
+  }
+
   /** Goes to the list once it has succeeded, unless the User has moved on in the meantime. */
   private async returnAfter(
     id: string,
     succeeded: Promise<boolean>,
   ): Promise<void> {
-    if (
-      (await succeeded) &&
-      !this.destroyRef.destroyed &&
-      this.store.opened()?.id === id
-    ) {
+    if ((await succeeded) && this.isStillOpen(id)) {
       await this.router.navigateByUrl(listAddress);
     }
+  }
+
+  private isStillOpen(id: string): boolean {
+    return !this.destroyRef.destroyed && this.store.opened()?.id === id;
   }
 }

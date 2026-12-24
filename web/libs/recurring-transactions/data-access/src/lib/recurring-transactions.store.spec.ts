@@ -265,6 +265,27 @@ describe('RecurringTransactionsStore', () => {
       await answerList([]);
     });
 
+    it('says how many transactions exist if the User first has to choose', async () => {
+      const { store, http } = setup();
+      const edited = store.edit('r', changes);
+      http.expectOne(editUrl).flush(
+        {
+          errors: [
+            {
+              pointer: '#/applyTo',
+              code: 'applyTo.missing',
+              params: { count: 3 },
+            },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(await edited).toEqual({ transactionCount: 3 });
+      expect(store.errors()).toEqual([]);
+      expect(store.saving()).toBe(false);
+    });
+
     it("says why the changes weren't saved, until it is opened again", async () => {
       const context = setup();
       const { store, http } = context;
