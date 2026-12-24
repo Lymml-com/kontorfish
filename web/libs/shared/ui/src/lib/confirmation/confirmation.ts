@@ -7,7 +7,8 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
+import { sharedTranslations } from '../translations/shared.translations';
+import { injectTranslate } from '../translations/translations';
 
 /**
  * Asks before something is done, with an explanation as its content. It opens as soon as it is rendered, so render it

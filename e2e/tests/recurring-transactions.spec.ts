@@ -162,6 +162,47 @@ test('a User changes a recurring transaction, which leaves its transactions alon
   await expect(transaction).toContainText('-€\u00a0800.00');
 });
 
+test('a User deletes a recurring transaction, and what it has created stays', async ({ page }) => {
+  const account = await createAccount(page, 'Deleted');
+  const created = await page.request.post(`/api${account}/recurring-transactions`, {
+    data: {
+      amount: -1500,
+      title: 'Cancelled subscription',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      firstDate: dayFromToday(0),
+      timeZone: 'Etc/UTC',
+    },
+  });
+  expect(created.status()).toBe(201);
+  const row = page.getByRole('row').filter({ hasText: 'Cancelled subscription' });
+  const remove = page.getByRole('button', { name: 'Delete recurring transaction' });
+  const dialog = page.getByRole('dialog', { name: 'Delete “Cancelled subscription”?' });
+
+  await page.goto('/recurring-transactions');
+  await row.getByRole('link', { name: 'Cancelled subscription' }).click();
+  await expect(page).toHaveURL(/\/recurring-transactions\/[^/]+\/edit$/);
+  const form = page.url();
+  await remove.click();
+  await expect(dialog).toContainText('The transactions it has already created stay.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(form);
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page).toHaveURL('/recurring-transactions');
+  await expect(page.getByRole('heading', { name: 'Recurring transactions' })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await page.goto(form);
+  await expect(page.getByRole('heading', { name: 'Recurring transaction not found' })).toBeVisible();
+
+  await page.goto(account);
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('-€\u00a015.00');
+  await expect(page.getByRole('definition')).toHaveText(/^\s*-€\s15\.00\s*$/);
+});
+
 test('a User recognises a created transaction and gets from it to its recurring transaction', async ({ page }) => {
   const account = await createAccount(page, 'Marked');
   const recorded = await page.request.post(`/api${account}/recurring-transactions`, {
