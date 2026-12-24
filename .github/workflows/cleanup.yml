@@ -1,0 +1,93 @@
+# Weekly cleanup of old image builds in ghcr (retention rule: ADR 0009). Scheduled runs are dry runs. Can also
+# be started by hand, as a dry run unless that option is switched off.
+name: Cleanup
+
+on:
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only list what would be deleted.
+        type: boolean
+        default: true
+
+      # A fixed list, because the action takes "0 days" as "no age limit". At least a day, so that an image
+      # being published is never a candidate.
+      older-than:
+        description: Only consider images older than this.
+        type: choice
+        options: ['1 day', '3 days', '7 days', '14 days', '30 days']
+        default: '30 days'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Clean up old builds
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    env:
+      # Lower case, as the registry requires.
+      OWNER: lymml-com
+      PACKAGE: kontorfish
+      DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry-run }}
+    steps:
+      # The action reports only digests, and a deleted version can't be looked up afterwards.
+      - name: List package versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "/orgs/$OWNER/packages/container/$PACKAGE/versions?per_page=100" \
+            --jq '.[] | {id, digest: .name, updated: .updated_at, tags: .metadata.container.tags}' \
+            >"$RUNNER_TEMP/versions.json"
+
+      - name: Clean up
+        id: cleanup
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          owner: ${{ env.OWNER }}
+          package: ${{ env.PACKAGE }}
+          dry-run: ${{ env.DRY_RUN }}
+          older-than: ${{ inputs.older-than || '30 days' }}
+          use-regex: true
+          # Anything starting with a digit counts as a version. An excluded image keeps all its tags.
+          exclude-tags: '^(edge|latest|[0-9].*)$'
+          # Doesn't match `sha256-<digest>`, the tags that hold attestations.
+          delete-tags: '^sha-[0-9a-f]+$'
+          # Counts only images that match delete-tags and are past the age limit.
+          keep-n-tagged: 10
+          delete-untagged: true
+          # Attestations whose image no longer exists, whatever their age.
+          delete-orphaned-images: true
+          validate: true
+
+      - name: Summary
+        if: ${{ !cancelled() && steps.cleanup.outcome != 'skipped' }}
+        env:
+          OUTCOME: ${{ steps.cleanup.outcome }}
+          DELETED: ${{ steps.cleanup.outputs.deleted-digests }}
+        run: |
+          {
+            if [ "$DRY_RUN" = true ]; then echo '## Would be deleted'; else echo '## Deleted'; fi
+            echo
+            if [ "$OUTCOME" != success ] || [ -z "$DELETED" ]; then
+              echo 'No complete list. The log of the cleanup step names every version it got to.'
+            else
+              # Tagged builds first, then their platform images, attestations and other untagged images.
+              jq -r --slurpfile versions "$RUNNER_TEMP/versions.json" '
+                ($versions | INDEX(.digest)) as $known
+                | [.[][] | $known[.] // {id: "unknown", digest: ., updated: "", tags: []}]
+                | sort_by(.tags == [], .updated)
+                | if . == [] then "Nothing." else
+                    "| Tags | Version ID | Last updated | Digest |", "| --- | --- | --- | --- |",
+                    (.[] | "| \(.tags | join(", ")) | \(.id) | \(.updated) | `\(.digest)` |")
+                  end' <<<"$DELETED"
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
