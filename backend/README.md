@@ -141,7 +141,7 @@ A recurring transaction is a rule, not a transaction, and never counts towards a
 - An `endDate` before the next date ends the rule. Continuing it needs a next date from today on, so that no gap is filled.
 - If the amount, title, payee or description changes and created transactions still exist, the request has to say in `applyTo` which ones the change applies to. `future` leaves them alone; `all` sets the changed fields, and only those, on every linked one, including those corrected by hand or moved to another Account. Without `applyTo`, the answer is 400 with the code `applyTo.missing` and their number in `count`, and nothing is saved. What is wrong with the input is reported first, without this code.
 
-`DELETE` on the same path removes one for good. It waits for the lock described below, and the database then empties the link of the transactions it has created, which otherwise stay as they are.
+`DELETE` on the same path removes one for good. It waits for whoever holds the lock described below, and the database then empties the link of the transactions it has created, which otherwise stay as they are.
 
 What it creates is an ordinary transaction with a `RecurringTransactionId`, which can be edited, moved and deleted like any other. `DueTransactions.cs` is the only place that creates them and moves on to the next date: `CreateDue` handles every date up to and including today in the rule's time zone, but none after the end date. `POST` saves the first one together with the rule if it starts today. For an existing rule, lock its row first with `LockRecurringTransactionAsync`; `CreateDueAsync` does all of it in one database transaction. `LastHandledDate` is the last day that has been handled, even if its transaction was moved or deleted since.
 

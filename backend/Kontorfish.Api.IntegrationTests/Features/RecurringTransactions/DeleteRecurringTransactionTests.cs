@@ -88,6 +88,33 @@ public sealed class DeleteRecurringTransactionTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Deleting_waits_for_an_edit_that_moves_it_to_another_Account_and_then_removes_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var id = await SetUpWeeklyAsync(browser, account, "Rent", TransactionsApi.Today.AddDays(7), ct);
+
+            await using var editor = await Database.OpenAsync(app, ct);
+            await using var editing = await editor.Database.BeginTransactionAsync(ct);
+            var rent = await editor.LockRecurringTransactionAsync(id, ct);
+            rent!.AccountId = other;
+            await editor.SaveChangesAsync(ct);
+            var deleting = RecurringTransactionsApi.DeleteAsync(browser, id, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(deleting.IsCompleted);
+            await editing.CommitAsync(ct);
+            using var deleted = await deleting;
+
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            Assert.Empty(await RecurringTransactionsApi.ListAsync(browser, ct));
+        }
+    }
+
+    [Fact]
     public async Task Creating_what_is_due_waits_for_the_deletion_and_then_does_nothing()
     {
         var ct = TestContext.Current.CancellationToken;
