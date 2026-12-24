@@ -207,7 +207,10 @@ export const DeletingAsksFirst = meta.story({
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Cancel' }),
     );
-    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
     await expect(args.deleted).not.toHaveBeenCalled();
     await expect(title).toHaveValue('Salary raise');
 

@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -355,5 +355,74 @@ describe('RecurringTransactionsStore', () => {
       expect(await unanswered).toBe(false);
       expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
     });
+  });
+});
+
+describe('RecurringTransactionsStore against an API that never answers', () => {
+  // The timeouts live in Angular's fetch backend, so these tests go through fetch itself.
+  const hangingFetch = (_url: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) =>
+      init?.signal?.addEventListener('abort', () =>
+        reject(init.signal?.reason),
+      ),
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(hangingFetch));
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withFetch()), RecurringTransactionsStore],
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('gives up loading after 5 seconds', async () => {
+    const store = TestBed.inject(RecurringTransactionsStore);
+    store.load();
+    store.openRecurringTransaction('r');
+    TestBed.tick();
+
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(store.status()).toBe('loading');
+    expect(store.formStatus()).toBe('loading');
+    expect(store.openedStatus()).toBe('loading');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.status()).toBe('failed');
+    expect(store.formStatus()).toBe('failed');
+    expect(store.openedStatus()).toBe('failed');
+  });
+
+  it.each([
+    [
+      'setting one up',
+      (store: InstanceType<typeof RecurringTransactionsStore>) =>
+        store.create('1', rent),
+      'maybeSaved',
+    ],
+    [
+      'editing one',
+      (store: InstanceType<typeof RecurringTransactionsStore>) =>
+        store.edit('r', changes),
+      'maybeSaved',
+    ],
+    [
+      'deleting one',
+      (store: InstanceType<typeof RecurringTransactionsStore>) =>
+        store.delete('r'),
+      'maybeDeleted',
+    ],
+  ])('gives up %s after 10 seconds', async (_what, send, reason) => {
+    const store = TestBed.inject(RecurringTransactionsStore);
+    const sent = send(store);
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(store.saving()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await sent).toBe(false);
+    expect(store.errors()).toEqual([{ reason }]);
   });
 });

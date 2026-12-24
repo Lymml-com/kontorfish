@@ -1,16 +1,17 @@
 .scroller {
-  margin-bottom: 1rem;
+  margin-block-end: 1rem;
   overflow-x: auto;
 }
 
 .recurring th,
 .recurring td {
-  padding: 0.25rem 1rem 0.25rem 0;
+  padding-block: 0.25rem;
+  padding-inline: 0 1rem;
   text-align: start;
 }
 
 .recurring tbody th {
-  min-width: 8rem;
+  min-inline-size: 8rem;
   font-weight: normal;
 }
 
@@ -20,7 +21,7 @@
 }
 
 .recurring .recurring__account {
-  min-width: 6rem;
+  min-inline-size: 6rem;
 }
 
 .recurring__payee {
