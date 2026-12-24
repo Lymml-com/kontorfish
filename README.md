@@ -6,14 +6,14 @@ A self-hostable, open-source app for getting your personal finances in order.
 
 ## Repository layout
 
-| Folder     | Contents                                                                                                                                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend/` | .NET 11 API, Aspire AppHost and backend tests                                                                                                                                                                                                                                                                                   |
-| `web/`     | Angular web app (SSR) in an Nx workspace                                                                                                                                                                                                                                                                                        |
-| `e2e/`     | Playwright end-to-end tests against the built container image (or any base URL)                                                                                                                                                                                                                                                 |
-| `build/`   | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which labels the image with its inputs and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; a `*.test.sh` for each, sharing `test-helpers.sh` |
-| `docker/`  | Files baked into the image: s6-overlay services and the health check                                                                                                                                                                                                                                                            |
-| `docs/`    | Documentation; architecture decisions live in `docs/adr/`                                                                                                                                                                                                                                                                       |
+| Folder     | Contents                                                                                                                                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/` | .NET 11 API, Aspire AppHost and backend tests                                                                                                                                                                                                                                                                                            |
+| `web/`     | Angular web app (SSR) in an Nx workspace                                                                                                                                                                                                                                                                                                 |
+| `e2e/`     | Playwright end-to-end tests against the built container image (or any base URL)                                                                                                                                                                                                                                                          |
+| `build/`   | `artifacts.sh`, which builds the output the image is made from and records its version; `image-inputs.sh`, which writes the image's labels and annotations and decides whether CI publishes it; `release.sh`, the release rules; `registry.sh`, the image name and its published tags; a `*.test.sh` for each, sharing `test-helpers.sh` |
+| `docker/`  | Files baked into the image: s6-overlay services and the health check                                                                                                                                                                                                                                                                     |
+| `docs/`    | Documentation; architecture decisions live in `docs/adr/`                                                                                                                                                                                                                                                                                |
 
 The `Dockerfile` at the root builds the single image from the output of `build/artifacts.sh`.
 
@@ -24,6 +24,29 @@ Kontorfish ships as a single container image that runs next to PostgreSQL ([ADR 
 The image exposes one port, 8080, and reads the database connection from `ConnectionStrings__kontorfish` (for example `Host=db;Database=kontorfish;Username=kontorfish;Password=...`). Inside, s6-overlay first runs the migration bundle; if it fails, the container stops. Then it starts the .NET API and the Node SSR server and restarts either if it crashes. The API serves `/api` and forwards every other path to SSR, which listens on loopback only. The health check requests `/api/health` and `/` through port 8080; `/` redirects it to the sign-up or sign-in page. Once signed in, you can see the instance's health and version on the page `/health`.
 
 Set `AllowedHosts` to the domain(s) you serve Kontorfish under, separated by `;` (for example `AllowedHosts=finance.example.com`). The API and the SSR server then reject requests for any other `Host` with 400. Unset, every host is accepted, which is fine for trying it out but not behind a public domain. `127.0.0.1` is always accepted, because the health check and the SSR server's own API calls use it.
+
+### Which image to use
+
+The image is `ghcr.io/lymml-com/kontorfish`, for amd64 and arm64. Until the first release, only `edge` and `sha-*` builds exist. Tags that start with `sha256-` aren't images to run; they hold the attestations.
+
+| Tag                                            | What it promises                                                                                                                                |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `X.Y.Z`, or a pre-release such as `X.Y.Z-rc.1` | Never changes: a published version is never rebuilt or moved.                                                                                   |
+| `X.Y`                                          | The newest `X.Y.Z`, so you get its fixes. Moves with each patch release.                                                                        |
+| `X`                                            | The newest version of that major, without breaking changes. There is no `0`, because during `0.x` every minor may break; use `0.Y` until `1.0`. |
+| `latest`                                       | The highest released version, never a pre-release. It can bring breaking changes.                                                               |
+| `edge`                                         | The newest build of `main` that passed all checks. Not a release, and it can break at any time.                                                 |
+| `sha-<short commit>`                           | A build of one commit on `main`. Temporary: it can be deleted, and it can move to a rebuild of that commit with newer base images.              |
+
+Use `X.Y`, or `X` from `1.0` on, to get fixes without breaking changes, or `X.Y.Z` to decide on every update yourself. Don't build on `sha-*` tags; pin a version or its digest (`ghcr.io/lymml-com/kontorfish@sha256:...`) instead. The digest of an `edge` or `sha-*` build is as temporary as the build.
+
+To verify that an image was built by this repository's CI, use the [GitHub CLI](https://cli.github.com/), signed in to GitHub (`gh auth login`), with the tag or digest you run:
+
+```sh
+gh attestation verify oci://ghcr.io/lymml-com/kontorfish:edge \
+  --repo Lymml-com/kontorfish \
+  --signer-workflow Lymml-com/kontorfish/.github/workflows/_publish.yml
+```
 
 ### First sign-up
 
@@ -72,7 +95,9 @@ Building takes two steps ([ADR 0009](docs/adr/0009-ci-versioning-and-releases.md
 
 The image build fails with a "not found" error on `artifacts/linux-<arch>` if the artifacts for a target architecture are missing.
 
-CI publishes the image to `ghcr.io/lymml-com/kontorfish` as `edge` and `sha-<short commit>` after the checks pass on `main`, and from the nightly run (`.github/workflows/main.yml` and `nightly.yml`). It publishes only if the commit or the digest of a base image (`aspnet`, `node`) differs from the labels of the current `edge`. `build/image-inputs.sh` reads the base-image digests, writes the labels and makes that decision; `build/image-inputs.test.sh` tests it without Docker or network.
+CI publishes the image to `ghcr.io/lymml-com/kontorfish` as `edge` and `sha-<short commit>` after the checks pass on `main`, and from the nightly run (`.github/workflows/main.yml` and `nightly.yml`). It publishes only if the commit or the digest of a base image (`aspnet`, `node`) differs from the labels of the current `edge`. `build/image-inputs.sh` reads the base-image digests, writes the labels and annotations and makes that decision; `build/image-inputs.test.sh` tests it without Docker or network.
+
+A weekly cleanup (`.github/workflows/cleanup.yml`) covers `sha-*` builds and untagged images older than 30 days, and keeps the 10 newest of those `sha-*` builds. It never touches `edge`, `latest` or a version. For now, scheduled runs only list what they would delete. A maintainer can also start it by hand, as a dry run by default; [ADR 0009](docs/adr/0009-ci-versioning-and-releases.md) has the full rule.
 
 To release, a maintainer tags a commit on `main` (or on a `release/<major>.x` branch for a fix to an older major) and pushes the tag: `git tag v0.2.0 && git push origin v0.2.0`. The release workflow checks that the tag is SemVer and the commit is on one of those branches, runs all checks with that version (the e2e tests check that the image reports it) and pushes the image as `X.Y.Z`, `X.Y`, `X` and `latest` (during `0.x`: `0.Y.Z`, `0.Y` and `latest`). A pre-release such as `v0.2.0-rc.1` pushes only its exact tag. A floating tag (`X.Y`, `X`, `latest`) moves only if no higher version in its range is published, and the workflow fails rather than overwrite a published version. It then creates a GitHub Release with generated notes. `build/release.sh` holds these rules and `build/registry.sh` lists the published tags; `build/release.test.sh` and `build/registry.test.sh` test them without Docker or network.
 

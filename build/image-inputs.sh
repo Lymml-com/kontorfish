@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The inputs an image is built from (commit and base-image digests), recorded as OCI labels, and the
-# decision whether a new build differs from a published image (ADR 0009).
+# The image's metadata: OCI labels, which record the inputs it is built from (commit and base-image
+# digests), and annotations; and the decision whether a new build differs from a published image (ADR 0009).
 set -euo pipefail
 
 # Prefix of the labels that record the base-image digests.
@@ -11,6 +11,7 @@ usage() {
 Usage:
   image-inputs.sh bases [--dockerfile <file>]
   image-inputs.sh labels --commit <sha> --version <version> --source <url> --bases <file>
+  image-inputs.sh annotations --source <url>
   image-inputs.sh decide --current <file> --commit <sha> --bases <file>
 USAGE
   exit 2
@@ -99,6 +100,23 @@ labels() {
   done <"$bases"
 }
 
+# `index:` puts them on the multi-arch index, where GitHub reads the package's description; without it,
+# buildx annotates only the platform manifests.
+annotations() {
+  local source=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --source) source="$2"; shift 2 ;;
+      *) usage ;;
+    esac
+  done
+  [ -n "$source" ] || usage
+
+  echo "index:org.opencontainers.image.description=Self-hostable app for getting your personal finances in order."
+  echo "index:org.opencontainers.image.licenses=MIT"
+  echo "index:org.opencontainers.image.source=$source"
+}
+
 # The aspnet and node images the Dockerfile builds from, with the digest each tag points to now:
 # one line per image, `<name>=<image>@<digest>` (the format --bases reads).
 bases() {
@@ -144,6 +162,7 @@ cmd="$1"; shift
 case "$cmd" in
   bases) bases "$@" ;;
   labels) labels "$@" ;;
+  annotations) annotations "$@" ;;
   decide) decide "$@" ;;
   *) usage ;;
 esac

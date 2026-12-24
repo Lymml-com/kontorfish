@@ -1,5 +1,6 @@
 # Builds the multi-arch image from build/artifacts.sh output and pushes it to ghcr (ADR 0009), with
-# OCI labels for its inputs, a build-provenance attestation and an SBOM. Callers run the checks first.
+# OCI labels for its inputs, annotations that describe it, a build-provenance attestation and an SBOM.
+# Callers run the checks first.
 name: Publish image
 
 on:
@@ -159,7 +160,7 @@ jobs:
         env:
           MinVerVersionOverride: ${{ inputs.version }}
 
-      - name: Version, labels and tags
+      - name: Version, labels, annotations and tags
         id: inputs
         env:
           IMAGE: ${{ needs.decide.outputs.image }}
@@ -175,6 +176,9 @@ jobs:
             echo 'labels<<EOF'
             build/image-inputs.sh labels --commit "$commit" --version "$version" \
               --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --bases "$RUNNER_TEMP/bases"
+            echo EOF
+            echo 'annotations<<EOF'
+            build/image-inputs.sh annotations --source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
             echo EOF
             echo 'tags<<EOF'
             for tag in $TAGS; do echo "$IMAGE:$tag"; done
@@ -198,6 +202,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.inputs.outputs.tags }}
           labels: ${{ steps.inputs.outputs.labels }}
+          annotations: ${{ steps.inputs.outputs.annotations }}
           build-contexts: ${{ steps.inputs.outputs.contexts }}
           push: true
           sbom: true
