@@ -48,7 +48,13 @@ public sealed class SharedApp : IAsyncDisposable
 
     private async Task<DistributedApplication> StartAsync(CancellationToken ct)
     {
-        _app = await KontorfishApp.StartAsync(_otherApi.AddTo, ct);
+        _app = await KontorfishApp.StartAsync(
+            builder =>
+            {
+                _otherApi.AddTo(builder);
+                OtherWorker.AddTo(builder);
+            },
+            ct);
         await KontorfishApp.WaitForHealthyAsync(_app, KontorfishResources.Api, ct);
         return _app;
     }

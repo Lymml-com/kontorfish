@@ -11,4 +11,5 @@
   <Project Path="Kontorfish.Api.Tests/Kontorfish.Api.Tests.csproj" />
   <Project Path="Kontorfish.AppHost/Kontorfish.AppHost.csproj" />
   <Project Path="Kontorfish.ServiceDefaults/Kontorfish.ServiceDefaults.csproj" />
+  <Project Path="Kontorfish.Worker/Kontorfish.Worker.csproj" />
 </Solution>

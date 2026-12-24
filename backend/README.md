@@ -5,9 +5,10 @@
 | Project | Contents |
 |---|---|
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
-| `Kontorfish.Api.Tests` | Unit tests, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. Queries and handlers that read the database are tested on EF Core's in-memory database: `InMemoryDatabase.Create()` gives each test an empty `KontorfishDbContext` of its own (see `AccountAccessTests`). That shows which rows a query returns, such as what a User can and can't reach; whether its SQL runs on PostgreSQL, and the constraints, stay with the integration tests. |
+| `Kontorfish.Worker` | The background worker, a process of its own that uses the API's data model and `Common/`. See [The worker](#the-worker). |
+| `Kontorfish.Api.Tests` | Unit tests of the API and the worker, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. Queries and handlers that read the database are tested on EF Core's in-memory database: `InMemoryDatabase.Create()` gives each test an empty `KontorfishDbContext` of its own (see `AccountAccessTests`). That shows which rows a query returns, such as what a User can and can't reach; whether its SQL runs on PostgreSQL, and the constraints, stay with the integration tests. |
 | `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; what no endpoint shows or does yet goes through `Database.cs`, the API's own `KontorfishDbContext` on that database. Only tests that stop a resource or depend on the startup boot their own. |
-| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
+| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API, the worker and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
 The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props` (resolved versions in each project's committed `packages.lock.json`; CI restores in locked mode, so run `dotnet restore` and commit the lock files after changing packages), and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
@@ -26,7 +27,7 @@ Run from `backend/`.
 
 | What | Command |
 |---|---|
-| Run everything (Postgres, migrations, API, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
+| Run everything (Postgres, migrations, API, worker, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
 | Run without the web app | `dotnet run --project Kontorfish.AppHost -- --Kontorfish:IncludeWeb=false` |
 | Build (warnings fail the build; also writes the OpenAPI document) | `dotnet build Kontorfish.slnx` |
 | Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
@@ -43,7 +44,7 @@ Run from `backend/`.
 
 CI shows the results of both test suites and the line coverage in the job summary and, on PRs, in a comment. The HTML coverage report is in the run's `test-report-backend` artifact. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage. The backend job fails if it is below `min-coverage` in `.github/workflows/_backend.yml`, the only place the minimum is set.
 
-`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out code that only wires up the framework, mark it `[ExcludeFromCodeCoverage]`. Queries are not left out: unit-test them on the in-memory database (see the table above).
+`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api`, `Kontorfish.Worker` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out code that only wires up the framework, mark it `[ExcludeFromCodeCoverage]`. Queries are not left out: unit-test them on the in-memory database (see the table above).
 
 To measure it the way CI does, from `backend/` (after a build; the settings path must be absolute):
 
@@ -68,7 +69,7 @@ Behind a reverse proxy that handles HTTPS, `Common/Web/ForwardedProtocol.cs` tak
 
 - The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
 - Migrations are applied by a separate step, never by the API at startup (ADR 0004). The step is an EF Core migration bundle. It holds a PostgreSQL advisory lock while it migrates, so two runs at the same time wait for each other.
-- In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API starts only after `migrations` exits with code 0.
+- In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API and the worker start only after `migrations` exits with code 0.
 
 ## OpenAPI contract
 
@@ -133,6 +134,17 @@ A recurring transaction is a rule, not a transaction, and never counts towards a
 `GET /api/recurring-transactions` lists those of a Workspace: the active ones first, the nearest next date at the top, then the ended ones (`isEnded`), whose next date would be after their end date. Both answer 404 if the User can't reach the Workspace.
 
 What it creates is an ordinary transaction with a `RecurringTransactionId`, which can be edited, moved and deleted like any other. `DueTransactions.cs` is the only place that creates them and moves on to the next date: `CreateDue` handles every date up to and including today in the rule's time zone, but none after the end date. `POST` saves the first one together with the rule if it starts today. For an existing rule, lock its row first with `LockRecurringTransactionAsync`; `CreateDueAsync` does all of it in one database transaction. `LastHandledDate` is the last day that has been handled, even if its transaction was moved or deleted since.
+
+## The worker
+
+`Kontorfish.Worker` creates the transactions that are due, directly after starting and then every minute. In the image it is an s6 service that starts after the migrations (`docker/rootfs/etc/s6-overlay/s6-rc.d/worker/`); the AppHost starts it as the resource `worker`. It needs only the database connection and opens no port.
+
+- `FindPossiblyDueAsync` finds what is due in any time zone. `CreateDueAsync` then locks each recurring transaction and decides in its own time zone. Several workers can therefore run on one database.
+- If one recurring transaction fails, the worker logs it and goes on with the next. If the whole check fails, for example because the database is unreachable, it logs that. It tries both again a minute later.
+- After every check that reached the database, also if single recurring transactions failed, it writes the file in `Kontorfish:WorkerHeartbeatFile`. Only the image sets that. The container's health check (`docker/healthcheck.mjs`) fails if the process isn't running, has not finished a check since it started, or finished the last one more than five minutes ago.
+- It gets the API's `appsettings.json` through the project reference and can't have its own: publishing fails if both exist.
+
+The integration tests wait for the real worker (`WorkerTests`), so a test there can take over a minute. In every other test it runs along, too.
 
 ## Preferences
 

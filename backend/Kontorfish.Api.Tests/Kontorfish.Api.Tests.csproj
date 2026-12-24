@@ -11,12 +11,14 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Kontorfish.Api/Kontorfish.Api.csproj" />
+    <ProjectReference Include="../Kontorfish.Worker/Kontorfish.Worker.csproj" />
   </ItemGroup>
 
   <ItemGroup>

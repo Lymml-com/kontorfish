@@ -11,6 +11,7 @@ public static class KontorfishResources
     public const string MigrationsBundle = "migrations-bundle";
     public const string Migrations = "migrations";
     public const string Api = "api";
+    public const string Worker = "worker";
     public const string Web = "web";
 
     /// <summary>Set to <c>false</c> to leave out the web resource (ADR 0006).</summary>
