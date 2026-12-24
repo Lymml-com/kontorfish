@@ -58,6 +58,35 @@ public sealed class RecurringTransaction
     public void MoveOn()
     {
         LastHandledDate = NextDate;
+        GoToFollowingDate();
+    }
+
+    /// <summary>Makes a day that the User has chosen the next date, which also sets the day that later dates follow.</summary>
+    public void StartAnewOn(DateOnly date)
+    {
+        NextDate = date;
+        OriginalDay = date.Day;
+    }
+
+    /// <summary>
+    /// Makes a date of the schedule the next one, or the first one after it that hasn't been handled. Set the interval first.
+    /// </summary>
+    public void ContinueFrom(DateOnly date)
+    {
+        NextDate = date;
+        if (date.Day != Math.Min(OriginalDay, DateTime.DaysInMonth(date.Year, date.Month)))
+        {
+            OriginalDay = date.Day;
+        }
+
+        while (NextDate <= LastHandledDate)
+        {
+            GoToFollowingDate();
+        }
+    }
+
+    private void GoToFollowingDate()
+    {
         NextDate = IntervalUnit switch
         {
             IntervalUnit.Weeks => NextDate.AddDays(7 * IntervalCount),

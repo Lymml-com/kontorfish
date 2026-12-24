@@ -1,0 +1,52 @@
+using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Errors;
+using Kontorfish.Api.Common.RecurringTransactions;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction;
+
+public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, TimeProvider time)
+{
+    public async Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
+        Guid userId, Guid recurringTransactionId, EditRecurringTransactionRequest request, CancellationToken cancellationToken)
+    {
+        // Before the input, so that nobody learns from an error that it exists. Only what can't change is read here,
+        // because the rest may be out of date once the lock is held.
+        var from = await db.RecurringTransactionsOf(userId)
+            .Where(recurring => recurring.Id == recurringTransactionId)
+            .Join(
+                db.Accounts,
+                recurring => recurring.AccountId,
+                account => account.Id,
+                (recurring, account) => new AccountScope(account.WorkspaceId, account.Currency))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (from is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var to = await db.AccountsOf(userId)
+            .Where(account => account.Id == request.AccountId)
+            .Select(account => new AccountScope(account.WorkspaceId, account.Currency))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await db.LockRecurringTransactionAsync(recurringTransactionId, cancellationToken) is not { } recurring)
+        {
+            // It has been deleted since.
+            return TypedResults.NotFound();
+        }
+
+        var errors = db.Change(recurring, request, AccountChange.Check(from, to), time.GetUtcNow());
+        if (errors.Count > 0)
+        {
+            return new InvalidInput(errors);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+}
