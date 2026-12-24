@@ -12,6 +12,7 @@ import {
   getListAccountsMockHandler,
 } from '@kontorfish/recurring-transactions/api-client/mocks';
 import {
+  ApplyToNeeded,
   OpenedRecurringTransaction,
   RecurringTransactionsError,
   RecurringTransactionsStore,
@@ -25,7 +26,7 @@ import {
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { of } from 'rxjs';
-import { expect, fn, spyOn, waitFor } from 'storybook/test';
+import { expect, fireEvent, fn, screen, spyOn, waitFor } from 'storybook/test';
 import { EditRecurringTransactionPage } from './edit-recurring-transaction-page';
 
 const rent: OpenedRecurringTransaction = {
@@ -52,7 +53,7 @@ function fakeStore(status: LoadStatus) {
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
-    edit: fn(async () => false),
+    edit: fn(async (): Promise<boolean | ApplyToNeeded> => false),
     delete: fn(async () => false),
   };
 }
@@ -117,6 +118,48 @@ export const Edit = meta.story({
       shownNextDate: '2027-01-31',
       endDate: null,
     });
+  },
+});
+
+/** The CDK reads the `keyCode`, which `userEvent` leaves at 0 for this key. */
+const pressEscape = () =>
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key: 'Escape',
+    keyCode: 27,
+  });
+
+const askingStore = fakeStore('loaded');
+
+/** It has created transactions, so the User has to choose which ones the new title applies to. */
+export const AsksWhichTransactions = meta.story({
+  decorators: [withFakeStore(askingStore)],
+  play: async ({ canvas, userEvent }) => {
+    askingStore.edit.mockReset();
+    askingStore.edit.mockResolvedValue(false);
+    askingStore.edit.mockResolvedValueOnce({ transactionCount: 3 });
+    askingStore.edit.mockResolvedValueOnce({ transactionCount: 3 });
+    const title = canvas.getByLabelText('Title');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Flat');
+    const save = canvas.getByRole('button', { name: 'Save' });
+
+    await userEvent.click(save);
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      '3 transactions from this recurring transaction already exist.',
+    );
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(askingStore.edit).toHaveBeenCalledOnce();
+    await expect(title).toHaveValue('Flat');
+    await expect(save).toHaveFocus();
+
+    await userEvent.click(save);
+    await userEvent.click(await screen.findByRole('button', { name: 'All' }));
+    await waitFor(() => expect(askingStore.edit).toHaveBeenCalledTimes(3));
+    await expect(askingStore.edit).toHaveBeenLastCalledWith(
+      'r',
+      expect.objectContaining({ title: 'Flat', applyTo: 'all' }),
+    );
   },
 });
 

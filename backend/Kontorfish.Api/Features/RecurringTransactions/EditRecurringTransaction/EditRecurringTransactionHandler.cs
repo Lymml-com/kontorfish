@@ -39,9 +39,11 @@ public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, Time
             return TypedResults.NotFound();
         }
 
-        var errors = db.Change(recurring, request, AccountChange.Check(from, to), time.GetUtcNow());
+        var errors = await db.ChangeAsync(
+            recurring, request, AccountChange.Check(from, to), time.GetUtcNow(), cancellationToken);
         if (errors.Count > 0)
         {
+            // Without a commit, nothing of it stays saved.
             return new InvalidInput(errors);
         }
 

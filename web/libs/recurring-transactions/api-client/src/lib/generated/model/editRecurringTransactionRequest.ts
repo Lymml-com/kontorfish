@@ -4,6 +4,7 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { ApplyTo } from './applyTo';
 import type { IntervalUnit } from './intervalUnit';
 
 /**
@@ -59,4 +60,5 @@ export interface EditRecurringTransactionRequest {
    * @nullable
    */
   description?: string | null;
+  applyTo?: null | ApplyTo;
 }

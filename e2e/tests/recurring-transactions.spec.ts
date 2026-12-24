@@ -140,6 +140,16 @@ test('a User changes a recurring transaction, which leaves its transactions alon
   await page.getByLabel('Next date').fill(dayFromToday(10));
   await save.click();
 
+  // Closing the question saves nothing and keeps the input.
+  const question = page.getByRole('dialog', { name: 'Which transactions should change?' });
+  await expect(question).toHaveAccessibleDescription(/^1 transaction from .* already exists\. “All” also overwrites/);
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(save).toBeFocused();
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('850');
+  await save.click();
+  await question.getByRole('button', { name: 'Only future ones' }).click();
+
   await expect(page).toHaveURL('/recurring-transactions');
   await expect(row).toContainText('-€\u00a0850.00');
   await expect(row).toContainText('Every 2 weeks');
@@ -160,6 +170,39 @@ test('a User changes a recurring transaction, which leaves its transactions alon
   const transaction = page.getByRole('row').filter({ hasText: 'Changing rent' });
   await expect(transaction).toHaveCount(1);
   await expect(transaction).toContainText('-€\u00a0800.00');
+});
+
+test('a User changes a recurring transaction together with the transactions it has created', async ({ page }) => {
+  const account = await createAccount(page, 'All changed');
+  const created = await page.request.post(`/api${account}/recurring-transactions`, {
+    data: {
+      amount: -1000,
+      title: 'Streaming',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      firstDate: dayFromToday(0),
+      timeZone: 'Etc/UTC',
+    },
+  });
+  expect(created.status()).toBe(201);
+
+  await page.goto(`/recurring-transactions/${(await created.json()).id}/edit`);
+  const save = page.getByRole('button', { name: 'Save' });
+  // Enabled once the app runs in the browser.
+  await expect(save).toBeEnabled();
+  await page.getByLabel('Amount', { exact: true }).fill('12');
+  await page.getByLabel('Payee').fill('Provider');
+  await save.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'All', exact: true }).click();
+
+  await expect(page).toHaveURL('/recurring-transactions');
+  await expect(page.getByRole('row').filter({ hasText: 'Streaming' })).toContainText('-€\u00a012.00');
+  await page.goto(account);
+  const transaction = page.getByRole('row').filter({ hasText: 'Streaming' });
+  await expect(transaction).toHaveCount(1);
+  await expect(transaction).toContainText('-€\u00a012.00');
+  await expect(transaction).toContainText('Provider');
+  await expect(page.getByRole('definition')).toHaveText(/^\s*-€\s12\.00\s*$/);
 });
 
 test('a User deletes a recurring transaction, and what it has created stays', async ({ page }) => {

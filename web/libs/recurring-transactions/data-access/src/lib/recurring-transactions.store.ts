@@ -51,6 +51,14 @@ export type OpenedRecurringTransaction = GetRecurringTransactionResponse;
 /** Replaces everything that was saved. The amount is as in `NewRecurringTransaction`. */
 export type RecurringTransactionChanges = EditRecurringTransactionRequest;
 
+/**
+ * The changes weren't saved, because the User first has to choose which transactions they apply to (`applyTo`): this many
+ * exist already.
+ */
+export interface ApplyToNeeded {
+  transactionCount: number;
+}
+
 /** An Account to choose in the form. */
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
@@ -201,17 +209,23 @@ export const RecurringTransactionsStore = signalStore(
         patchState(store, { _opened: toOpened(id) });
         openForm();
       },
-      /** Resolves to whether the changes were saved. */
-      edit: (
+      /** Resolves to whether the changes were saved, or to what has to be chosen first, which is no error. */
+      edit: async (
         id: string,
         changes: RecurringTransactionChanges,
-      ): Promise<boolean> =>
-        save(
+      ): Promise<boolean | ApplyToNeeded> => {
+        let needed: ApplyToNeeded | undefined;
+        const saved = await save(
           store._api.editRecurringTransaction(id, changes, {
             timeout: saveTimeoutMs,
           }),
-          editErrorsOf,
-        ),
+          (error) => {
+            needed = applyToNeededBy(error);
+            return needed ? [] : editErrorsOf(error);
+          },
+        );
+        return needed ?? saved;
+      },
       /** Resolves to whether the recurring transaction is gone, also if it already was. */
       delete: (id: string): Promise<boolean> =>
         save(
@@ -240,6 +254,13 @@ function editErrorsOf(error: unknown): RecurringTransactionsError[] {
 
 function isNotFound(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 404;
+}
+
+function applyToNeededBy(error: unknown): ApplyToNeeded | undefined {
+  const count = readInputErrors(error)?.find(
+    ({ code }) => code === 'applyTo.missing',
+  )?.params?.['count'];
+  return typeof count === 'number' ? { transactionCount: count } : undefined;
 }
 
 /** For a whole list, which can't be missing: the API answers 404 only if the User has no Workspace of their own. */
