@@ -183,7 +183,7 @@
     {{ t(recurringTransaction() ? 'endDateChangeHint' : 'endDateHint') }}
   </p>
 
-  <button type="submit" [disabled]="saving() || !interactive()">
+  <button #save type="submit" [disabled]="saving() || !interactive()">
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>

@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   inject,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,7 +25,6 @@ import {
 } from '@kontorfish/shared/data-access';
 
 const listAddress = '/recurring-transactions';
-const saveButton = 'kf-recurring-transaction-form button[type="submit"]';
 
 @Component({
   selector: 'kf-edit-recurring-transaction-page',
@@ -61,6 +61,7 @@ export class EditRecurringTransactionPage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly form = viewChild(RecurringTransactionForm);
   constructor() {
     // The router keeps the page when the User goes straight from one recurring transaction to another.
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.open());
@@ -97,7 +98,9 @@ export class EditRecurringTransactionPage {
     if (typeof result === 'boolean') return result;
     if (!this.isStillOpen(id)) return false;
 
-    const applyTo = await this.askApplyTo(result.transactionCount, saveButton);
+    const applyTo = await this.askApplyTo(result.transactionCount, () =>
+      this.form()?.focusSave(),
+    );
     return applyTo && this.isStillOpen(id)
       ? this.edit(id, { ...changes, applyTo })
       : false;

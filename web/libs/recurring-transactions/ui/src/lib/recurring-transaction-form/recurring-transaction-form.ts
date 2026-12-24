@@ -182,6 +182,9 @@ export class RecurringTransactionForm {
 
   private readonly accountSelect =
     viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
+  private readonly saveButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('save');
+
 
   constructor() {
     afterNextRender(() => {
@@ -190,6 +193,11 @@ export class RecurringTransactionForm {
       this.interactive.set(true);
     });
   }
+  /** For after a question that saving led to: the browser takes the focus from a button that is disabled while it saves. */
+  focusSave(): void {
+    this.saveButton().nativeElement.focus();
+  }
+
 
   /**
    * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything

@@ -1,7 +1,7 @@
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, tap } from 'rxjs';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
 /** Which transactions a change to a recurring transaction applies to: those still to come, or the existing ones too. */
@@ -57,26 +57,25 @@ export class ApplyToDialog {
 
 /**
  * Returns a function that asks the User and resolves to their choice, or to `undefined` if they close the dialog.
- * `focusAfterwards` is a CSS selector for what gets the focus then. The focused element isn't enough: the browser takes
- * the focus from a button that is disabled while it saves.
+ * `focusAfterwards` puts the focus where it belongs then. The dialog can't return it itself: the browser takes it from a
+ * button that is disabled while it saves.
  */
 export function injectAskApplyTo(): (
   transactionCount: number,
-  focusAfterwards: string,
+  focusAfterwards: () => void,
 ) => Promise<ApplyToChoice | undefined> {
   const dialog = inject(Dialog);
   return (transactionCount, focusAfterwards) =>
     firstValueFrom(
-      dialog.open<ApplyToChoice, ApplyToDialogData, ApplyToDialog>(
-        ApplyToDialog,
-        {
+      dialog
+        .open<ApplyToChoice, ApplyToDialogData, ApplyToDialog>(ApplyToDialog, {
           data: { transactionCount },
           ariaLabelledBy: titleId,
           ariaDescribedBy: descriptionId,
           ariaModal: true,
-          restoreFocus: focusAfterwards,
+          restoreFocus: false,
           closeOnNavigation: 'url-change',
-        },
-      ).closed,
+        })
+        .closed.pipe(tap(focusAfterwards)),
     );
 }

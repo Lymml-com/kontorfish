@@ -10,15 +10,8 @@ import { ApplyToChoice, injectAskApplyTo } from './apply-to-dialog';
 @Component({
   selector: 'kf-apply-to-story',
   template: `
-    <button type="button" id="ask-one" (click)="ask(1, '#ask-one')">
-      Ask about one
-    </button>
-    <button
-      type="button"
-      id="ask-many"
-      #many
-      (click)="many.disabled = true; askLater(many)"
-    >
+    <button type="button" #one (click)="ask(1, one)">Ask about one</button>
+    <button type="button" #many (click)="many.disabled = true; askLater(many)">
       Ask about many
     </button>
   `,
@@ -28,14 +21,14 @@ class ApplyToStory {
   readonly chosen = output<ApplyToChoice | undefined>();
   private readonly askApplyTo = injectAskApplyTo();
 
-  protected async ask(count: number, focusAfterwards: string): Promise<void> {
-    this.chosen.emit(await this.askApplyTo(count, focusAfterwards));
+  protected async ask(count: number, button: HTMLButtonElement): Promise<void> {
+    this.chosen.emit(await this.askApplyTo(count, () => button.focus()));
   }
 
   protected askLater(button: HTMLButtonElement): void {
     setTimeout(() => {
       button.disabled = false;
-      void this.ask(3, '#ask-many');
+      void this.ask(3, button);
     }, 50);
   }
 }
