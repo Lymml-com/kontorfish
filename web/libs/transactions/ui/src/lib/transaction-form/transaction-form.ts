@@ -59,6 +59,12 @@ export interface EditedTransactionView {
   description: string | null;
 }
 
+/** The recurring transaction that created the edited one. */
+export interface RecurringTransactionView {
+  id: string;
+  title: string;
+}
+
 /** Why the transaction wasn't saved or deleted. */
 export type TransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
@@ -99,6 +105,8 @@ export class TransactionForm {
   /** The Account chosen at first, such as the transaction's own. Without it, or if it isn't among them, the first. */
   readonly accountId = input<string>();
   readonly transaction = input<EditedTransactionView>();
+  /** What created the `transaction`, unless a User entered it. */
+  readonly recurringTransaction = input<RecurringTransactionView | null>(null);
   /** What the date of a new transaction starts as. If it changes, it never replaces a date that was entered. */
   readonly today = input<string | null>(null);
   readonly errors = input<readonly TransactionFormError[]>([]);
