@@ -8,6 +8,8 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 
 public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider time)
 {
+    private const string OtherAccountField = "#/otherAccountId";
+
     public async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
         Guid userId, Guid transactionId, EditTransactionRequest request, CancellationToken cancellationToken)
     {
@@ -23,44 +25,46 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                 db.Transactions,
                 side => side.transaction.OtherSideId,
                 other => other.Id,
-                (side, other) => new SavedTransaction(
-                    side.transaction.AccountId,
-                    side.account.Name,
-                    new AccountScope(side.account.WorkspaceId, side.account.Currency),
-                    side.transaction.Date,
-                    side.transaction.Version,
-                    other == null ? null : other.AccountId,
-                    other == null ? null : other.Version))
+                (side, other) => new { side.transaction, side.account, other })
+            .LeftJoin(
+                db.Accounts,
+                sides => sides.other == null ? null : (Guid?)sides.other.AccountId,
+                account => account.Id,
+                (sides, otherAccount) => new SavedTransaction(
+                    sides.transaction.AccountId,
+                    new AccountScope(sides.account.WorkspaceId, sides.account.Currency),
+                    sides.transaction.Date,
+                    sides.transaction.Version,
+                    sides.other == null || otherAccount == null
+                        ? null
+                        : new SavedOtherSide(otherAccount.Id, otherAccount.Name, sides.other.Date, sides.other.Version)))
             .SingleOrDefaultAsync(cancellationToken);
         if (before is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (before.Version != request.Version || before.OtherVersion != request.OtherVersion)
+        if (before.Version != request.Version || before.Other?.Version != request.OtherVersion)
         {
             return TypedResults.Conflict();
         }
 
-        var to = await db.AccountsOf(userId)
-            .Where(account => account.Id == request.AccountId)
-            .Select(account => new AccountScope(account.WorkspaceId, account.Currency))
-            .SingleOrDefaultAsync(cancellationToken);
-        List<InputError> accountErrors = [.. CheckAccounts(request, before, to)];
+        var accounts = await db.AccountsOf(userId)
+            .Where(account => account.Id == request.AccountId || account.Id == request.OtherAccountId)
+            .Select(account => new PickedAccount(account.Id, account.Name, new AccountScope(account.WorkspaceId, account.Currency)))
+            .ToListAsync(cancellationToken);
+        var to = accounts.SingleOrDefault(account => account.Id == request.AccountId);
+        var otherTo = accounts.SingleOrDefault(account => account.Id == request.OtherAccountId);
+        List<InputError> accountErrors = [.. CheckAccounts(request, before, to, otherTo)];
         if (!request.TryRead(before.Scope.Currency, time.GetUtcNow(), out var details, out var errors) || accountErrors.Count > 0)
         {
             return new InvalidInput([.. accountErrors, .. errors]);
         }
 
-        var changed = details.Date != before.Date || request.AccountId != before.AccountId;
-        if (!request.AcceptBeforeStart
-            && BeforeStart.CheckTransaction(
-                await db.StartOfAsync(userId, request.AccountId, cancellationToken),
-                details.Date,
-                changed,
-                before.IsTransfer ? before.AccountName : null) is { } warning)
+        if (await FindUnacceptedAsync(userId, request, before, details.Date, to, otherTo, cancellationToken)
+            is { Count: > 0 } unaccepted)
         {
-            return new InvalidInput(warning);
+            return new InvalidInput(unaccepted);
         }
 
         // Waits for an overlapping change to either side, after which the versions no longer match.
@@ -76,6 +80,7 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
             return TypedResults.Conflict();
         }
 
+        var otherSideId = request.OtherAccountId is null ? null : sides.Other?.Id;
         // Also writes what stays the same, because every edit counts as a change (ADR 0016).
         await db.Transactions
             .Where(transaction => transaction.Id == transactionId)
@@ -86,57 +91,112 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                     .SetProperty(transaction => transaction.Date, details.Date)
                     .SetProperty(transaction => transaction.Title, details.Title)
                     .SetProperty(transaction => transaction.Payee, details.Payee)
-                    .SetProperty(transaction => transaction.Description, details.Description),
+                    .SetProperty(transaction => transaction.Description, details.Description)
+                    .SetProperty(transaction => transaction.OtherSideId, otherSideId),
                 cancellationToken);
         if (sides.Other is { } otherSide)
         {
-            // The sides share only the amount (ADR 0017).
-            await db.Transactions
-                .Where(transaction => transaction.Id == otherSide.Id)
-                .ExecuteUpdateAsync(
-                    update => update.SetProperty(transaction => transaction.Amount, -details.Amount), cancellationToken);
+            var other = db.Transactions.Where(transaction => transaction.Id == otherSide.Id);
+            if (request.OtherAccountId is { } otherAccountId)
+            {
+                // Keeps its date and texts, because the sides share only the amount (ADR 0017).
+                await other.ExecuteUpdateAsync(
+                    update => update
+                        .SetProperty(transaction => transaction.AccountId, otherAccountId)
+                        .SetProperty(transaction => transaction.Amount, -details.Amount),
+                    cancellationToken);
+            }
+            else
+            {
+                await other.ExecuteDeleteAsync(cancellationToken);
+            }
         }
 
         await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 
-    private static IEnumerable<InputError> CheckAccounts(EditTransactionRequest request, SavedTransaction before, AccountScope? to)
+    private static IEnumerable<InputError> CheckAccounts(
+        EditTransactionRequest request, SavedTransaction before, PickedAccount? to, PickedAccount? otherTo)
     {
-        if (before.IsTransfer && request.AccountId != before.AccountId)
-        {
-            yield return AccountsNotEditable("#/accountId");
-        }
-        else if (AccountChange.Check(before.Scope, to) is { } error)
+        if (AccountChange.Check(before.Scope, to?.Scope) is { } error)
         {
             yield return error;
         }
 
-        if (request.OtherAccountId != before.OtherAccountId)
+        if (request.OtherAccountId is not { } otherAccountId)
         {
-            yield return AccountsNotEditable("#/otherAccountId");
+            yield break;
         }
-        else if (before.IsTransfer && OtherAccountInput.CheckPayee(request.Payee) is { } error)
+
+        if (before.Other is null)
         {
-            yield return error;
+            yield return new InputError(
+                OtherAccountField, "transfer.accountsNotEditable", "An existing transaction can't become a transfer.");
+            yield break;
+        }
+
+        foreach (var otherError in OtherAccountInput.Check(
+            request.AccountId, before.Scope, otherAccountId, otherTo?.Scope, request.Payee))
+        {
+            yield return otherError;
         }
     }
 
-    private static InputError AccountsNotEditable(string pointer) => new(
-        pointer,
-        "transfer.accountsNotEditable",
-        "Which Accounts a transfer connects can't be changed, and an existing transaction can't become a transfer.");
-
-    /// <summary>What was saved. The last two are <c>null</c> unless it is one side of a transfer.</summary>
-    private sealed record SavedTransaction(
-        Guid AccountId,
-        string AccountName,
-        AccountScope Scope,
-        DateOnly Date,
-        uint Version,
-        Guid? OtherAccountId,
-        uint? OtherVersion)
+    /// <summary>
+    /// What the User has to accept first: that the other side is deleted, and each side that ends up before the start of its
+    /// Account.
+    /// </summary>
+    private async Task<List<InputError>> FindUnacceptedAsync(
+        Guid userId,
+        EditTransactionRequest request,
+        SavedTransaction before,
+        DateOnly date,
+        PickedAccount? to,
+        PickedAccount? otherTo,
+        CancellationToken cancellationToken)
     {
-        public bool IsTransfer => OtherAccountId is not null;
+        List<InputError> unaccepted = [];
+        if (before.Other is { } deleted && request.OtherAccountId is null && !request.AcceptOtherSideDeletion)
+        {
+            unaccepted.Add(new InputError(
+                OtherAccountField,
+                "transfer.deletesOtherSide",
+                new Dictionary<string, object> { ["account"] = deleted.AccountName },
+                "Without the other Account, the transaction in it is deleted. Send acceptOtherSideDeletion to save it anyway."));
+        }
+
+        if (request.AcceptBeforeStart)
+        {
+            return unaccepted;
+        }
+
+        await WarnAsync(request.AccountId, date, date != before.Date || request.AccountId != before.AccountId, to);
+        if (before.Other is { } other && request.OtherAccountId is { } otherAccountId)
+        {
+            // Its date stays, so only a new Account can start after it.
+            await WarnAsync(otherAccountId, other.Date, otherAccountId != other.AccountId, otherTo);
+        }
+
+        return unaccepted;
+
+        async Task WarnAsync(Guid accountId, DateOnly sideDate, bool changed, PickedAccount? account)
+        {
+            var start = await db.StartOfAsync(userId, accountId, cancellationToken);
+            // Only an ordinary transaction that stays one has a single Account that it can be about.
+            var name = before.Other is null && request.OtherAccountId is null ? null : account?.Name;
+            if (BeforeStart.CheckTransaction(start, sideDate, changed, name) is { } warning)
+            {
+                unaccepted.Add(warning);
+            }
+        }
     }
+
+    /// <summary>An Account that the request names and the User can reach.</summary>
+    private sealed record PickedAccount(Guid Id, string Name, AccountScope Scope);
+
+    /// <summary>What was saved. <paramref name="Other"/> is <c>null</c> unless it is one side of a transfer.</summary>
+    private sealed record SavedTransaction(Guid AccountId, AccountScope Scope, DateOnly Date, uint Version, SavedOtherSide? Other);
+
+    private sealed record SavedOtherSide(Guid AccountId, string AccountName, DateOnly Date, uint Version);
 }

@@ -1965,7 +1965,7 @@
         "properties": {
           "accountId": {
             "type": "string",
-            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.\nOne side of a transfer can't be moved yet.",
+            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.\nThe two sides of a transfer can't be in the same one.",
             "format": "uuid"
           },
           "version": {
@@ -2016,7 +2016,7 @@
           },
           "acceptBeforeStart": {
             "type": "boolean",
-            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it,\nor that the other side of a transfer is in the Account it moves to. Without it, the API answers `date.beforeStart` and saves nothing.",
             "default": false
           },
           "otherVersion": {
@@ -2032,11 +2032,16 @@
               "null",
               "string"
             ],
-            "description": "The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected.",
+            "description": "The other side's Account from now on if it is one side of a transfer, instead of a payee. Another one than before moves the\nother side there with its date, title and description. Without it, the other side is deleted, and what remains is an\nordinary expense or income. An expense or income can't become a transfer yet, so it is rejected for them.",
             "format": "uuid"
+          },
+          "acceptOtherSideDeletion": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that leaving out OtherAccountId deletes the other side of a transfer.\nWithout it, the API answers `transfer.deletesOtherSide` and saves nothing.",
+            "default": false
           }
         },
-        "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one. Everything else belongs to this side alone."
+        "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one, and OtherAccountId moves or deletes it.\nEverything else belongs to this side alone."
       },
       "ForgotPasswordRequest": {
         "required": [

@@ -19,6 +19,7 @@ import {
 import {
   AccountPageStore,
   OpenedTransaction,
+  TransactionEditError,
   TransactionsError,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
@@ -60,7 +61,7 @@ function fakeStore(status: LoadStatus) {
   };
 }
 
-const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
+const withFakeStore = (store: object) =>
   moduleMetadata({
     providers: [{ provide: TransactionsStore, useValue: store }],
   });
@@ -186,6 +187,42 @@ export const EditTransfer = meta.story({
       version: 7,
       otherVersion: 8,
     });
+  },
+});
+
+const endedStore = {
+  ...fakeStore('loaded'),
+  opened: signal(transfer).asReadonly(),
+  errors: signal<TransactionEditError[]>([
+    { reason: 'deletesOtherSide', account: 'Visa' },
+  ]).asReadonly(),
+};
+
+/** Confirming that the other side is deleted still sends the versions of both. */
+export const ReplaceAccountWithPayee = meta.story({
+  decorators: [withFakeStore(endedStore)],
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'Bank');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Save and delete' }),
+    );
+
+    await waitFor(() =>
+      expect(endedStore.edit).toHaveBeenLastCalledWith('a', {
+        accountId: '1',
+        amount: -350,
+        date: '2026-12-01',
+        title: 'Coffee',
+        payee: 'Bank',
+        description: '',
+        acceptOtherSideDeletion: true,
+        version: 7,
+        otherVersion: 8,
+      }),
+    );
   },
 });
 

@@ -518,6 +518,50 @@ describe('TransactionsStore', () => {
     );
   });
 
+  it('asks before an edit deletes the other side of a transfer, together with the warning', async () => {
+    const { store, http } = setup();
+    const changes = {
+      ...coffee,
+      accountId: '1',
+      version: 7,
+      otherVersion: 8,
+    };
+
+    const asked = store.edit('a', changes);
+    http.expectOne(transactionUrl).flush(
+      {
+        errors: [
+          {
+            pointer: '#/otherAccountId',
+            code: 'transfer.deletesOtherSide',
+            params: { account: 'Savings' },
+          },
+          {
+            pointer: '#/date',
+            code: 'date.beforeStart',
+            params: { start: '2026-12-03', account: 'Wallet' },
+          },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    expect(await asked).toBe(false);
+    expect(store.errors()).toEqual([
+      { reason: 'deletesOtherSide', account: 'Savings' },
+      { reason: 'beforeStart', start: '2026-12-03', account: 'Wallet' },
+    ]);
+
+    const accepted = store.edit('a', {
+      ...changes,
+      acceptOtherSideDeletion: true,
+    });
+    const request = http.expectOne(transactionUrl);
+    expect(request.request.body.acceptOtherSideDeletion).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(await accepted).toBe(true);
+    expect(store.errors()).toEqual([]);
+  });
+
   it("doesn't show in a form opened since why an earlier transaction failed", async () => {
     const { store, http } = setup();
     const failed = store.record('1', coffee);

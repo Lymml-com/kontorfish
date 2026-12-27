@@ -25,7 +25,12 @@ import {
   withState,
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
-import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
+import {
+  saveErrorsOf,
+  TransactionEditError,
+  transactionEditErrorsOf,
+  withTransactionSaving,
+} from './saving';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
@@ -35,7 +40,8 @@ export type OpenedTransaction = GetTransactionResponse;
 
 /**
  * Replaces everything that was saved, unless it has changed since the `version` that was opened, or the other side of a
- * transfer since `otherVersion`. The amount is as in `NewTransaction`; the other side gets the opposite one.
+ * transfer since `otherVersion`. The amount is as in `NewTransaction`; the other side gets the opposite one. For a transfer,
+ * another `otherAccountId` moves the other side, and none deletes it, which needs `acceptOtherSideDeletion`.
  */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
@@ -47,7 +53,7 @@ export const TransactionsStore = signalStore(
     _openedIn: undefined as string | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving(),
+  withTransactionSaving<TransactionEditError>(),
   withProps(({ _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -128,7 +134,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        editErrorsOf,
+        transactionEditErrorsOf,
       ),
     /**
      * Resolves to whether the transaction is gone, also if it already was. The versions are those of the opened

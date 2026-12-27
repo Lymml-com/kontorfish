@@ -22,11 +22,26 @@ interface BeforeStartError {
   account?: string;
 }
 
+/**
+ * Saving would end a transfer and so delete its other side, which is in `account`. Sending it again with
+ * `acceptOtherSideDeletion` does that.
+ */
+interface DeletesOtherSideError {
+  reason: 'deletesOtherSide';
+  account: string;
+}
+
 /** Why a transaction or starting balance wasn't saved or deleted. */
 export type TransactionsError = SavingError | BeforeStartError;
 
-/** Saving and deleting for a form, which loads the Account's page again if one is shown. */
-export function withTransactionSaving() {
+/** The same for a transaction that can be one side of a transfer already. */
+export type TransactionEditError = TransactionsError | DeletesOtherSideError;
+
+/**
+ * Saving and deleting for a form, which loads the Account's page again if one is shown. `OwnError` is what else can be in
+ * the way.
+ */
+export function withTransactionSaving<OwnError = never>() {
   return signalStoreFeature(
     withProps(() => ({
       _api: inject(TransactionsService),
@@ -35,7 +50,7 @@ export function withTransactionSaving() {
     withMethods((_store, page = inject(AccountPageStore)) => ({
       _loadIfShown: () => page.loadIfShown(),
     })),
-    withSaving<BeforeStartError>(),
+    withSaving<BeforeStartError | OwnError>(),
   );
 }
 
@@ -62,4 +77,22 @@ export function saveErrorsOf(error: unknown): TransactionsError[] {
 /** For saving what was opened before: it may have been deleted or changed since. */
 export function editErrorsOf(error: unknown): TransactionsError[] {
   return beforeStartErrorsOf(error) ?? sharedEditErrorsOf(error);
+}
+
+/** The same for a transaction that can be one side of a transfer already. */
+export function transactionEditErrorsOf(
+  error: unknown,
+): TransactionEditError[] {
+  const deletion = (readInputErrors(error) ?? []).find(
+    ({ code }) => code === 'transfer.deletesOtherSide',
+  );
+  if (!deletion) return editErrorsOf(error);
+  return [
+    {
+      reason: 'deletesOtherSide',
+      account: String(deletion.params?.['account']),
+    },
+    // Both are sent only once the input is valid, so there is nothing else.
+    ...(beforeStartErrorsOf(error) ?? []),
+  ];
 }

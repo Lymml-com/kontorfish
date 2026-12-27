@@ -52,6 +52,8 @@ export interface TransactionFormValue extends PayeeValue {
   description: string;
   /** The User has accepted that it is dated before the starting balance. */
   acceptBeforeStart?: boolean;
+  /** The User has accepted that the other side of the transfer is deleted. */
+  acceptOtherSideDeletion?: boolean;
 }
 
 /** What was saved of a transaction, as in `TransactionFormValue`. */
@@ -79,6 +81,7 @@ export type TransactionFormError =
   | { reason: 'outdated' }
   /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
   | BeforeStartView
+  | DeletesOtherSideView
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 export interface BeforeStartView {
@@ -87,6 +90,16 @@ export interface BeforeStartView {
   /** The name of the Account that starts then, if it is a transfer. Otherwise, it is the transaction's own. */
   account?: string;
 }
+
+/** Without the Account of its other side, it is no longer a transfer, so that side is deleted. */
+export interface DeletesOtherSideView {
+  reason: 'deletesOtherSide';
+  /** The name of the Account that it is in. */
+  account: string;
+}
+
+/** What the User has to accept before it is saved. */
+type WarningView = BeforeStartView | DeletesOtherSideView;
 
 interface Entered extends PayeeValue {
   isExpense: boolean;
@@ -101,7 +114,7 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
 /**
  * The form for a new transaction or, if there is a `transaction`, for editing and deleting it. For a transfer, that is the
- * side that was opened, and its Accounts can't be changed yet.
+ * side that was opened.
  */
 @Component({
   selector: 'kf-transaction-form',
@@ -158,9 +171,9 @@ export class TransactionForm {
     return { otherAccount, from, to };
   });
 
-  /** To pick instead of a payee. None for an existing transaction, which can't become a transfer yet. */
+  /** To pick instead of a payee. None for an existing expense or income, which can't become a transfer yet. */
   protected readonly otherAccounts = computed((): OtherAccountView[] => {
-    if (this.transaction()) return [];
+    if (this.transaction() && !this.transfer()) return [];
     const own = this.account();
     return this.accounts().filter(
       ({ id, currency }) => id !== own.id && currency === own.currency,
@@ -202,7 +215,7 @@ export class TransactionForm {
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(
-      this.errors().filter((error) => !isBeforeStart(error)),
+      this.errors().filter((error) => !isWarning(error)),
       (error) => this.message(error),
     ),
   );
@@ -210,12 +223,21 @@ export class TransactionForm {
   private readonly lastSubmitted = signal<TransactionFormValue | undefined>(
     undefined,
   );
-  /** The warnings about what was submitted last, one for each Account affected, until the User answers them. */
+  /** What the User has accepted about it so far. */
+  private accepted: Pick<
+    TransactionFormValue,
+    'acceptBeforeStart' | 'acceptOtherSideDeletion'
+  > = {};
+  /** The warnings about what was submitted last, until the User answers them. */
   protected readonly warnings = linkedSignal({
     source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
-    computation: ({ errors, submitted }): BeforeStartView[] =>
-      submitted ? errors.filter(isBeforeStart) : [],
+    computation: ({ errors, submitted }): WarningView[] =>
+      submitted ? errors.filter(isWarning) : [],
   });
+  /** The name of the Account whose side would be deleted. */
+  protected readonly deletedIn = computed(
+    () => this.warnings().find(isOtherSideDeletion)?.account,
+  );
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
@@ -253,20 +275,31 @@ export class TransactionForm {
       date: date || null,
       ...texts,
     };
+    this.accepted = {};
     this.lastSubmitted.set(value);
     this.submitted.emit(value);
   }
 
   /** "Go back" leaves everything as it was entered. */
   protected answerWarning(saveAnyway: boolean): void {
+    const warnings = this.warnings();
     this.warnings.set([]);
     const value = this.lastSubmitted();
-    if (saveAnyway && value) {
-      this.submitted.emit({ ...value, acceptBeforeStart: true });
+    if (!saveAnyway || !value) return;
+    if (warnings.some(isBeforeStart)) this.accepted.acceptBeforeStart = true;
+    if (warnings.some(isOtherSideDeletion)) {
+      this.accepted.acceptOtherSideDeletion = true;
     }
+    this.submitted.emit({ ...value, ...this.accepted });
   }
 
-  protected explanation({ start, account }: BeforeStartView): string {
+  protected explanation(warning: WarningView): string {
+    if (isOtherSideDeletion(warning)) {
+      return this.t('deletesOtherSideExplanation', {
+        account: warning.account,
+      });
+    }
+    const { start, account } = warning;
     const day = formatDay(start, this.dateFormat());
     return account === undefined
       ? this.t('beforeStartExplanation', { start: day })
@@ -278,9 +311,7 @@ export class TransactionForm {
     if (confirmed) this.deleted.emit();
   }
 
-  private message(
-    error: Exclude<TransactionFormError, BeforeStartView>,
-  ): string {
+  private message(error: Exclude<TransactionFormError, WarningView>): string {
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();
@@ -327,4 +358,14 @@ export function isBeforeStart<E extends { reason: string }>(
   error: E,
 ): error is Extract<E, BeforeStartView> {
   return error.reason === 'beforeStart';
+}
+
+function isOtherSideDeletion(error: {
+  reason: string;
+}): error is DeletesOtherSideView {
+  return error.reason === 'deletesOtherSide';
+}
+
+function isWarning(error: TransactionFormError): error is WarningView {
+  return isBeforeStart(error) || isOtherSideDeletion(error);
 }

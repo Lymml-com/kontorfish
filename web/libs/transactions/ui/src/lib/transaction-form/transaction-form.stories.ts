@@ -2,7 +2,14 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import {
+  BoundFunctions,
+  expect,
+  fn,
+  queries,
+  waitFor,
+  within,
+} from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
@@ -474,29 +481,29 @@ const toSavings = {
   description: null,
 };
 
-/** The amount and direction can change, but not the Accounts. */
+const pickAccount = async (
+  canvas: Pick<BoundFunctions<typeof queries>, 'getByLabelText' | 'getByRole'>,
+  userEvent: { click: (element: Element) => Promise<void> },
+  name: string,
+) => {
+  await userEvent.click(canvas.getByLabelText('Payee'));
+  await userEvent.click(
+    within(canvas.getByRole('listbox')).getByRole('option', { name }),
+  );
+};
+
 export const EditTransfer = meta.story({
   args: { accounts: [savings, visa, wallet], transaction: toSavings },
   play: async ({ args, canvas, userEvent }) => {
     await expect(
       canvas.getByRole('heading', { name: 'Edit transfer' }),
     ).toBeVisible();
-    const account = canvas.getByLabelText('Account');
-    await expect(account).toHaveDisplayValue('Wallet');
-    await expect(account).toBeDisabled();
-    await expect(account).toHaveAccessibleDescription(
-      "You can't change the Accounts of a transfer yet.",
-    );
-    const payee = canvas.getByLabelText('Payee');
-    await expect(payee).toHaveValue('Savings');
-    await expect(payee).toHaveAttribute('readonly');
+    await expect(canvas.getByLabelText('Account')).toHaveDisplayValue('Wallet');
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('Savings');
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'also changes the transaction in “Savings”.',
     );
 
-    await userEvent.click(payee);
-    await userEvent.keyboard('Visa');
-    await expect(canvas.queryByRole('listbox')).toBeNull();
     const amount = canvas.getByLabelText('Amount');
     await expect(amount).toHaveValue('200.00');
     await userEvent.clear(amount);
@@ -516,8 +523,134 @@ export const EditTransfer = meta.story({
   },
 });
 
+/** Both sides can be moved, but never into the same Account. */
+export const MoveTransfer = meta.story({
+  args: { accounts: [savings, visa, wallet, yen], transaction: toSavings },
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    const account = canvas.getByLabelText('Account');
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await expect(suggested(canvas)).toEqual(['Savings', 'Visa']);
+    await pickAccount(canvas, userEvent, 'Visa');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'the transaction in “Savings” moves to “Visa” and keeps its date, title and description.',
+    );
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accountId: '1', otherAccountId: '2' }),
+    );
+
+    await userEvent.selectOptions(account, 'Savings');
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accountId: '4', otherAccountId: '2' }),
+    );
+
+    await userEvent.selectOptions(account, 'Visa');
+    await waitFor(() => expect(canvas.getByLabelText('Payee')).toHaveValue(''));
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'deletes the transaction in “Savings”.',
+    );
+    await pickAccount(canvas, userEvent, 'Wallet');
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accountId: '2', otherAccountId: '1' }),
+    );
+  },
+});
+
+/** Without an Account, the other side is deleted, which the User has to confirm. */
+export const ReplaceAccountWithPayee = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    transaction: toSavings,
+    errors: [{ reason: 'deletesOtherSide', account: 'Savings' }],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'Bank');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'deletes the transaction in “Savings”.',
+    );
+    await userEvent.click(save);
+    const entered = {
+      accountId: '1',
+      amount: -20000,
+      date: '2026-12-01',
+      title: 'Savings plan',
+      payee: 'Bank',
+      description: '',
+    };
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
+    await expect(
+      await canvas.findByRole('dialog', {
+        name: 'Delete the transaction in “Savings”?',
+      }),
+    ).toHaveAccessibleDescription(
+      "Without the other Account, this is no longer a transfer, so the transaction in “Savings” is deleted. This can't be undone.",
+    );
+    await expect(canvas.queryByRole('alert')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
+    await expect(payee).toHaveValue('Bank');
+    await expect(args.submitted).toHaveBeenCalledOnce();
+
+    await userEvent.click(save);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Save and delete' }),
+    );
+    await waitFor(() =>
+      expect(args.submitted).toHaveBeenLastCalledWith({
+        ...entered,
+        acceptOtherSideDeletion: true,
+      }),
+    );
+  },
+});
+
+/** One confirmation for everything that the User has to accept. */
+export const RemoveAccountBeforeStart = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    transaction: toSavings,
+    errors: [
+      { reason: 'deletesOtherSide', account: 'Savings' },
+      { reason: 'beforeStart', start: '2026-12-05', account: 'Wallet' },
+    ],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.clear(canvas.getByLabelText('Payee'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    const dialog = await canvas.findByRole('dialog', {
+      name: 'Delete the transaction in “Savings”?',
+    });
+    await expect(dialog).toHaveTextContent('“Wallet” starts on 05.12.2026.');
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Save and delete' }),
+    );
+
+    await waitFor(() =>
+      expect(args.submitted).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          payee: '',
+          acceptOtherSideDeletion: true,
+          acceptBeforeStart: true,
+        }),
+      ),
+    );
+  },
+});
+
 export const EditedTransferBeforeStart = meta.story({
   args: {
+    accounts: [savings, visa, wallet],
     transaction: toSavings,
     errors: [{ reason: 'beforeStart', start: '2026-12-01', account: 'Wallet' }],
   },

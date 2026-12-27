@@ -16,6 +16,7 @@ describe('PayeeField', () => {
   async function render(
     accounts: OtherAccountView[] = [savings, visa],
     saved: OtherAccountView | null = null,
+    enteredEarly?: string,
   ) {
     TestBed.configureTestingModule({
       providers: [
@@ -30,9 +31,10 @@ describe('PayeeField', () => {
     const fixture = TestBed.createComponent(PayeeField);
     fixture.componentRef.setInput('accounts', accounts);
     fixture.componentRef.setInput('saved', saved);
-    await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     const input = element.querySelector('input') as HTMLInputElement;
+    if (enteredEarly !== undefined) input.value = enteredEarly;
+    await fixture.whenStable();
     const options = () => [
       ...element.querySelectorAll<HTMLElement>('[role=option]'),
     ];
@@ -150,14 +152,37 @@ describe('PayeeField', () => {
     expect(value()).toEqual({ payee: '' });
   });
 
-  it("keeps the Account of a transfer's other side", async () => {
-    const { input, press, value, status } = await render([], savings);
+  it('starts with the Account that was saved and says what replacing it does', async () => {
+    const { input, click, press, type, value, status } = await render(
+      [savings, visa],
+      savings,
+    );
 
     expect(input.value).toBe('Savings');
-    expect(input.readOnly).toBe(true);
-    expect(await press('ArrowDown')).toBe(false);
     expect(value()).toEqual({ payee: '', otherAccountId: '2' });
     expect(status()).toContain('also changes the transaction in “Savings”');
+
+    await press('ArrowDown');
+    await click(1);
+    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(status()).toContain('the transaction in “Savings” moves to “Visa”');
+
+    await type('Bank');
+    expect(value()).toEqual({ payee: 'Bank' });
+    expect(status()).toContain('deletes the transaction in “Savings”');
+    await type('');
+    expect(value()).toEqual({ payee: '' });
+    expect(status()).toContain('deletes the transaction in “Savings”');
+
+    await press('ArrowDown');
+    await press('Enter');
+    expect(status()).toContain('also changes the transaction in “Savings”');
+  });
+
+  it('takes what was entered over the saved Account before the app ran in the browser', async () => {
+    const { value } = await render([savings, visa], savings, 'Bank');
+
+    expect(value()).toEqual({ payee: 'Bank' });
   });
 
   it('is an ordinary text field without Accounts', async () => {

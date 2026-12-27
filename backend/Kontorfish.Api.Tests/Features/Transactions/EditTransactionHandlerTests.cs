@@ -83,23 +83,82 @@ public sealed class EditTransactionHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Rejects_other_Accounts_for_a_transfer_and_another_Account_for_an_expense()
+    public async Task Rejects_Accounts_that_a_transfer_cant_connect_and_another_Account_for_an_expense()
     {
         var (side, other) = await AddTransferAsync();
-        var expense = await AddExpenseAsync(await _db.Accounts.SingleAsync(
-            account => account.Id == side.AccountId, TestContext.Current.CancellationToken));
+        var account = await _db.Accounts.SingleAsync(a => a.Id == side.AccountId, TestContext.Current.CancellationToken);
+        var workspace = await _db.Workspaces.SingleAsync(w => w.Id == account.WorkspaceId, TestContext.Current.CancellationToken);
+        var expense = await AddExpenseAsync(account);
+        var inYen = await AddAccountAsync(workspace, "JPY");
+        var inBusiness = await AddAccountAsync(await AddWorkspaceAsync(Alice), "EUR");
+        var others = await AddAccountAsync(await AddWorkspaceAsync(Guid.NewGuid()), "EUR");
 
-        await AssertRejectedAsync(side, other.AccountId, other.AccountId, null, "#/accountId transfer.accountsNotEditable");
-        await AssertRejectedAsync(side, side.AccountId, null, "Bank", "#/otherAccountId transfer.accountsNotEditable");
+        await AssertRejectedAsync(side, other.AccountId, other.AccountId, null, "#/otherAccountId otherAccount.same");
+        await AssertRejectedAsync(side, side.AccountId, inYen.Id, null, "#/otherAccountId otherAccount.otherCurrency");
+        await AssertRejectedAsync(side, side.AccountId, inBusiness.Id, null, "#/otherAccountId otherAccount.otherWorkspace");
+        await AssertRejectedAsync(side, side.AccountId, others.Id, null, "#/otherAccountId otherAccount.unknown");
+        await AssertRejectedAsync(
+            side, inBusiness.Id, others.Id, null, "#/accountId account.otherWorkspace", "#/otherAccountId otherAccount.unknown");
         await AssertRejectedAsync(other, other.AccountId, side.AccountId, "Bank", "#/payee payee.withOtherAccount");
         await AssertRejectedAsync(expense, side.AccountId, other.AccountId, null, "#/otherAccountId transfer.accountsNotEditable");
 
-        async Task AssertRejectedAsync(Transaction edited, Guid accountId, Guid? otherAccountId, string? payee, string error)
+        async Task AssertRejectedAsync(
+            Transaction edited, Guid accountId, Guid? otherAccountId, string? payee, params string[] errors)
         {
             var result = await HandleAsync(
                 Alice, edited.Id, accountId, otherVersion: edited == expense ? null : 0, otherAccountId: otherAccountId, payee: payee);
             Assert.Equal(
-                [error], Assert.IsType<InvalidInput>(result.Result).Errors.Select(found => $"{found.Pointer} {found.Code}"));
+                errors, Assert.IsType<InvalidInput>(result.Result).Errors.Select(found => $"{found.Pointer} {found.Code}"));
+        }
+    }
+
+    [Fact]
+    public async Task Asks_before_deleting_the_other_side_together_with_the_warning_about_the_starting_balance()
+    {
+        var (side, other) = await AddTransferAsync();
+        var account = await _db.Accounts.SingleAsync(a => a.Id == side.AccountId, TestContext.Current.CancellationToken);
+        await AddExpenseAsync(account, TransactionType.Opening);
+        var otherAccount = await _db.Accounts.SingleAsync(a => a.Id == other.AccountId, TestContext.Current.CancellationToken);
+        otherAccount.Name = "Savings";
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await HandleAsync(
+            Alice, side.Id, account.Id, new DateOnly(2026, 11, 30), otherVersion: 0, payee: "Bank");
+
+        var errors = Assert.IsType<InvalidInput>(result.Result).Errors;
+        Assert.Equal(["transfer.deletesOtherSide", "date.beforeStart"], errors.Select(error => error.Code));
+        Assert.Equal("Savings", errors[0].Params["account"]);
+        Assert.Equal(account.Name, errors[1].Params["account"]);
+    }
+
+    [Fact]
+    public async Task Warns_about_each_Account_that_a_side_moves_to_with_the_date_of_that_side()
+    {
+        var (side, other) = await AddTransferAsync();
+        var account = await _db.Accounts.SingleAsync(a => a.Id == side.AccountId, TestContext.Current.CancellationToken);
+        var workspace = await _db.Workspaces.SingleAsync(w => w.Id == account.WorkspaceId, TestContext.Current.CancellationToken);
+        other.Date = new DateOnly(2026, 12, 3);
+        var visa = await AddStartedAsync("Visa", new DateOnly(2026, 12, 2));
+        var cash = await AddStartedAsync("Cash", new DateOnly(2026, 12, 4));
+
+        await AssertWarnedAsync(visa.Id, cash.Id, ("Visa", new DateOnly(2026, 12, 2)), ("Cash", new DateOnly(2026, 12, 4)));
+        await AssertWarnedAsync(cash.Id, visa.Id, ("Cash", new DateOnly(2026, 12, 4)));
+
+        async Task<Account> AddStartedAsync(string name, DateOnly start)
+        {
+            var added = await AddAccountAsync(workspace, "EUR");
+            added.Name = name;
+            await AddExpenseAsync(added, TransactionType.Opening, start);
+            return added;
+        }
+
+        async Task AssertWarnedAsync(Guid accountId, Guid otherAccountId, params (string Account, DateOnly Start)[] warnings)
+        {
+            var result = await HandleAsync(Alice, side.Id, accountId, otherVersion: 0, otherAccountId: otherAccountId);
+            Assert.Equal(
+                warnings,
+                Assert.IsType<InvalidInput>(result.Result).Errors.Select(
+                    error => ((string)error.Params["account"], (DateOnly)error.Params["start"])));
         }
     }
 

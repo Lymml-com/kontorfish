@@ -176,7 +176,7 @@ public sealed class EditTransferTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task The_Accounts_of_a_transfer_cannot_be_changed_yet_nor_an_expense_become_one()
+    public async Task Picking_another_Account_moves_the_other_side_there_with_its_date_and_texts()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -184,22 +184,72 @@ public sealed class EditTransferTests(SharedApp sharedApp)
         {
             var (checking, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
             var visa = await TransfersApi.CreateAccountAsync(browser, "Visa", ct);
-            var before = await ReadBothAsync(browser, side, other, ct);
-            const string own = "#/accountId transfer.accountsNotEditable {}";
-            const string others = "#/otherAccountId transfer.accountsNotEditable {}";
 
-            await AssertRejectedAsync(visa, savings, null, own);
-            await AssertRejectedAsync(checking, visa, null, others);
-            await AssertRejectedAsync(checking, null, null, others);
-            await AssertRejectedAsync(checking, null, "Bank", others);
-            await AssertRejectedAsync(savings, checking, null, own, others);
+            using var edited = await TransfersApi.PutAsync(
+                browser, side, Transfer(checking, visa, -700), await TransfersApi.ReadVersionsAsync(browser, side, ct), ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+            await AssertBalancesAsync(browser, ct, (checking, -700, [side]), (savings, 0, []), (visa, 700, [other]));
+            var moved = await TransactionsApi.ReadTransactionAsync(browser, other, ct);
+            Assert.Equal("2026-12-01", moved.GetProperty("date").GetString());
+            Assert.Equal("Savings plan", moved.GetProperty("title").GetString());
+            Assert.Equal("Checking", moved.GetProperty("otherAccount").GetProperty("name").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task The_opened_side_can_be_moved_too_also_together_with_the_other_one()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
+            var visa = await TransfersApi.CreateAccountAsync(browser, "Visa", ct);
+
+            await MoveAsync(visa, savings);
+            await AssertBalancesAsync(browser, ct, (checking, 0, []), (savings, 100, [other]), (visa, -100, [side]));
+
+            // Each takes the other's place.
+            await MoveAsync(savings, visa);
+            await AssertBalancesAsync(browser, ct, (checking, 0, []), (savings, -100, [side]), (visa, 100, [other]));
+
+            async Task MoveAsync(Guid accountId, Guid otherAccountId)
+            {
+                using var moved = await TransfersApi.PutAsync(
+                    browser,
+                    side,
+                    Transfer(accountId, otherAccountId, -100),
+                    await TransfersApi.ReadVersionsAsync(browser, side, ct),
+                    ct);
+                Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Rejects_Accounts_that_a_transfer_cannot_connect_together_with_other_errors()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
+            var before = await ReadBothAsync(browser, side, other, ct);
+            var unknown = Guid.NewGuid();
+
+            await AssertRejectedAsync(checking, checking, null, "#/otherAccountId otherAccount.same {}");
+            await AssertRejectedAsync(savings, savings, null, "#/otherAccountId otherAccount.same {}");
+            await AssertRejectedAsync(checking, unknown, null, "#/otherAccountId otherAccount.unknown {}");
+            await AssertRejectedAsync(unknown, savings, null, "#/accountId account.unknown {}");
             await AssertRejectedAsync(checking, savings, "Bank", "#/payee payee.withOtherAccount {}");
 
             AssertSame(before, await ReadBothAsync(browser, side, other, ct));
 
+            // An existing expense can't become a transfer yet.
             var coffee = await TransactionsApi.RecordAsync(browser, checking, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
             using var rejected = await TransactionsApi.PutAsync(browser, coffee, Transfer(checking, savings, -350), ct);
-            Assert.Equal([others], await InputErrors.ReadAsync(rejected, ct));
+            Assert.Equal(["#/otherAccountId transfer.accountsNotEditable {}"], await InputErrors.ReadAsync(rejected, ct));
 
             async Task AssertRejectedAsync(Guid accountId, Guid? otherAccountId, string? payee, params string[] errors)
             {
@@ -210,6 +260,174 @@ public sealed class EditTransferTests(SharedApp sharedApp)
                     await TransfersApi.ReadVersionsAsync(browser, side, ct),
                     ct);
                 Assert.Equal([.. errors, "#/amount amount.zero {}"], await InputErrors.ReadAsync(response, ct));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("Bank")]
+    [InlineData(null)]
+    public async Task Replacing_the_Account_deletes_the_other_side_once_that_is_accepted(string? payee)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
+            var before = await ReadBothAsync(browser, side, other, ct);
+            var versions = await TransfersApi.ReadVersionsAsync(browser, side, ct);
+
+            using var asked = await TransfersApi.PutAsync(browser, side, Ordinary(checking, payee, accept: false), versions, ct);
+            Assert.Equal(
+                ["""#/otherAccountId transfer.deletesOtherSide {"account":"Savings"}"""], await InputErrors.ReadAsync(asked, ct));
+            AssertSame(before, await ReadBothAsync(browser, side, other, ct));
+
+            using var accepted = await TransfersApi.PutAsync(browser, side, Ordinary(checking, payee, accept: true), versions, ct);
+            Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+            await AssertBalancesAsync(browser, ct, (checking, -250, [side]), (savings, 0, []));
+            var left = await TransactionsApi.ReadTransactionAsync(browser, side, ct);
+            Assert.Equal(payee, left.GetProperty("payee").GetString());
+            Assert.Equal(JsonValueKind.Null, left.GetProperty("otherAccount").ValueKind);
+            Assert.Equal(JsonValueKind.Null, left.GetProperty("otherVersion").ValueKind);
+
+            // From now on, it is edited like any other expense, with nothing to accept.
+            using var again = await TransactionsApi.PutAsync(browser, side, Ordinary(checking, "Shop", accept: false), ct);
+            Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Of_two_requests_from_opposite_sides_that_delete_the_other_one_only_one_is_saved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            List<Guid> kept = [];
+            for (var i = 1; i <= 10; i++)
+            {
+                var side = await TransfersApi.RecordAsync(browser, checking, savings, -100, ct);
+                var other = (await TransfersApi.ReadAsync(browser, savings, ct)).Transactions.Single(
+                    id => !kept.Contains(id));
+                var versions = await TransfersApi.ReadVersionsAsync(browser, side, ct);
+
+                var responses = await Task.WhenAll(
+                    TransfersApi.PutAsync(browser, side, Ordinary(checking, null, accept: true), versions, ct),
+                    TransfersApi.PutAsync(
+                        browser,
+                        other,
+                        Ordinary(savings, null, accept: true),
+                        (versions.OtherVersion!.Value, versions.Version),
+                        ct));
+
+                Assert.Equal(
+                    [HttpStatusCode.NoContent, HttpStatusCode.NotFound], responses.Select(response => response.StatusCode).Order());
+                kept.Add(responses[0].StatusCode == HttpStatusCode.NoContent ? side : other);
+                var left = (await TransfersApi.ReadAsync(browser, checking, ct)).Transactions
+                    .Concat((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
+                Assert.Equal(kept.Order(), left.Order());
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Nothing_is_saved_if_the_other_side_cannot_be_deleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, _, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
+            var before = await ReadBothAsync(browser, side, other, ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            await db.Database.ExecuteSqlAsync(
+                $"""CREATE TABLE "OnlyInThisTest" ("Id" uuid REFERENCES "Transactions" ("Id"))""", ct);
+            try
+            {
+                await db.Database.ExecuteSqlAsync($"""INSERT INTO "OnlyInThisTest" VALUES ({other})""", ct);
+                using var failed = await TransfersApi.PutAsync(
+                    browser,
+                    side,
+                    Ordinary(checking, "Bank", accept: true),
+                    await TransfersApi.ReadVersionsAsync(browser, side, ct),
+                    ct);
+                Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlAsync($"""DROP TABLE "OnlyInThisTest" """, CancellationToken.None);
+            }
+
+            AssertSame(before, await ReadBothAsync(browser, side, other, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Moving_a_side_before_the_start_of_its_new_Account_has_to_be_accepted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
+            var visa = await CreateStartedAsync("Visa", "2026-12-02");
+            var cash = await CreateStartedAsync("Cash", "2026-12-03");
+            const string visaWarning = """#/date date.beforeStart {"start":"2026-12-02","account":"Visa"}""";
+            const string cashWarning = """#/date date.beforeStart {"start":"2026-12-03","account":"Cash"}""";
+
+            // This side is dated 2026-12-02 from now on, but the other one stays on 2026-12-01.
+            await AssertWarnedAsync(checking, visa, visaWarning);
+            await AssertWarnedAsync(visa, savings);
+            await AssertWarnedAsync(cash, savings, cashWarning);
+            await AssertWarnedAsync(cash, visa, cashWarning, visaWarning);
+
+            async Task<Guid> CreateStartedAsync(string name, string date)
+            {
+                var id = await TransfersApi.CreateAccountAsync(browser, name, ct);
+                using var added = await TransactionsApi.AddStartingBalanceAsync(
+                    browser, id, new { amount = 10_000, date, timeZone = "UTC" }, ct);
+                Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+                return id;
+            }
+
+            async Task AssertWarnedAsync(Guid accountId, Guid otherAccountId, params string[] warnings)
+            {
+                var before = await ReadBothAsync(browser, side, other, ct);
+                using var response = await PutAsync(accept: false);
+                if (warnings.Length == 0)
+                {
+                    Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+                }
+                else
+                {
+                    Assert.Equal(warnings, await InputErrors.ReadAsync(response, ct));
+                    AssertSame(before, await ReadBothAsync(browser, side, other, ct));
+                    using var accepted = await PutAsync(accept: true);
+                    Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+                }
+
+                // Back to where it was.
+                using var reset = await TransfersApi.PutAsync(
+                    browser, side, Transfer(checking, savings, -100), await TransfersApi.ReadVersionsAsync(browser, side, ct), ct);
+                Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+
+                async Task<HttpResponseMessage> PutAsync(bool accept) => await TransfersApi.PutAsync(
+                    browser,
+                    side,
+                    new
+                    {
+                        accountId,
+                        otherAccountId,
+                        amount = -100,
+                        date = "2026-12-02",
+                        title = "Moved",
+                        timeZone = "UTC",
+                        acceptBeforeStart = accept,
+                    },
+                    await TransfersApi.ReadVersionsAsync(browser, side, ct),
+                    ct);
             }
         }
     }
@@ -252,6 +470,30 @@ public sealed class EditTransferTests(SharedApp sharedApp)
 
     private static object Transfer(Guid accountId, Guid otherAccountId, long amount) =>
         new { accountId, otherAccountId, amount, date = "2026-12-02", title = "Changed", timeZone = "UTC" };
+
+    /// <summary>What replaces a transfer if the User removes the other Account.</summary>
+    private static object Ordinary(Guid accountId, string? payee, bool accept) =>
+        new
+        {
+            accountId,
+            payee,
+            amount = -250,
+            date = "2026-12-02",
+            title = "Changed",
+            timeZone = "UTC",
+            acceptOtherSideDeletion = accept,
+        };
+
+    private static async Task AssertBalancesAsync(
+        HttpClient browser, CancellationToken ct, params (Guid Account, long Balance, Guid[] Transactions)[] expected)
+    {
+        foreach (var (account, balance, transactions) in expected)
+        {
+            var read = await TransfersApi.ReadAsync(browser, account, ct);
+            Assert.Equal(balance, read.Balance);
+            Assert.Equal(transactions, read.Transactions);
+        }
+    }
 
     private static async Task<JsonElement[]> ReadBothAsync(HttpClient browser, Guid side, Guid other, CancellationToken ct) =>
         [await TransactionsApi.ReadTransactionAsync(browser, side, ct), await TransactionsApi.ReadTransactionAsync(browser, other, ct)];

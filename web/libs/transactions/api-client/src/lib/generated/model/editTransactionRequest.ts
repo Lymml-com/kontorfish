@@ -7,12 +7,13 @@
 
 /**
  * Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
- * changes the other side, which always has the opposite one. Everything else belongs to this side alone.
+ * changes the other side, which always has the opposite one, and OtherAccountId moves or deletes it.
+ * Everything else belongs to this side alone.
  */
 export interface EditTransactionRequest {
   /**
    * The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
-   * One side of a transfer can't be moved yet.
+   * The two sides of a transfer can't be in the same one.
    */
   accountId: string;
   /** The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing. */
@@ -48,8 +49,8 @@ export interface EditTransactionRequest {
    */
   description?: string | null;
   /**
-   * Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
-   * Without it, the API answers `date.beforeStart` and saves nothing.
+   * Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it,
+   * or that the other side of a transfer is in the Account it moves to. Without it, the API answers `date.beforeStart` and saves nothing.
    */
   acceptBeforeStart?: boolean;
   /**
@@ -59,8 +60,15 @@ export interface EditTransactionRequest {
    */
   otherVersion?: number | null;
   /**
-   * The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected.
+   * The other side's Account from now on if it is one side of a transfer, instead of a payee. Another one than before moves the
+   * other side there with its date, title and description. Without it, the other side is deleted, and what remains is an
+   * ordinary expense or income. An expense or income can't become a transfer yet, so it is rejected for them.
    * @nullable
    */
   otherAccountId?: string | null;
+  /**
+   * Whether the User has accepted that leaving out OtherAccountId deletes the other side of a transfer.
+   * Without it, the API answers `transfer.deletesOtherSide` and saves nothing.
+   */
+  acceptOtherSideDeletion?: boolean;
 }

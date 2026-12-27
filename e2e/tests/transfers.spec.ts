@@ -100,6 +100,52 @@ test('a User edits a transfer from either Account', async ({ page }) => {
   await expect(balances(page)).toHaveText(/^-€\s150\.00$/);
 });
 
+test('a User moves the other side of a transfer and then replaces it with a payee', async ({ page }) => {
+  const checking = await createAccount(page, 'Changed checking', 50000);
+  const savings = await createAccount(page, 'Changed savings', 10000);
+  const visa = await createAccount(page, 'Changed visa');
+  const recorded = await page.request.post(`/api${checking}/transactions`, {
+    data: {
+      amount: -20000,
+      date: new Date().toISOString().slice(0, 10),
+      title: 'Wrong Account',
+      otherAccountId: savings.split('/').at(-1),
+      timeZone: 'UTC',
+      acceptBeforeStart: true,
+    },
+  });
+  expect(recorded.status()).toBe(201);
+  const open = async () => {
+    await page.goto(checking);
+    await page.getByRole('link', { name: 'Wrong Account' }).click();
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  };
+
+  await open();
+  await page.getByLabel('Payee').click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Changed visa' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(checking);
+  await expect(page.getByRole('row').filter({ hasText: 'Wrong Account' })).toContainText(/→\sChanged visa/);
+  await page.goto(savings);
+  await expect(balances(page)).toHaveText(/^€\s100\.00$/);
+  await page.goto(visa);
+  await expect(balances(page)).toHaveText(/^€\s200\.00$/);
+
+  await open();
+  await page.getByLabel('Payee').fill('Bank');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const question = page.getByRole('dialog', {
+    name: 'Delete the transaction in “Changed visa”?',
+  });
+  await question.getByRole('button', { name: 'Save and delete' }).click();
+  await expect(page).toHaveURL(checking);
+  await expect(balances(page)).toHaveText(/^€\s300\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Wrong Account' })).toContainText('Bank');
+  await page.goto(visa);
+  await expect(balances(page)).toHaveText(/^€\s0\.00$/);
+});
+
 test('a User is warned that a transfer is before the start of the other Account', async ({ page }) => {
   const from = await createAccount(page, 'Early transfer');
   const to = await createAccount(page, 'Late transfer', 10000);

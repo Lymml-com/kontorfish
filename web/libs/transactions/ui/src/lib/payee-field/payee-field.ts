@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,7 @@ import {
   effect,
   ElementRef,
   input,
+  linkedSignal,
   signal,
   viewChild,
   viewChildren,
@@ -41,16 +43,17 @@ export class PayeeField {
   /** To pick from. Without any, it is an ordinary text field. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
 
-  /** The Account of a transfer's other side. It is shown instead of a payee and can't be replaced yet. */
+  /** The Account of a saved transfer's other side, which is picked at first. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
 
   protected readonly t = injectTranslate(transactionsTranslations);
 
   private readonly text = signal('');
-  private readonly pickedId = signal<string | undefined>(undefined);
-  protected readonly picked = computed(
-    () =>
-      this.saved() ?? this.accounts().find(({ id }) => id === this.pickedId()),
+  private readonly pickedId = linkedSignal<string | undefined>(
+    () => this.saved()?.id,
+  );
+  protected readonly picked = computed(() =>
+    this.accounts().find(({ id }) => id === this.pickedId()),
   );
 
   protected readonly suggests = computed(() => this.accounts().length > 0);
@@ -73,6 +76,13 @@ export class PayeeField {
   private readonly options = viewChildren<ElementRef<HTMLElement>>('option');
 
   constructor() {
+    afterNextRender(() => {
+      // The User may have replaced the saved Account before the app ran in the browser.
+      const entered = this.field().nativeElement.value;
+      if (this.picked() && entered !== this.picked()?.name) {
+        this.pickedId.set(undefined);
+      }
+    });
     effect(() => {
       // The transaction was moved to the Account that was picked, or to one in another currency.
       if (this.pickedId() !== undefined && !this.picked()) this.enter('');

@@ -54,8 +54,6 @@
     #accountChoice
     id="transaction-account"
     name="account"
-    [disabled]="!!transfer()"
-    [attr.aria-describedby]="transfer() ? 'transaction-payee-hint' : null"
     (change)="choose(accountChoice.value)"
   >
     @for (choice of accounts(); track choice.id) {
@@ -183,9 +181,14 @@
 }
 
 @if (warnings().length > 0) {
+  @let account = deletedIn();
   <kf-confirmation
-    [question]="t('beforeStartQuestion')"
-    [confirmLabel]="t('saveAnyway')"
+    [question]="
+      account === undefined
+        ? t('beforeStartQuestion')
+        : t('deletesOtherSideQuestion', { account })
+    "
+    [confirmLabel]="t(account === undefined ? 'saveAnyway' : 'saveAndDelete')"
     [cancelLabel]="t('goBack')"
     (answered)="answerWarning($event)"
   >
