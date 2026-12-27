@@ -17,6 +17,7 @@ public sealed class GetStartingBalanceHandler(KontorfishDbContext db)
                 (transaction, account) => new GetStartingBalanceResponse(
                     new GetStartingBalanceAccount(account.Id, account.Name, account.Currency),
                     transaction.Amount,
-                    transaction.Date))
+                    transaction.Date,
+                    transaction.Version))
             .SingleOrDefaultAsync(cancellationToken);
 }

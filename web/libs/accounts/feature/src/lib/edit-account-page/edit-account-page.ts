@@ -49,10 +49,17 @@ export class EditAccountPage {
     this.store.open(this.route.snapshot.params['accountId']);
   }
 
-  protected async save({ name, type }: AccountChanges): Promise<void> {
+  protected async save({
+    name,
+    type,
+  }: Omit<AccountChanges, 'version'>): Promise<void> {
     const account = this.store.opened();
     if (!account) return;
-    const saved = await this.store.edit(account.id, { name, type });
+    const saved = await this.store.edit(account.id, {
+      name,
+      type,
+      version: account.version,
+    });
     // The User may have moved on to another page or Account in the meantime.
     const isStillOpen =
       !this.destroyRef.destroyed && this.store.opened()?.id === account.id;

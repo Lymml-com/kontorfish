@@ -25,7 +25,7 @@ public sealed class GetStartingBalanceHandlerTests : IDisposable
 
         Assert.Equal(
             new GetStartingBalanceResponse(
-                new GetStartingBalanceAccount(account.Id, "Checking", "EUR"), 10_000, new DateOnly(2026, 12, 1)),
+                new GetStartingBalanceAccount(account.Id, "Checking", "EUR"), 10_000, new DateOnly(2026, 12, 1), 0),
             response);
     }
 

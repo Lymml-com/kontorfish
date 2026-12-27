@@ -18,6 +18,11 @@ export interface EditRecurringTransactionRequest {
    */
   accountId: string;
   /**
+   * The version that was read before editing. If the recurring transaction has changed since, also because it was due, the API
+   * answers 409 and saves nothing.
+   */
+  version: number;
+  /**
    * In the minor unit of the Account's currency, negative for an expense.
    * @nullable
    */
@@ -39,18 +44,6 @@ export interface EditRecurringTransactionRequest {
    * @nullable
    */
   nextDate: string | null;
-  /**
-   * The next date the User saw before their changes. If it is the same as NextDate but has been handled
-   * since, the recurring transaction goes on with the date after it. Without it, the current next date counts.
-   * @nullable
-   */
-  shownNextDate?: string | null;
-  /**
-   * The original day that came with ShownNextDate. If the User keeps that next date, it applies again, even
-   * if another edit has changed both since. Without it, or if it doesn't fit the next date, the current one counts.
-   * @nullable
-   */
-  shownOriginalDay?: number | null;
   /**
    * The last day it can be due, or `null` if it goes on. Before the next date, it ends it.
    * @nullable

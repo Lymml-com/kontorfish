@@ -7,8 +7,14 @@
 import type { AccountType } from './accountType';
 
 export interface GetAccountResponse {
+  /** The Account's ID. */
   id: string;
+  /** The Account's name. */
   name: string;
+  /** The label the User has chosen. */
   type: AccountType;
+  /** ISO 4217 code. */
   currency: string;
+  /** To send along when editing it, which fails if it has changed since. */
+  version: number;
 }

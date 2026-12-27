@@ -41,6 +41,10 @@ export interface AccountFormValue extends EditedAccountView {
 /** Why the Account wasn't saved. */
 export type AccountFormError =
   | { reason: 'notSaved' | 'maybeSaved' }
+  /** The Account to edit doesn't exist any more. */
+  | { reason: 'missing' }
+  /** It has changed since it was opened. */
+  | { reason: 'outdated' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** Why the starting balance can't be read. */

@@ -10,6 +10,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import {
   AddStartingBalanceRequest,
+  EditStartingBalanceRequest,
   getStartingBalanceResource,
   GetStartingBalanceResponse,
 } from '@kontorfish/transactions/api-client';
@@ -29,6 +30,12 @@ export type OpenedStartingBalance = GetStartingBalanceResponse;
 
 /** What a User enters for a starting balance. The amount is `null` if there is none that can be read. */
 export type StartingBalanceInput = Omit<AddStartingBalanceRequest, 'timeZone'>;
+
+/** Replaces what was saved, unless it has changed since the `version` that was opened. */
+export type StartingBalanceCorrection = Omit<
+  EditStartingBalanceRequest,
+  'timeZone'
+>;
 
 /** The forms to add, correct and delete an Account's starting balance. */
 export const StartingBalanceStore = signalStore(
@@ -87,7 +94,7 @@ export const StartingBalanceStore = signalStore(
     /** Resolves to whether the correction was saved. */
     editStartingBalance: (
       accountId: string,
-      startingBalance: StartingBalanceInput,
+      startingBalance: StartingBalanceCorrection,
     ): Promise<boolean> =>
       store._save(
         store._inTimeZone((timeZone) =>
@@ -99,12 +106,20 @@ export const StartingBalanceStore = signalStore(
         ),
         editErrorsOf,
       ),
-    /** Resolves to whether the Account has none any more, also if it had none. */
-    deleteStartingBalance: (accountId: string): Promise<boolean> =>
+    /**
+     * Resolves to whether the Account has none any more, also if it had none. `version` is that of the opened starting
+     * balance.
+     */
+    deleteStartingBalance: (
+      accountId: string,
+      version: number,
+    ): Promise<boolean> =>
       store._remove(
-        store._api.deleteStartingBalance(accountId, {
-          timeout: saveTimeoutMs,
-        }),
+        store._api.deleteStartingBalance(
+          accountId,
+          { version },
+          { timeout: saveTimeoutMs },
+        ),
       ),
   })),
 );

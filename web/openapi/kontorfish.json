@@ -373,6 +373,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       },
@@ -390,6 +393,19 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "uint32"
+            }
           }
         ],
         "responses": {
@@ -401,6 +417,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       },
@@ -570,6 +589,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       },
@@ -587,6 +609,19 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "uint32"
+            }
           }
         ],
         "responses": {
@@ -598,6 +633,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
@@ -977,6 +1015,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
@@ -1717,21 +1758,30 @@
       "EditAccountRequest": {
         "required": [
           "name",
-          "type"
+          "type",
+          "version"
         ],
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The new name."
           },
           "type": {
+            "description": "The new label.",
             "$ref": "#/components/schemas/AccountType"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version that was read before editing. If the Account has changed since, the API answers 409 and saves nothing.",
+            "format": "uint32"
           }
         }
       },
       "EditRecurringTransactionRequest": {
         "required": [
           "accountId",
+          "version",
           "amount",
           "title",
           "intervalCount",
@@ -1744,6 +1794,11 @@
             "type": "string",
             "description": "The Account it adds transactions to from now on: the same as before, or another one in the same Workspace with the same\ncurrency.",
             "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version that was read before editing. If the recurring transaction has changed since, also because it was due, the API\nanswers 409 and saves nothing.",
+            "format": "uint32"
           },
           "amount": {
             "type": [
@@ -1787,22 +1842,6 @@
             "description": "The next day it is due. If changed, it has to be from today up to 10 years after today and after the last day already\nhandled. An ended one that continues also needs one from today on.",
             "format": "date"
           },
-          "shownNextDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The next date the User saw before their changes. If it is the same as NextDate but has been handled\nsince, the recurring transaction goes on with the date after it. Without it, the current next date counts.",
-            "format": "date"
-          },
-          "shownOriginalDay": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "description": "The original day that came with ShownNextDate. If the User keeps that next date, it applies again, even\nif another edit has changed both since. Without it, or if it doesn't fit the next date, the current one counts.",
-            "format": "int32"
-          },
           "endDate": {
             "type": [
               "null",
@@ -1841,12 +1880,18 @@
       },
       "EditStartingBalanceRequest": {
         "required": [
+          "version",
           "amount",
           "date",
           "timeZone"
         ],
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "description": "The version that was read before editing. If the starting balance has changed since, the API answers 409 and saves nothing.",
+            "format": "uint32"
+          },
           "amount": {
             "type": [
               "null",
@@ -1960,22 +2005,32 @@
           "id",
           "name",
           "type",
-          "currency"
+          "currency",
+          "version"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
+            "description": "The Account's ID.",
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The Account's name."
           },
           "type": {
+            "description": "The label the User has chosen.",
             "$ref": "#/components/schemas/AccountType"
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "description": "ISO 4217 code."
+          },
+          "version": {
+            "type": "integer",
+            "description": "To send along when editing it, which fails if it has changed since.",
+            "format": "uint32"
           }
         }
       },
@@ -2068,8 +2123,8 @@
           "intervalCount",
           "intervalUnit",
           "nextDate",
-          "originalDay",
-          "endDate"
+          "endDate",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -2119,11 +2174,6 @@
             "description": "The next day it is due. If that is after the end date, it has ended.",
             "format": "date"
           },
-          "originalDay": {
-            "type": "integer",
-            "description": "The day of the month, from 1 to 31, that later dates return to. The next date is earlier in a month that doesn't have it.",
-            "format": "int32"
-          },
           "endDate": {
             "type": [
               "null",
@@ -2131,6 +2181,11 @@
             ],
             "description": "The last day it can be due, or `null` if it goes on.",
             "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "description": "To send along when editing or deleting it, which fails if it has changed since. Moving on to the next date is a change, too.",
+            "format": "uint32"
           }
         }
       },
@@ -2161,7 +2216,8 @@
         "required": [
           "account",
           "amount",
-          "date"
+          "date",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -2178,6 +2234,11 @@
             "type": "string",
             "description": "The calendar day at whose start the Account held this amount.",
             "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "description": "To send along when editing or deleting it, which fails if it has changed since.",
+            "format": "uint32"
           }
         }
       },

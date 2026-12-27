@@ -436,3 +436,16 @@ export const Missing = meta.story({
     );
   },
 });
+
+export const Outdated = meta.story({
+  args: {
+    accounts: [savings],
+    recurringTransaction: salary,
+    errors: [{ reason: 'outdated' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'This recurring transaction has been changed in the meantime',
+    );
+  },
+});

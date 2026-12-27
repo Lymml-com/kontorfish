@@ -31,8 +31,8 @@ public sealed class GetRecurringTransactionHandlerTests : IDisposable
                 3,
                 IntervalUnit.Months,
                 new DateOnly(2027, 2, 28),
-                31,
-                new DateOnly(2027, 12, 31)),
+                new DateOnly(2027, 12, 31),
+                0),
             await HandleAsync(rent.Id));
     }
 

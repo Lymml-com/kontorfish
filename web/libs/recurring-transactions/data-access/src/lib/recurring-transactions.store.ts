@@ -49,7 +49,10 @@ export type NewRecurringTransaction = Omit<
 /** One that can be edited, with its Account. */
 export type OpenedRecurringTransaction = GetRecurringTransactionResponse;
 
-/** Replaces everything that was saved. The amount is as in `NewRecurringTransaction`. */
+/**
+ * Replaces everything that was saved, unless it has changed since the `version` that was opened. The amount is as in
+ * `NewRecurringTransaction`.
+ */
 export type RecurringTransactionChanges = EditRecurringTransactionRequest;
 
 /**
@@ -190,10 +193,17 @@ export const RecurringTransactionsStore = signalStore(
         );
         return needed ?? saved;
       },
-      /** Resolves to whether the recurring transaction is gone, also if it already was. */
-      delete: (id: string): Promise<boolean> =>
+      /**
+       * Resolves to whether the recurring transaction is gone, also if it already was. `version` is that of the opened
+       * one.
+       */
+      delete: (id: string, version: number): Promise<boolean> =>
         store._remove(
-          store._api.deleteRecurringTransaction(id, { timeout: saveTimeoutMs }),
+          store._api.deleteRecurringTransaction(
+            id,
+            { version },
+            { timeout: saveTimeoutMs },
+          ),
         ),
     };
   }),

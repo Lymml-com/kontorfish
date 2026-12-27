@@ -3,7 +3,6 @@ import {
   choicesInCurrencyOf,
   currentValueOf,
   injectRenderedAddress,
-  isOutdated,
   LoadStatus,
   loadTimeoutMs,
   Opened,
@@ -26,12 +25,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
-import {
-  editErrorsOf,
-  saveErrorsOf,
-  TransactionsError,
-  withTransactionSaving,
-} from './saving';
+import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
@@ -45,19 +39,6 @@ export type OpenedTransaction = GetTransactionResponse;
  */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
-/** The transaction has changed since it was opened, so it was neither saved nor deleted. */
-interface OutdatedError {
-  reason: 'outdated';
-}
-
-/** Says so if the transaction is outdated, and otherwise what `errorsOf` says. */
-function unlessOutdated(
-  errorsOf: (error: unknown) => TransactionsError[],
-): (error: unknown) => (TransactionsError | OutdatedError)[] {
-  return (error) =>
-    isOutdated(error) ? [{ reason: 'outdated' }] : errorsOf(error);
-}
-
 /** The forms to record, edit and delete an expense or income, with the Accounts it can belong to. */
 export const TransactionsStore = signalStore(
   withState({
@@ -66,7 +47,7 @@ export const TransactionsStore = signalStore(
     _openedIn: undefined as string | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving<OutdatedError>(),
+  withTransactionSaving(),
   withProps(({ _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -147,7 +128,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        unlessOutdated(editErrorsOf),
+        editErrorsOf,
       ),
     /**
      * Resolves to whether the transaction is gone, also if it already was. `version` is that of the opened transaction.
@@ -159,7 +140,6 @@ export const TransactionsStore = signalStore(
           { version },
           { timeout: saveTimeoutMs },
         ),
-        unlessOutdated(() => [{ reason: 'notDeleted' }]),
       ),
   })),
 );

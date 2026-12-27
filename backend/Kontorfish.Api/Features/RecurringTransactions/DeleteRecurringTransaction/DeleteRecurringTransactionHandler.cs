@@ -7,8 +7,9 @@ namespace Kontorfish.Api.Features.RecurringTransactions.DeleteRecurringTransacti
 
 public sealed class DeleteRecurringTransactionHandler(KontorfishDbContext db)
 {
-    public async Task<Results<NoContent, NotFound>> HandleAsync(
-        Guid userId, Guid recurringTransactionId, CancellationToken cancellationToken)
+    /// <param name="version">The version that the User saw. A recurring transaction that has changed since is kept.</param>
+    public async Task<Results<NoContent, NotFound, Conflict>> HandleAsync(
+        Guid userId, Guid recurringTransactionId, uint version, CancellationToken cancellationToken)
     {
         if (!await db.RecurringTransactionsOf(userId)
             .AnyAsync(recurring => recurring.Id == recurringTransactionId, cancellationToken))
@@ -16,11 +17,19 @@ public sealed class DeleteRecurringTransactionHandler(KontorfishDbContext db)
             return TypedResults.NotFound();
         }
 
-        // Waits for whoever holds its lock. Only by ID: a condition on the Account would no longer match if an edit moves it
-        // to another one meanwhile. The database removes the link from the transactions it has created.
+        // Waits for whoever holds its lock. If they change it, the version no longer matches. Access has been checked above;
+        // another condition on the Account wouldn't match either if that change moved it. The database removes the link from
+        // the transactions it has created.
         var deleted = await db.RecurringTransactions
-            .Where(recurring => recurring.Id == recurringTransactionId)
+            .Where(recurring => recurring.Id == recurringTransactionId && recurring.Version == version)
             .ExecuteDeleteAsync(cancellationToken);
-        return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        if (deleted > 0)
+        {
+            return TypedResults.NoContent();
+        }
+
+        return await db.RecurringTransactions.AnyAsync(recurring => recurring.Id == recurringTransactionId, cancellationToken)
+            ? TypedResults.Conflict()
+            : TypedResults.NotFound();
     }
 }

@@ -487,10 +487,18 @@ describe('AccountsStore', () => {
     it('saves the name and type and then loads the list again', async () => {
       const { store, http } = await setupOpened();
 
-      const saved = store.edit('1', { name: 'Purse', type: 'other' });
+      const saved = store.edit('1', {
+        name: 'Purse',
+        type: 'other',
+        version: 7,
+      });
       expect(store.saving()).toBe(true);
       const request = http.expectOne({ method: 'PUT', url: `${url}/1` });
-      expect(request.request.body).toEqual({ name: 'Purse', type: 'other' });
+      expect(request.request.body).toEqual({
+        name: 'Purse',
+        type: 'other',
+        version: 7,
+      });
       request.flush(null, { status: 204, statusText: 'No Content' });
 
       expect(await saved).toBe(true);
@@ -501,9 +509,32 @@ describe('AccountsStore', () => {
       await stable();
     });
 
+    it.each([
+      ['has changed since it was opened', 409, 'outdated'],
+      ["doesn't exist any more", 404, 'missing'],
+    ])('says that the Account %s', async (_, status, reason) => {
+      const { store, http } = await setupOpened();
+
+      const saved = store.edit('1', {
+        name: 'Purse',
+        type: 'other',
+        version: 7,
+      });
+      http
+        .expectOne({ method: 'PUT', url: `${url}/1` })
+        .flush(null, { status, statusText: '-' });
+
+      expect(await saved).toBe(false);
+      expect(store.errors()).toEqual([{ reason }]);
+    });
+
     it("doesn't blame the Account opened since for an earlier one that couldn't be saved", async () => {
       const { store, http } = await setupOpened();
-      const failed = store.edit('1', { name: '', type: 'cash' });
+      const failed = store.edit('1', {
+        name: '',
+        type: 'cash',
+        version: 7,
+      });
 
       store.open('2');
       TestBed.tick();

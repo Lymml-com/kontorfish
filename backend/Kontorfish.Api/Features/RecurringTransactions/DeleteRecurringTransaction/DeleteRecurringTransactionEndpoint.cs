@@ -11,11 +11,12 @@ public sealed class DeleteRecurringTransactionEndpoint : IEndpoint
     {
         app.MapDelete("/recurring-transactions/{recurringTransactionId:guid}", (
                 Guid recurringTransactionId,
+                uint version,
                 ClaimsPrincipal user,
                 KontorfishDbContext db,
                 CancellationToken cancellationToken) =>
                 new DeleteRecurringTransactionHandler(db).HandleAsync(
-                    user.GetUserId(), recurringTransactionId, cancellationToken))
+                    user.GetUserId(), recurringTransactionId, version, cancellationToken))
             .WithName("DeleteRecurringTransaction")
             .WithTags("RecurringTransactions")
             .Produces(StatusCodes.Status401Unauthorized);

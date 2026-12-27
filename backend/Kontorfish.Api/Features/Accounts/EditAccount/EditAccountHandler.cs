@@ -8,14 +8,23 @@ namespace Kontorfish.Api.Features.Accounts.EditAccount;
 
 public sealed class EditAccountHandler(KontorfishDbContext db)
 {
-    public async Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
+    public async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
         Guid userId, Guid accountId, EditAccountRequest request, CancellationToken cancellationToken)
     {
+        var found = db.AccountsOf(userId).Where(account => account.Id == accountId);
+
         // Before the input, so that nobody learns from an error that the Account exists.
-        var account = await db.AccountsOf(userId).SingleOrDefaultAsync(account => account.Id == accountId, cancellationToken);
-        if (account is null)
+        var version = await found
+            .Select(account => (uint?)account.Version)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (version is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (version != request.Version)
+        {
+            return TypedResults.Conflict();
         }
 
         if (!AccountName.TryParse(request.Name, out var name, out var nameError))
@@ -23,9 +32,15 @@ public sealed class EditAccountHandler(KontorfishDbContext db)
             return new InvalidInput(nameError);
         }
 
-        account.Name = name;
-        account.Type = request.Type;
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
+        // Waits for an overlapping change, after which the version no longer matches.
+        var updated = await found
+            .Where(account => account.Version == request.Version)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(account => account.Name, name)
+                    .SetProperty(account => account.Type, request.Type),
+                cancellationToken);
+        // Nothing deletes an Account, so it has changed.
+        return updated > 0 ? TypedResults.NoContent() : TypedResults.Conflict();
     }
 }

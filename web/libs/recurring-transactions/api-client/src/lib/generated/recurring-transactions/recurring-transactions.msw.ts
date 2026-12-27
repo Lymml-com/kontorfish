@@ -109,11 +109,11 @@ export const getGetRecurringTransactionResponseMock = (
   intervalCount: faker.number.int(),
   intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
   nextDate: faker.date.past().toISOString().slice(0, 10),
-  originalDay: faker.number.int(),
   endDate: faker.helpers.arrayElement([
     faker.date.past().toISOString().slice(0, 10),
     null,
   ]),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -141,11 +141,11 @@ export const getGetRecurringTransactionResponseMock200 = (
   intervalCount: faker.number.int(),
   intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
   nextDate: faker.date.past().toISOString().slice(0, 10),
-  originalDay: faker.number.int(),
   endDate: faker.helpers.arrayElement([
     faker.date.past().toISOString().slice(0, 10),
     null,
   ]),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -633,6 +633,42 @@ export const getEditRecurringTransactionMockHandler404 = (
   );
 };
 
+export const getEditRecurringTransactionMockHandler409 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { recurringTransactionId: string },
+            EditRecurringTransactionRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<
+    { recurringTransactionId: string },
+    EditRecurringTransactionRequest
+  >(
+    '*/api/recurring-transactions/:recurringTransactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<
+          { recurringTransactionId: string },
+          EditRecurringTransactionRequest
+        >
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 409 });
+    },
+    options,
+  );
+};
+
 export const getDeleteRecurringTransactionMockHandler = (
   overrideResponse?:
     | void
@@ -736,6 +772,33 @@ export const getDeleteRecurringTransactionMockHandler404 = (
       }
 
       return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getDeleteRecurringTransactionMockHandler409 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ recurringTransactionId: string }>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ recurringTransactionId: string }>(
+    '*/api/recurring-transactions/:recurringTransactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ recurringTransactionId: string }>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 409 });
     },
     options,
   );

@@ -131,7 +131,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task What_the_worker_creates_follows_an_edit_and_an_edit_of_an_outdated_form_repeats_nothing()
+    public async Task What_the_worker_creates_follows_an_edit_and_makes_an_open_form_outdated()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -141,23 +141,33 @@ public sealed class WorkerTests(SharedApp sharedApp)
             var other = await TransactionsApi.CreateAccountAsync(browser, ct);
             var today = TransactionsApi.Today;
             var id = await SetUpWeeklyAsync(browser, account, "Rent", ct);
-            await EditAsync(browser, id, other, -2_000, "Flat", today.AddDays(7), ct);
+            using var edited = await EditAsync(browser, id, other, -2_000, "Flat", today.AddDays(7), ct);
+            Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
             await using var db = await Database.OpenAsync(app, ct);
-            await MakeDueAsync(db, id, today.AddDays(-7), ct);
+            uint openedVersion;
+            // The version of a form that was opened just before the worker comes.
+            await using (var opening = await db.Database.BeginTransactionAsync(ct))
+            {
+                await MakeDueAsync(db, id, today.AddDays(-7), ct);
+                openedVersion = await db.RecurringTransactions.Where(r => r.Id == id).Select(r => r.Version).SingleAsync(ct);
+                await opening.CommitAsync(ct);
+            }
+
             await CheckNowAsync(app, ct);
 
             var created = await WaitForTransactionsAsync(browser, other, 2, ct);
             Assert.Equal([$"Flat {today:yyyy-MM-dd}", $"Flat {today.AddDays(-7):yyyy-MM-dd}"], created.Select(Describe));
             Assert.All(created, transaction => Assert.Equal(-2_000, transaction.GetProperty("amount").GetInt64()));
 
-            // The User opened the form before the worker created them.
-            await EditAsync(browser, id, other, -3_000, "Flat", today.AddDays(-7), ct);
+            using var rejected = await EditAsync(browser, id, other, -3_000, "Flat", today.AddDays(-7), ct, openedVersion);
+            using var kept = await RecurringTransactionsApi.DeleteAsync(browser, id, ct, openedVersion);
 
-            var changed = await WaitForTransactionsAsync(browser, other, 2, ct);
-            Assert.Equal(created.Select(Describe), changed.Select(Describe));
-            Assert.All(changed, transaction => Assert.Equal(-3_000, transaction.GetProperty("amount").GetInt64()));
-            var edited = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
-            Assert.Equal($"{today.AddDays(7):yyyy-MM-dd}", edited.GetProperty("nextDate").GetString());
+            Assert.Equal([HttpStatusCode.Conflict, HttpStatusCode.Conflict], [rejected.StatusCode, kept.StatusCode]);
+            var unchanged = await WaitForTransactionsAsync(browser, other, 2, ct);
+            Assert.Equal(created.Select(transaction => transaction.GetRawText()), unchanged.Select(transaction => transaction.GetRawText()));
+            var rule = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
+            Assert.Equal(-2_000, rule.GetProperty("amount").GetInt64());
+            Assert.Equal($"{today.AddDays(7):yyyy-MM-dd}", rule.GetProperty("nextDate").GetString());
             Assert.Empty((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions);
         }
     }
@@ -237,11 +247,10 @@ public sealed class WorkerTests(SharedApp sharedApp)
             },
             ct);
 
-    /// <summary>Changes the amount of all transactions and keeps the interval and the next date that was shown.</summary>
-    private static async Task EditAsync(
-        HttpClient browser, Guid id, Guid accountId, long amount, string title, DateOnly shownNextDate, CancellationToken ct)
-    {
-        using var response = await RecurringTransactionsApi.PutAsync(
+    /// <summary>Changes the amount of all transactions and keeps the interval.</summary>
+    private static Task<HttpResponseMessage> EditAsync(
+        HttpClient browser, Guid id, Guid accountId, long amount, string title, DateOnly nextDate, CancellationToken ct, uint? version = null) =>
+        RecurringTransactionsApi.PutAsync(
             browser,
             id,
             new
@@ -251,13 +260,11 @@ public sealed class WorkerTests(SharedApp sharedApp)
                 title,
                 intervalCount = 1,
                 intervalUnit = "weeks",
-                nextDate = shownNextDate,
-                shownNextDate,
+                nextDate,
                 applyTo = "all",
             },
-            ct);
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-    }
+            ct,
+            version);
 
     private static Task<int> MakeDueAsync(DbContext db, Guid id, DateOnly nextDate, CancellationToken ct) =>
         db.Set<RecurringTransaction>().Where(r => r.Id == id)

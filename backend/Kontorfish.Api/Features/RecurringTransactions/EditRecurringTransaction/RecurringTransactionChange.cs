@@ -19,7 +19,7 @@ public static class RecurringTransactionChange
     /// transaction, and saves the rest and commits only if there are no errors.
     /// </summary>
     /// <param name="db">Has to track the recurring transaction.</param>
-    /// <param name="recurring">The recurring transaction as it is now.</param>
+    /// <param name="recurring">The recurring transaction as the User saw it: its version is the one in the request.</param>
     /// <param name="request">What the User entered.</param>
     /// <param name="accountError">What is wrong with the Account, if anything.</param>
     /// <param name="now">The current moment.</param>
@@ -32,7 +32,7 @@ public static class RecurringTransactionChange
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var shownNextDate = request.ShownNextDate ?? recurring.NextDate;
+        var (shownNextDate, shownOriginalDay) = (recurring.NextDate, recurring.OriginalDay);
         // What was due before the edit gets the values from before it, no matter whether the worker was on time.
         db.CreateDue(recurring, now);
         // Now, so that they count as created below.
@@ -54,7 +54,7 @@ public static class RecurringTransactionChange
             DatedInput.CheckAmount(request.Amount, recurring.Currency),
             .. textErrors,
             .. intervalErrors,
-            CheckAndSetNextDate(recurring, request.NextDate, shownNextDate, request.ShownOriginalDay, today),
+            CheckAndSetNextDate(recurring, request.NextDate, shownNextDate, shownOriginalDay, today),
         ];
         InputError[] errors = [.. found.OfType<InputError>()];
         if (errors.Length > 0)
@@ -120,7 +120,7 @@ public static class RecurringTransactionChange
             cancellationToken);
 
     private static InputError? CheckAndSetNextDate(
-        RecurringTransaction recurring, DateOnly? next, DateOnly shown, int? shownOriginalDay, DateOnly today)
+        RecurringTransaction recurring, DateOnly? next, DateOnly shown, int shownOriginalDay, DateOnly today)
     {
         if (next is not { } date)
         {
@@ -140,7 +140,7 @@ public static class RecurringTransactionChange
 
         if (date == shown)
         {
-            recurring.ContinueFrom(date, shownOriginalDay ?? recurring.OriginalDay);
+            recurring.ContinueFrom(date, shownOriginalDay);
             // Otherwise, one that continues would fill the gap.
             return recurring.NextDate < today && !recurring.IsEnded ? BeforeToday(today) : null;
         }

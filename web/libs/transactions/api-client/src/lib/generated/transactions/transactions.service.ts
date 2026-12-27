@@ -15,6 +15,7 @@ import type {
   AddStartingBalanceRequest,
   CreateTransactionRequest,
   CreateTransactionResponse,
+  DeleteStartingBalanceParams,
   DeleteTransactionParams,
   EditStartingBalanceRequest,
   EditTransactionRequest,
@@ -261,13 +262,20 @@ export class TransactionsService {
   }
   deleteStartingBalance<TData = void>(
     accountId: string,
+    params: DeleteStartingBalanceParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
     return this.http.delete<TData>(
       `/api/accounts/${accountId}/starting-balance`,
       {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
+        params: filteredParams,
       },
     );
   }

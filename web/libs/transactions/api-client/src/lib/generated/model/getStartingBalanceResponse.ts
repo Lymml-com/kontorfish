@@ -13,4 +13,6 @@ export interface GetStartingBalanceResponse {
   amount: number;
   /** The calendar day at whose start the Account held this amount. */
   date: string;
+  /** To send along when editing or deleting it, which fails if it has changed since. */
+  version: number;
 }

@@ -78,30 +78,18 @@ internal static class TransactionsApi
     }
 
     /// <param name="version">The version to edit, or <c>null</c> for the current one.</param>
-    public static async Task<HttpResponseMessage> PutAsync(
-        HttpClient browser, Guid id, object transaction, CancellationToken ct, uint? version = null)
-    {
-        var body = JsonSerializer.SerializeToNode(transaction, JsonSerializerOptions.Web)!.AsObject();
-        body["version"] = version ?? await ReadVersionAsync(browser, id, ct);
-        return await browser.PutAsJsonAsync(TransactionPath(id), body, ct);
-    }
+    public static Task<HttpResponseMessage> PutAsync(
+        HttpClient browser, Guid id, object transaction, CancellationToken ct, uint? version = null) =>
+        Versions.PutAsync(browser, TransactionPath(id), transaction, version, ct);
 
     /// <param name="version">The version to delete, or <c>null</c> for the current one.</param>
-    public static async Task<HttpResponseMessage> DeleteAsync(
-        HttpClient browser, Guid id, CancellationToken ct, uint? version = null)
-    {
-        version ??= await ReadVersionAsync(browser, id, ct);
-        return await browser.DeleteAsync(new Uri($"{TransactionPath(id)}?version={version}", UriKind.Relative), ct);
-    }
+    public static Task<HttpResponseMessage> DeleteAsync(
+        HttpClient browser, Guid id, CancellationToken ct, uint? version = null) =>
+        Versions.DeleteAsync(browser, TransactionPath(id), version, ct);
 
     /// <summary>The current version, or 0 if the User can't reach the transaction.</summary>
-    public static async Task<uint> ReadVersionAsync(HttpClient browser, Guid id, CancellationToken ct)
-    {
-        using var response = await GetTransactionAsync(browser, id, ct);
-        return response.IsSuccessStatusCode
-            ? (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("version").GetUInt32()
-            : 0;
-    }
+    public static Task<uint> ReadVersionAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        Versions.ReadAsync(browser, TransactionPath(id), ct);
 
     public static Task<HttpResponseMessage> GetStartingBalanceAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
         browser.GetAsync(StartingBalancePath(accountId), ct);
@@ -110,12 +98,19 @@ internal static class TransactionsApi
         HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct) =>
         browser.PostAsJsonAsync(StartingBalancePath(accountId), startingBalance, ct);
 
+    /// <param name="version">The version to edit, or <c>null</c> for the current one.</param>
     public static Task<HttpResponseMessage> EditStartingBalanceAsync(
-        HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct) =>
-        browser.PutAsJsonAsync(StartingBalancePath(accountId), startingBalance, ct);
+        HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct, uint? version = null) =>
+        Versions.PutAsync(browser, StartingBalancePath(accountId), startingBalance, version, ct);
 
-    public static Task<HttpResponseMessage> DeleteStartingBalanceAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
-        browser.DeleteAsync(StartingBalancePath(accountId), ct);
+    /// <param name="version">The version to delete, or <c>null</c> for the current one.</param>
+    public static Task<HttpResponseMessage> DeleteStartingBalanceAsync(
+        HttpClient browser, Guid accountId, CancellationToken ct, uint? version = null) =>
+        Versions.DeleteAsync(browser, StartingBalancePath(accountId), version, ct);
+
+    /// <summary>The current version, or 0 if there is none that the User can reach.</summary>
+    public static Task<uint> ReadStartingBalanceVersionAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
+        Versions.ReadAsync(browser, StartingBalancePath(accountId), ct);
 
     private static Uri StartingBalancePath(Guid accountId) => new($"/api/accounts/{accountId}/starting-balance", UriKind.Relative);
 

@@ -10,11 +10,12 @@ import {
   listAccountsResource,
 } from '@kontorfish/accounts/api-client';
 import {
+  EditError,
+  editErrorsOf,
   injectInTimeZone,
   injectRenderedAddress,
-  InputError,
   isOutcomeUnknown,
-  readInputErrors,
+  saveErrorsOf,
   TIME_ZONE,
 } from '@kontorfish/shared/data-access';
 import {
@@ -42,14 +43,13 @@ export type NewAccount = Omit<CreateAccountRequest, 'startingBalance'> & {
 };
 
 /** Why an Account wasn't saved. */
-export type AccountsError =
-  /** `maybeSaved`: no answer came. Trying again right away could create the Account twice. */
-  { reason: 'notSaved' | 'maybeSaved' } | InputError;
+export type AccountsError = EditError;
 
 export type OpenedAccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
 export type OpenedAccount = GetAccountResponse;
 
+/** Replaces the name and type, unless the Account has changed since the `version` that was opened. */
 export type AccountChanges = EditAccountRequest;
 
 export const AccountsStore = signalStore(
@@ -116,8 +116,11 @@ export const AccountsStore = signalStore(
       if (store._listParams()) load();
     };
 
-    /** Resolves to whether the request succeeded. */
-    const save = async (request: Observable<unknown>): Promise<boolean> => {
+    /** Resolves to whether the request succeeded. `errorsOf` says why it was rejected. */
+    const save = async (
+      request: Observable<unknown>,
+      errorsOf: (error: unknown) => AccountsError[],
+    ): Promise<boolean> => {
       const errors: AccountsError[] = [];
       patchState(store, { saving: true, errors });
       try {
@@ -130,9 +133,7 @@ export const AccountsStore = signalStore(
         // Opening a form replaces the array, and that form must not show why an earlier one failed.
         if (store.errors() === errors) {
           patchState(store, {
-            errors: unknown
-              ? [{ reason: 'maybeSaved' }]
-              : (readInputErrors(error) ?? [{ reason: 'notSaved' }]),
+            errors: unknown ? [{ reason: 'maybeSaved' }] : errorsOf(error),
           });
         }
         return false;
@@ -173,11 +174,15 @@ export const AccountsStore = signalStore(
                   startingBalance: { amount: startingBalance, timeZone },
                 }),
               ),
+          saveErrorsOf,
         );
       },
       /** Resolves to whether the changes were saved. */
       edit: (id: string, changes: AccountChanges): Promise<boolean> =>
-        save(store._api.editAccount(id, changes, { timeout: saveTimeoutMs })),
+        save(
+          store._api.editAccount(id, changes, { timeout: saveTimeoutMs }),
+          editErrorsOf,
+        ),
     };
   }),
 );

@@ -101,8 +101,9 @@ public static class DueTransactions
     public static async Task<RecurringTransaction?> LockRecurringTransactionAsync(
         this KontorfishDbContext db, Guid id, CancellationToken cancellationToken)
     {
+        // The version is a system column, which * leaves out.
         var found = await db.RecurringTransactions
-            .FromSql($"""SELECT * FROM "RecurringTransactions" WHERE "Id" = {id} FOR UPDATE""")
+            .FromSql($"""SELECT *, xmin FROM "RecurringTransactions" WHERE "Id" = {id} FOR UPDATE""")
             .ToListAsync(cancellationToken);
         return found.SingleOrDefault();
     }

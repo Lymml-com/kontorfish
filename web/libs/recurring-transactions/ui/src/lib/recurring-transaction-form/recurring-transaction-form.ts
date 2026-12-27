@@ -70,6 +70,8 @@ export interface EditedRecurringTransactionView {
 export type RecurringTransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  | { reason: 'outdated' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold. */

@@ -6,6 +6,8 @@
  */
 
 export interface EditStartingBalanceRequest {
+  /** The version that was read before editing. If the starting balance has changed since, the API answers 409 and saves nothing. */
+  version: number;
   /**
    * In the minor unit of the Account's currency, negative for debt.
    * @nullable
