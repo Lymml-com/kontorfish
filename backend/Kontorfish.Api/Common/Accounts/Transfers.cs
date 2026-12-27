@@ -19,6 +19,18 @@ public sealed record TransactionSides(Transaction Transaction, Transaction? Othe
         Transaction.Version == version && Other?.Version == otherVersion;
 }
 
+/// <summary>A transaction with the other side of its transfer, to select from in a query.</summary>
+public sealed class TransactionWithOtherSide
+{
+    public required Transaction Transaction { get; init; }
+
+    /// <summary><c>null</c> unless the transaction is one side of a transfer.</summary>
+    public required Transaction? Other { get; init; }
+
+    /// <summary>The Account of the other side, if there is one.</summary>
+    public required Account? OtherAccount { get; init; }
+}
+
 /// <summary>
 /// A transfer is two linked transactions, its sides, in two Accounts of one Workspace and with opposite amounts (ADR 0017).
 /// </summary>
@@ -54,6 +66,29 @@ public static class Transfers
     /// <summary>The other sides of those that are part of a transfer, whose User has to have access to them already.</summary>
     public static IQueryable<Transaction> OtherSidesOf(this KontorfishDbContext db, IQueryable<Transaction> transactions) =>
         db.Transactions.Where(other => transactions.Any(transaction => transaction.OtherSideId == other.Id));
+
+    /// <summary>
+    /// Adds the other side and its Account to those that are part of a transfer. The User has to have access to the
+    /// transactions already, and so has it to the other sides, which are in the same Workspace.
+    /// </summary>
+    public static IQueryable<TransactionWithOtherSide> WithOtherSides(
+        this IQueryable<Transaction> transactions, KontorfishDbContext db) =>
+        transactions
+            .LeftJoin(
+                db.Transactions,
+                transaction => transaction.OtherSideId,
+                other => other.Id,
+                (transaction, other) => new { transaction, other })
+            .LeftJoin(
+                db.Accounts,
+                sides => sides.other!.AccountId,
+                account => account.Id,
+                (sides, account) => new TransactionWithOtherSide
+                {
+                    Transaction = sides.transaction,
+                    Other = sides.other,
+                    OtherAccount = account,
+                });
 
     /// <summary>
     /// Reads a transaction with its other side, or <c>null</c> if it doesn't exist, and keeps everyone else from changing

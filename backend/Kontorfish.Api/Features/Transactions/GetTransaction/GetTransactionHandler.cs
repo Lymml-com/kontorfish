@@ -13,32 +13,27 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
         var recurringTransactions = db.RecurringTransactionsOf(userId);
         return db.TransactionsOf(userId, TransactionType.Ordinary)
             .Where(transaction => transaction.Id == transactionId)
+            .WithOtherSides(db)
             .Join(
                 db.Accounts,
-                transaction => transaction.AccountId,
+                sides => sides.Transaction.AccountId,
                 account => account.Id,
-                (transaction, account) => new { transaction, account })
-            .LeftJoin(db.Transactions, side => side.transaction.OtherSideId, other => other.Id, (side, other) => new { side.transaction, side.account, other })
-            .LeftJoin(
-                db.Accounts,
-                sides => sides.other!.AccountId,
-                otherAccount => otherAccount.Id,
-                (sides, otherAccount) => new GetTransactionResponse(
-                    sides.transaction.Id,
-                    new GetTransactionAccount(sides.account.Id, sides.account.Name, sides.account.Currency),
-                    sides.transaction.Amount,
-                    sides.transaction.Date,
+                (sides, account) => new GetTransactionResponse(
+                    sides.Transaction.Id,
+                    new GetTransactionAccount(account.Id, account.Name, account.Currency),
+                    sides.Transaction.Amount,
+                    sides.Transaction.Date,
                     // Only an opening transaction has none.
-                    sides.transaction.Title!,
-                    sides.transaction.Payee,
-                    otherAccount == null ? null : new OtherAccount(otherAccount.Id, otherAccount.Name),
-                    sides.transaction.Description,
+                    sides.Transaction.Title!,
+                    sides.Transaction.Payee,
+                    sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
+                    sides.Transaction.Description,
                     recurringTransactions
-                        .Where(recurring => recurring.Id == sides.transaction.RecurringTransactionId)
+                        .Where(recurring => recurring.Id == sides.Transaction.RecurringTransactionId)
                         .Select(recurring => new GetTransactionRecurringTransaction(recurring.Id, recurring.Title))
                         .SingleOrDefault(),
-                    sides.transaction.Version,
-                    sides.other == null ? null : sides.other.Version))
+                    sides.Transaction.Version,
+                    sides.Other == null ? null : sides.Other.Version))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

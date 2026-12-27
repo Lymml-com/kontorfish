@@ -8,7 +8,8 @@ namespace Kontorfish.Api.Common.Accounts;
 /// </summary>
 public static class OtherAccountInput
 {
-    private const string Field = "#/otherAccountId";
+    /// <summary>Where errors about the picked Account point to.</summary>
+    public const string Field = "#/otherAccountId";
 
     /// <param name="accountId">The Account of the transaction itself.</param>
     /// <param name="from">What decides whether money can be moved from or to it.</param>

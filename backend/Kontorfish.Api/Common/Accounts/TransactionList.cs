@@ -68,16 +68,15 @@ public static class TransactionList
             .ThenByDescending(transaction => transaction.CreatedAt)
             .ThenByDescending(transaction => transaction.Id)
             .Take(TransactionPosition.PartSize + 1)
-            .LeftJoin(db.Transactions, side => side.OtherSideId, other => other.Id, (transaction, other) => new { transaction, other })
-            .LeftJoin(db.Accounts, sides => sides.other!.AccountId, account => account.Id, (sides, account) => new { sides.transaction, account })
-            .Select(found => new LoadedTransaction(
-                found.transaction.Id,
-                found.transaction.Type,
-                found.transaction.Date,
-                found.transaction.Amount,
-                found.transaction.Title,
-                found.transaction.Payee,
-                found.account == null ? null : new OtherAccount(found.account.Id, found.account.Name),
-                found.transaction.RecurringTransactionId,
-                found.transaction.CreatedAt));
+            .WithOtherSides(db)
+            .Select(sides => new LoadedTransaction(
+                sides.Transaction.Id,
+                sides.Transaction.Type,
+                sides.Transaction.Date,
+                sides.Transaction.Amount,
+                sides.Transaction.Title,
+                sides.Transaction.Payee,
+                sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
+                sides.Transaction.RecurringTransactionId,
+                sides.Transaction.CreatedAt));
 }

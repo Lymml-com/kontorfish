@@ -28,7 +28,8 @@ namespace Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction
 /// <param name="Description">Anything else the User wants to remember.</param>
 /// <param name="ApplyTo">
 /// Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has
-/// created transactions that still exist, otherwise ignored.
+/// created transactions that still exist and that the change could apply to, otherwise ignored. A new payee can't apply to
+/// transfers.
 /// </param>
 // Without JsonRequired, a missing version would become 0.
 public sealed record EditRecurringTransactionRequest(

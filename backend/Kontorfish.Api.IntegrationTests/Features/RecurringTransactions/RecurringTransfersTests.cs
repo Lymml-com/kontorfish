@@ -58,6 +58,23 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task All_with_the_opposite_sign_reverses_both_sides()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
+
+            await SaveAsync(browser, rule, Rule(checking, 6_000, "Plan"), ct);
+
+            Assert.Equal((6_000, "Plan", null), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, side, ct)));
+            Assert.Equal((-6_000, "Plan", null), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
+            Assert.Equal((6_000, -6_000), await ReadBalancesAsync(browser, checking, savings, ct));
+        }
+    }
+
+    [Fact]
     public async Task A_new_title_for_all_makes_a_form_that_was_opened_on_the_other_side_outdated()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -134,6 +151,112 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
                         .ToListAsync(ct),
                     sides => Assert.Equal(-sides.Amount, sides.Other));
             }
+        }
+    }
+
+    [Fact]
+    public async Task Changing_all_at_the_same_time_as_moving_or_ending_transfers_leaves_no_half_of_one()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            var visa = await TransfersApi.CreateAccountAsync(browser, "Visa", ct);
+            var rule = await SetUpAsync(browser, checking, ct);
+            await AddMissedAsync(app, rule, 30, ct);
+            var ids = (await TransfersApi.ReadAsync(browser, checking, ct)).Transactions;
+            // What an ended transfer leaves in the other Account if it was opened there.
+            HashSet<Guid> left = [];
+
+            for (var i = 0; i < ids.Count; i += 3)
+            {
+                var versions = new (uint, uint?)[3];
+                for (var j = 0; j < 3; j++)
+                {
+                    await TurnIntoTransferAsync(browser, ids[i + j], checking, savings, ct);
+                    versions[j] = await TransfersApi.ReadVersionsAsync(browser, ids[i + j], ct);
+                }
+
+                var other = await ReadOtherSideAsync(app, ids[i + 2], ct);
+                var responses = await Task.WhenAll(
+                    RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000 - i, "Plan"), ct),
+                    TransfersApi.PutAsync(browser, ids[i], Transfer(checking, visa, -7_000 - i), versions[0], ct),
+                    TransfersApi.PutAsync(browser, ids[i + 1], Ended(checking, -8_000 - i), versions[1], ct),
+                    TransfersApi.PutAsync(
+                        browser, other, Ended(savings, 9_000 + i), (versions[2].Item2!.Value, versions[2].Item1), ct));
+
+                Assert.Equal(HttpStatusCode.NoContent, responses[0].StatusCode);
+                Assert.All(
+                    responses,
+                    response => Assert.True(response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.Conflict, $"{response}"));
+                if (responses[3].StatusCode == HttpStatusCode.NoContent)
+                {
+                    left.Add(other);
+                }
+
+                await using var db = await Database.OpenAsync(app, ct);
+                var transactions = await db.Transactions.ToDictionaryAsync(t => t.Id, ct);
+                Assert.All(transactions.Values.Where(t => t.OtherSideId is not null), t =>
+                {
+                    var linked = transactions[t.OtherSideId!.Value];
+                    Assert.Equal((t.Id, -t.Amount), (linked.OtherSideId, linked.Amount));
+                    Assert.NotEqual(t.AccountId, linked.AccountId);
+                });
+                Assert.Equal(
+                    left,
+                    transactions.Values.Where(t => t.OtherSideId is null && t.RecurringTransactionId is null).Select(t => t.Id).ToHashSet());
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Whichever_comes_first_of_changing_all_and_moving_or_ending_a_transfer_the_sides_match(
+        bool moves, bool editFirst)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
+            var visa = await TransfersApi.CreateAccountAsync(browser, "Visa", ct);
+            var versions = await TransfersApi.ReadVersionsAsync(browser, side, ct);
+            var ruleVersion = await RecurringTransactionsApi.ReadVersionAsync(browser, rule, ct);
+
+            // Holds up both, so that the second one has found the transfer as it was before the first one changes it.
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var holding = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Transactions" WHERE "Id" IN ({side}, {other}) FOR UPDATE""", ct);
+            Task<HttpResponseMessage> EditAsync() => TransfersApi.PutAsync(
+                browser, side, moves ? Transfer(checking, visa, -5_000) : Ended(checking, -5_000), versions, ct);
+            Task<HttpResponseMessage> ChangeAsync() =>
+                RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000, "Plan"), ct, ruleVersion);
+            var first = editFirst ? EditAsync() : ChangeAsync();
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            var second = editFirst ? ChangeAsync() : EditAsync();
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(first.IsCompleted);
+            Assert.False(second.IsCompleted);
+            await holding.CommitAsync(ct);
+
+            using var firstResponse = await first;
+            using var secondResponse = await second;
+            Assert.Equal(HttpStatusCode.NoContent, firstResponse.StatusCode);
+            Assert.Equal(editFirst ? HttpStatusCode.NoContent : HttpStatusCode.Conflict, secondResponse.StatusCode);
+            var balances = await ReadBalancesAsync(browser, checking, savings, ct);
+            Assert.Equal(
+                (editFirst, moves) switch
+                {
+                    (true, true) => (-6_000, 0, 6_000),
+                    (true, false) => (-6_000, 0, 0),
+                    (false, _) => (-6_000, 6_000, 0),
+                },
+                (balances.Item1, balances.Item2, (await TransfersApi.ReadAsync(browser, visa, ct)).Balance));
         }
     }
 
@@ -272,6 +395,17 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
 
     private static object Transfer(Guid accountId, Guid otherAccountId, long amount) =>
         new { accountId, otherAccountId, amount, date = TransactionsApi.Today, title = "Plan", timeZone = "UTC" };
+
+    /// <summary>Turns a transfer back into an expense or income.</summary>
+    private static object Ended(Guid accountId, long amount) => new
+    {
+        accountId,
+        amount,
+        date = TransactionsApi.Today,
+        title = "Plan",
+        timeZone = "UTC",
+        acceptOtherSideDeletion = true,
+    };
 
     private static object Rule(Guid accountId, long amount, string title, string? payee = null, string? description = null) => new
     {

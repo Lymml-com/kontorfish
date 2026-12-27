@@ -26,8 +26,8 @@ import {
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
 import {
+  DeletesOtherSideError,
   saveErrorsOf,
-  TransactionEditError,
   transactionEditErrorsOf,
   withTransactionSaving,
 } from './saving';
@@ -53,7 +53,7 @@ export const TransactionsStore = signalStore(
     _openedIn: undefined as string | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving<TransactionEditError>(),
+  withTransactionSaving<DeletesOtherSideError>(),
   withProps(({ _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -85,10 +85,21 @@ export const TransactionsStore = signalStore(
     return {
       openedStatus,
       opened,
-      /** The Accounts that the opened transaction can belong to: those with its currency. */
-      openedAccounts: computed((): AccountChoice[] =>
-        choicesInCurrencyOf(opened()?.account, formAccounts()),
-      ),
+      /**
+       * The Accounts that the opened transaction and, if it is a transfer, its other side can belong to: those with its
+       * currency.
+       */
+      openedAccounts: computed((): AccountChoice[] => {
+        const { account, otherAccount } = opened() ?? {};
+        const choices = choicesInCurrencyOf(account, formAccounts());
+        // Without the other side's own, the form couldn't show it, and saving would end the transfer.
+        return account && otherAccount
+          ? choicesInCurrencyOf(
+              { ...otherAccount, currency: account.currency },
+              choices,
+            )
+          : choices;
+      }),
     };
   }),
   withMethods((store) => ({

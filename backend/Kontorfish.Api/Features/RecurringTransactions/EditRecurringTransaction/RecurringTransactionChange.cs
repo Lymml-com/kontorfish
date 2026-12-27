@@ -68,7 +68,9 @@ public static class RecurringTransactionChange
         if (after != before)
         {
             var created = db.CreatedBy(recurring.Id);
-            if (request.ApplyTo is null && await created.CountAsync(cancellationToken) is > 0 and var count)
+            var onlyPayeeChanges = after == before with { Texts = before.Texts with { Payee = after.Texts.Payee } };
+            var affected = onlyPayeeChanges ? created.WithoutTransfers() : created;
+            if (request.ApplyTo is null && await affected.CountAsync(cancellationToken) is > 0 and var count)
             {
                 return [ApplyToMissing(count)];
             }
@@ -129,10 +131,14 @@ public static class RecurringTransactionChange
 
         if (after.Payee != before.Payee)
         {
-            await created.Where(transaction => transaction.OtherSideId == null).ExecuteUpdateAsync(
+            await created.WithoutTransfers().ExecuteUpdateAsync(
                 update => update.SetProperty(transaction => transaction.Payee, after.Payee), cancellationToken);
         }
     }
+
+    /// <summary>Those that a new payee applies to. A transfer has another Account instead.</summary>
+    private static IQueryable<Transaction> WithoutTransfers(this IQueryable<Transaction> created) =>
+        created.Where(transaction => transaction.OtherSideId == null);
 
     private static InputError? CheckAndSetNextDate(
         RecurringTransaction recurring, DateOnly? next, DateOnly shown, int shownOriginalDay, DateOnly today)
@@ -186,7 +192,7 @@ public static class RecurringTransactionChange
         new Dictionary<string, object> { ["count"] = count },
         string.Create(
             CultureInfo.InvariantCulture,
-            $"Choose whether the change applies to future transactions only or also to the {count} already created."));
+            $"Choose whether the change applies to future transactions only or also to {count} already created."));
 
     private static InputError BeforeToday(DateOnly today) => new(
         NextDateField,

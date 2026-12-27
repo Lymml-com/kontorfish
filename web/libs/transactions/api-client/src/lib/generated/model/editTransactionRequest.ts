@@ -7,9 +7,7 @@
 
 /**
  * Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
- * changes the other side, which always has the opposite one, and OtherAccountId moves or deletes it.
- * Everything else belongs to this side alone, except when an expense or income becomes a transfer: the other side then starts
- * with the same date, title and description.
+ * changes the other side, which always has the opposite one. The date and texts belong to this side alone.
  */
 export interface EditTransactionRequest {
   /**
@@ -50,8 +48,9 @@ export interface EditTransactionRequest {
    */
   description?: string | null;
   /**
-   * Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it,
-   * or that the other side of a transfer is in the Account it moves to. Without it, the API answers `date.beforeStart` and saves nothing.
+   * Whether the User has accepted that a transaction is dated before the starting balance of its Account, which may already
+   * include it. That is this one or, if OtherAccountId adds or moves the other side of a transfer, that
+   * side. Without it, the API answers `date.beforeStart` and saves nothing.
    */
   acceptBeforeStart?: boolean;
   /**
@@ -61,10 +60,10 @@ export interface EditTransactionRequest {
    */
   otherVersion?: number | null;
   /**
-   * Another Account in the same Workspace with the same currency, instead of a payee. For one side of a transfer, it is the other
-   * side's Account from now on: another one than before moves the other side there with its date, title and description, and
-   * without it, the other side is deleted, and what remains is an ordinary expense or income. It turns an expense or income into
-   * a transfer: the API adds the other side there.
+   * Another Account in the same Workspace with the same currency, instead of a payee. It turns an expense or income into a
+   * transfer: the API adds the other side there, with the same date, title and description. For one side of a transfer,
+   * another Account than before moves the other side there, which keeps its own date, title and description. Without one, the
+   * other side is deleted, and an ordinary expense or income remains.
    * @nullable
    */
   otherAccountId?: string | null;

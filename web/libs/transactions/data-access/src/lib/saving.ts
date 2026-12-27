@@ -26,7 +26,7 @@ interface BeforeStartError {
  * Saving would end a transfer and so delete its other side, which is in `account`. Sending it again with
  * `acceptOtherSideDeletion` does that.
  */
-interface DeletesOtherSideError {
+export interface DeletesOtherSideError {
   reason: 'deletesOtherSide';
   account: string;
 }

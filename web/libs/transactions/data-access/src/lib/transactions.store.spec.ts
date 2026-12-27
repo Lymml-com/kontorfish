@@ -294,6 +294,28 @@ describe('TransactionsStore', () => {
     expect(await openWith([visa])).toEqual(['Wallet', 'Visa']);
   });
 
+  it("always offers the Account of a transfer's other side, so that saving doesn't delete that side", async () => {
+    const { store, http } = setup();
+    const openWith = async (accounts: object[]) => {
+      store.openTransaction('1', 'a');
+      TestBed.tick();
+      http.expectOne(`${origin}${transactionUrl}`).flush({
+        ...loadedTransaction,
+        otherAccount: { id: '2', name: 'Visa' },
+        otherVersion: 8,
+      });
+      http.expectOne(accountsUrl).flush({ accounts });
+      await stable();
+      return store.openedAccounts();
+    };
+
+    const own = { id: '1', name: 'Wallet', currency: 'EUR' };
+    const other = { id: '2', name: 'Visa', currency: 'EUR' };
+    expect(await openWith([])).toEqual([other, own]);
+    expect(await openWith([wallet])).toEqual([other, wallet]);
+    expect(await openWith([visa, wallet])).toEqual([visa, wallet]);
+  });
+
   it("doesn't open a transaction without the Accounts to choose from", async () => {
     const { store, http } = setup();
     store.openTransaction('1', 'a');

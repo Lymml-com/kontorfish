@@ -1903,7 +1903,7 @@
                 "type": "null"
               },
               {
-                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist, otherwise ignored.",
+                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist and that the change could apply to, otherwise ignored. A new payee can't apply to\ntransfers.",
                 "$ref": "#/components/schemas/ApplyTo"
               }
             ]
@@ -2016,7 +2016,7 @@
           },
           "acceptBeforeStart": {
             "type": "boolean",
-            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it,\nor that the other side of a transfer is in the Account it moves to. Without it, the API answers `date.beforeStart` and saves nothing.",
+            "description": "Whether the User has accepted that a transaction is dated before the starting balance of its Account, which may already\ninclude it. That is this one or, if OtherAccountId adds or moves the other side of a transfer, that\nside. Without it, the API answers `date.beforeStart` and saves nothing.",
             "default": false
           },
           "otherVersion": {
@@ -2032,7 +2032,7 @@
               "null",
               "string"
             ],
-            "description": "Another Account in the same Workspace with the same currency, instead of a payee. For one side of a transfer, it is the other\nside's Account from now on: another one than before moves the other side there with its date, title and description, and\nwithout it, the other side is deleted, and what remains is an ordinary expense or income. It turns an expense or income into\na transfer: the API adds the other side there.",
+            "description": "Another Account in the same Workspace with the same currency, instead of a payee. It turns an expense or income into a\ntransfer: the API adds the other side there, with the same date, title and description. For one side of a transfer,\nanother Account than before moves the other side there, which keeps its own date, title and description. Without one, the\nother side is deleted, and an ordinary expense or income remains.",
             "format": "uuid"
           },
           "acceptOtherSideDeletion": {
@@ -2041,7 +2041,7 @@
             "default": false
           }
         },
-        "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one, and OtherAccountId moves or deletes it.\nEverything else belongs to this side alone, except when an expense or income becomes a transfer: the other side then starts\nwith the same date, title and description."
+        "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one. The date and texts belong to this side alone."
       },
       "ForgotPasswordRequest": {
         "required": [
