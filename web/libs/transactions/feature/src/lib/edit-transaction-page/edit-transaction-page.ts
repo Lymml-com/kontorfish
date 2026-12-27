@@ -29,8 +29,10 @@ import { accountAddress } from '../page';
         [dateFormat]="dateFormat"
         [saving]="store.saving()"
         [returnTo]="returnTo()"
-        (submitted)="save(transaction.id, $event)"
-        (deleted)="delete(transaction.id)"
+        (submitted)="
+          save(transaction.id, { ...$event, version: transaction.version })
+        "
+        (deleted)="delete(transaction.id, transaction.version)"
       />
     } @else {
       <kf-unavailable
@@ -68,8 +70,8 @@ export class EditTransactionPage {
     return this.returnAfter(id, this.store.edit(id, changes));
   }
 
-  protected delete(id: string): Promise<void> {
-    return this.returnAfter(id, this.store.delete(id));
+  protected delete(id: string, version: number): Promise<void> {
+    return this.returnAfter(id, this.store.delete(id, version));
   }
 
   private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {

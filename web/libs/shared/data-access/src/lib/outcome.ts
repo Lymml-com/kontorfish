@@ -12,3 +12,8 @@ export function isOutcomeUnknown(error: unknown): boolean {
 export function isNotFound(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 404;
 }
+
+/** Whether what the request was about has changed since it was loaded, so that nothing was saved or deleted. */
+export function isOutdated(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 409;
+}

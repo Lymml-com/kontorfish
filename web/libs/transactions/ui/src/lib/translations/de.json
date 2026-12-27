@@ -32,6 +32,7 @@
   "error.notDeleted": "Deine Transaktion konnte nicht gelöscht werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "error.maybeDeleted": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde deine Transaktion gelöscht, vielleicht auch nicht. Versuche es noch einmal.",
   "error.missing": "Deine Änderungen konnten nicht gespeichert werden, weil es diese Transaktion nicht mehr gibt.",
+  "error.outdated": "Diese Transaktion wurde inzwischen geändert. Deshalb wurde nichts gespeichert oder gelöscht. Geh zurück zum Konto und öffne sie noch einmal, um den aktuellen Stand zu sehen.",
   "error.moreNotLoaded": "Weitere Transaktionen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "addStartingBalance": "Anfangsbestand hinzufügen",
   "correctStartingBalance": "Anfangsbestand korrigieren",

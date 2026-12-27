@@ -32,7 +32,8 @@ public sealed class GetTransactionHandlerTests : IDisposable
                 "Groceries",
                 "Corner shop",
                 "For the party",
-                RecurringTransaction: null),
+                RecurringTransaction: null,
+                expense.Version),
             response);
     }
 

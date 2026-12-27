@@ -65,8 +65,13 @@ export function withSaving<OwnError = never>() {
           errorsOf: (error: unknown) => Failure[],
         ): Promise<boolean> =>
           send(request, { reason: 'maybeSaved' }, errorsOf),
-        /** Resolves to whether it is gone, also if it already was. */
-        _remove: (request: Observable<unknown>): Promise<boolean> =>
+        /** Resolves to whether it is gone, also if it already was. `errorsOf` says why it was rejected. */
+        _remove: (
+          request: Observable<unknown>,
+          errorsOf: (error: unknown) => Failure[] = () => [
+            { reason: 'notDeleted' },
+          ],
+        ): Promise<boolean> =>
           send(
             request.pipe(
               catchError((error) =>
@@ -74,7 +79,7 @@ export function withSaving<OwnError = never>() {
               ),
             ),
             { reason: 'maybeDeleted' },
-            () => [{ reason: 'notDeleted' }],
+            errorsOf,
           ),
       };
     }),

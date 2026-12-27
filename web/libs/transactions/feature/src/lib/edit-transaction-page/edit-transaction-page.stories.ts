@@ -37,6 +37,7 @@ const coffee: OpenedTransaction = {
   payee: 'Corner shop',
   description: null,
   recurringTransaction: { id: 'x', title: 'Morning coffee' },
+  version: 7,
 };
 
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
@@ -110,6 +111,7 @@ export const Edit = meta.story({
       title: 'Coffee to go',
       payee: 'Corner shop',
       description: '',
+      version: 7,
     });
   },
 });
@@ -146,7 +148,7 @@ export const Delete = meta.story({
     );
 
     await waitFor(() =>
-      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a'),
+      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7),
     );
   },
 });

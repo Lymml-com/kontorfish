@@ -23,8 +23,11 @@ interface BeforeStartError {
 /** Why a transaction or starting balance wasn't saved or deleted. */
 export type TransactionsError = SavingError | BeforeStartError;
 
-/** Saving and deleting for a form, which loads the Account's page again if one is shown. */
-export function withTransactionSaving() {
+/**
+ * Saving and deleting for a form, which loads the Account's page again if one is shown. `OwnError` is what only the
+ * store's own `errorsOf` can say.
+ */
+export function withTransactionSaving<OwnError = never>() {
   return signalStoreFeature(
     withProps(() => ({
       _api: inject(TransactionsService),
@@ -33,7 +36,7 @@ export function withTransactionSaving() {
     withMethods((_store, page = inject(AccountPageStore)) => ({
       _loadIfShown: () => page.loadIfShown(),
     })),
-    withSaving<BeforeStartError>(),
+    withSaving<BeforeStartError | OwnError>(),
   );
 }
 

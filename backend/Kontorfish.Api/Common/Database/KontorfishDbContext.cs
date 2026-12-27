@@ -66,6 +66,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
         builder.Entity<Transaction>(transaction =>
         {
             transaction.Property(t => t.Type).HasConversion<string>();
+            transaction.Property(t => t.Version).IsRowVersion();
             transaction.Property(t => t.Currency).HasMaxLength(3);
             transaction.Property(t => t.Title).HasMaxLength(TransactionInput.MaxTitleLength);
             transaction.Property(t => t.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);

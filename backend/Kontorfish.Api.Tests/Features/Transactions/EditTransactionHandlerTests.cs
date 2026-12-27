@@ -5,6 +5,7 @@ using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.Features.Transactions.EditTransaction;
 using Kontorfish.Api.Tests.Testing;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Tests.Features.Transactions;
 
@@ -51,6 +52,17 @@ public sealed class EditTransactionHandlerTests : IDisposable
         var own = await AddAccountAsync(await AddWorkspaceAsync(Alice), "EUR");
 
         Assert.IsType<NotFound>((await HandleAsync(Alice, expense.Id, own.Id)).Result);
+    }
+
+    [Fact]
+    public async Task Rejects_an_outdated_version_before_checking_the_input()
+    {
+        var account = await AddAccountAsync(await AddWorkspaceAsync(Alice), "EUR");
+        var expense = await AddExpenseAsync(account);
+
+        var result = await HandleAsync(Alice, expense.Id, Guid.NewGuid(), outdatedBy: 1);
+
+        Assert.IsType<Conflict>(result.Result);
     }
 
     [Fact]
@@ -103,12 +115,18 @@ public sealed class EditTransactionHandlerTests : IDisposable
         Assert.Equal(["date.tooEarly"], Assert.IsType<InvalidInput>(result.Result).Errors.Select(error => error.Code));
     }
 
-    private Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
-        Guid userId, Guid transactionId, Guid accountId, DateOnly? date = null) =>
-        new EditTransactionHandler(_db, TimeProvider.System).HandleAsync(
+    private async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
+        Guid userId, Guid transactionId, Guid accountId, DateOnly? date = null, uint outdatedBy = 0) =>
+        await new EditTransactionHandler(_db, TimeProvider.System).HandleAsync(
             userId,
             transactionId,
-            new EditTransactionRequest(accountId, -350, date ?? new DateOnly(2026, 12, 1), "Coffee", "UTC"),
+            new EditTransactionRequest(
+                accountId,
+                (await _db.Transactions.SingleAsync(t => t.Id == transactionId, TestContext.Current.CancellationToken)).Version + outdatedBy,
+                -350,
+                date ?? new DateOnly(2026, 12, 1),
+                "Coffee",
+                "UTC"),
             TestContext.Current.CancellationToken);
 
     private async Task<Workspace> AddWorkspaceAsync(Guid member)

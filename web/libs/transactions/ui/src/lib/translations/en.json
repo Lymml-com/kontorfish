@@ -32,6 +32,7 @@
   "error.notDeleted": "Your transaction couldn't be deleted. Check your connection and try again.",
   "error.maybeDeleted": "Kontorfish got no answer, so your transaction may have been deleted or not. Try again.",
   "error.missing": "Your changes couldn't be saved, because this transaction doesn't exist any more.",
+  "error.outdated": "This transaction has been changed in the meantime, so nothing was saved or deleted. Go back to the Account and open it again to see its current state.",
   "error.moreNotLoaded": "More transactions couldn't be loaded. Check your connection and try again.",
   "addStartingBalance": "Add a starting balance",
   "correctStartingBalance": "Correct the starting balance",

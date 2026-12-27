@@ -29,4 +29,6 @@ export interface GetTransactionResponse {
    */
   description: string | null;
   recurringTransaction: null | GetTransactionRecurringTransaction;
+  /** To send along when editing or deleting it, which fails if it has changed since. */
+  version: number;
 }

@@ -11,6 +11,8 @@
 export interface EditTransactionRequest {
   /** The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency. */
   accountId: string;
+  /** The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing. */
+  version: number;
   /**
    * In the minor unit of the Account's currency, negative for an expense.
    * @nullable

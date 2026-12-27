@@ -8,13 +8,12 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 
 public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider time)
 {
-    public async Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
+    public async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
         Guid userId, Guid transactionId, EditTransactionRequest request, CancellationToken cancellationToken)
     {
-        var found = db.TransactionsOf(userId, TransactionType.Ordinary).Where(transaction => transaction.Id == transactionId);
-
         // Before the input, so that nobody learns from an error that the transaction exists.
-        var before = await found
+        var before = await db.TransactionsOf(userId, TransactionType.Ordinary)
+            .Where(transaction => transaction.Id == transactionId)
             .Join(
                 db.Accounts,
                 transaction => transaction.AccountId,
@@ -24,11 +23,17 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                     Scope = new AccountScope(account.WorkspaceId, account.Currency),
                     transaction.AccountId,
                     transaction.Date,
+                    transaction.Version,
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (before is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (before.Version != request.Version)
+        {
+            return TypedResults.Conflict();
         }
 
         var from = before.Scope;
@@ -51,19 +56,27 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
             return new InvalidInput(warning);
         }
 
-        // Always writes every field. SaveChanges writes only those that differ from what was read, which could mix two
-        // overlapping edits.
-        var updated = await found.ExecuteUpdateAsync(
-            update => update
-                .SetProperty(transaction => transaction.AccountId, request.AccountId)
-                .SetProperty(transaction => transaction.Amount, details.Amount)
-                .SetProperty(transaction => transaction.Date, details.Date)
-                .SetProperty(transaction => transaction.Title, details.Title)
-                .SetProperty(transaction => transaction.Payee, details.Payee)
-                .SetProperty(transaction => transaction.Description, details.Description),
-            cancellationToken);
+        // Waits for an overlapping change, after which the version no longer matches. Access has been checked above; another
+        // condition on the Account wouldn't match either if that change moved it.
+        var updated = await db.Transactions
+            .Where(transaction => transaction.Id == transactionId && transaction.Version == request.Version)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(transaction => transaction.AccountId, request.AccountId)
+                    .SetProperty(transaction => transaction.Amount, details.Amount)
+                    .SetProperty(transaction => transaction.Date, details.Date)
+                    .SetProperty(transaction => transaction.Title, details.Title)
+                    .SetProperty(transaction => transaction.Payee, details.Payee)
+                    .SetProperty(transaction => transaction.Description, details.Description),
+                cancellationToken);
 
-        // It may have been deleted since it was read.
-        return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        if (updated > 0)
+        {
+            return TypedResults.NoContent();
+        }
+
+        return await db.Transactions.AnyAsync(transaction => transaction.Id == transactionId, cancellationToken)
+            ? TypedResults.Conflict()
+            : TypedResults.NotFound();
     }
 }

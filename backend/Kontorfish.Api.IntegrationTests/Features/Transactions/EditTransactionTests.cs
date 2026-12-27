@@ -126,7 +126,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task Overlapping_edits_never_mix()
+    public async Task Only_the_first_of_several_edits_of_the_same_version_is_saved()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -137,17 +137,50 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
 
             for (var round = 0; round < 10; round++)
             {
-                // The first one leaves everything as it was recorded, so it must not count as no change.
+                var version = await TransactionsApi.ReadVersionAsync(browser, id, ct);
+                // The first one can leave everything as it is, which still counts as a change.
                 var saved = await Task.WhenAll(Enumerable.Range(1, 5).Select(number => TransactionsApi.PutAsync(
                     browser,
                     id,
                     new { accountId = account, amount = number, date = $"2026-12-0{number}", title = $"{number}", timeZone = "UTC" },
-                    ct)));
-                Assert.All(saved, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+                    ct,
+                    version)));
 
-                var (amount, date, title, _, _) = Entered(await TransactionsApi.ReadTransactionAsync(browser, id, ct));
-                Assert.Equal(($"2026-12-0{amount}", $"{amount}"), (date, title));
+                var winner = Assert.Single(Enumerable.Range(1, 5), number => saved[number - 1].StatusCode == HttpStatusCode.NoContent);
+                Assert.Equal(4, saved.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+                Assert.Equal(
+                    (winner, $"2026-12-0{winner}", $"{winner}", null, null),
+                    Entered(await TransactionsApi.ReadTransactionAsync(browser, id, ct)));
             }
+        }
+    }
+
+    [Fact]
+    public async Task An_edit_that_waits_for_a_move_to_another_Account_is_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var id = await TransactionsApi.RecordAsync(browser, account, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
+            var version = await TransactionsApi.ReadVersionAsync(browser, id, ct);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var moving = await db.Database.BeginTransactionAsync(ct);
+            await db.Transactions.Where(t => t.Id == id).ExecuteUpdateAsync(update => update.SetProperty(t => t.AccountId, other), ct);
+            var editing = TransactionsApi.PutAsync(
+                browser, id, new { accountId = account, amount = -400, date = "2026-12-01", title = "Tea", timeZone = "UTC" }, ct, version);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(editing.IsCompleted);
+            await moving.CommitAsync(ct);
+            using var edited = await editing;
+
+            Assert.Equal(HttpStatusCode.Conflict, edited.StatusCode);
+            var transaction = await TransactionsApi.ReadTransactionAsync(browser, id, ct);
+            Assert.Equal(other, transaction.GetProperty("account").GetProperty("id").GetGuid());
+            Assert.Equal((-350, "2026-12-01", "Coffee", null, null), Entered(transaction));
         }
     }
 

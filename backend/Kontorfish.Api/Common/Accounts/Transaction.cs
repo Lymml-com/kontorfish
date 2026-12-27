@@ -42,4 +42,10 @@ public sealed class Transaction
     /// IANA name of the time zone that applied to the User when it was entered, or the recurring transaction's.
     /// </summary>
     public required string TimeZone { get; init; }
+
+    /// <summary>
+    /// Changes with every change to the row, so that a request based on an older state can be rejected (ADR 0016).
+    /// PostgreSQL's <c>xmin</c>, so nothing has to set it.
+    /// </summary>
+    public uint Version { get; private set; }
 }
