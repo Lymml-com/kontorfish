@@ -53,7 +53,7 @@ internal static class AccountsApi
             .Single(account => account.GetProperty("name").GetString() == name).GetProperty("id").GetGuid();
 
     public static Task<HttpResponseMessage> GetAccountAsync(HttpClient browser, Guid id, CancellationToken ct) =>
-        browser.GetAsync(new Uri($"/api/accounts/{id}", UriKind.Relative), ct);
+        browser.GetAsync(PathOf(id), ct);
 
     public static async Task<JsonElement> ReadAccountAsync(HttpClient browser, Guid id, CancellationToken ct)
     {
@@ -63,22 +63,15 @@ internal static class AccountsApi
     }
 
     /// <param name="version">The version to edit, or <c>null</c> for the current one.</param>
-    public static async Task<HttpResponseMessage> PutAccountAsync(
-        HttpClient browser, Guid id, object account, CancellationToken ct, uint? version = null)
-    {
-        var body = JsonSerializer.SerializeToNode(account, JsonSerializerOptions.Web)!.AsObject();
-        body["version"] = version ?? await ReadVersionAsync(browser, id, ct);
-        return await browser.PutAsJsonAsync($"/api/accounts/{id}", body, ct);
-    }
+    public static Task<HttpResponseMessage> PutAccountAsync(
+        HttpClient browser, Guid id, object account, CancellationToken ct, uint? version = null) =>
+        Versions.PutAsync(browser, PathOf(id), account, version, ct);
 
     /// <summary>The current version, or 0 if the User can't reach the Account.</summary>
-    public static async Task<uint> ReadVersionAsync(HttpClient browser, Guid id, CancellationToken ct)
-    {
-        using var response = await GetAccountAsync(browser, id, ct);
-        return response.IsSuccessStatusCode
-            ? (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("version").GetUInt32()
-            : 0;
-    }
+    public static Task<uint> ReadVersionAsync(HttpClient browser, Guid id, CancellationToken ct) =>
+        Versions.ReadAsync(browser, PathOf(id), ct);
+
+    private static Uri PathOf(Guid id) => new($"/api/accounts/{id}", UriKind.Relative);
 
     private static string Path(Guid? workspaceId) =>
         workspaceId is null ? "/api/accounts" : $"/api/accounts?workspaceId={workspaceId}";

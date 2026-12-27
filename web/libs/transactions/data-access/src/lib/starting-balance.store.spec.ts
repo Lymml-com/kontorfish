@@ -122,18 +122,27 @@ describe('StartingBalanceStore', () => {
   });
 
   const entered = { amount: -500, date: '2026-11-30' };
+  const changes = { ...entered, version: 7 };
+  type Store = InstanceType<typeof StartingBalanceStore>;
   it.each([
-    ['adds', 'addStartingBalance', 'POST', entered],
-    ['corrects', 'editStartingBalance', 'PUT', { ...entered, version: 7 }],
+    [
+      'adds',
+      (store: Store) => store.addStartingBalance('1', entered),
+      'POST',
+      entered,
+    ],
+    [
+      'corrects',
+      (store: Store) => store.editStartingBalance('1', changes),
+      'PUT',
+      changes,
+    ],
   ] as const)(
     "%s a starting balance with the User's time zone, and loads an open list again",
     async (_, save, method, input) => {
       const { store, http } = await setupLoaded();
 
-      const saved =
-        save === 'editStartingBalance'
-          ? store[save]('1', { ...entered, version: 7 })
-          : store[save]('1', entered);
+      const saved = save(store);
       const request = http.expectOne({ method, url: startingBalanceUrl });
       expect(request.request.body).toEqual({
         ...input,

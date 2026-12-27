@@ -198,6 +198,30 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task A_correction_that_waits_for_the_deletion_finds_nothing_and_adds_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
+            var version = await TransactionsApi.ReadStartingBalanceVersionAsync(browser, account, ct);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var deletion = await db.Database.BeginTransactionAsync(ct);
+            await db.Transactions.Where(t => t.AccountId == account).ExecuteDeleteAsync(ct);
+            var editing = TransactionsApi.EditStartingBalanceAsync(browser, account, Valid, ct, version);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(editing.IsCompleted);
+            await deletion.CommitAsync(ct);
+            using var edited = await editing;
+
+            Assert.Equal(HttpStatusCode.NotFound, edited.StatusCode);
+            Assert.Equal((0, false, 0), await ReadAccountAsync(browser, account, ct));
+        }
+    }
+
+    [Fact]
     public async Task A_request_without_the_version_is_rejected()
     {
         var ct = TestContext.Current.CancellationToken;

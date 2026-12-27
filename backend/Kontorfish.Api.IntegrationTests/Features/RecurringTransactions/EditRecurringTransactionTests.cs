@@ -341,6 +341,35 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task An_edit_that_waits_for_the_deletion_finds_nothing_and_creates_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            var id = await SetUpRentAsync(browser, account, today.AddDays(7), ct);
+            var version = await RecurringTransactionsApi.ReadVersionAsync(browser, id, ct);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var deletion = await db.Database.BeginTransactionAsync(ct);
+            await db.RecurringTransactions.Where(recurring => recurring.Id == id).ExecuteDeleteAsync(ct);
+            // Moved to today, so that the edit would create a transaction.
+            var saving = RecurringTransactionsApi.PutAsync(
+                browser, id, new Edit(account, -130_000, "Rent", 1, "weeks", today), ct, version);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(saving.IsCompleted);
+            await deletion.CommitAsync(ct);
+            using var saved = await saving;
+
+            Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
+            Assert.Empty(await RecurringTransactionsApi.ListAsync(browser, ct));
+            Assert.Empty((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions);
+        }
+    }
+
+    [Fact]
     public async Task An_edit_of_an_outdated_version_is_rejected_whatever_the_input_and_creates_nothing()
     {
         var ct = TestContext.Current.CancellationToken;

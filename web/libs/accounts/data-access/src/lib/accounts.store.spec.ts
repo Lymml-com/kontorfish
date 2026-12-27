@@ -509,7 +509,10 @@ describe('AccountsStore', () => {
       await stable();
     });
 
-    it('says that the Account has changed since it was opened', async () => {
+    it.each([
+      ['has changed since it was opened', 409, 'outdated'],
+      ["doesn't exist any more", 404, 'missing'],
+    ])('says that the Account %s', async (_, status, reason) => {
       const { store, http } = await setupOpened();
 
       const saved = store.edit('1', {
@@ -519,10 +522,10 @@ describe('AccountsStore', () => {
       });
       http
         .expectOne({ method: 'PUT', url: `${url}/1` })
-        .flush(null, { status: 409, statusText: 'Conflict' });
+        .flush(null, { status, statusText: '-' });
 
       expect(await saved).toBe(false);
-      expect(store.errors()).toEqual([{ reason: 'outdated' }]);
+      expect(store.errors()).toEqual([{ reason }]);
     });
 
     it("doesn't blame the Account opened since for an earlier one that couldn't be saved", async () => {

@@ -194,6 +194,18 @@ export const Edit = meta.story({
   },
 });
 
+export const Missing = meta.story({
+  args: {
+    account: { name: 'Visa', type: 'creditCard', currency: 'EUR' },
+    errors: [{ reason: 'missing' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "this Account doesn't exist any more",
+    );
+  },
+});
+
 export const Outdated = meta.story({
   args: {
     account: { name: 'Visa', type: 'creditCard', currency: 'EUR' },

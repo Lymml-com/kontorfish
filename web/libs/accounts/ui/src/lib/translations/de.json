@@ -23,6 +23,7 @@
   "create": "Konto anlegen",
   "error.notSaved": "Dein Konto konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "error.maybeSaved": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde dein Konto gespeichert, vielleicht auch nicht. Sieh in der Übersicht nach, bevor du es noch einmal versuchst.",
+  "error.missing": "Deine Änderungen konnten nicht gespeichert werden, weil es dieses Konto nicht mehr gibt.",
   "error.outdated": "Dieses Konto wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Geh zurück zur Übersicht und öffne es noch einmal, um den aktuellen Stand zu sehen.",
   "inputError.name.missing": "Gib einen Namen ein.",
   "inputError.name.tooLong": "Der Name darf höchstens {{ max }} Zeichen haben.",

@@ -11,9 +11,10 @@ public sealed class EditAccountHandler(KontorfishDbContext db)
     public async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
         Guid userId, Guid accountId, EditAccountRequest request, CancellationToken cancellationToken)
     {
+        var found = db.AccountsOf(userId).Where(account => account.Id == accountId);
+
         // Before the input, so that nobody learns from an error that the Account exists.
-        var version = await db.AccountsOf(userId)
-            .Where(account => account.Id == accountId)
+        var version = await found
             .Select(account => (uint?)account.Version)
             .SingleOrDefaultAsync(cancellationToken);
         if (version is null)
@@ -32,8 +33,8 @@ public sealed class EditAccountHandler(KontorfishDbContext db)
         }
 
         // Waits for an overlapping change, after which the version no longer matches.
-        var updated = await db.Accounts
-            .Where(account => account.Id == accountId && account.Version == request.Version)
+        var updated = await found
+            .Where(account => account.Version == request.Version)
             .ExecuteUpdateAsync(
                 update => update
                     .SetProperty(account => account.Name, name)

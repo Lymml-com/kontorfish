@@ -9,17 +9,24 @@ import { catchError, firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { InputError, readInputErrors } from './input-errors';
 import { isNotFound, isOutcomeUnknown, isOutdated } from './outcome';
 
-/** Why something wasn't saved or deleted. */
-export type SavingError =
+/** Why something new wasn't saved. */
+export type SaveError =
   /** `maybeSaved`: no answer came. Trying again right away could save something new twice. */
-  | { reason: 'notSaved' | 'maybeSaved' }
-  /** `maybeDeleted`: no answer came. */
-  | { reason: 'notDeleted' | 'maybeDeleted' }
+  { reason: 'notSaved' | 'maybeSaved' } | InputError;
+
+/** Why something new, or changes to what was opened before, weren't saved. */
+export type EditError =
+  | SaveError
   /** What was to be edited has been deleted in the meantime. */
   | { reason: 'missing' }
   /** It has changed since it was opened, so it was neither saved nor deleted. */
-  | { reason: 'outdated' }
-  | InputError;
+  | { reason: 'outdated' };
+
+/** Why something wasn't saved or deleted. */
+export type SavingError =
+  | EditError
+  /** `maybeDeleted`: no answer came. */
+  | { reason: 'notDeleted' | 'maybeDeleted' };
 
 /**
  * Saving and deleting for a form: `saving` while a request runs, and `errors` for why the last attempt failed. A
@@ -86,12 +93,12 @@ export function withSaving<OwnError = never>() {
 }
 
 /** For saving something new. */
-export function saveErrorsOf(error: unknown): SavingError[] {
+export function saveErrorsOf(error: unknown): SaveError[] {
   return readInputErrors(error) ?? [{ reason: 'notSaved' }];
 }
 
 /** For saving what was opened before: it may have been deleted or changed since. */
-export function editErrorsOf(error: unknown): SavingError[] {
+export function editErrorsOf(error: unknown): EditError[] {
   if (isNotFound(error)) return [{ reason: 'missing' }];
   return isOutdated(error) ? [{ reason: 'outdated' }] : saveErrorsOf(error);
 }
