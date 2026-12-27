@@ -5,7 +5,8 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 
 /// <summary>
 /// Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
-/// changes the other side, which always has the opposite one. Everything else belongs to this side alone.
+/// changes the other side, which always has the opposite one. Everything else belongs to this side alone, except when an
+/// expense or income becomes a transfer: the other side then starts with the same date, title and description.
 /// </summary>
 /// <param name="AccountId">
 /// The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
@@ -32,7 +33,9 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// answers 409, too.
 /// </param>
 /// <param name="OtherAccountId">
-/// The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected.
+/// The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected. For an
+/// expense or income, another Account in the same Workspace with the same currency turns it into a transfer: the API adds the
+/// other side there. The payee has to be empty then.
 /// </param>
 public sealed record EditTransactionRequest(
     Guid AccountId,

@@ -55,8 +55,11 @@ export class PayeeField {
 
   protected readonly suggests = computed(() => this.accounts().length > 0);
   protected readonly suggestions = computed(() => {
-    // Its own name would only suggest the one that is picked already.
-    const search = this.picked() ? '' : this.text().trim().toLowerCase();
+    // An Account's own name would only suggest the one that is picked already, and a saved payee usually none.
+    const search =
+      this.picked() || this.text() === this.initial()
+        ? ''
+        : this.text().trim().toLowerCase();
     return this.accounts().filter(({ name }) =>
       name.toLowerCase().includes(search),
     );

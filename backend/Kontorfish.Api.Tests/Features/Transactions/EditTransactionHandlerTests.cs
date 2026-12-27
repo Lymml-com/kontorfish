@@ -83,23 +83,68 @@ public sealed class EditTransactionHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Rejects_other_Accounts_for_a_transfer_and_another_Account_for_an_expense()
+    public async Task Rejects_other_Accounts_or_a_payee_for_a_transfer()
     {
         var (side, other) = await AddTransferAsync();
-        var expense = await AddExpenseAsync(await _db.Accounts.SingleAsync(
-            account => account.Id == side.AccountId, TestContext.Current.CancellationToken));
 
         await AssertRejectedAsync(side, other.AccountId, other.AccountId, null, "#/accountId transfer.accountsNotEditable");
         await AssertRejectedAsync(side, side.AccountId, null, "Bank", "#/otherAccountId transfer.accountsNotEditable");
         await AssertRejectedAsync(other, other.AccountId, side.AccountId, "Bank", "#/payee payee.withOtherAccount");
-        await AssertRejectedAsync(expense, side.AccountId, other.AccountId, null, "#/otherAccountId transfer.accountsNotEditable");
 
         async Task AssertRejectedAsync(Transaction edited, Guid accountId, Guid? otherAccountId, string? payee, string error)
         {
             var result = await HandleAsync(
-                Alice, edited.Id, accountId, otherVersion: edited == expense ? null : 0, otherAccountId: otherAccountId, payee: payee);
+                Alice, edited.Id, accountId, otherVersion: 0, otherAccountId: otherAccountId, payee: payee);
             Assert.Equal(
                 [error], Assert.IsType<InvalidInput>(result.Result).Errors.Select(found => $"{found.Pointer} {found.Code}"));
+        }
+    }
+
+    [Fact]
+    public async Task Rejects_an_Account_to_transfer_to_that_is_the_same_unreachable_or_in_another_Workspace_or_currency()
+    {
+        var workspace = await AddWorkspaceAsync(Alice);
+        var account = await AddAccountAsync(workspace, "EUR");
+        var expense = await AddExpenseAsync(account);
+        var target = await AddAccountAsync(workspace, "EUR");
+        var inYen = await AddAccountAsync(workspace, "JPY");
+        var inBusiness = await AddAccountAsync(await AddWorkspaceAsync(Alice), "EUR");
+        var others = await AddAccountAsync(await AddWorkspaceAsync(Guid.NewGuid()), "EUR");
+
+        foreach (var (accountId, picked, code) in (ValueTuple<Guid, Guid, string>[])[
+            (account.Id, account.Id, "otherAccount.same"),
+            // Moved there by the same edit.
+            (target.Id, target.Id, "otherAccount.same"),
+            (account.Id, others.Id, "otherAccount.unknown"),
+            (account.Id, inBusiness.Id, "otherAccount.otherWorkspace"),
+            (account.Id, inYen.Id, "otherAccount.otherCurrency")])
+        {
+            var result = await HandleAsync(Alice, expense.Id, accountId, otherAccountId: picked, payee: "Bank");
+
+            Assert.Equal(
+                [("#/otherAccountId", code), ("#/payee", "payee.withOtherAccount")],
+                Assert.IsType<InvalidInput>(result.Result).Errors.Select(error => (error.Pointer, error.Code)));
+        }
+    }
+
+    [Fact]
+    public async Task Warns_about_each_Account_that_starts_later_when_an_expense_becomes_a_transfer()
+    {
+        var workspace = await AddWorkspaceAsync(Alice);
+        var (account, picked) = (await AddAccountAsync(workspace, "EUR"), await AddAccountAsync(workspace, "EUR"));
+        (account.Name, picked.Name) = ("Checking", "Savings");
+        await AddExpenseAsync(account, TransactionType.Opening, new DateOnly(2026, 12, 5));
+        await AddExpenseAsync(picked, TransactionType.Opening, new DateOnly(2026, 12, 6));
+        var expense = await AddExpenseAsync(account);
+
+        // It has been before the start of its own Account already.
+        Assert.Equal(["Savings"], await WarnedAsync(new DateOnly(2026, 12, 1)));
+        Assert.Equal(["Checking", "Savings"], await WarnedAsync(new DateOnly(2026, 12, 2)));
+
+        async Task<IEnumerable<object>> WarnedAsync(DateOnly date)
+        {
+            var result = await HandleAsync(Alice, expense.Id, account.Id, date, otherAccountId: picked.Id);
+            return Assert.IsType<InvalidInput>(result.Result).Errors.Select(warning => warning.Params["account"]);
         }
     }
 

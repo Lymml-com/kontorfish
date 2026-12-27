@@ -49,7 +49,7 @@
   "applyTo.title": "Which transactions should change?",
   "applyTo.existing.one": "1 transaction from this recurring transaction already exists.",
   "applyTo.existing.many": "{{ count }} transactions from this recurring transaction already exist.",
-  "applyTo.warning": "“All” also overwrites transactions that you corrected by hand, and a new amount changes past balances.",
+  "applyTo.warning": "“All” also overwrites transactions that you corrected by hand, and a new amount changes past balances. For transfers, a new amount also changes the transaction in the other Account, and a new payee changes nothing.",
   "applyTo.future": "Only future ones",
   "applyTo.all": "All",
   "error.notSaved": "Your recurring transaction couldn't be saved. Check your connection and try again.",

@@ -176,7 +176,7 @@ public sealed class EditTransferTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task The_Accounts_of_a_transfer_cannot_be_changed_yet_nor_an_expense_become_one()
+    public async Task The_Accounts_of_a_transfer_cannot_be_changed_yet()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -196,10 +196,6 @@ public sealed class EditTransferTests(SharedApp sharedApp)
             await AssertRejectedAsync(checking, savings, "Bank", "#/payee payee.withOtherAccount {}");
 
             AssertSame(before, await ReadBothAsync(browser, side, other, ct));
-
-            var coffee = await TransactionsApi.RecordAsync(browser, checking, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
-            using var rejected = await TransactionsApi.PutAsync(browser, coffee, Transfer(checking, savings, -350), ct);
-            Assert.Equal([others], await InputErrors.ReadAsync(rejected, ct));
 
             async Task AssertRejectedAsync(Guid accountId, Guid? otherAccountId, string? payee, params string[] errors)
             {

@@ -158,9 +158,9 @@ export class TransactionForm {
     return { otherAccount, from, to };
   });
 
-  /** To pick instead of a payee. None for an existing transaction, which can't become a transfer yet. */
+  /** To pick instead of a payee. None for a transfer, whose Accounts can't be changed yet. */
   protected readonly otherAccounts = computed((): OtherAccountView[] => {
-    if (this.transaction()) return [];
+    if (this.transfer()) return [];
     const own = this.account();
     return this.accounts().filter(
       ({ id, currency }) => id !== own.id && currency === own.currency,

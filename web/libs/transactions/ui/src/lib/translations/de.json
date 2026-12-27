@@ -67,7 +67,7 @@
   "inputError.otherAccount.otherWorkspace": "Das gewählte Konto ist in einem anderen Bereich. Wähle ein anderes.",
   "inputError.otherAccount.otherCurrency": "Das gewählte Konto hat eine andere Währung. Wähle ein anderes.",
   "inputError.payee.withOtherAccount": "Gib einen Empfänger oder Auftraggeber ein oder wähle ein Konto, nicht beides.",
-  "inputError.transfer.accountsNotEditable": "Die Konten einer Umbuchung lassen sich noch nicht ändern, und aus einer bestehenden Transaktion kann noch keine Umbuchung werden. Lösche sie und erfasse sie neu.",
+  "inputError.transfer.accountsNotEditable": "Die Konten einer Umbuchung lassen sich noch nicht ändern. Lösche sie und erfasse sie neu.",
   "inputError.amount.missing": "Gib einen Betrag ein.",
   "inputError.amount.zero": "Der Betrag darf nicht 0 sein.",
   "inputError.amount.tooLarge": "Der Betrag darf höchstens {{ max }} sein.",

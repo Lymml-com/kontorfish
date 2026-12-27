@@ -51,6 +51,10 @@ public static class Transfers
         other.OtherSideId = transaction.Id;
     }
 
+    /// <summary>The other sides of those that are part of a transfer, whose User has to have access to them already.</summary>
+    public static IQueryable<Transaction> OtherSidesOf(this KontorfishDbContext db, IQueryable<Transaction> transactions) =>
+        db.Transactions.Where(other => transactions.Any(transaction => transaction.OtherSideId == other.Id));
+
     /// <summary>
     /// Reads a transaction with its other side, or <c>null</c> if it doesn't exist, and keeps everyone else from changing
     /// either until the current database transaction ends. Always locks them in the same order, so that requests from

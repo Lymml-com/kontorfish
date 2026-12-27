@@ -37,6 +37,7 @@ describe('PayeeField', () => {
       ...element.querySelectorAll<HTMLElement>('[role=option]'),
     ];
     return {
+      fixture,
       input,
       value: () => fixture.componentInstance.value(),
       suggested: () => options().map(({ textContent }) => textContent?.trim()),
@@ -71,6 +72,22 @@ describe('PayeeField', () => {
       },
     };
   }
+
+  it('suggests every Account for a saved payee until another text is typed', async () => {
+    const { fixture, input, press, suggested, type, value } = await render();
+    fixture.componentRef.setInput('initial', 'Corner shop');
+    await fixture.whenStable();
+    expect(input.value).toBe('Corner shop');
+
+    await press('ArrowDown');
+    expect(suggested()).toEqual(['Savings', 'Visa']);
+
+    await type('vis');
+    expect(suggested()).toEqual(['Visa']);
+    await press('ArrowDown');
+    await press('Enter');
+    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+  });
 
   it('suggests the Accounts whose name contains the text, in any case', async () => {
     const { type, suggested } = await render();
