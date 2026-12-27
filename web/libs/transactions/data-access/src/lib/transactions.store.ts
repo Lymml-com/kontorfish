@@ -30,12 +30,12 @@ import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
 
-/** An expense, income or one side of a transfer, with its Account. Only a transfer can't be edited. */
+/** An expense, income or one side of a transfer, with its Account. */
 export type OpenedTransaction = GetTransactionResponse;
 
 /**
- * Replaces everything that was saved, unless it has changed since the `version` that was opened. The amount is as in
- * `NewTransaction`.
+ * Replaces everything that was saved, unless it has changed since the `version` that was opened, or the other side of a
+ * transfer since `otherVersion`. The amount is as in `NewTransaction`; the other side gets the opposite one.
  */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 

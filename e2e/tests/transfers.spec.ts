@@ -44,7 +44,7 @@ test('a User records a transfer, sees it in both Accounts and deletes it from th
   await expect(page.getByRole('row').filter({ hasText: 'Savings plan' })).toContainText(/←\sTransfer checking/);
 
   await page.getByRole('link', { name: 'Savings plan' }).click();
-  await expect(page.getByRole('heading', { name: 'Transfer', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edit transfer' })).toBeVisible();
   await page.getByRole('button', { name: 'Delete transfer' }).click();
   const question = page.getByRole('dialog', { name: 'Delete “Savings plan”?' });
   await expect(question).toContainText('“Transfer checking”');
@@ -57,6 +57,47 @@ test('a User records a transfer, sees it in both Accounts and deletes it from th
   await page.goto(checking);
   await expect(balances(page)).toHaveText(/^€\s500\.00$/);
   await expect(page.getByRole('row').filter({ hasText: 'Savings plan' })).toHaveCount(0);
+});
+
+test('a User edits a transfer from either Account', async ({ page }) => {
+  const checking = await createAccount(page, 'Edited checking', 50000);
+  const savings = await createAccount(page, 'Edited savings', 10000);
+  const recorded = await page.request.post(`/api${checking}/transactions`, {
+    data: {
+      amount: -20000,
+      date: new Date().toISOString().slice(0, 10),
+      title: 'Monthly plan',
+      otherAccountId: savings.split('/').at(-1),
+      timeZone: 'UTC',
+      acceptBeforeStart: true,
+    },
+  });
+  expect(recorded.status()).toBe(201);
+
+  // A new amount changes both sides, a new title only this one.
+  await page.goto(savings);
+  await page.getByRole('link', { name: 'Monthly plan' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit transfer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await expect(page.getByLabel('Payee')).toHaveValue('Edited checking');
+  await page.getByLabel('Amount', { exact: true }).fill('250');
+  await page.getByLabel('Title').fill('From checking');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(savings);
+  await expect(balances(page)).toHaveText(/^€\s350\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'From checking' })).toBeVisible();
+
+  // Income instead of an expense reverses both.
+  await page.goto(checking);
+  await expect(balances(page)).toHaveText(/^€\s250\.00$/);
+  await page.getByRole('link', { name: 'Monthly plan' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByLabel('Income').check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(checking);
+  await expect(balances(page)).toHaveText(/^€\s750\.00$/);
+  await page.goto(savings);
+  await expect(balances(page)).toHaveText(/^-€\s150\.00$/);
 });
 
 test('a User is warned that a transfer is before the start of the other Account', async ({ page }) => {

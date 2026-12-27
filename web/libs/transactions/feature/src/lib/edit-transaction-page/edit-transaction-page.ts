@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
@@ -17,28 +12,14 @@ import {
   TransactionChanges,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
-import {
-  TransactionForm,
-  TransferDetails,
-  Unavailable,
-} from '@kontorfish/transactions/ui';
+import { TransactionForm, Unavailable } from '@kontorfish/transactions/ui';
 import { accountAddress } from '../page';
 
 @Component({
   selector: 'kf-edit-transaction-page',
-  imports: [TransactionForm, TransferDetails, Unavailable],
+  imports: [TransactionForm, Unavailable],
   template: `
-    @if (transfer(); as transfer) {
-      <kf-transfer-details
-        [transfer]="transfer"
-        [errors]="store.errors()"
-        [format]="format"
-        [dateFormat]="dateFormat"
-        [saving]="store.saving()"
-        [returnTo]="returnTo()"
-        (deleted)="delete(transfer)"
-      />
-    } @else if (store.opened(); as transaction) {
+    @if (store.opened(); as transaction) {
       <kf-transaction-form
         [accounts]="store.openedAccounts()"
         [accountId]="transaction.account.id"
@@ -50,7 +31,11 @@ import { accountAddress } from '../page';
         [saving]="store.saving()"
         [returnTo]="returnTo()"
         (submitted)="
-          save(transaction.id, { ...$event, version: transaction.version })
+          save(transaction.id, {
+            ...$event,
+            version: transaction.version,
+            otherVersion: transaction.otherVersion,
+          })
         "
         (deleted)="delete(transaction)"
       />
@@ -70,14 +55,6 @@ export class EditTransactionPage {
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);
   private readonly return = injectReturnAfter();
-
-  /** The opened transaction if it is one side of a transfer. */
-  protected readonly transfer = computed(() => {
-    const opened = this.store.opened();
-    return opened?.otherAccount
-      ? { ...opened, otherAccount: opened.otherAccount }
-      : undefined;
-  });
 
   constructor() {
     openForEachAddress(() => this.open());

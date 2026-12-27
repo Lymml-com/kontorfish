@@ -31,6 +31,8 @@ const coffee = {
   title: 'Coffee',
   payee: null,
   otherAccount: null as { id: string; name: string } | null,
+  version: 1,
+  otherVersion: null as number | null,
 };
 
 describe('transactionsRoutes', () => {
@@ -273,27 +275,62 @@ describe('transactionsRoutes', () => {
     await answerList(wallet, 0);
   });
 
-  it.each([
-    { amount: -20000, accounts: ['Wallet', 'Visa'] },
-    { amount: 20000, accounts: ['Visa', 'Wallet'] },
-  ])(
-    'shows a transfer of $amount without a form, from and to the right Account',
-    async ({ amount, accounts }) => {
-      const { router, page, title, answerTransaction } = await openForm();
-      await router.navigateByUrl('/accounts/1/transactions/a/edit');
+  it('edits a transfer with the versions and Accounts of both sides, and keeps what was entered if it is outdated', async () => {
+    const { router, page, http, title, submit, settle, answerTransaction } =
+      await openForm();
+    await router.navigateByUrl('/accounts/1/transactions/a/edit');
+    await answerTransaction({
+      ...coffee,
+      otherAccount: { id: '2', name: 'Visa' },
+      version: 7,
+      otherVersion: 8,
+    });
+    expect(page().querySelector('h2')?.textContent).toContain('Edit transfer');
 
+    submit('Pay the card');
+    const save = http.expectOne({ method: 'PUT', url: '/api/transactions/a' });
+    expect(save.request.body).toMatchObject({
+      accountId: '1',
+      otherAccountId: '2',
+      payee: '',
+      amount: -350,
+      version: 7,
+      otherVersion: 8,
+    });
+    save.flush(null, { status: 409, statusText: 'Conflict' });
+    await settle();
+
+    expect(router.url).toBe('/accounts/1/transactions/a/edit');
+    expect(page().querySelector('[role=alert]')?.textContent).toContain(
+      'has been changed in the meantime',
+    );
+    expect(title()?.value).toBe('Pay the card');
+  });
+
+  it.each([
+    { amount: -20000, from: 'Wallet', to: 'Visa' },
+    { amount: 20000, from: 'Visa', to: 'Wallet' },
+  ])(
+    'names both Accounts before it deletes a transfer of $amount',
+    async ({ amount, from, to }) => {
+      // jsdom doesn't have it.
+      HTMLDialogElement.prototype.showModal = vi.fn();
+      const { router, page, settle, answerTransaction } = await openForm();
+      await router.navigateByUrl('/accounts/1/transactions/a/edit');
       await answerTransaction({
         ...coffee,
         amount,
         otherAccount: { id: '2', name: 'Visa' },
       });
 
-      expect(title()).toBeNull();
-      expect(
-        [...page().querySelectorAll('dd a')].map((link) => link.textContent),
-      ).toEqual(accounts);
-      expect(page().querySelector('dl')?.textContent).toContain('200');
-      expect(page().querySelector('dl')?.textContent).not.toContain('-');
+      [...page().querySelectorAll('button')]
+        .find(({ textContent }) => textContent?.includes('Delete transfer'))
+        ?.click();
+      await settle();
+
+      expect(page().querySelector('kf-confirmation')?.textContent).toContain(
+        `the transaction in “${from}” and the one in “${to}”`,
+      );
     },
   );
 });

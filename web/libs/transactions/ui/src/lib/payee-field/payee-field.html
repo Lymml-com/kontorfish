@@ -9,7 +9,8 @@
     id="transaction-payee"
     name="payee"
     type="text"
-    [attr.value]="initial()"
+    [attr.value]="saved()?.name ?? initial()"
+    [attr.readonly]="saved() ? '' : null"
     [attr.role]="suggests() ? 'combobox' : null"
     [attr.aria-autocomplete]="suggests() ? 'list' : null"
     [attr.aria-expanded]="suggests() ? isOpen() : null"
@@ -48,11 +49,17 @@
   }
 </div>
 <p id="transaction-payee-hint" class="payee__hint">
-  {{ t(suggests() ? 'payeeHint' : 'optional') }}
+  {{
+    t(saved() ? 'transferAccountsFixed' : suggests() ? 'payeeHint' : 'optional')
+  }}
 </p>
 <!-- Always there, so that a screen reader announces what changes in it. -->
 <p id="transaction-payee-transfer" class="payee__transfer" role="status">
   @if (picked(); as account) {
-    {{ t('transferHint', { account: account.name }) }}
+    {{
+      t(saved() ? 'savedTransferHint' : 'transferHint', {
+        account: account.name,
+      })
+    }}
   }
 </p>

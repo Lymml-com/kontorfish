@@ -114,6 +114,7 @@ export const Edit = meta.story({
       payee: 'Corner shop',
       description: '',
       version: 7,
+      otherVersion: null,
     });
   },
 });
@@ -167,11 +168,30 @@ const transferStore = {
   opened: signal(transfer).asReadonly(),
 };
 
-/** A transfer shows its details instead of the form. Deleting it sends the versions of both sides. */
+/** Editing and deleting a transfer send the versions of both sides. */
+export const EditTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Income'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(transferStore.edit).toHaveBeenCalledExactlyOnceWith('a', {
+      accountId: '1',
+      amount: 350,
+      date: '2026-12-01',
+      title: 'Coffee',
+      payee: '',
+      otherAccountId: '2',
+      description: '',
+      version: 7,
+      otherVersion: 8,
+    });
+  },
+});
+
 export const DeleteTransfer = meta.story({
   decorators: [withFakeStore(transferStore)],
   play: async ({ canvas, userEvent }) => {
-    await expect(canvas.queryByLabelText('Amount')).toBeNull();
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete transfer' }),
     );

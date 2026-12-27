@@ -41,12 +41,16 @@ export class PayeeField {
   /** To pick from. Without any, it is an ordinary text field. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
 
+  /** The Account of a transfer's other side. It is shown instead of a payee and can't be replaced yet. */
+  readonly saved = input<OtherAccountView | null>(null);
+
   protected readonly t = injectTranslate(transactionsTranslations);
 
   private readonly text = signal('');
   private readonly pickedId = signal<string | undefined>(undefined);
-  protected readonly picked = computed(() =>
-    this.accounts().find(({ id }) => id === this.pickedId()),
+  protected readonly picked = computed(
+    () =>
+      this.saved() ?? this.accounts().find(({ id }) => id === this.pickedId()),
   );
 
   protected readonly suggests = computed(() => this.accounts().length > 0);

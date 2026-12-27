@@ -13,7 +13,10 @@ describe('PayeeField', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  async function render(accounts: OtherAccountView[] = [savings, visa]) {
+  async function render(
+    accounts: OtherAccountView[] = [savings, visa],
+    saved: OtherAccountView | null = null,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideTranslations(
@@ -26,6 +29,7 @@ describe('PayeeField', () => {
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(PayeeField);
     fixture.componentRef.setInput('accounts', accounts);
+    fixture.componentRef.setInput('saved', saved);
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     const input = element.querySelector('input') as HTMLInputElement;
@@ -144,6 +148,16 @@ describe('PayeeField', () => {
 
     expect(input.value).toBe('');
     expect(value()).toEqual({ payee: '' });
+  });
+
+  it("keeps the Account of a transfer's other side", async () => {
+    const { input, press, value, status } = await render([], savings);
+
+    expect(input.value).toBe('Savings');
+    expect(input.readOnly).toBe(true);
+    expect(await press('ArrowDown')).toBe(false);
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(status()).toContain('also changes the transaction in “Savings”');
   });
 
   it('is an ordinary text field without Accounts', async () => {

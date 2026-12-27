@@ -60,6 +60,8 @@ export interface EditedTransactionView {
   date: string;
   title: string;
   payee: string | null;
+  /** The other side's Account if it is one side of a transfer. */
+  otherAccount?: OtherAccountView | null;
   description: string | null;
 }
 
@@ -97,7 +99,10 @@ interface Entered extends PayeeValue {
 /** Why the amount can't be read. */
 type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
-/** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
+/**
+ * The form for a new transaction or, if there is a `transaction`, for editing and deleting it. For a transfer, that is the
+ * side that was opened, and its Accounts can't be changed yet.
+ */
 @Component({
   selector: 'kf-transaction-form',
   imports: [Confirmation, PayeeField, RouterLink],
@@ -142,6 +147,16 @@ export class TransactionForm {
       this.accounts().find(({ id }) => id === this.chosenId()) ??
       this.initialAccount(),
   );
+
+  /** The other side of the `transaction` if it is a transfer, and the names of the Accounts that the saved money goes from and to. */
+  protected readonly transfer = computed(() => {
+    const { otherAccount, amount } = this.transaction() ?? {};
+    if (!otherAccount || amount === undefined) return null;
+    const own = this.initialAccount().name;
+    const [from, to] =
+      amount < 0 ? [own, otherAccount.name] : [otherAccount.name, own];
+    return { otherAccount, from, to };
+  });
 
   /** To pick instead of a payee. None for an existing transaction, which can't become a transfer yet. */
   protected readonly otherAccounts = computed((): OtherAccountView[] => {

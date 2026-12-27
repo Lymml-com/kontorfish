@@ -20,7 +20,15 @@
   "
 >
   <h2 id="transaction-title">
-    {{ t(transaction() ? 'editTransaction' : 'newTransaction') }}
+    {{
+      t(
+        transfer()
+          ? 'editTransfer'
+          : transaction()
+            ? 'editTransaction'
+            : 'newTransaction'
+      )
+    }}
   </h2>
 
   @if (recurringTransaction(); as recurring) {
@@ -46,6 +54,8 @@
     #accountChoice
     id="transaction-account"
     name="account"
+    [disabled]="!!transfer()"
+    [attr.aria-describedby]="transfer() ? 'transaction-payee-hint' : null"
     (change)="choose(accountChoice.value)"
   >
     @for (choice of accounts(); track choice.id) {
@@ -119,6 +129,7 @@
     #payee
     [initial]="initial().payee"
     [accounts]="otherAccounts()"
+    [saved]="transfer()?.otherAccount ?? null"
   />
 
   <label for="transaction-description">{{ t('description') }}</label>
@@ -145,7 +156,7 @@
       [disabled]="saving() || !interactive()"
       (click)="confirmsDeletion.set(true)"
     >
-      {{ t('deleteTransaction') }}
+      {{ t(transfer() ? 'deleteTransfer' : 'deleteTransaction') }}
     </button>
   }
 </form>
@@ -156,7 +167,18 @@
     [confirmLabel]="t('delete')"
     (answered)="answerDeletion($event)"
   >
-    <p>{{ t('deleteExplanation') }}</p>
+    <p>
+      @if (transfer(); as transfer) {
+        {{
+          t('deleteTransferExplanation', {
+            from: transfer.from,
+            to: transfer.to,
+          })
+        }}
+      } @else {
+        {{ t('deleteExplanation') }}
+      }
+    </p>
   </kf-confirmation>
 }
 
