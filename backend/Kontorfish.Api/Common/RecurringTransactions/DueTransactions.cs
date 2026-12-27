@@ -35,7 +35,7 @@ public static class DueTransactions
     /// <param name="db">Should be a new one, because it saves everything it tracks.</param>
     /// <param name="ids">Recurring transactions, of which at least one exists. The attempt uses the Account of one of them.</param>
     /// <param name="cancellationToken">Cancels the attempt.</param>
-    public static async Task TryOutCreatingAsync(
+    public static async Task EnsureTransactionsCanBeCreatedAsync(
         this KontorfishDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

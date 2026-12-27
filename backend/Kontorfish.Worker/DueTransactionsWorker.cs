@@ -67,7 +67,7 @@ public sealed partial class DueTransactionsWorker(
         await using var scope = scopes.CreateAsyncScope();
         try
         {
-            await DatabaseOf(scope).TryOutCreatingAsync(ids, cancellationToken);
+            await DatabaseOf(scope).EnsureTransactionsCanBeCreatedAsync(ids, cancellationToken);
             return true;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

@@ -102,6 +102,22 @@ public sealed class DueTransactionsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0, IntervalUnit.Weeks)]
+    [InlineData(0, IntervalUnit.Months)]
+    [InlineData(0, IntervalUnit.Years)]
+    [InlineData(-1, IntervalUnit.Weeks)]
+    [InlineData(-1, IntervalUnit.Months)]
+    public async Task Fails_instead_of_going_on_forever_if_the_date_does_not_move_on(int count, IntervalUnit unit)
+    {
+        var recurring = await AddAsync("2027-01-31", count, unit);
+        // An endless loop would otherwise use up the memory.
+        var created = 0;
+        _db.ChangeTracker.Tracked += (_, _) => Assert.True(++created <= 10, "It goes on forever.");
+
+        Assert.Throws<InvalidOperationException>(() => _db.CreateDue(recurring, StartOf(new DateOnly(2027, 1, 31))));
+    }
+
+    [Theory]
     [InlineData("Pacific/Kiritimati", "2027-01-10", "2027-01-09T10:00Z")]
     [InlineData("Pacific/Pago_Pago", "2027-01-10", "2027-01-10T11:00Z")]
     // Berlin's clocks change on 28 March and 31 October.

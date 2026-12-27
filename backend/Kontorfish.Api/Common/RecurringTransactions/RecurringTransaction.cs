@@ -88,13 +88,20 @@ public sealed class RecurringTransaction
 
     private void GoToFollowingDate()
     {
-        NextDate = IntervalUnit switch
+        var following = IntervalUnit switch
         {
             IntervalUnit.Weeks => NextDate.AddDays(7 * IntervalCount),
             IntervalUnit.Months => InMonthsOnOriginalDay(IntervalCount),
             IntervalUnit.Years => InMonthsOnOriginalDay(12 * IntervalCount),
             _ => throw new InvalidOperationException($"Unknown interval unit {IntervalUnit}."),
         };
+        // Only possible if the interval was changed in the database. The callers' loops would never end.
+        if (following <= NextDate)
+        {
+            throw new InvalidOperationException($"An interval of {IntervalCount} {IntervalUnit} doesn't lead to a later date.");
+        }
+
+        NextDate = following;
         if (IntervalUnit is IntervalUnit.Weeks)
         {
             // For when the User changes the interval to months or years later.

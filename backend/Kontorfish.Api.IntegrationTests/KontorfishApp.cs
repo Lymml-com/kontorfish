@@ -32,6 +32,13 @@ internal static class KontorfishApp
         return app;
     }
 
+    /// <summary>Makes the worker write its heartbeat to this file, as in the image.</summary>
+    public static IResourceBuilder<IResourceWithEnvironment> ConfigureWorker(IDistributedApplicationBuilder builder, string heartbeatFile)
+    {
+        var worker = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == KontorfishResources.Worker);
+        return builder.CreateResourceBuilder(worker).WithEnvironment("Kontorfish__WorkerHeartbeatFile", heartbeatFile);
+    }
+
     public static Task WaitForHealthyAsync(DistributedApplication app, string resourceName, CancellationToken ct) =>
         app.ResourceNotifications.WaitForResourceHealthyAsync(resourceName, ct).WaitAsync(StartupTimeout, ct);
 

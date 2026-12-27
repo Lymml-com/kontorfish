@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
+using Kontorfish.Api.IntegrationTests.Features.Authentication;
 using Kontorfish.Api.IntegrationTests.Features.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,8 +55,8 @@ public sealed class WorkerTests(SharedApp sharedApp)
             var unwanted = created.Single(t => Describe(t) == $"Missed {today:yyyy-MM-dd}").GetProperty("id").GetGuid();
             using var deleted = await TransactionsApi.DeleteAsync(browser, unwanted, ct);
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-            // Once this one is created, the worker has checked again.
             await StopWithoutHeartbeatAsync(app, ct);
+            // Once this one is created, the worker has checked again.
             await MakeDueAsync(db, later, today, ct);
             await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct);
 
@@ -63,7 +64,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             Assert.Contains($"Later {today:yyyy-MM-dd}", afterwards.Select(Describe));
             Assert.DoesNotContain($"Missed {today:yyyy-MM-dd}", afterwards.Select(Describe));
             // From this check, in which the broken one failed again.
-            await WaitForHeartbeatAsync(ct);
+            await WaitForHeartbeatAsync(sharedApp.WorkerHeartbeatFile, ct);
         }
     }
 
@@ -85,7 +86,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
 
             await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct);
 
-            await WaitForHeartbeatAsync(ct);
+            await WaitForHeartbeatAsync(sharedApp.WorkerHeartbeatFile, ct);
             Assert.Equal(before, await db.Transactions.Select(t => t.Id).ToListAsync(ct));
         }
     }
@@ -93,32 +94,39 @@ public sealed class WorkerTests(SharedApp sharedApp)
     [Fact]
     public async Task There_is_no_heartbeat_while_the_database_is_read_only()
     {
+        const string alterDatabase = $"ALTER DATABASE {KontorfishResources.Database}";
         var ct = TestContext.Current.CancellationToken;
-        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
-        using (browser)
+        var files = Directory.CreateTempSubdirectory();
+        try
         {
+            var heartbeatFile = Path.Combine(files.FullName, "worker-heartbeat");
+            await using var app = await KontorfishApp.StartAsync(
+                builder => KontorfishApp.ConfigureWorker(builder, heartbeatFile).WithExplicitStart(), ct);
+            await KontorfishApp.WaitForHealthyAsync(app, KontorfishResources.Api, ct);
+            using var browser = KontorfishApp.CreateBrowser(app);
+            using var signUp = await FirstUser.PostSignUpAsync(browser, FirstUser.Email, FirstUser.Password, ct);
+            signUp.EnsureSuccessStatusCode();
+            await FirstUser.SignInAsync(browser, ct);
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
             var rent = await SetUpWeeklyAsync(browser, account, "Rent", ct);
             await using var db = await Database.OpenAsync(app, ct);
-            await StopWithoutHeartbeatAsync(app, ct);
+            // Stays open, because the setting only applies to new connections: this one can still change it back.
+            await db.Database.OpenConnectionAsync(ct);
             await MakeDueAsync(db, rent, TransactionsApi.Today, ct);
-            try
-            {
-                await SetReadOnlyAsync(db, true, ct);
-                await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct);
 
-                await WaitForWorkerLogAsync(app, "No transaction can be created at all.", ct);
-                Assert.False(File.Exists(sharedApp.WorkerHeartbeatFile));
-            }
-            finally
-            {
-                // Even if the test was cancelled, because the other tests use the same database.
-                await SetReadOnlyAsync(db, false, CancellationToken.None);
-            }
+            await db.Database.ExecuteSqlRawAsync($"{alterDatabase} SET default_transaction_read_only = on", ct);
+            await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct);
+            await WaitForWorkerLogAsync(app, "No transaction can be created at all.", ct);
+            Assert.False(File.Exists(heartbeatFile));
 
+            await db.Database.ExecuteSqlRawAsync($"{alterDatabase} RESET default_transaction_read_only", ct);
             await CheckNowAsync(app, ct);
-            await WaitForHeartbeatAsync(ct);
+            await WaitForHeartbeatAsync(heartbeatFile, ct);
             Assert.Single(await WaitForTransactionsAsync(browser, account, 1, ct));
+        }
+        finally
+        {
+            files.Delete(recursive: true);
         }
     }
 
@@ -281,30 +289,6 @@ public sealed class WorkerTests(SharedApp sharedApp)
         File.Delete(sharedApp.WorkerHeartbeatFile);
     }
 
-    /// <summary>
-    /// Changes the server's configuration instead of the database's, because that also applies to connections that are
-    /// already open: none in a pool stays read-only afterwards.
-    /// </summary>
-    private static async Task SetReadOnlyAsync(DbContext db, bool isReadOnly, CancellationToken ct)
-    {
-        await db.Database.ExecuteSqlRawAsync(
-            isReadOnly
-                ? "ALTER SYSTEM SET default_transaction_read_only = on"
-                : "ALTER SYSTEM RESET default_transaction_read_only",
-            ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_reload_conf()", ct);
-
-        // The server reloads it in the background.
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        var expected = isReadOnly ? "on" : "off";
-        while (await db.Database.SqlQuery<string>($"SELECT current_setting('default_transaction_read_only') AS \"Value\"")
-            .SingleAsync(timeout.Token) != expected)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(100), timeout.Token);
-        }
-    }
-
     /// <summary>Waits until the worker has logged this, now or earlier.</summary>
     private static async Task WaitForWorkerLogAsync(DistributedApplication app, string message, CancellationToken ct)
     {
@@ -324,11 +308,11 @@ public sealed class WorkerTests(SharedApp sharedApp)
         Assert.Fail($"The worker's log ended without: {message}");
     }
 
-    private async Task WaitForHeartbeatAsync(CancellationToken ct)
+    private static async Task WaitForHeartbeatAsync(string file, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!File.Exists(sharedApp.WorkerHeartbeatFile))
+        while (!File.Exists(file))
         {
             await Task.Delay(TimeSpan.FromMilliseconds(100), timeout.Token);
         }
