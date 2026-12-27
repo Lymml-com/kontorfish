@@ -35,9 +35,11 @@ const coffee: OpenedTransaction = {
   date: '2026-12-01',
   title: 'Coffee',
   payee: 'Corner shop',
+  otherAccount: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Morning coffee' },
   version: 7,
+  otherVersion: null,
 };
 
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
@@ -148,7 +150,37 @@ export const Delete = meta.story({
     );
 
     await waitFor(() =>
-      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7),
+      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7, null),
+    );
+  },
+});
+
+const transfer: OpenedTransaction = {
+  ...coffee,
+  payee: null,
+  otherAccount: { id: '2', name: 'Visa' },
+  recurringTransaction: null,
+  otherVersion: 8,
+};
+const transferStore = {
+  ...fakeStore('loaded'),
+  opened: signal(transfer).asReadonly(),
+};
+
+/** A transfer shows its details instead of the form. Deleting it sends the versions of both sides. */
+export const DeleteTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByLabelText('Amount')).toBeNull();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete transfer' }),
+    );
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() =>
+      expect(transferStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7, 8),
     );
   },
 });

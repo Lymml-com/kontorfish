@@ -28,6 +28,11 @@ import {
   parseUnsigned,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
+import {
+  OtherAccountView,
+  PayeeField,
+  PayeeValue,
+} from '../payee-field/payee-field';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 /** An Account that the transaction can belong to. */
@@ -37,14 +42,13 @@ export interface FormAccountView {
   currency: string;
 }
 
-export interface TransactionFormValue {
+export interface TransactionFormValue extends PayeeValue {
   accountId: string;
   /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
   amount: number | null;
   /** A calendar day, such as `2026-12-31`. */
   date: string | null;
   title: string;
-  payee: string;
   description: string;
   /** The User has accepted that it is dated before the starting balance. */
   acceptBeforeStart?: boolean;
@@ -78,14 +82,15 @@ export type TransactionFormError =
 export interface BeforeStartView {
   reason: 'beforeStart';
   start: string;
+  /** The name of the Account that starts then, if it is a transfer. Otherwise, it is the transaction's own. */
+  account?: string;
 }
 
-interface Entered {
+interface Entered extends PayeeValue {
   isExpense: boolean;
   amount: string;
   date: string;
   title: string;
-  payee: string;
   description: string;
 }
 
@@ -95,7 +100,7 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 /** The form for a new transaction or, if there is a `transaction`, for editing and deleting it. */
 @Component({
   selector: 'kf-transaction-form',
-  imports: [Confirmation, RouterLink],
+  imports: [Confirmation, PayeeField, RouterLink],
   templateUrl: './transaction-form.html',
   styleUrl: './transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -137,6 +142,15 @@ export class TransactionForm {
       this.accounts().find(({ id }) => id === this.chosenId()) ??
       this.initialAccount(),
   );
+
+  /** To pick instead of a payee. None for an existing transaction, which can't become a transfer yet. */
+  protected readonly otherAccounts = computed((): OtherAccountView[] => {
+    if (this.transaction()) return [];
+    const own = this.account();
+    return this.accounts().filter(
+      ({ id, currency }) => id !== own.id && currency === own.currency,
+    );
+  });
 
   protected readonly example = computed(() =>
     exampleAmount(this.account().currency, this.format().numbers),
@@ -181,15 +195,11 @@ export class TransactionForm {
   private readonly lastSubmitted = signal<TransactionFormValue | undefined>(
     undefined,
   );
-  /** The warning about what was submitted last, until the User answers it. */
-  protected readonly warning = linkedSignal({
+  /** The warnings about what was submitted last, one for each Account affected, until the User answers them. */
+  protected readonly warnings = linkedSignal({
     source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
-    computation: ({ errors, submitted }) =>
-      submitted ? errors.find(isBeforeStart) : undefined,
-  });
-  protected readonly warningStart = computed(() => {
-    const warning = this.warning();
-    return warning ? formatDay(warning.start, this.dateFormat()) : '';
+    computation: ({ errors, submitted }): BeforeStartView[] =>
+      submitted ? errors.filter(isBeforeStart) : [],
   });
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
@@ -234,11 +244,18 @@ export class TransactionForm {
 
   /** "Go back" leaves everything as it was entered. */
   protected answerWarning(saveAnyway: boolean): void {
-    this.warning.set(undefined);
+    this.warnings.set([]);
     const value = this.lastSubmitted();
     if (saveAnyway && value) {
       this.submitted.emit({ ...value, acceptBeforeStart: true });
     }
+  }
+
+  protected explanation({ start, account }: BeforeStartView): string {
+    const day = formatDay(start, this.dateFormat());
+    return account === undefined
+      ? this.t('beforeStartExplanation', { start: day })
+      : this.t('beforeStartOf', { account, start: day });
   }
 
   protected answerDeletion(confirmed: boolean): void {

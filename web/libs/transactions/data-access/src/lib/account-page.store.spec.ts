@@ -30,6 +30,7 @@ const groceries = {
   amount: -1250,
   title: 'Groceries',
   payee: null,
+  otherAccount: null,
   recurringTransactionId: null,
 };
 const rent = {
@@ -37,6 +38,7 @@ const rent = {
   id: 'r',
   date: '2027-01-01',
   amount: -120000,
+  otherAccount: null,
   recurringTransactionId: 'x',
 };
 
@@ -139,6 +141,7 @@ describe('AccountPageStore', () => {
       id: 's',
       date: '2026-11-30',
       amount: 2000,
+      otherAccount: null,
       recurringTransactionId: 'y',
     };
     const bonus = { ...groceries, id: 'b', date: '2026-11-01', amount: 500 };

@@ -35,6 +35,7 @@ const groceries = {
   amount: -1250,
   title: 'Groceries',
   payee: null,
+  otherAccount: null,
   recurringTransactionId: null,
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
@@ -47,9 +48,11 @@ const loadedTransaction = {
   date: '2026-12-01',
   title: 'Groceries',
   payee: null,
+  otherAccount: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Weekly box' },
   version: 7,
+  otherVersion: null,
 };
 const coffee: NewTransaction = {
   amount: -350,
@@ -344,7 +347,7 @@ describe('TransactionsStore', () => {
   it('deletes a transaction and loads an open list again', async () => {
     const { store, http } = await setupLoaded();
 
-    const deleted = store.delete('a', 7);
+    const deleted = store.delete('a', 7, null);
     expect(store.saving()).toBe(true);
     http
       .expectOne({ method: 'DELETE', url: deletionUrl })
@@ -359,24 +362,35 @@ describe('TransactionsStore', () => {
     await stable();
   });
 
+  it('deletes a transfer with the versions of both sides', async () => {
+    const { store, http } = setup();
+
+    const deleted = store.delete('a', 7, 8);
+    http
+      .expectOne({ method: 'DELETE', url: `${deletionUrl}&otherVersion=8` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(await deleted).toBe(true);
+  });
+
   it('tells a failed deletion apart from one without an answer, after which trying again succeeds', async () => {
     const { store, http } = setup();
 
-    const failed = store.delete('a', 7);
+    const failed = store.delete('a', 7, null);
     http
       .expectOne(deletionUrl)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     expect(await failed).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
 
-    const unanswered = store.delete('a', 7);
+    const unanswered = store.delete('a', 7, null);
     http
       .expectOne(deletionUrl)
       .error(new ProgressEvent('error'), { status: 0, statusText: '-' });
     expect(await unanswered).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
 
-    const again = store.delete('a', 7);
+    const again = store.delete('a', 7, null);
     http
       .expectOne(deletionUrl)
       .flush(null, { status: 404, statusText: 'Not Found' });
@@ -393,7 +407,7 @@ describe('TransactionsStore', () => {
     expect(await edited).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'outdated' }]);
 
-    const deleted = store.delete('a', 7);
+    const deleted = store.delete('a', 7, null);
     http.expectOne(deletionUrl).flush(null, conflict);
     expect(await deleted).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'outdated' }]);
@@ -459,6 +473,34 @@ describe('TransactionsStore', () => {
         ]);
       },
     );
+
+    it('names every Account of a transfer that starts later', async () => {
+      const { store, http } = setup();
+
+      const saved = store.record('1', { ...coffee, otherAccountId: '2' });
+      const request = http.expectOne(url);
+      expect(request.request.body.otherAccountId).toBe('2');
+      const [{ pointer, code }] = warning.errors;
+      request.flush(
+        {
+          errors: [
+            {
+              pointer,
+              code,
+              params: { start: '2026-12-03', account: 'Wallet' },
+            },
+            { pointer, code, params: { start: '2026-12-05', account: 'Visa' } },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(await saved).toBe(false);
+      expect(store.errors()).toEqual([
+        { reason: 'beforeStart', start: '2026-12-03', account: 'Wallet' },
+        { reason: 'beforeStart', start: '2026-12-05', account: 'Visa' },
+      ]);
+    });
 
     it.each(saves)(
       'says that the User has accepted it when %s anyway',

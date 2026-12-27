@@ -14,8 +14,8 @@
       amount: amount.value,
       date: date.value,
       title: title.value,
-      payee: payee.value,
       description: description.value,
+      ...payee.value(),
     })
   "
 >
@@ -115,18 +115,11 @@
     [attr.value]="initial().title"
   />
 
-  <label for="transaction-payee">{{ t('payee') }}</label>
-  <input
+  <kf-payee-field
     #payee
-    id="transaction-payee"
-    name="payee"
-    type="text"
-    [attr.value]="initial().payee"
-    aria-describedby="transaction-payee-hint"
+    [initial]="initial().payee"
+    [accounts]="otherAccounts()"
   />
-  <p id="transaction-payee-hint" class="transaction__hint">
-    {{ t('optional') }}
-  </p>
 
   <label for="transaction-description">{{ t('description') }}</label>
   <!-- Its content is its starting value, like the attribute of the other fields. -->
@@ -167,13 +160,15 @@
   </kf-confirmation>
 }
 
-@if (warning()) {
+@if (warnings().length > 0) {
   <kf-confirmation
     [question]="t('beforeStartQuestion')"
     [confirmLabel]="t('saveAnyway')"
     [cancelLabel]="t('goBack')"
     (answered)="answerWarning($event)"
   >
-    <p>{{ t('beforeStartExplanation', { start: warningStart() }) }}</p>
+    @for (warning of warnings(); track $index) {
+      <p>{{ explanation(warning) }}</p>
+    }
   </kf-confirmation>
 }

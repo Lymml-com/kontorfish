@@ -13,11 +13,13 @@ import { AccountPageStore } from './account-page.store';
 
 /**
  * Saving would put a transaction before the starting balance, which may already include it. Sending it again with
- * `acceptBeforeStart` saves it anyway. `start` is the day the Account starts, such as `2026-12-01`.
+ * `acceptBeforeStart` saves it anyway. `start` is the day the Account starts, such as `2026-12-01`, and `account` its name if it
+ * is a transfer, which can be before the start of either Account.
  */
 interface BeforeStartError {
   reason: 'beforeStart';
   start: string;
+  account?: string;
 }
 
 /** Why a transaction or starting balance wasn't saved or deleted. */
@@ -38,13 +40,18 @@ export function withTransactionSaving() {
 }
 
 function beforeStartErrorsOf(error: unknown): BeforeStartError[] | null {
-  // The API sends it only once the input is valid, so it comes alone.
-  const warning = readInputErrors(error)?.find(
+  // The API sends it only once the input is valid, so there is nothing else.
+  const warnings = (readInputErrors(error) ?? []).filter(
     ({ code }) => code === 'date.beforeStart',
   );
-  return warning
-    ? [{ reason: 'beforeStart', start: String(warning.params?.['start']) }]
-    : null;
+  if (warnings.length === 0) return null;
+  return warnings.map(({ params }) => ({
+    reason: 'beforeStart',
+    start: String(params?.['start']),
+    ...(params?.['account'] === undefined
+      ? {}
+      : { account: String(params['account']) }),
+  }));
 }
 
 /** For saving something new. */

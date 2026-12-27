@@ -30,7 +30,7 @@ import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
 
-/** An expense or income that can be edited, with its Account. */
+/** An expense, income or one side of a transfer, with its Account. Only a transfer can't be edited. */
 export type OpenedTransaction = GetTransactionResponse;
 
 /**
@@ -131,13 +131,18 @@ export const TransactionsStore = signalStore(
         editErrorsOf,
       ),
     /**
-     * Resolves to whether the transaction is gone, also if it already was. `version` is that of the opened transaction.
+     * Resolves to whether the transaction is gone, also if it already was. The versions are those of the opened
+     * transaction. If it is a transfer, the other side is gone, too.
      */
-    delete: (id: string, version: number): Promise<boolean> =>
+    delete: (
+      id: string,
+      version: number,
+      otherVersion: number | null,
+    ): Promise<boolean> =>
       store._remove(
         store._api.deleteTransaction(
           id,
-          { version },
+          { version, otherVersion: otherVersion ?? undefined },
           { timeout: saveTimeoutMs },
         ),
       ),

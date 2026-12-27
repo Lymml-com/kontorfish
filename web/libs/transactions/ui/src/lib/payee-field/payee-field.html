@@ -1,0 +1,58 @@
+<label for="transaction-payee">{{ t('payee') }}</label>
+<div class="payee__suggesting">
+  <!--
+    Always the same element, so that nothing entered is lost when there is no Account to suggest any more. Its value is
+    an attribute, because a property would replace what was entered before the app runs in the browser.
+  -->
+  <input
+    #field
+    id="transaction-payee"
+    name="payee"
+    type="text"
+    [attr.value]="initial()"
+    [attr.role]="suggests() ? 'combobox' : null"
+    [attr.aria-autocomplete]="suggests() ? 'list' : null"
+    [attr.aria-expanded]="suggests() ? isOpen() : null"
+    [attr.aria-controls]="isOpen() ? 'transaction-payee-accounts' : null"
+    [attr.aria-activedescendant]="
+      active() >= 0 ? 'transaction-payee-account-' + active() : null
+    "
+    aria-describedby="transaction-payee-hint transaction-payee-transfer"
+    (input)="type(field.value)"
+    (click)="open()"
+    (keydown)="press($event)"
+    (blur)="close()"
+  />
+  @if (isOpen()) {
+    <ul
+      id="transaction-payee-accounts"
+      role="listbox"
+      [attr.aria-label]="t('yourAccounts')"
+    >
+      @for (suggestion of suggestions(); track suggestion.id) {
+        <!-- Pressing the mouse button would otherwise move the focus, which closes the list before the click. -->
+        <!-- The text field keeps the focus and has the keys, as is usual for a combobox. -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+        <li
+          #option
+          role="option"
+          [id]="'transaction-payee-account-' + $index"
+          [attr.aria-selected]="$index === active()"
+          (mousedown)="$event.preventDefault()"
+          (click)="pick(suggestion)"
+        >
+          {{ suggestion.name }}
+        </li>
+      }
+    </ul>
+  }
+</div>
+<p id="transaction-payee-hint" class="payee__hint">
+  {{ t(suggests() ? 'payeeHint' : 'optional') }}
+</p>
+<!-- Always there, so that a screen reader announces what changes in it. -->
+<p id="transaction-payee-transfer" class="payee__transfer" role="status">
+  @if (picked(); as account) {
+    {{ t('transferHint', { account: account.name }) }}
+  }
+</p>

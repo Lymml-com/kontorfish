@@ -8,6 +8,7 @@ import {
   MoneyFormat,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
+import { OtherAccountView } from '../payee-field/payee-field';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 export interface TransactionView {
@@ -20,6 +21,8 @@ export interface TransactionView {
   amount: number;
   title: string | null;
   payee: string | null;
+  /** If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. */
+  otherAccount: OtherAccountView | null;
   /** The recurring transaction that created it, if any. */
   recurringTransactionId: string | null;
 }

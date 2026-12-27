@@ -73,6 +73,7 @@ export const WithTransactions = meta.story({
         amount: 300000,
         title: 'Salary',
         payee: 'Employer',
+        otherAccount: null,
         recurringTransactionId: null,
       },
       {
@@ -82,6 +83,7 @@ export const WithTransactions = meta.story({
         amount: -11250,
         title: 'Groceries',
         payee: null,
+        otherAccount: null,
         recurringTransactionId: null,
       },
       {
@@ -91,6 +93,7 @@ export const WithTransactions = meta.story({
         amount: 10000,
         title: null,
         payee: null,
+        otherAccount: null,
         recurringTransactionId: null,
       },
     ],
@@ -147,6 +150,7 @@ const rent: TransactionView = {
   amount: -298750,
   title: 'Rent',
   payee: null,
+  otherAccount: null,
   recurringTransactionId: null,
 };
 
@@ -197,7 +201,7 @@ export const WithUpcoming = meta.story({
 export const FromRecurringTransaction = meta.story({
   decorators: [inPhoneWidth],
   args: {
-    upcoming: [{ ...rent, recurringTransactionId: 'x' }],
+    upcoming: [{ ...rent, otherAccount: null, recurringTransactionId: 'x' }],
     transactions: [
       {
         ...rent,
@@ -205,6 +209,7 @@ export const FromRecurringTransaction = meta.story({
         date: '2026-12-01',
         title: 'A title that is far too long for a phone',
         payee: 'Landlord',
+        otherAccount: null,
         recurringTransactionId: 'x',
       },
       { ...rent, id: 't', date: '2026-12-01', title: 'By hand' },
@@ -275,6 +280,7 @@ export const LongTexts = meta.story({
         amount: -1250,
         title: 'Groceries',
         payee: 'The corner shop with the very long name '.repeat(2).trim(),
+        otherAccount: null,
         recurringTransactionId: null,
       },
       {
@@ -284,6 +290,7 @@ export const LongTexts = meta.story({
         amount: -123456,
         title: 'A title that is far too long for a phone '.repeat(2).trim(),
         payee: 'Corner shop',
+        otherAccount: null,
         recurringTransactionId: null,
       },
     ],
@@ -355,5 +362,52 @@ export const AllShown = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('button')).toBeNull();
+  },
+});
+
+/** Instead of a payee, a transfer shows where the money goes or comes from, which leads to that Account. */
+export const Transfers = meta.story({
+  args: {
+    transactions: [
+      {
+        id: 'b',
+        type: 'ordinary',
+        date: '2026-12-02',
+        amount: -20000,
+        title: 'Savings plan',
+        payee: null,
+        otherAccount: { id: '2', name: 'Savings' },
+        recurringTransactionId: null,
+      },
+      {
+        id: 'a',
+        type: 'ordinary',
+        date: '2026-12-01',
+        amount: 5000,
+        title: 'Cash',
+        payee: null,
+        otherAccount: { id: '3', name: 'Checking' },
+        recurringTransactionId: null,
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [, to, from] = canvas.getAllByRole('row');
+    await expect(to.textContent?.replace(/\s+/g, ' ')).toContain('→ Savings');
+    await expect(from.textContent?.replace(/\s+/g, ' ')).toContain(
+      '← Checking',
+    );
+    await expect(within(to).getByRole('img', { name: 'To' })).toBeVisible();
+    await expect(within(from).getByRole('img', { name: 'From' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Savings' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/2$/),
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Savings plan' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/1\/transactions\/b\/edit$/),
+    );
   },
 });

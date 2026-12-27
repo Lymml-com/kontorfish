@@ -2,13 +2,18 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 const yen = { id: '3', name: 'Yen', currency: 'JPY' };
+
+const suggested = (canvas: { getByRole: (role: string) => HTMLElement }) =>
+  within(canvas.getByRole('listbox'))
+    .getAllByRole('option')
+    .map((option) => option.textContent?.trim());
 
 const meta = preview.meta({
   title: 'Transactions/TransactionForm',
@@ -172,6 +177,161 @@ export const UnreadableAmount = meta.story({
   },
 });
 
+const savings = { id: '4', name: 'Savings', currency: 'EUR' };
+
+/** Only the other Accounts in the same currency are suggested, and only picking one makes a transfer. */
+export const Transfer = meta.story({
+  args: { accounts: [savings, visa, wallet, yen] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await expect(payee).toHaveAccessibleDescription(
+      /^Optional\. Pick one of your Accounts to record a transfer\.\s*$/,
+    );
+    await expect(payee).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.type(canvas.getByLabelText('Amount'), '200');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Savings plan');
+    await userEvent.click(payee);
+    await expect(suggested(canvas)).toEqual(['Savings', 'Visa']);
+
+    await userEvent.type(payee, 'SAV');
+    await expect(suggested(canvas)).toEqual(['Savings']);
+    await userEvent.click(
+      within(canvas.getByRole('listbox')).getByRole('option', {
+        name: 'Savings',
+      }),
+    );
+
+    await expect(payee).toHaveValue('Savings');
+    await expect(payee).toHaveFocus();
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Kontorfish also adds a transaction with the opposite amount to “Savings”.',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      accountId: '1',
+      amount: -20000,
+      date: '2026-12-31',
+      title: 'Savings plan',
+      payee: '',
+      otherAccountId: '4',
+      description: '',
+    });
+  },
+});
+
+export const TransferByKeyboard = meta.story({
+  args: { accounts: [savings, visa, wallet] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    const active = () =>
+      canvas
+        .getAllByRole('option')
+        .find(({ id }) => id === payee.getAttribute('aria-activedescendant'))
+        ?.textContent?.trim();
+    payee.focus();
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(payee).toHaveAttribute('aria-expanded', 'true');
+    await expect(active()).toBe('Savings');
+    await expect(
+      within(canvas.getByRole('listbox')).getByRole('option', {
+        name: 'Savings',
+        selected: true,
+      }),
+    ).toBeVisible();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(active()).toBe('Visa');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await expect(active()).toBe('Visa');
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(payee).not.toHaveAttribute('aria-activedescendant');
+
+    await userEvent.keyboard('vis{ArrowDown}{Enter}');
+    await expect(payee).toHaveValue('Visa');
+    await expect(args.submitted).not.toHaveBeenCalled();
+
+    // With nothing to pick, Enter submits as in every other field.
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: '', otherAccountId: '2' }),
+    );
+  },
+});
+
+/** Text is a payee, even if it is the name of an Account, and also after one was picked. */
+export const PayeeLikeAnAccount = meta.story({
+  args: { accounts: [savings, visa, wallet] },
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.type(payee, 'Savings');
+    await userEvent.click(save);
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: 'Savings' }),
+    );
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+
+    await userEvent.click(payee);
+    await userEvent.click(
+      within(canvas.getByRole('listbox')).getByRole('option', {
+        name: 'Savings',
+      }),
+    );
+    await expect(canvas.getByRole('status')).not.toBeEmptyDOMElement();
+    await userEvent.type(payee, ' bank');
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: 'Savings bank' }),
+    );
+    for (const [value] of args.submitted.mock.calls) {
+      await expect(value).not.toHaveProperty('otherAccountId');
+    }
+  },
+});
+
+/** Choosing another Account keeps the one picked instead of a payee, unless it is the same or in another currency. */
+export const TransferFromAnotherAccount = meta.story({
+  args: { accounts: [savings, visa, wallet, yen] },
+  play: async ({ args, canvas, userEvent }) => {
+    const account = canvas.getByLabelText('Account');
+    const payee = canvas.getByLabelText('Payee');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    const pickSavings = async () => {
+      await userEvent.click(payee);
+      await userEvent.click(
+        within(canvas.getByRole('listbox')).getByRole('option', {
+          name: 'Savings',
+        }),
+      );
+    };
+    await pickSavings();
+    await userEvent.selectOptions(account, 'Visa');
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accountId: '2', otherAccountId: '4' }),
+    );
+
+    await userEvent.selectOptions(account, 'Savings');
+    await waitFor(() => expect(payee).toHaveValue(''));
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+
+    await userEvent.selectOptions(account, 'Wallet');
+    await pickSavings();
+    await userEvent.selectOptions(account, 'Yen');
+    await waitFor(() => expect(payee).toHaveValue(''));
+    // Nothing to pick, but what is entered stays.
+    await userEvent.type(payee, 'Shop');
+    await expect(payee).not.toHaveAttribute('role');
+    await userEvent.selectOptions(account, 'Wallet');
+    await expect(payee).toHaveValue('Shop');
+  },
+});
+
 /** What the API rejects, with the values it sends for the messages in the User's formats. */
 export const Rejected = meta.story({
   args: {
@@ -179,6 +339,20 @@ export const Rejected = meta.story({
       { reason: 'invalidInput', code: 'account.unknown', params: {} },
       { reason: 'invalidInput', code: 'account.otherWorkspace', params: {} },
       { reason: 'invalidInput', code: 'account.otherCurrency', params: {} },
+      { reason: 'invalidInput', code: 'otherAccount.same', params: {} },
+      { reason: 'invalidInput', code: 'otherAccount.unknown', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'otherAccount.otherWorkspace',
+        params: {},
+      },
+      {
+        reason: 'invalidInput',
+        code: 'otherAccount.otherCurrency',
+        params: {},
+      },
+      { reason: 'invalidInput', code: 'payee.withOtherAccount', params: {} },
+      { reason: 'invalidInput', code: 'transfer.notEditable', params: {} },
       { reason: 'invalidInput', code: 'amount.zero', params: {} },
       {
         reason: 'invalidInput',
@@ -216,6 +390,12 @@ export const Rejected = meta.story({
       "This Account doesn't exist any more. Choose another one.",
       'This Account is in another Workspace. Choose another one.',
       'This Account has another currency. Choose another one.',
+      'A transfer needs two different Accounts. Pick another one.',
+      "The Account you picked doesn't exist any more. Pick another one.",
+      'The Account you picked is in another Workspace. Pick another one.',
+      'The Account you picked has another currency. Pick another one.',
+      'Enter a payee or pick an Account, not both.',
+      "A transfer can't be edited yet. Delete it and record it again.",
       "The amount can't be 0.",
       'The amount can be at most € 10,000,000,000.00.',
       'Enter a date.',
@@ -247,6 +427,8 @@ export const Edit = meta.story({
     ).toBeVisible();
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('1,234.50');
+    // It can't become a transfer yet.
+    await expect(canvas.getByLabelText('Payee')).not.toHaveAttribute('role');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenLastCalledWith({
@@ -450,5 +632,38 @@ export const BeforeStart = meta.story({
     );
     await expect(args.submitted).toHaveBeenCalledTimes(3);
     await expect(canvas.queryByRole('dialog')).toBeNull();
+  },
+});
+
+/** Either Account of a transfer can start later, so the warning says which. */
+export const TransferBeforeStart = meta.story({
+  args: {
+    errors: [
+      { reason: 'beforeStart', start: '2026-12-01', account: 'Wallet' },
+      { reason: 'beforeStart', start: '2026-12-05', account: 'Visa' },
+    ],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(canvas.getByRole('listbox')).getByRole('option', { name: 'Visa' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    const dialog = await canvas.findByRole('dialog', {
+      name: 'Save it before the Account starts?',
+    });
+    await expect(dialog).toHaveTextContent('“Wallet” starts on 01.12.2026.');
+    await expect(dialog).toHaveTextContent('“Visa” starts on 05.12.2026.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save anyway' }));
+
+    await waitFor(() =>
+      expect(args.submitted).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          otherAccountId: '2',
+          acceptBeforeStart: true,
+        }),
+      ),
+    );
   },
 });

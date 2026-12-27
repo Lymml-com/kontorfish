@@ -18,7 +18,7 @@ import {
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { of } from 'rxjs';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { NewTransactionPage } from './new-transaction-page';
 
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
@@ -102,6 +102,25 @@ export const Record = meta.story({
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/accounts\/1$/),
+    );
+  },
+});
+
+const transferStore = fakeStore('loaded');
+
+export const RecordTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Amount'), '3.50');
+    await userEvent.type(canvas.getByLabelText('Payee'), 'vis');
+    await userEvent.click(
+      within(canvas.getByRole('listbox')).getByRole('option', { name: 'Visa' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(transferStore.record).toHaveBeenCalledExactlyOnceWith(
+      '1',
+      expect.objectContaining({ payee: '', otherAccountId: '2' }),
     );
   },
 });
