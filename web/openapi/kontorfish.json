@@ -1965,7 +1965,7 @@
         "properties": {
           "accountId": {
             "type": "string",
-            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.",
+            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.\nOne side of a transfer can't be moved yet.",
             "format": "uuid"
           },
           "version": {
@@ -2018,9 +2018,25 @@
             "type": "boolean",
             "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
             "default": false
+          },
+          "otherVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The `otherVersion` that was read with it if it is one side of a transfer. If the other side has changed since, the API\nanswers 409, too.",
+            "format": "uint32"
+          },
+          "otherAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected.",
+            "format": "uuid"
           }
         },
-        "description": "Replaces everything that a User can change, so what is left out is removed."
+        "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one. Everything else belongs to this side alone."
       },
       "ForgotPasswordRequest": {
         "required": [

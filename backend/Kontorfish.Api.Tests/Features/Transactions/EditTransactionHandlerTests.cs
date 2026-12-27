@@ -66,20 +66,56 @@ public sealed class EditTransactionHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Rejects_a_transfer_unless_the_version_is_outdated()
+    public async Task Rejects_an_outdated_version_of_either_side_of_a_transfer()
     {
-        var workspace = await AddWorkspaceAsync(Alice);
-        var account = await AddAccountAsync(workspace, "EUR");
-        var side = await AddExpenseAsync(account);
-        _db.AddOtherSide(side, (await AddAccountAsync(workspace, "EUR")).Id);
+        var (side, other) = await AddTransferAsync();
+        // Only the database sets it.
+        _db.Entry(other).Property(t => t.Version).CurrentValue = 8;
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        foreach (var id in (Guid[])[side.Id, side.OtherSideId!.Value])
+        foreach (var (edited, otherVersion) in (ValueTuple<Transaction, uint?>[])[(side, 7), (side, null), (other, 1)])
         {
-            var rejected = await HandleAsync(Alice, id, account.Id);
-            Assert.Equal(["transfer.notEditable"], Assert.IsType<InvalidInput>(rejected.Result).Errors.Select(error => error.Code));
-            Assert.IsType<Conflict>((await HandleAsync(Alice, id, account.Id, outdatedBy: 1)).Result);
+            var result = await HandleAsync(Alice, edited.Id, Guid.NewGuid(), otherVersion: otherVersion);
+            Assert.IsType<Conflict>(result.Result);
         }
+
+        Assert.IsType<InvalidInput>((await HandleAsync(Alice, side.Id, Guid.NewGuid(), otherVersion: 8)).Result);
+    }
+
+    [Fact]
+    public async Task Rejects_other_Accounts_for_a_transfer_and_another_Account_for_an_expense()
+    {
+        var (side, other) = await AddTransferAsync();
+        var expense = await AddExpenseAsync(await _db.Accounts.SingleAsync(
+            account => account.Id == side.AccountId, TestContext.Current.CancellationToken));
+
+        await AssertRejectedAsync(side, other.AccountId, other.AccountId, null, "#/accountId transfer.accountsNotEditable");
+        await AssertRejectedAsync(side, side.AccountId, null, "Bank", "#/otherAccountId transfer.accountsNotEditable");
+        await AssertRejectedAsync(other, other.AccountId, side.AccountId, "Bank", "#/payee payee.withOtherAccount");
+        await AssertRejectedAsync(expense, side.AccountId, other.AccountId, null, "#/otherAccountId transfer.accountsNotEditable");
+
+        async Task AssertRejectedAsync(Transaction edited, Guid accountId, Guid? otherAccountId, string? payee, string error)
+        {
+            var result = await HandleAsync(
+                Alice, edited.Id, accountId, otherVersion: edited == expense ? null : 0, otherAccountId: otherAccountId, payee: payee);
+            Assert.Equal(
+                [error], Assert.IsType<InvalidInput>(result.Result).Errors.Select(found => $"{found.Pointer} {found.Code}"));
+        }
+    }
+
+    [Fact]
+    public async Task Names_the_Account_in_the_warning_about_a_transfer()
+    {
+        var (side, other) = await AddTransferAsync();
+        var account = await _db.Accounts.SingleAsync(a => a.Id == other.AccountId, TestContext.Current.CancellationToken);
+        account.Name = "Savings";
+        await AddExpenseAsync(account, TransactionType.Opening);
+
+        var result = await HandleAsync(
+            Alice, other.Id, account.Id, new DateOnly(2026, 11, 30), otherVersion: 0, otherAccountId: side.AccountId);
+
+        var warning = Assert.Single(Assert.IsType<InvalidInput>(result.Result).Errors);
+        Assert.Equal(("date.beforeStart", "Savings"), (warning.Code, warning.Params["account"]));
     }
 
     [Fact]
@@ -133,7 +169,14 @@ public sealed class EditTransactionHandlerTests : IDisposable
     }
 
     private async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
-        Guid userId, Guid transactionId, Guid accountId, DateOnly? date = null, uint outdatedBy = 0) =>
+        Guid userId,
+        Guid transactionId,
+        Guid accountId,
+        DateOnly? date = null,
+        uint outdatedBy = 0,
+        uint? otherVersion = null,
+        Guid? otherAccountId = null,
+        string? payee = null) =>
         await new EditTransactionHandler(_db, TimeProvider.System).HandleAsync(
             userId,
             transactionId,
@@ -143,8 +186,20 @@ public sealed class EditTransactionHandlerTests : IDisposable
                 -350,
                 date ?? new DateOnly(2026, 12, 1),
                 "Coffee",
-                "UTC"),
+                "UTC",
+                payee,
+                OtherVersion: otherVersion,
+                OtherAccountId: otherAccountId),
             TestContext.Current.CancellationToken);
+
+    private async Task<(Transaction Side, Transaction Other)> AddTransferAsync()
+    {
+        var workspace = await AddWorkspaceAsync(Alice);
+        var side = await AddExpenseAsync(await AddAccountAsync(workspace, "EUR"));
+        _db.AddOtherSide(side, (await AddAccountAsync(workspace, "EUR")).Id);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (side, await _db.Transactions.SingleAsync(t => t.Id == side.OtherSideId, TestContext.Current.CancellationToken));
+    }
 
     private async Task<Workspace> AddWorkspaceAsync(Guid member)
     {

@@ -3,9 +3,13 @@ using Kontorfish.Api.Common.Accounts;
 
 namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 
-/// <summary>Replaces everything that a User can change, so what is left out is removed.</summary>
+/// <summary>
+/// Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
+/// changes the other side, which always has the opposite one. Everything else belongs to this side alone.
+/// </summary>
 /// <param name="AccountId">
 /// The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
+/// One side of a transfer can't be moved yet.
 /// </param>
 /// <param name="Version">
 /// The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing.
@@ -23,6 +27,13 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
 /// Without it, the API answers <c>date.beforeStart</c> and saves nothing.
 /// </param>
+/// <param name="OtherVersion">
+/// The <c>otherVersion</c> that was read with it if it is one side of a transfer. If the other side has changed since, the API
+/// answers 409, too.
+/// </param>
+/// <param name="OtherAccountId">
+/// The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected.
+/// </param>
 public sealed record EditTransactionRequest(
     Guid AccountId,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version,
@@ -32,4 +43,6 @@ public sealed record EditTransactionRequest(
     string TimeZone,
     string? Payee = null,
     string? Description = null,
-    bool AcceptBeforeStart = false) : ITransactionInput;
+    bool AcceptBeforeStart = false,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint? OtherVersion = null,
+    Guid? OtherAccountId = null) : ITransactionInput;

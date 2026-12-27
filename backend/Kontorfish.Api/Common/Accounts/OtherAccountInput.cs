@@ -24,12 +24,17 @@ public static class OtherAccountInput
             yield return error;
         }
 
-        if (!string.IsNullOrWhiteSpace(payee))
+        if (CheckPayee(payee) is { } payeeError)
         {
-            yield return new InputError(
-                "#/payee", "payee.withOtherAccount", "A transaction has either a payee or another Account, not both.");
+            yield return payeeError;
         }
     }
+
+    /// <param name="payee">What was sent as the payee of one side of a transfer. Nothing or blank is fine.</param>
+    public static InputError? CheckPayee(string? payee) =>
+        string.IsNullOrWhiteSpace(payee)
+            ? null
+            : new InputError("#/payee", "payee.withOtherAccount", "A transaction has either a payee or another Account, not both.");
 
     private static InputError? CheckAccount(Guid accountId, AccountScope from, Guid otherAccountId, AccountScope? to)
     {

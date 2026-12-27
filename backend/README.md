@@ -127,9 +127,9 @@ A transfer is two such transactions in different Accounts, its sides ([ADR 0017]
 
 - `POST` creates both together if the request has an `otherAccountId` instead of a `payee`: the other side gets the opposite amount and the same date, title and description. The rules for that Account are in `OtherAccountInput.cs`. One that the User can't reach is as unknown as one that doesn't exist.
 - Lists and `GET` name the other side's Account in `otherAccount`, which is `null` for expenses and income.
-- `date.beforeStart` checks both Accounts, with one error for each that is affected. For a transfer, `account` in its values is that Account's name.
+- When a transfer is created, `date.beforeStart` checks both Accounts, with one error for each that is affected. For a transfer, `account` in its values is that Account's name.
 - `GET` also returns the other side's version as `otherVersion`. `DELETE` needs both, in the query parameters `version` and `otherVersion`, and deletes both sides. If either has changed since, or `otherVersion` is missing, it answers 409.
-- `PUT` rejects a transfer with the code `transfer.notEditable`, because it would change only one side.
+- `PUT` needs `otherVersion`, too, and the other side's Account as `otherAccountId`. The amount changes both sides, and the opposite sign reverses them. The date, title and description belong to the side that is edited, so `date.beforeStart` checks only its Account. A different `accountId` or `otherAccountId`, also one that would turn an expense or income into a transfer, is rejected with the code `transfer.accountsNotEditable`.
 - What changes both sides locks them with `LockSidesAsync` first, always in the same order, so that requests from opposite sides can't block each other.
 - The database makes sure that each side is linked to exactly one other: a deferred foreign key on `OtherSideId` and `Id` requires that the other one links back, so saving or deleting only one side fails when it is committed. EF Core can't declare it, so it is only in the migration `Transfers`. A check constraint keeps payees and opening transactions out of transfers.
 

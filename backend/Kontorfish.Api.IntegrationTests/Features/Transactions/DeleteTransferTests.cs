@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +13,7 @@ public sealed class DeleteTransferTests(SharedApp sharedApp)
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var (checking, savings, first, _) = await RecordAsync(browser, ct);
+            var (checking, savings, first, _) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
             await TransfersApi.RecordAsync(browser, checking, savings, -300, ct);
             var second = (await TransfersApi.ReadAsync(browser, savings, ct)).Transactions[0];
             var coffee = await TransactionsApi.RecordAsync(browser, checking, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
@@ -40,7 +39,7 @@ public sealed class DeleteTransferTests(SharedApp sharedApp)
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var (_, savings, side, other) = await RecordAsync(browser, ct);
+            var (_, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
             foreach (var changed in (Guid[])[side, other])
             {
                 var outdated = await TransfersApi.ReadVersionsAsync(browser, side, ct);
@@ -70,7 +69,7 @@ public sealed class DeleteTransferTests(SharedApp sharedApp)
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var (checking, savings, side, other) = await RecordAsync(browser, ct);
+            var (checking, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
             for (var i = 0; i < 20; i++)
             {
                 var versions = await TransfersApi.ReadVersionsAsync(browser, side, ct);
@@ -96,7 +95,7 @@ public sealed class DeleteTransferTests(SharedApp sharedApp)
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var (_, savings, side, other) = await RecordAsync(browser, ct);
+            var (_, savings, side, other) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
             var versions = await TransfersApi.ReadVersionsAsync(browser, side, ct);
 
             await using var db = await Database.OpenAsync(app, ct);
@@ -123,7 +122,7 @@ public sealed class DeleteTransferTests(SharedApp sharedApp)
         using (browser)
         using (other)
         {
-            var (_, savings, side, _) = await RecordAsync(browser, ct);
+            var (_, savings, side, _) = await TransfersApi.RecordBetweenNewAccountsAsync(browser, ct);
             var versions = await TransfersApi.ReadVersionsAsync(browser, side, ct);
 
             using var read = await TransactionsApi.GetTransactionAsync(other, side, ct);
@@ -133,35 +132,5 @@ public sealed class DeleteTransferTests(SharedApp sharedApp)
             Assert.All([read, deleted, edited], response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
             Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
         }
-    }
-
-    [Fact]
-    public async Task A_transfer_cannot_be_edited_from_either_side()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
-        using (browser)
-        {
-            var (checking, savings, side, other) = await RecordAsync(browser, ct);
-
-            foreach (var (id, account) in (ValueTuple<Guid, Guid>[])[(side, checking), (other, savings)])
-            {
-                var before = await TransactionsApi.ReadTransactionAsync(browser, id, ct);
-                using var rejected = await TransactionsApi.PutAsync(
-                    browser, id, new { accountId = account, amount = 5, date = "2026-12-02", title = "Changed", timeZone = "UTC" }, ct);
-
-                Assert.Equal(["# transfer.notEditable {}"], await InputErrors.ReadAsync(rejected, ct));
-                Assert.True(JsonElement.DeepEquals(before, await TransactionsApi.ReadTransactionAsync(browser, id, ct)));
-            }
-        }
-    }
-
-    private static async Task<(Guid Checking, Guid Savings, Guid Side, Guid Other)> RecordAsync(
-        HttpClient browser, CancellationToken ct)
-    {
-        var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
-        var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
-        var side = await TransfersApi.RecordAsync(browser, checking, savings, -100, ct);
-        return (checking, savings, side, Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions));
     }
 }

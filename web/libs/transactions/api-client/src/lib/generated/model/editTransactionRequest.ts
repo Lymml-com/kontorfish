@@ -6,10 +6,14 @@
  */
 
 /**
- * Replaces everything that a User can change, so what is left out is removed.
+ * Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
+ * changes the other side, which always has the opposite one. Everything else belongs to this side alone.
  */
 export interface EditTransactionRequest {
-  /** The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency. */
+  /**
+   * The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
+   * One side of a transfer can't be moved yet.
+   */
   accountId: string;
   /** The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing. */
   version: number;
@@ -48,4 +52,15 @@ export interface EditTransactionRequest {
    * Without it, the API answers `date.beforeStart` and saves nothing.
    */
   acceptBeforeStart?: boolean;
+  /**
+   * The `otherVersion` that was read with it if it is one side of a transfer. If the other side has changed since, the API
+   * answers 409, too.
+   * @nullable
+   */
+  otherVersion?: number | null;
+  /**
+   * The other side's Account if it is one side of a transfer. It can't be changed yet, so any other value is rejected.
+   * @nullable
+   */
+  otherAccountId?: string | null;
 }
