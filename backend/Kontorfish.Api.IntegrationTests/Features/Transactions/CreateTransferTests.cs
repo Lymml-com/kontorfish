@@ -43,6 +43,39 @@ public sealed class CreateTransferTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task A_payee_with_the_name_of_an_Account_is_a_payee_when_entered_and_when_edited()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            using var created = await TransactionsApi.PostAsync(
+                browser, checking, new { amount = -350, date = "2026-12-01", title = "Coffee", payee = "Savings", timeZone = "UTC" }, ct);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await created.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
+            await AssertPayeeAsync();
+
+            using var edited = await TransactionsApi.PutAsync(
+                browser,
+                id,
+                new { accountId = checking, amount = -400, date = "2026-12-01", title = "Tea", payee = "Savings", timeZone = "UTC" },
+                ct);
+            Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+            await AssertPayeeAsync();
+
+            async Task AssertPayeeAsync()
+            {
+                var read = await TransactionsApi.ReadTransactionAsync(browser, id, ct);
+                Assert.Equal("Savings", read.GetProperty("payee").GetString());
+                Assert.Equal(JsonValueKind.Null, read.GetProperty("otherAccount").ValueKind);
+                Assert.Empty((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Income_comes_from_the_other_Account_and_an_upcoming_transfer_counts_only_as_projected_in_both()
     {
         var ct = TestContext.Current.CancellationToken;

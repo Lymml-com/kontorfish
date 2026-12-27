@@ -17,6 +17,7 @@ describe('PayeeField', () => {
     accounts: OtherAccountView[] = [savings, visa],
     saved: OtherAccountView | null = null,
     enteredEarly?: string,
+    initial = '',
   ) {
     TestBed.configureTestingModule({
       providers: [
@@ -31,6 +32,7 @@ describe('PayeeField', () => {
     const fixture = TestBed.createComponent(PayeeField);
     fixture.componentRef.setInput('accounts', accounts);
     fixture.componentRef.setInput('saved', saved);
+    fixture.componentRef.setInput('initial', initial);
     const element: HTMLElement = fixture.nativeElement;
     const input = element.querySelector('input') as HTMLInputElement;
     if (enteredEarly !== undefined) input.value = enteredEarly;
@@ -102,13 +104,63 @@ describe('PayeeField', () => {
     expect(suggested()).toEqual([]);
   });
 
-  it("takes an Account's name for a payee as long as it isn't picked", async () => {
-    const { type, value, status } = await render();
+  it.each(['Savings', 'sAVINGS', '  savings '])(
+    'takes the typed name "%s" for the Account, until the User types on',
+    async (name) => {
+      const { type, value, status } = await render();
+
+      await type(name);
+      expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+      expect(status()).toContain('to “Savings”');
+
+      await type(`${name} bank`);
+      expect(value()).toEqual({ payee: `${name} bank` });
+      expect(status()).toBe('');
+    },
+  );
+
+  it('still suggests only what contains the text once it is the name of an Account', async () => {
+    const { type, suggested } = await render([
+      savings,
+      { id: '4', name: 'Savings bank' },
+      visa,
+    ]);
 
     await type('Savings');
 
+    expect(suggested()).toEqual(['Savings', 'Savings bank']);
+  });
+
+  it('keeps a saved payee with the name of an Account until the User changes it', async () => {
+    const { input, press, offer, type, value, status } = await render(
+      [savings, visa],
+      null,
+      undefined,
+      'Savings',
+    );
+    expect(input.value).toBe('Savings');
+    expect(value()).toEqual({ payee: 'Savings' });
+
+    // Looking at the suggestions or getting others changes nothing.
+    await press('ArrowDown');
+    await press('Escape');
+    await offer([savings]);
     expect(value()).toEqual({ payee: 'Savings' });
     expect(status()).toBe('');
+
+    await type('savings');
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+  });
+
+  it('takes a typed name for an Account that is offered only later', async () => {
+    const { type, offer, value, status } = await render([visa]);
+    await type('Savings');
+    expect(value()).toEqual({ payee: 'Savings' });
+
+    await offer([savings, visa]);
+
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(status()).toContain('to “Savings”');
   });
 
   it('has the picked Account instead of a payee, until something is typed', async () => {
@@ -158,16 +210,23 @@ describe('PayeeField', () => {
     expect(active()).toBeUndefined();
   });
 
-  it('is emptied when the picked Account is no longer offered', async () => {
-    const { input, press, offer, value } = await render();
-    await press('ArrowDown');
-    await press('Enter');
+  it.each(['picked', 'typed'])(
+    'is emptied when the %s Account is no longer offered',
+    async (how) => {
+      const { input, press, type, offer, value } = await render();
+      if (how === 'typed') {
+        await type('Savings');
+      } else {
+        await press('ArrowDown');
+        await press('Enter');
+      }
 
-    await offer([visa]);
+      await offer([visa]);
 
-    expect(input.value).toBe('');
-    expect(value()).toEqual({ payee: '' });
-  });
+      expect(input.value).toBe('');
+      expect(value()).toEqual({ payee: '' });
+    },
+  );
 
   it('starts with the Account that was saved and says what replacing it does', async () => {
     const { input, click, press, type, value, status } = await render(
@@ -191,6 +250,14 @@ describe('PayeeField', () => {
     expect(value()).toEqual({ payee: '' });
     expect(status()).toContain('deletes the transaction in “Savings”');
 
+    await type('visa');
+    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(status()).toContain('the transaction in “Savings” moves to “Visa”');
+    await type('savings');
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(status()).toContain('also changes the transaction in “Savings”');
+    await type('');
+
     await press('ArrowDown');
     await press('Enter');
     expect(status()).toContain('also changes the transaction in “Savings”');
@@ -200,6 +267,17 @@ describe('PayeeField', () => {
     const { value } = await render([savings, visa], savings, 'Bank');
 
     expect(value()).toEqual({ payee: 'Bank' });
+  });
+
+  it("takes an Account's name that was entered before the app ran in the browser for the Account", async () => {
+    const added = await render([savings, visa], null, 'savings');
+    expect(added.value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(added.status()).toContain('to “Savings”');
+
+    TestBed.resetTestingModule();
+    const moved = await render([savings, visa], savings, 'Visa');
+    expect(moved.value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(moved.status()).toContain('moves to “Visa”');
   });
 
   it('is an ordinary text field without Accounts', async () => {

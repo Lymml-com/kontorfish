@@ -171,7 +171,7 @@ export class TransactionForm {
     return { otherAccount, from, to };
   });
 
-  /** To pick instead of a payee. */
+  /** To type or pick instead of a payee. */
   protected readonly otherAccounts = computed((): OtherAccountView[] => {
     const own = this.account();
     return this.accounts().filter(
