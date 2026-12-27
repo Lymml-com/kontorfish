@@ -64,6 +64,77 @@ public sealed class EditAccountTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task A_name_that_another_Account_in_the_Workspace_has_is_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await AccountsApi.CreateAccountAsync(browser, "Öl", ct);
+            await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
+            var id = await AccountsApi.FindIdAsync(browser, "Wallet", ct);
+
+            foreach (var name in (string[])["Öl", " öl "])
+            {
+                using var response = await AccountsApi.PutAccountAsync(browser, id, new { name, type = "cash" }, ct);
+                Assert.Equal(["#/name name.taken {}"], await InputErrors.ReadAsync(response, ct));
+            }
+
+            var unchanged = await AccountsApi.ReadAccountAsync(browser, id, ct);
+            Assert.Equal("Wallet", unchanged.GetProperty("name").GetString());
+            Assert.Equal("checking", unchanged.GetProperty("type").GetString());
+        }
+    }
+
+    [Theory]
+    [InlineData("Wallet")]
+    [InlineData("WALLET")]
+    public async Task An_Account_can_keep_its_name_or_change_only_its_case(string name)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
+            var id = await AccountsApi.FindIdAsync(browser, "Wallet", ct);
+
+            using var response = await AccountsApi.PutAccountAsync(browser, id, new { name, type = "cash" }, ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            var account = await AccountsApi.ReadAccountAsync(browser, id, ct);
+            Assert.Equal(name, account.GetProperty("name").GetString());
+            Assert.Equal("cash", account.GetProperty("type").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task An_edit_to_a_name_that_an_overlapping_request_takes_is_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
+            await AccountsApi.CreateAccountAsync(browser, "Savings", ct);
+            var wallet = await AccountsApi.FindIdAsync(browser, "Wallet", ct);
+            var savings = await AccountsApi.FindIdAsync(browser, "Savings", ct);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var renaming = await db.Database.BeginTransactionAsync(ct);
+            await db.Accounts.Where(a => a.Id == savings)
+                .ExecuteUpdateAsync(update => update.SetProperty(a => a.Name, "Purse"), ct);
+            var editing = AccountsApi.PutAccountAsync(browser, wallet, new { name = "purse", type = "cash" }, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(editing.IsCompleted);
+            await renaming.CommitAsync(ct);
+            using var edited = await editing;
+
+            Assert.Equal(["#/name name.taken {}"], await InputErrors.ReadAsync(edited, ct));
+            Assert.Equal(["Purse", "Wallet"], await AccountsApi.ListNamesAsync(browser, ct));
+        }
+    }
+
+    [Fact]
     public async Task An_edit_of_an_outdated_version_is_rejected_whatever_the_input()
     {
         var ct = TestContext.Current.CancellationToken;

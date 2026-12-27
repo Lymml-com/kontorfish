@@ -3,6 +3,8 @@ using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Kontorfish.Api.Features.Accounts.CreateAccount;
 
@@ -21,6 +23,10 @@ public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider ti
         if (!AccountName.TryParse(request.Name, out var name, out var nameError))
         {
             errors.Add(nameError);
+        }
+        else if (await db.IsAccountNameTakenAsync(foundWorkspaceId, name, cancellationToken))
+        {
+            errors.Add(AccountName.Taken);
         }
 
         if (!Currencies.Supported.Contains(request.Currency))
@@ -51,7 +57,15 @@ public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider ti
         }
 
         db.Accounts.Add(account);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (AccountName.IsTaken(exception.InnerException as PostgresException))
+        {
+            return new InvalidInput(AccountName.Taken);
+        }
+
         return TypedResults.Created((string?)null, new CreateAccountResponse(account.Id));
     }
 }

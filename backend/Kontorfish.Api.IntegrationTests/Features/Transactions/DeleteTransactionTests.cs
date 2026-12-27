@@ -61,7 +61,7 @@ public sealed class DeleteTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var id = await TransactionsApi.RecordAsync(browser, account, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
             var version = await TransactionsApi.ReadVersionAsync(browser, id, ct);
 

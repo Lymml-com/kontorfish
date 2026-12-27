@@ -48,7 +48,7 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var today = TransactionsApi.Today;
             var rule = await SetUpWeeklyRentAsync(browser, account, today, ct);
             var before = Assert.Single(await RecurringTransactionsApi.ListAsync(browser, ct)).GetRawText();
@@ -113,7 +113,7 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 200_000);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var today = TransactionsApi.Today;
             var rule = await SetUpWeeklyRentAsync(browser, account, today, ct);
             var byHand = await TransactionsApi.RecordAsync(browser, account, "By hand", -1_000, today, ct);

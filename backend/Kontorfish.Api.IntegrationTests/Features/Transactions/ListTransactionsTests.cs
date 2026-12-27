@@ -59,7 +59,7 @@ public sealed class ListTransactionsTests(SharedApp sharedApp)
         using (browser)
         {
             var first = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var second = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var second = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             await TransactionsApi.RecordAsync(browser, first, "In the first", 100, TransactionsApi.Today, ct);
             await TransactionsApi.RecordAsync(browser, second, "In the second", -30, TransactionsApi.Today, ct);
 

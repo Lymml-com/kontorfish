@@ -138,7 +138,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var today = TransactionsApi.Today;
             var id = await SetUpWeeklyAsync(browser, account, "Rent", ct);
             using var edited = await EditAsync(browser, id, other, -2_000, "Flat", today.AddDays(7), ct);

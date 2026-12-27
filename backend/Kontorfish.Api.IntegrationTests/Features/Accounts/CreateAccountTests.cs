@@ -33,16 +33,84 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task Two_Accounts_can_have_the_same_name()
+    public async Task A_name_that_another_Account_in_the_Workspace_has_is_rejected_whatever_its_case_and_surrounding_spaces()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            await AccountsApi.CreateAccountAsync(browser, "Savings", ct);
-            await AccountsApi.CreateAccountAsync(browser, "Savings", ct);
+            await AccountsApi.CreateAccountAsync(browser, "Müll & Öl", ct);
 
-            Assert.Equal(["Savings", "Savings"], await AccountsApi.ListNamesAsync(browser, ct));
+            foreach (var name in (string[])["Müll & Öl", "MÜLL & ÖL", " \tmüll & öl "])
+            {
+                await AssertRejectedAsync(browser, new { name, type = "cash", currency = "EUR" }, ["#/name name.taken {}"], ct);
+            }
+
+            await AccountsApi.CreateAccountAsync(browser, "Mull & Ol", ct);
+            Assert.Equal(2, (await AccountsApi.ListAccountsAsync(browser, ct)).Count);
+        }
+    }
+
+    [Fact]
+    public async Task Accounts_in_different_Workspaces_can_have_the_same_name()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, admin) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        var (other, _) = await OtherUser.SignInAsync(app, ct);
+        using (admin)
+        using (other)
+        {
+            await AccountsApi.CreateAccountAsync(admin, "Savings", ct);
+            await AccountsApi.CreateAccountAsync(other, "Savings", ct);
+
+            Assert.Equal(["Savings"], await AccountsApi.ListNamesAsync(admin, ct));
+            Assert.Equal(["Savings"], await AccountsApi.ListNamesAsync(other, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Only_one_of_several_requests_at_the_same_time_gets_the_name()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            for (var round = 0; round < 10; round++)
+            {
+                string[] names = [$"Savings {round}", $"SAVINGS {round}", $"savings {round}", $" Savings {round} "];
+                var responses = await Task.WhenAll(names.Select(
+                    name => AccountsApi.PostAccountAsync(browser, new { name, type = "savings", currency = "EUR" }, ct)));
+
+                Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+                foreach (var rejected in responses.Where(response => response.StatusCode != HttpStatusCode.Created))
+                {
+                    Assert.Equal(["#/name name.taken {}"], await InputErrors.ReadAsync(rejected, ct));
+                }
+            }
+
+            Assert.Equal(10, (await AccountsApi.ListAccountsAsync(browser, ct)).Count);
+        }
+    }
+
+    [Fact]
+    public async Task A_name_that_an_overlapping_request_takes_is_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var renaming = await db.Database.BeginTransactionAsync(ct);
+            await db.Accounts.ExecuteUpdateAsync(update => update.SetProperty(a => a.Name, "Purse"), ct);
+            var creating = AccountsApi.PostAccountAsync(browser, new { name = "purse", type = "cash", currency = "EUR" }, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(creating.IsCompleted);
+            await renaming.CommitAsync(ct);
+            using var created = await creating;
+
+            Assert.Equal(["#/name name.taken {}"], await InputErrors.ReadAsync(created, ct));
         }
     }
 
@@ -141,9 +209,10 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
         using (browser)
         {
             await AccountsApi.CreateAccountAsync(browser, "Left out", ct);
-            foreach (var startingBalance in (object?[])[null, new { amount = 0, timeZone = "UTC" }])
+            foreach (var (name, startingBalance) in ((string, object?)[])[("None", null), ("Zero", new { amount = 0, timeZone = "UTC" })])
             {
-                using var response = await AccountsApi.PostAccountAsync(browser, WithStartingBalance(startingBalance), ct);
+                using var response = await AccountsApi.PostAccountAsync(
+                    browser, new { name, type = "checking", currency = "EUR", startingBalance }, ct);
                 Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             }
 
@@ -216,6 +285,13 @@ public sealed class CreateAccountTests(SharedApp sharedApp)
                     """#/currency currency.unsupported {"supported":["EUR"]}""",
                     """#/startingBalance/amount startingBalance.tooLarge {"max":1000000000000,"currency":null}""",
                 ],
+                ct);
+
+            await AccountsApi.CreateAccountAsync(browser, "Wallet", ct);
+            await AssertRejectedAsync(
+                browser,
+                new { name = "wallet", type = "cash", currency = "USD" },
+                ["#/name name.taken {}", """#/currency currency.unsupported {"supported":["EUR"]}"""],
                 ct);
         }
     }

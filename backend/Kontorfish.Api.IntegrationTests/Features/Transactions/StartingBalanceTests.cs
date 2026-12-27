@@ -105,7 +105,7 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
         using (browser)
         {
             var without = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var with = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
+            var with = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500, name: "Other");
             (object Input, string[] Errors)[] invalid =
             [
                 (new { }, ["#/amount amount.missing {}", "#/date date.missing {}", "#/timeZone timeZone.unknown {}"]),
@@ -249,7 +249,7 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
         using (other)
         {
             var with = await TransactionsApi.CreateAccountAsync(other, ct, startingBalance: 500);
-            var without = await TransactionsApi.CreateAccountAsync(other, ct);
+            var without = await TransactionsApi.CreateAccountAsync(other, ct, name: "Other");
 
             foreach (var account in (Guid[])[with, without, Guid.NewGuid()])
             {

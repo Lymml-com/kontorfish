@@ -17,6 +17,12 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     /// <summary>The unique index that allows an Account only one opening transaction.</summary>
     public const string OneOpeningTransactionIndex = "IX_Transactions_AccountId_Opening";
 
+    /// <summary>
+    /// The unique index that allows a name only once in a Workspace, as <see cref="SameName"/> compares it. EF Core can't
+    /// declare an index on an expression, so it is only in the migration <c>UniqueAccountNames</c>.
+    /// </summary>
+    public const string UniqueAccountNameIndex = "IX_Accounts_WorkspaceId_Name";
+
     public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
 
     public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
@@ -34,6 +40,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        SameName.AddTo(builder);
         builder.Entity<FirstSignUp>().Property(signUp => signUp.Id).ValueGeneratedNever();
         builder.Entity<UserPreferences>(preferences =>
         {

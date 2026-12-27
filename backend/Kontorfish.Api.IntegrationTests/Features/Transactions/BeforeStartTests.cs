@@ -76,8 +76,8 @@ public sealed class BeforeStartTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await CreateAccountStartingAsync(browser, "2026-12-01", ct);
-            var later = await CreateAccountStartingAsync(browser, "2026-12-01", ct);
-            var without = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var later = await CreateAccountStartingAsync(browser, "2026-12-01", ct, "Later");
+            var without = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Without");
             var id = await TransactionsApi.RecordAsync(browser, without, "Coffee", -350, new DateOnly(2026, 11, 30), ct);
             var edit = new { accountId = later, amount = -350, date = "2026-11-30", title = "Coffee", timeZone = "UTC" };
 
@@ -164,9 +164,10 @@ public sealed class BeforeStartTests(SharedApp sharedApp)
         }
     }
 
-    private static async Task<Guid> CreateAccountStartingAsync(HttpClient browser, string date, CancellationToken ct)
+    private static async Task<Guid> CreateAccountStartingAsync(
+        HttpClient browser, string date, CancellationToken ct, string name = "Wallet")
     {
-        var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+        var account = await TransactionsApi.CreateAccountAsync(browser, ct, name: name);
         using var added = await TransactionsApi.AddStartingBalanceAsync(
             browser, account, new { amount = 10_000, date, timeZone = "UTC" }, ct);
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
