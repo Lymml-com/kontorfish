@@ -151,7 +151,7 @@ export const OneTransactionInGerman = meta.story({
       name: 'Welche Transaktionen sollen sich ändern?',
     });
     await expect(dialog).toHaveAccessibleDescription(
-      '1 Transaktion, die es schon gibt, kann sich auch ändern. „Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag auch die Transaktion im anderen Konto, und ein neuer Empfänger oder Auftraggeber ändert nichts.',
+      '1 Transaktion, die es schon gibt, kann sich auch ändern. „Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag auch die Transaktion im anderen Konto, und ein neuer Zahlungspartner ändert nichts.',
     );
     for (const name of ['Nur zukünftige', 'Alle', 'Abbrechen']) {
       await expect(screen.getByRole('button', { name })).toBeVisible();

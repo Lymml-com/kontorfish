@@ -266,8 +266,8 @@ test('a User recognises a created transaction and gets from it to its recurring 
 
   await page.goto(account);
   await expect(page.getByRole('rowheader')).toHaveText([
-    /^\s*Marked subscription\s*Recurring\s*$/,
-    /^\s*Entered by hand\s*$/,
+    /^\s*Marked subscription\s*Unknown payee\s*Recurring\s*$/,
+    /^\s*Entered by hand\s*Unknown payee\s*$/,
   ]);
 
   // The mark stays when the transaction is edited.
@@ -277,7 +277,7 @@ test('a User recognises a created transaction and gets from it to its recurring 
   await page.getByLabel('Title').fill('More expensive this month');
   await save.click();
   await expect(page).toHaveURL(account);
-  await expect(page.getByRole('rowheader').first()).toHaveText(/^\s*More expensive this month\s*Recurring\s*$/);
+  await expect(page.getByRole('rowheader').first()).toHaveText(/^\s*More expensive this month\s*Unknown payee\s*Recurring\s*$/);
 
   await page.getByRole('link', { name: 'More expensive this month' }).click();
   await page.getByRole('link', { name: 'Marked subscription' }).click();
