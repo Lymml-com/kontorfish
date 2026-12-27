@@ -1,9 +1,11 @@
 using System.Threading.Channels;
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Tests.Testing;
 using Kontorfish.Worker;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,10 +15,13 @@ namespace Kontorfish.Api.Tests.Worker;
 
 /// <summary>
 /// How the worker deals with failures. That it creates transactions is checked by the integration tests, because locking
-/// needs PostgreSQL: on the in-memory database, every recurring transaction fails.
+/// needs PostgreSQL: on the in-memory database, every recurring transaction fails. It has no database transactions either,
+/// so no transaction can be created at all unless a test makes it ignore that.
 /// </summary>
 public sealed class DueTransactionsWorkerTests : IDisposable
 {
+    private const string NothingCanBeCreated = "No transaction can be created at all.";
+
     private static readonly DateTimeOffset Now = new(2027, 1, 31, 11, 0, 0, TimeSpan.Zero);
 
     private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory();
@@ -46,14 +51,15 @@ public sealed class DueTransactionsWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task One_that_fails_does_not_stop_the_others_but_there_is_no_heartbeat_while_all_of_them_fail()
+    public async Task One_that_fails_does_not_stop_the_others_but_there_is_no_heartbeat_while_no_transaction_can_be_created()
     {
         var ct = TestContext.Current.CancellationToken;
-        var database = new DbContextOptionsBuilder<KontorfishDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var database = InMemory().Options;
         await using var db = new KontorfishDbContext(database);
+        var account = AddAccount(db);
         // Not due yet: the day begins there an hour later. It would fail too.
-        db.RecurringTransactions.Add(Recurring(new DateOnly(2027, 2, 1), "Pacific/Kwajalein"));
-        RecurringTransaction[] due = [Recurring(new DateOnly(2027, 1, 30)), Recurring(new DateOnly(2027, 1, 31))];
+        db.RecurringTransactions.Add(Recurring(account, new DateOnly(2027, 2, 1), "Pacific/Kwajalein"));
+        RecurringTransaction[] due = [Recurring(account, new DateOnly(2027, 1, 30)), Recurring(account, new DateOnly(2027, 1, 31))];
         db.RecurringTransactions.AddRange(due);
         await db.SaveChangesAsync(ct);
         using var worker = CreateWorker(() => new KontorfishDbContext(database));
@@ -62,11 +68,13 @@ public sealed class DueTransactionsWorkerTests : IDisposable
 
         Assert.Contains($"{due[0].Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
         Assert.Contains($"{due[1].Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
+        Assert.StartsWith(NothingCanBeCreated, await _errors.NextAsync(ct), StringComparison.Ordinal);
         db.RecurringTransactions.Remove(due[0]);
         await db.SaveChangesAsync(ct);
         _time.Advance(TimeSpan.FromMinutes(1));
         // By now, the check before it is over.
         Assert.Contains($"{due[1].Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
+        Assert.StartsWith(NothingCanBeCreated, await _errors.NextAsync(ct), StringComparison.Ordinal);
         Assert.False(File.Exists(HeartbeatFile));
 
         db.RecurringTransactions.Remove(due[1]);
@@ -77,12 +85,46 @@ public sealed class DueTransactionsWorkerTests : IDisposable
         await worker.StopAsync(ct);
     }
 
+    [Fact]
+    public async Task There_is_a_heartbeat_if_everything_due_fails_but_transactions_can_be_created()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var database = InMemory().ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)).Options;
+        await using var db = new KontorfishDbContext(database);
+        var due = Recurring(AddAccount(db), new DateOnly(2027, 1, 31));
+        db.RecurringTransactions.Add(due);
+        await db.SaveChangesAsync(ct);
+        using var worker = CreateWorker(() => new KontorfishDbContext(database));
+
+        await worker.StartAsync(ct);
+
+        await WaitForHeartbeatAsync(ct);
+        Assert.Contains($"{due.Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
+        // It stays noticeable in the log.
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Contains($"{due.Id}", await _errors.NextAsync(ct), StringComparison.Ordinal);
+
+        await worker.StopAsync(ct);
+    }
+
+    private static DbContextOptionsBuilder<KontorfishDbContext> InMemory() =>
+        new DbContextOptionsBuilder<KontorfishDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString());
+
     private static KontorfishDbContext Unreachable() =>
         new(new DbContextOptionsBuilder<KontorfishDbContext>().UseNpgsql(FakePostgres.UnreachableConnectionString).Options);
 
-    private static RecurringTransaction Recurring(DateOnly next, string timeZone = "UTC") => new()
+    private static Guid AddAccount(KontorfishDbContext db) =>
+        db.Accounts.Add(new Account
+        {
+            WorkspaceId = Guid.NewGuid(),
+            Name = "Everyday",
+            Type = AccountType.Checking,
+            Currency = "EUR",
+        }).Entity.Id;
+
+    private static RecurringTransaction Recurring(Guid account, DateOnly next, string timeZone = "UTC") => new()
     {
-        AccountId = Guid.NewGuid(),
+        AccountId = account,
         Amount = -1,
         Currency = "EUR",
         Title = "Rent",
