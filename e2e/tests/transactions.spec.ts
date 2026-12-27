@@ -15,7 +15,7 @@ async function createAccount(page: Page, name: string, startingBalance = 0): Pro
 }
 
 const english = { amount: 'Amount', title: 'Title', payee: 'Payee', save: 'Save' };
-const german = { amount: 'Betrag', title: 'Titel', payee: 'Empfänger oder Auftraggeber', save: 'Speichern' };
+const german = { amount: 'Betrag', title: 'Titel', payee: 'Zahlungspartner', save: 'Speichern' };
 
 /** Fills in and submits the form that the page shows. */
 async function record(page: Page, amount: string, title: string, payee = '', texts = english): Promise<void> {
@@ -62,7 +62,7 @@ test('a User records an expense and income and sees both in the list and the bal
   await record(page, '3,000', 'Salary');
   await expect(page.getByRole('definition')).toHaveText(/^€\s3,087\.50$/);
   expect(await rows(page)).toEqual([
-    expect.stringMatching(/^[\d/]+ Salary € 3,000\.00$/),
+    expect.stringMatching(/^[\d/]+ Salary Unknown payee € 3,000\.00$/),
     expect.stringMatching(/^[\d/]+ Groceries Corner shop -€ 12\.50$/),
     expect.stringMatching(/^[\d/]+ Starting balance € 100\.00$/),
   ]);
@@ -91,7 +91,7 @@ test('a User sees everything that is wrong with a transaction at once and keeps 
   await page.getByLabel('Date').fill('2026-12-01');
   await record(page, '1.23', 'Corrected');
   await expect(page).toHaveURL(address);
-  expect(await rows(page)).toEqual(['12/01/2026 Corrected -€ 1.23']);
+  expect(await rows(page)).toEqual(['12/01/2026 Corrected Unknown payee -€ 1.23']);
 });
 
 test('a User turns an expense into income and then deletes it', async ({ page, browser }) => {
@@ -130,7 +130,7 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
 
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^€\s103\.00$/);
-  expect(await rows(page)).toContain('12/01/2026 Refund € 3.00');
+  expect(await rows(page)).toContain('12/01/2026 Refund Unknown payee € 3.00');
 
   await page.getByRole('link', { name: 'Refund' }).click();
   await page.getByRole('button', { name: 'Delete transaction' }).click();
@@ -169,7 +169,7 @@ test('a User is warned about a transaction before the starting balance and saves
   await expect(page.getByRole('definition')).toHaveText(/^€\s87\.50$/);
   expect(await rows(page)).toEqual([
     expect.stringMatching(/^[\d/]+ Starting balance € 100\.00$/),
-    '12/01/2026 Forgotten -€ 12.50',
+    '12/01/2026 Forgotten Unknown payee -€ 12.50',
   ]);
 });
 

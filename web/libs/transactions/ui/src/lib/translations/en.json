@@ -10,6 +10,7 @@
   "title": "Title",
   "amount": "Amount",
   "payee": "Payee",
+  "unknownPayee": "Unknown payee",
   "payeeHint": "Optional. Pick one of your Accounts to record a transfer.",
   "yourAccounts": "Your Accounts",
   "transferHint": "This is a transfer: Kontorfish also adds a transaction with the opposite amount to “{{ account }}”.",

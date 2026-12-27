@@ -1,6 +1,10 @@
 import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
-import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import {
+  Language,
+  provideTranslations,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import { applicationConfig, Decorator } from '@storybook/angular-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
@@ -19,21 +23,22 @@ const inPhoneWidth: Decorator = (story) => {
 const isCutOff = ({ scrollWidth, clientWidth }: HTMLElement) =>
   scrollWidth > clientWidth;
 
+const providers = (language: Language) =>
+  applicationConfig({
+    providers: [
+      provideRouter([]),
+      provideTranslations(
+        () => language,
+        sharedTranslations,
+        transactionsTranslations,
+      ),
+    ],
+  });
+
 const meta = preview.meta({
   title: 'Transactions/AccountTransactions',
   component: AccountTransactions,
-  decorators: [
-    applicationConfig({
-      providers: [
-        provideRouter([]),
-        provideTranslations(
-          () => 'en',
-          sharedTranslations,
-          transactionsTranslations,
-        ),
-      ],
-    }),
-  ],
+  decorators: [providers('en')],
   args: {
     account: {
       id: '1',
@@ -112,7 +117,11 @@ export const WithTransactions = meta.story({
       ),
     ).toEqual([
       ['02.12.2026', expect.stringMatching(/^Salary ?Employer$/), '€ 3,000.00'],
-      ['01.12.2026', 'Groceries', '-€ 112.50'],
+      [
+        '01.12.2026',
+        expect.stringMatching(/^Groceries ?Unknown payee$/),
+        '-€ 112.50',
+      ],
       ['01.12.2026', 'Starting balance', '€ 100.00'],
     ]);
     await expect(canvas.getByRole('link', { name: 'Salary' })).toHaveAttribute(
@@ -140,6 +149,15 @@ export const WithTransactions = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Go to your Accounts' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/$/));
+  },
+});
+
+export const UnknownPayeeInGerman = meta.story({
+  decorators: [providers('de')],
+  args: WithTransactions.composed.args,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Unbekannter Zahlungspartner')).toBeVisible();
+    await expect(canvas.queryByText('Unknown payee')).toBeNull();
   },
 });
 
@@ -185,7 +203,9 @@ export const WithUpcoming = meta.story({
       canvas.getByRole('table', { name: 'Upcoming transactions' }),
     );
     await expect(
-      upcoming.getByRole('row', { name: /^01\.01\.2027 Rent -€\s2,987\.50$/ }),
+      upcoming.getByRole('row', {
+        name: /^01\.01\.2027 Rent ?Unknown payee -€\s2,987\.50$/,
+      }),
     ).toBeVisible();
     await expect(upcoming.queryByText('Salary')).toBeNull();
     await expect(upcoming.getByRole('link', { name: 'Rent' })).toHaveAttribute(
@@ -221,9 +241,9 @@ export const FromRecurringTransaction = meta.story({
         .getAllByRole('rowheader')
         .map((header) => header.textContent?.trim().replace(/\s+/g, ' ')),
     ).toEqual([
-      expect.stringMatching(/^Rent ?Recurring$/),
+      expect.stringMatching(/^Rent ?Unknown payee ?Recurring$/),
       expect.stringMatching(/^A title .* phone ?Landlord ?Recurring$/),
-      'By hand',
+      expect.stringMatching(/^By hand ?Unknown payee$/),
     ]);
     for (const mark of canvas.getAllByText('Recurring')) {
       await expect(mark).toBeVisible();
@@ -397,6 +417,7 @@ export const Transfers = meta.story({
     await expect(from.textContent?.replace(/\s+/g, ' ')).toContain(
       '← Checking',
     );
+    await expect(canvas.queryByText('Unknown payee')).toBeNull();
     await expect(within(to).getByRole('img', { name: 'To' })).toBeVisible();
     await expect(within(from).getByRole('img', { name: 'From' })).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Savings' })).toHaveAttribute(
