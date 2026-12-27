@@ -243,7 +243,7 @@ public sealed class PayeeTests(SharedApp sharedApp)
                 await db.SaveChangesAsync(ct);
             }
 
-            await AssertNameRefusedAsync("IX_Payees_WorkspaceId_NormalizedName", "ÖKOLADEN");
+            await AssertNameRefusedAsync("IX_Payees_WorkspaceId_Name", "ÖKOLADEN");
             await AssertNameRefusedAsync("CK_Payees_Name", " Ökoladen");
             await AssertNameRefusedAsync("CK_Payees_Name", "");
             await AssertPayeeRefusedAsync("FK_Transactions_Accounts_AccountId_PayeeWorkspaceId", othersPayee.Id, business);

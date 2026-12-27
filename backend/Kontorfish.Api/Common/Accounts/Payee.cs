@@ -6,18 +6,13 @@ namespace Kontorfish.Api.Common.Accounts;
 /// </summary>
 public sealed class Payee
 {
-    /// <summary>
-    /// The collation that decides which names differ only in case. Named, because the database's own may know only ASCII.
-    /// </summary>
-    public const string NameCollation = "und-x-icu";
-
     public Guid Id { get; private set; }
 
     public required Guid WorkspaceId { get; init; }
 
-    /// <summary>As the User who first entered it spelled it, without surrounding spaces.</summary>
+    /// <summary>
+    /// As the User who first entered it spelled it, without surrounding spaces. Unique in the Workspace, as
+    /// <see cref="Database.SameName"/> compares it.
+    /// </summary>
     public required string Name { get; init; }
-
-    /// <summary>The name in lower case, which is unique in the Workspace. The database works it out.</summary>
-    public string NormalizedName { get; private set; } = "";
 }

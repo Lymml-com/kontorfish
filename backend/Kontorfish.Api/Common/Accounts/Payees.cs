@@ -14,13 +14,6 @@ namespace Kontorfish.Api.Common.Accounts;
 /// </remarks>
 public static class Payees
 {
-    /// <summary>Compares the way the database works out <see cref="Payee.NormalizedName"/>.</summary>
-    private const string FindByName =
-        $$"""
-        SELECT * FROM "Payees"
-        WHERE "WorkspaceId" = {0} AND "NormalizedName" = lower({1} COLLATE "{{Payee.NameCollation}}")
-        """;
-
     /// <summary>
     /// Keeps everyone else from adding or removing mentions of these Workspaces' payees until the current database
     /// transaction ends. Always locks the Workspaces in the same order.
@@ -49,7 +42,9 @@ public static class Payees
             .SingleAsync(cancellationToken);
         // A statement of its own, so that the next one sees what was committed while this one waited.
         await db.LockPayeesAsync([workspaceId], cancellationToken);
-        if (await db.Payees.FromSqlRaw(FindByName, workspaceId, name).SingleOrDefaultAsync(cancellationToken) is { } existing)
+        if (await db.Payees.SingleOrDefaultAsync(
+            payee => payee.WorkspaceId == workspaceId && SameName.KeyOf(payee.Name) == SameName.KeyOf(name),
+            cancellationToken) is { } existing)
         {
             return existing;
         }

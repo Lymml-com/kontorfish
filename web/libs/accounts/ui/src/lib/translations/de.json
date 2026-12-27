@@ -27,6 +27,7 @@
   "error.outdated": "Dieses Konto wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Geh zurück zur Übersicht und öffne es noch einmal, um den aktuellen Stand zu sehen.",
   "inputError.name.missing": "Gib einen Namen ein.",
   "inputError.name.tooLong": "Der Name darf höchstens {{ max }} Zeichen haben.",
+  "inputError.name.taken": "Ein anderes Konto hat schon diesen Namen. Wähle einen anderen.",
   "inputError.currency.unsupported": "Wähle eine dieser Währungen: {{ supported }}.",
   "inputError.startingBalance.tooLarge": "Der Anfangsbestand darf höchstens {{ max }} betragen, ob positiv oder negativ.",
   "inputError.timeZone.unknown": "Kontorfish kennt deine Zeitzone nicht. Wähle in deinen Einstellungen eine andere.",

@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227160958_Payees";
+    public override string LastMigrationId => "20261227162028_Payees";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -74,20 +74,12 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
-                b.Property<string>("NormalizedName")
-                    .IsRequired()
-                    .ValueGeneratedOnAddOrUpdate()
-                    .HasColumnType("text")
-                    .HasComputedColumnSql("lower(\"Name\" COLLATE \"und-x-icu\")", true)
-                    .UseCollation("und-x-icu");
-
                 b.Property<Guid>("WorkspaceId")
                     .HasColumnType("uuid");
 
                 b.HasKey("Id");
 
-                b.HasIndex("WorkspaceId", "NormalizedName")
-                    .IsUnique();
+                b.HasIndex("WorkspaceId");
 
                 b.ToTable("Payees", t =>
                     {

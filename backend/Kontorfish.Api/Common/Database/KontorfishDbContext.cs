@@ -17,6 +17,12 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     /// <summary>The unique index that allows an Account only one opening transaction.</summary>
     public const string OneOpeningTransactionIndex = "IX_Transactions_AccountId_Opening";
 
+    /// <summary>
+    /// The unique index that allows a name only once in a Workspace, as <see cref="SameName"/> compares it. EF Core can't
+    /// declare an index on an expression, so it is only in the migration <c>UniqueAccountNames</c>.
+    /// </summary>
+    public const string UniqueAccountNameIndex = "IX_Accounts_WorkspaceId_Name";
+
     public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
 
     public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
@@ -36,6 +42,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        SameName.AddTo(builder);
         builder.Entity<FirstSignUp>().Property(signUp => signUp.Id).ValueGeneratedNever();
         builder.Entity<UserPreferences>(preferences =>
         {
@@ -68,12 +75,9 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
         });
         builder.Entity<Payee>(payee =>
         {
+            // Its unique index on the name is only in the migration Payees, like that of the Accounts.
             payee.HasOne<Workspace>().WithMany().HasForeignKey(p => p.WorkspaceId);
             payee.Property(p => p.Name).HasMaxLength(TransactionInput.MaxPayeeLength);
-            payee.Property(p => p.NormalizedName)
-                .UseCollation(Payee.NameCollation)
-                .HasComputedColumnSql($"lower(\"{nameof(Payee.Name)}\" COLLATE \"{Payee.NameCollation}\")", stored: true);
-            payee.HasIndex(p => new { p.WorkspaceId, p.NormalizedName }).IsUnique();
             payee.ToTable(table => table.HasCheckConstraint(
                 "CK_Payees_Name", $"\"{nameof(Payee.Name)}\" <> '' AND \"{nameof(Payee.Name)}\" = btrim(\"{nameof(Payee.Name)}\")"));
         });

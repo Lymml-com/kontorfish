@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Kontorfish.Api.Common.Database.Migrations;
 
 /// <inheritdoc />
-public partial class _20261227160958_Payees : Migration
+public partial class _20261227162028_Payees : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -38,8 +38,7 @@ public partial class _20261227160958_Payees : Migration
             {
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
                 WorkspaceId = table.Column<Guid>(type: "uuid", nullable: false),
-                Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                NormalizedName = table.Column<string>(type: "text", nullable: false, computedColumnSql: "lower(\"Name\" COLLATE \"und-x-icu\")", stored: true, collation: "und-x-icu")
+                Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false)
             },
             constraints: table =>
             {
@@ -54,7 +53,7 @@ public partial class _20261227160958_Payees : Migration
                     onDelete: ReferentialAction.Cascade);
             });
 
-        // One payee for each name in a Workspace, compared as in NormalizedName, with the spelling that was entered last.
+        // One payee for each name in a Workspace, compared as in SameName, with the spelling that was entered last.
         migrationBuilder.Sql(
             """
             INSERT INTO "Payees" ("Id", "WorkspaceId", "Name")
@@ -73,12 +72,19 @@ public partial class _20261227160958_Payees : Migration
             FROM "Accounts" account
             JOIN "Payees" payee ON payee."WorkspaceId" = account."WorkspaceId"
             WHERE account."Id" = t."AccountId"
-                AND payee."NormalizedName" = lower(btrim(t."Payee") COLLATE "und-x-icu");
+                AND lower(btrim(payee."Name") COLLATE "und-x-icu") = lower(btrim(t."Payee") COLLATE "und-x-icu");
             """);
 
         migrationBuilder.DropColumn(
             name: "Payee",
             table: "Transactions");
+
+        // The same expression as in SameName, so that queries compare names like the index.
+        migrationBuilder.Sql(
+            """
+            CREATE UNIQUE INDEX "IX_Payees_WorkspaceId_Name"
+                ON "Payees" ("WorkspaceId", lower(btrim("Name") COLLATE "und-x-icu"));
+            """);
 
         migrationBuilder.CreateIndex(
             name: "IX_Transactions_AccountId_PayeeWorkspaceId",
@@ -101,10 +107,9 @@ public partial class _20261227160958_Payees : Migration
             sql: "\"OtherSideId\" IS NULL OR (\"OtherSideId\" <> \"Id\" AND \"Type\" = 'Ordinary' AND \"PayeeId\" IS NULL)");
 
         migrationBuilder.CreateIndex(
-            name: "IX_Payees_WorkspaceId_NormalizedName",
+            name: "IX_Payees_WorkspaceId",
             table: "Payees",
-            columns: new[] { "WorkspaceId", "NormalizedName" },
-            unique: true);
+            column: "WorkspaceId");
 
         migrationBuilder.AddForeignKey(
             name: "FK_Transactions_Accounts_AccountId_PayeeWorkspaceId",

@@ -124,7 +124,7 @@ public sealed class DeleteRecurringTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var id = await SetUpWeeklyAsync(browser, account, "Rent", TransactionsApi.Today.AddDays(7), ct);
             var version = await RecurringTransactionsApi.ReadVersionAsync(browser, id, ct);
 

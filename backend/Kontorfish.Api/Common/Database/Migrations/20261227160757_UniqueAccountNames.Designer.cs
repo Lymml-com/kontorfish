@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Kontorfish.Api.Common.Database.Migrations;
 
 [DbContext(typeof(KontorfishDbContext))]
-[Migration("20261227160958_Payees")]
-partial class _20261227160958_Payees
+[Migration("20261227160757_UniqueAccountNames")]
+partial class _20261227160757_UniqueAccountNames
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -61,38 +61,6 @@ partial class _20261227160958_Payees
                 b.ToTable("Accounts");
             });
 
-        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Payee", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("NormalizedName")
-                    .IsRequired()
-                    .ValueGeneratedOnAddOrUpdate()
-                    .HasColumnType("text")
-                    .HasComputedColumnSql("lower(\"Name\" COLLATE \"und-x-icu\")", true)
-                    .UseCollation("und-x-icu");
-
-                b.Property<Guid>("WorkspaceId")
-                    .HasColumnType("uuid");
-
-                b.HasKey("Id");
-
-                b.HasIndex("WorkspaceId", "NormalizedName")
-                    .IsUnique();
-
-                b.ToTable("Payees", t =>
-                    {
-                        t.HasCheckConstraint("CK_Payees_Name", "\"Name\" <> '' AND \"Name\" = btrim(\"Name\")");
-                    });
-            });
-
         modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Transaction", b =>
             {
                 b.Property<Guid>("Id")
@@ -123,11 +91,9 @@ partial class _20261227160958_Payees
                 b.Property<Guid?>("OtherSideId")
                     .HasColumnType("uuid");
 
-                b.Property<Guid?>("PayeeId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid?>("PayeeWorkspaceId")
-                    .HasColumnType("uuid");
+                b.Property<string>("Payee")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<Guid?>("RecurringTransactionId")
                     .HasColumnType("uuid");
@@ -156,19 +122,13 @@ partial class _20261227160958_Payees
 
                 b.HasIndex("AccountId", "Currency");
 
-                b.HasIndex("AccountId", "PayeeWorkspaceId");
-
-                b.HasIndex("PayeeId", "PayeeWorkspaceId");
-
                 b.HasIndex(new[] { "AccountId" }, "IX_Transactions_AccountId_Opening")
                     .IsUnique()
                     .HasFilter("\"Type\" = 'Opening'");
 
                 b.ToTable("Transactions", t =>
                     {
-                        t.HasCheckConstraint("CK_Transactions_Payee", "(\"PayeeId\" IS NULL) = (\"PayeeWorkspaceId\" IS NULL)");
-
-                        t.HasCheckConstraint("CK_Transactions_Transfer", "\"OtherSideId\" IS NULL OR (\"OtherSideId\" <> \"Id\" AND \"Type\" = 'Ordinary' AND \"PayeeId\" IS NULL)");
+                        t.HasCheckConstraint("CK_Transactions_Transfer", "\"OtherSideId\" IS NULL OR (\"OtherSideId\" <> \"Id\" AND \"Type\" = 'Ordinary' AND \"Payee\" IS NULL)");
                     });
             });
 
@@ -486,15 +446,6 @@ partial class _20261227160958_Payees
                     .IsRequired();
             });
 
-        modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Payee", b =>
-            {
-                b.HasOne("Kontorfish.Api.Common.Workspaces.Workspace", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
         modelBuilder.Entity("Kontorfish.Api.Common.Accounts.Transaction", b =>
             {
                 b.HasOne("Kontorfish.Api.Common.RecurringTransactions.RecurringTransaction", null)
@@ -508,20 +459,6 @@ partial class _20261227160958_Payees
                     .HasPrincipalKey("Id", "Currency")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
-
-                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
-                    .WithMany()
-                    .HasForeignKey("AccountId", "PayeeWorkspaceId")
-                    .HasPrincipalKey("Id", "WorkspaceId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("Kontorfish.Api.Common.Accounts.Payee", "Payee")
-                    .WithMany()
-                    .HasForeignKey("PayeeId", "PayeeWorkspaceId")
-                    .HasPrincipalKey("Id", "WorkspaceId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.Navigation("Payee");
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Preferences.UserPreferences", b =>

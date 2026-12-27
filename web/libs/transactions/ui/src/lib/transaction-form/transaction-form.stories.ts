@@ -770,6 +770,7 @@ export const EditIncome = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByLabelText('Income')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('0.05');
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
