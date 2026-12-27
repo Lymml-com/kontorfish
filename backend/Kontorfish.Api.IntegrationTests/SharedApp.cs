@@ -58,8 +58,7 @@ public sealed class SharedApp : IAsyncDisposable
             {
                 _otherApi.AddTo(builder);
                 OtherWorker.AddTo(builder);
-                var worker = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == KontorfishResources.Worker);
-                builder.CreateResourceBuilder(worker).WithEnvironment("Kontorfish__WorkerHeartbeatFile", WorkerHeartbeatFile);
+                KontorfishApp.ConfigureWorker(builder, WorkerHeartbeatFile);
             },
             ct);
         await KontorfishApp.WaitForHealthyAsync(_app, KontorfishResources.Api, ct);

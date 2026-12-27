@@ -29,6 +29,38 @@ public static class DueTransactions
     }
 
     /// <summary>
+    /// Throws if no transaction can be created at all, for example because the database is read-only. Saves one that has
+    /// nothing to do with the recurring transactions and always rolls it back, so nobody ever sees it.
+    /// </summary>
+    /// <param name="db">Should be a new one, because it saves everything it tracks.</param>
+    /// <param name="ids">Recurring transactions, of which at least one exists. The attempt uses the Account of one of them.</param>
+    /// <param name="cancellationToken">Cancels the attempt.</param>
+    public static async Task EnsureTransactionsCanBeCreatedAsync(
+        this KontorfishDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var account = await db.Accounts
+            .Where(a => db.RecurringTransactions.Any(recurring => ids.Contains(recurring.Id) && recurring.AccountId == a.Id))
+            .OrderBy(a => a.Id)
+            .Select(a => new { a.Id, a.Currency })
+            .FirstAsync(cancellationToken);
+        // Fixed values, because those of a broken recurring transaction could be what is wrong with it.
+        db.Transactions.Add(new Transaction
+        {
+            AccountId = account.Id,
+            Type = TransactionType.Ordinary,
+            Date = new DateOnly(2000, 1, 1),
+            Amount = 1,
+            Currency = account.Currency,
+            Title = "Test",
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            TimeZone = "Etc/UTC",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.RollbackAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Adds a transaction for every date up to and including today that hasn't been handled, and moves on to the next date.
     /// The caller saves both together, and holds the lock unless the recurring transaction is new.
     /// </summary>
