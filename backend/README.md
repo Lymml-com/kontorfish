@@ -9,7 +9,7 @@
 | `Kontorfish.Api.Tests` | Unit tests of the API and the worker, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. Queries and handlers that read the database are tested on EF Core's in-memory database: `InMemoryDatabase.Create()` gives each test an empty `KontorfishDbContext` of its own (see `AccountAccessTests`). That shows which rows a query returns, such as what a User can and can't reach; whether its SQL runs on PostgreSQL, and the constraints, stay with the integration tests. |
 | `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; what no endpoint shows or does yet goes through `Database.cs`, the API's own `KontorfishDbContext` on that database. Only tests that stop a resource or depend on the startup boot their own. |
 | `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API, the worker and the web SSR dev server. |
-| `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
+| `Kontorfish.ServiceDefaults` | OpenTelemetry and health check defaults. |
 
 The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props` (resolved versions in each project's committed `packages.lock.json`; CI restores in locked mode, so run `dotnet restore` and commit the lock files after changing packages), and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
 
