@@ -80,6 +80,24 @@ export const PickedAccount = meta.story({
   },
 });
 
+/** The same as picking it, whatever the case, and announced while the suggestions are still open. */
+export const TypedAccount = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.type(payee, 'savings');
+
+    await expect(status).toHaveTextContent('to “Savings”');
+    const suggestions = canvas.getByRole('listbox').getBoundingClientRect();
+    await expect(suggestions.top).toBeGreaterThanOrEqual(
+      status.getBoundingClientRect().bottom,
+    );
+
+    await userEvent.type(payee, ' bank');
+    await expect(status).toBeEmptyDOMElement();
+  },
+});
+
 export const SavedTransfer = meta.story({
   args: { saved: savings },
   play: async ({ canvas }) => {
@@ -95,6 +113,19 @@ export const MovedTransfer = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByLabelText('Payee'));
     await userEvent.click(await canvas.findByRole('option', { name: 'Visa' }));
+
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'the transaction in “Savings” moves to “Visa”',
+    );
+  },
+});
+
+export const MovedTransferByTyping = meta.story({
+  args: { saved: savings },
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'visa');
 
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'the transaction in “Savings” moves to “Visa”',

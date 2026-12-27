@@ -11,7 +11,7 @@
   "amount": "Betrag",
   "payee": "Zahlungspartner",
   "unknownPayee": "Unbekannter Zahlungspartner",
-  "payeeHint": "Optional. Wähle eines deiner Konten, um eine Umbuchung zu erfassen.",
+  "payeeHint": "Optional. Gib eines deiner Konten ein oder wähle es aus, um eine Umbuchung zu erfassen.",
   "yourAccounts": "Deine Konten",
   "transferHint": "Das ist eine Umbuchung: Kontorfish erfasst auch in „{{ account }}“ eine Transaktion, mit umgekehrtem Betrag.",
   "savedTransferHint": "Das ist eine Umbuchung: Ein neuer Betrag oder ein Wechsel zwischen Ausgabe und Einnahme ändert auch die Transaktion in „{{ account }}“.",

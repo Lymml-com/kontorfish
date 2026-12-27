@@ -11,7 +11,7 @@
   "amount": "Amount",
   "payee": "Payee",
   "unknownPayee": "Unknown payee",
-  "payeeHint": "Optional. Pick one of your Accounts to record a transfer.",
+  "payeeHint": "Optional. Type or pick one of your Accounts to record a transfer.",
   "yourAccounts": "Your Accounts",
   "transferHint": "This is a transfer: Kontorfish also adds a transaction with the opposite amount to “{{ account }}”.",
   "savedTransferHint": "This is a transfer: a new amount, or switching between expense and income, also changes the transaction in “{{ account }}”.",

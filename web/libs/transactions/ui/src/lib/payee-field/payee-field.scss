@@ -45,3 +45,7 @@ li[aria-selected='true'] {
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+
+.payee__transfer:not(:empty) {
+  margin-block: 0.5rem 0.25rem;
+}

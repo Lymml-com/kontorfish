@@ -15,21 +15,21 @@ import {
 import { injectTranslate } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
-/** An Account to pick instead of a payee. */
+/** An Account to enter instead of a payee. */
 export interface OtherAccountView {
   id: string;
   name: string;
 }
 
-/** The text that was entered or, if an Account was picked instead, its ID and no text. */
+/** The text that was entered or, if an Account was typed or picked instead, its ID and no text. */
 export interface PayeeValue {
   payee: string;
   otherAccountId?: string;
 }
 
 /**
- * A text field for the payee that suggests `accounts` as the User types. Only picking one makes the transaction a
- * transfer; typing its name doesn't, and typing after picking one is a payee again.
+ * A text field for the payee that suggests `accounts` as the User types. Typing the name of one or picking it makes the
+ * transaction a transfer. A saved payee with such a name stays a payee until the User changes the text.
  */
 @Component({
   selector: 'kf-payee-field',
@@ -40,32 +40,29 @@ export interface PayeeValue {
 export class PayeeField {
   /** The text it starts with. */
   readonly initial = input('');
-  /** To pick from. Without any, it is an ordinary text field. */
+  /** What can be entered instead of a payee. Without any, it is an ordinary text field. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
 
-  /** The Account of a saved transfer's other side, which is picked at first. It has to be among the `accounts`. */
+  /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
 
   protected readonly t = injectTranslate(transactionsTranslations);
 
-  private readonly text = signal('');
-  private readonly pickedId = linkedSignal<string | undefined>(
+  /** What the User typed, or `null` if they picked the text or haven't changed what it started with. */
+  private readonly typed = signal<string | null>(null);
+  private readonly accountId = linkedSignal<string | undefined>(
     () => this.saved()?.id,
   );
-  protected readonly picked = computed(() =>
-    this.accounts().find(({ id }) => id === this.pickedId()),
+  /** The Account that was typed or picked. */
+  protected readonly account = computed(() =>
+    this.accounts().find(({ id }) => id === this.accountId()),
   );
 
   protected readonly suggests = computed(() => this.accounts().length > 0);
   protected readonly suggestions = computed(() => {
-    // An Account's own name would only suggest the one that is picked already, and a saved payee usually none.
-    const search =
-      this.picked() || this.text() === this.initial()
-        ? ''
-        : this.text().trim().toLowerCase();
-    return this.accounts().filter(({ name }) =>
-      name.toLowerCase().includes(search),
-    );
+    // Text that wasn't typed is complete already, so it would hide the others.
+    const search = nameKey(this.typed() ?? '');
+    return this.accounts().filter(({ name }) => nameKey(name).includes(search));
   });
   private readonly wantsSuggestions = signal(false);
   protected readonly isOpen = computed(
@@ -80,15 +77,19 @@ export class PayeeField {
 
   constructor() {
     afterNextRender(() => {
-      // The User may have replaced the saved Account before the app ran in the browser.
+      // The User may have typed before the app ran in the browser.
       const entered = this.field().nativeElement.value;
-      if (this.picked() && entered !== this.picked()?.name) {
-        this.pickedId.set(undefined);
+      if (entered !== (this.saved()?.name ?? this.initial())) {
+        this.take(entered);
       }
     });
+    // The transaction can be moved to another Account, which changes the ones that are offered.
     effect(() => {
-      // The transaction was moved to the Account that was picked, or to one in another currency.
-      if (this.pickedId() !== undefined && !this.picked()) this.enter('');
+      const named = this.accountNamed(this.typed());
+      if (named) this.accountId.set(named.id);
+      else if (this.accountId() !== undefined && !this.account()) {
+        this.enter('');
+      }
     });
     afterRenderEffect(() =>
       this.options()[this.active()]?.nativeElement.scrollIntoView({
@@ -98,22 +99,19 @@ export class PayeeField {
   }
 
   value(): PayeeValue {
-    const picked = this.picked();
-    // Not from the signal, which misses what was entered before the app ran in the browser.
-    return picked
-      ? { payee: '', otherAccountId: picked.id }
+    const account = this.account();
+    return account
+      ? { payee: '', otherAccountId: account.id }
       : { payee: this.field().nativeElement.value };
   }
 
   protected type(text: string): void {
-    this.text.set(text);
-    this.pickedId.set(undefined);
+    this.take(text);
     this.active.set(-1);
     this.wantsSuggestions.set(text.trim() !== '');
   }
 
   protected open(): void {
-    this.text.set(this.field().nativeElement.value);
     this.wantsSuggestions.set(true);
   }
 
@@ -124,7 +122,7 @@ export class PayeeField {
 
   protected pick({ id, name }: OtherAccountView): void {
     this.enter(name);
-    this.pickedId.set(id);
+    this.accountId.set(id);
   }
 
   protected press(event: KeyboardEvent): void {
@@ -156,10 +154,22 @@ export class PayeeField {
     event.preventDefault();
   }
 
+  private take(typed: string): void {
+    this.typed.set(typed);
+    this.accountId.set(this.accountNamed(typed)?.id);
+  }
+
+  private accountNamed(typed: string | null): OtherAccountView | undefined {
+    if (typed === null) return undefined;
+    const key = nameKey(typed);
+    return this.accounts().find(({ name }) => nameKey(name) === key);
+  }
+
+  /** Replaces the text with one that the User didn't type. */
   private enter(text: string): void {
     this.field().nativeElement.value = text;
-    this.text.set(text);
-    this.pickedId.set(undefined);
+    this.typed.set(null);
+    this.accountId.set(undefined);
     this.close();
   }
 
@@ -172,4 +182,9 @@ export class PayeeField {
     const from = active === -1 && step === -1 ? 0 : active;
     this.active.set((from + step + count) % count);
   }
+}
+
+/** What two names have in common if they are the same, as the API decides it (ADR 0018). */
+function nameKey(name: string): string {
+  return name.trim().toLowerCase();
 }

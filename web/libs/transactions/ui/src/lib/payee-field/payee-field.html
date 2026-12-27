@@ -23,6 +23,26 @@
     (keydown)="press($event)"
     (blur)="close()"
   />
+  <!-- Always there, so that a screen reader announces what changes in it. Above the suggestions, which would cover it. -->
+  <p id="transaction-payee-transfer" class="payee__transfer" role="status">
+    @if (account(); as account) {
+      @if (saved(); as saved) {
+        {{
+          t(
+            saved.id === account.id ? 'savedTransferHint' : 'movedTransferHint',
+            {
+              account: account.name,
+              from: saved.name,
+            }
+          )
+        }}
+      } @else {
+        {{ t('transferHint', { account: account.name }) }}
+      }
+    } @else if (saved(); as saved) {
+      {{ t('endedTransferHint', { account: saved.name }) }}
+    }
+  </p>
   @if (isOpen()) {
     <ul
       id="transaction-payee-accounts"
@@ -49,21 +69,4 @@
 </div>
 <p id="transaction-payee-hint" class="payee__hint">
   {{ t(suggests() ? 'payeeHint' : 'optional') }}
-</p>
-<!-- Always there, so that a screen reader announces what changes in it. -->
-<p id="transaction-payee-transfer" class="payee__transfer" role="status">
-  @if (picked(); as account) {
-    @if (saved(); as saved) {
-      {{
-        t(saved.id === account.id ? 'savedTransferHint' : 'movedTransferHint', {
-          account: account.name,
-          from: saved.name,
-        })
-      }}
-    } @else {
-      {{ t('transferHint', { account: account.name }) }}
-    }
-  } @else if (saved(); as saved) {
-    {{ t('endedTransferHint', { account: saved.name }) }}
-  }
 </p>
