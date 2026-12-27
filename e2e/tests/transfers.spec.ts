@@ -71,7 +71,7 @@ test('a User makes a transfer by typing the name of an Account', async ({ page }
   await payee.pressSequentially('typed savings');
   await expect(page.getByRole('status')).toContainText('to “Typed savings”');
   await payee.pressSequentially(' bank');
-  await expect(page.getByRole('status')).toBeEmpty();
+  await expect(page.getByRole('status')).toHaveText('This is a new payee.');
   await payee.fill('typed savings');
   await payee.press('Enter');
 

@@ -86,8 +86,10 @@ test('a User enters a new payee and picks it for a second transaction', async ({
   // Tests that run at the same time may have used others since.
   await expect(page.getByRole('group', { name: 'Payees' }).getByRole('option').first()).toBeVisible();
   await payee.pressSequentially('STALL');
+  await expect(page.getByRole('status')).toHaveText('This is a new payee.');
   await page.getByRole('group', { name: 'Payees' }).getByRole('option', { name: 'Cheese stall' }).click();
   await expect(payee).toHaveValue('Cheese stall');
+  await expect(page.getByRole('status')).toHaveText('This payee already exists.');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(page).toHaveURL(address);

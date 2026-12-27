@@ -19,6 +19,8 @@
   "savedTransferHint": "Das ist eine Umbuchung: Ein neuer Betrag oder ein Wechsel zwischen Ausgabe und Einnahme ändert auch die Transaktion in „{{ account }}“.",
   "movedTransferHint": "Das ist eine Umbuchung: Die Transaktion in „{{ from }}“ wird nach „{{ account }}“ verschoben und behält Datum, Titel und Beschreibung.",
   "endedTransferHint": "Ohne eines deiner Konten ist das keine Umbuchung mehr: Kontorfish löscht die Transaktion in „{{ account }}“.",
+  "existingPayee": "Diesen Zahlungspartner gibt es schon.",
+  "newPayee": "Das ist ein neuer Zahlungspartner.",
   "description": "Beschreibung",
   "optional": "Optional.",
   "recurring": "Wiederkehrend",

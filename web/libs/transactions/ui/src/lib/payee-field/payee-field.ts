@@ -32,6 +32,8 @@ interface Suggestion {
   position: number;
 }
 
+type PayeeState = 'account' | 'existing' | 'new';
+
 /** The most payees to suggest at once. */
 const maxPayees = 8;
 
@@ -44,7 +46,7 @@ export interface PayeeValue {
 /**
  * A text field for the payee that suggests the `accounts` and, below them, the `payees`. Typing the name of an Account or
  * picking it makes the transaction a transfer. A saved or picked payee with such a name stays a payee until the User
- * changes the text.
+ * changes the text. An icon and a text say what is entered: an Account, an existing payee or a new one.
  */
 @Component({
   selector: 'kf-payee-field',
@@ -77,6 +79,20 @@ export class PayeeField {
   protected readonly account = computed(() =>
     this.accounts().find(({ id }) => id === this.accountId()),
   );
+
+  protected readonly initialText = computed(
+    () => this.saved()?.name ?? this.initial(),
+  );
+  /** What was typed or picked last, or `null` if nothing was yet. */
+  private readonly entered = signal<string | null>(null);
+  /** What the text connects to, or `null` if it is empty or can't be told, because the payees aren't loaded. */
+  protected readonly state = computed((): PayeeState | null => {
+    if (this.account()) return 'account';
+    const key = nameKey(this.entered() ?? this.initialText());
+    const payees = this.payees();
+    if (key === '' || payees === null) return null;
+    return payees.some((name) => nameKey(name) === key) ? 'existing' : 'new';
+  });
 
   protected readonly suggests = computed(
     () => this.accounts().length > 0 || (this.payees() ?? []).length > 0,
@@ -126,7 +142,7 @@ export class PayeeField {
     afterNextRender(() => {
       // The User may have typed before the app ran in the browser.
       const entered = this.field().nativeElement.value;
-      if (entered !== (this.saved()?.name ?? this.initial())) {
+      if (entered !== this.initialText()) {
         this.take(entered);
       }
     });
@@ -204,6 +220,7 @@ export class PayeeField {
 
   private take(typed: string): void {
     this.typed.set(typed);
+    this.entered.set(typed);
     this.accountId.set(this.accountNamed(typed)?.id);
   }
 
@@ -217,6 +234,7 @@ export class PayeeField {
   private enter(text: string): void {
     this.field().nativeElement.value = text;
     this.typed.set(null);
+    this.entered.set(text);
     this.accountId.set(undefined);
     this.close();
   }

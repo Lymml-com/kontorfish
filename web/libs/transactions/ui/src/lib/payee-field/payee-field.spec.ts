@@ -340,7 +340,7 @@ describe('PayeeField', () => {
 
     await click(1);
     expect(value()).toEqual({ payee: 'Savings' });
-    expect(status()).toBe('');
+    expect(status()).toBe('This payee already exists.');
     // The transaction was moved to another Account.
     await offer([savings]);
     expect(value()).toEqual({ payee: 'Savings' });
@@ -375,5 +375,35 @@ describe('PayeeField', () => {
     expect(suggested()).toEqual(['Savings', 'Visa']);
     await type('Rewe');
     expect(value()).toEqual({ payee: 'Rewe' });
+  });
+
+  it('says whether the payee exists only once the payees are loaded', async () => {
+    const { know, offer, type, status } = await render(
+      [savings],
+      null,
+      undefined,
+      'Corner shop',
+    );
+    expect(status()).toBe('');
+    await know(['Corner shop']);
+    expect(status()).toBe('This payee already exists.');
+
+    await type('Visa');
+    expect(status()).toBe('This is a new payee.');
+    await know(null);
+    expect(status()).toBe('');
+    await know([]);
+    await offer([savings, visa]);
+    expect(status()).toContain('to “Visa”');
+    // The Account is no longer offered, which empties the field.
+    await offer([savings]);
+    expect(status()).toBe('');
+  });
+
+  it('says whether a payee exists that was entered before the app ran in the browser', async () => {
+    const { know, status } = await render([savings], null, 'rewe');
+    await know(['Rewe']);
+
+    expect(status()).toBe('This payee already exists.');
   });
 });

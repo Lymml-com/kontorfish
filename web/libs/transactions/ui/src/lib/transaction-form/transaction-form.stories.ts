@@ -324,6 +324,9 @@ export const EditedPayeeNamedLikeAnAccount = meta.story({
     },
   },
   play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      /^This payee already exists\.$/,
+    );
     await userEvent.type(canvas.getByLabelText('Title'), ' and cake');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 

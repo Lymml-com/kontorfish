@@ -42,6 +42,11 @@ const separators = (canvas: { getByRole: (role: string) => HTMLElement }) =>
     .filter((group) => getComputedStyle(group).borderTopStyle !== 'none')
     .length;
 
+const icon = (canvasElement: HTMLElement) => canvasElement.querySelector('svg');
+
+const existing = 'This payee already exists.';
+const isNew = 'This is a new payee.';
+
 /** Without another Account or a payee, it is an ordinary text field. */
 export const NothingToSuggest = meta.story({
   args: { accounts: [], initial: 'Corner shop' },
@@ -53,19 +58,94 @@ export const NothingToSuggest = meta.story({
 });
 
 export const Empty = meta.story({
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toHaveValue('');
     await expect(payee).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await expect(icon(canvasElement)).toBeNull();
   },
 });
 
 export const SavedPayee = meta.story({
-  args: { initial: 'Corner shop' },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByLabelText('Payee')).toHaveValue('Corner shop');
+  args: { initial: 'Corner shop', payees: ['Rewe', 'Corner shop'] },
+  play: async ({ canvas, canvasElement }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await expect(payee).toHaveValue('Corner shop');
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(existing),
+    );
+    await expect(icon(canvasElement)).toBeVisible();
+  },
+});
+
+export const NewPayee = meta.story({
+  args: { payees: ['Rewe'] },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.type(payee, 'Rewee');
+
+    await expect(canvas.getByRole('status')).toHaveTextContent(isNew);
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(isNew),
+    );
+    await expect(icon(canvasElement)).toBeVisible();
+
+    await userEvent.clear(payee);
+    await userEvent.type(payee, '  ');
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await expect(icon(canvasElement)).toBeNull();
+  },
+});
+
+/** What the text connects to follows each change, with an icon of its own that only the text explains. */
+export const EachState = meta.story({
+  args: { payees: ['Rewe'] },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    const icons = new Set<string | undefined>();
+    const states = [
+      ['visa', 'This is a transfer'],
+      [' rEWE ', existing],
+      ['Bakery', isNew],
+    ];
+    for (const [text, hint] of states) {
+      await userEvent.clear(payee);
+      await userEvent.type(payee, text);
+      await expect(status).toHaveTextContent(hint);
+      await expect(icon(canvasElement)).toHaveAttribute('aria-hidden', 'true');
+      icons.add(icon(canvasElement)?.innerHTML);
+    }
+    await expect(icons.size).toBe(3);
+  },
+});
+
+export const InGerman = meta.story({
+  args: { payees: ['Rewe'] },
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideTranslations(
+          () => 'de',
+          sharedTranslations,
+          transactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Zahlungspartner');
+    const status = canvas.getByRole('status');
+    await userEvent.type(payee, 'rewe');
+    await expect(status).toHaveTextContent(
+      'Diesen Zahlungspartner gibt es schon.',
+    );
+    await userEvent.type(payee, 'e');
+    await expect(status).toHaveTextContent(
+      'Das ist ein neuer Zahlungspartner.',
+    );
   },
 });
 
@@ -105,7 +185,7 @@ export const SuggestingPayees = meta.story({
     await userEvent.click(canvas.getByRole('option', { name: 'Old bakery' }));
     await expect(payee).toHaveValue('Old bakery');
     await expect(canvas.queryByRole('listbox')).toBeNull();
-    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
   },
 });
 
@@ -121,9 +201,10 @@ export const OnlyPayees = meta.story({
   },
 });
 
+/** It can't tell whether a payee is new, but still recognises an Account. */
 export const PayeesNotLoaded = meta.story({
   args: { payees: null },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     await userEvent.click(payee);
     await expect(groups(canvas)).toEqual([
@@ -132,6 +213,13 @@ export const PayeesNotLoaded = meta.story({
     await userEvent.type(payee, 'Rewe');
     await expect(payee).toHaveValue('Rewe');
     await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await expect(icon(canvasElement)).toBeNull();
+
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'Visa');
+    await expect(canvas.getByRole('status')).toHaveTextContent('to “Visa”');
+    await expect(icon(canvasElement)).toBeVisible();
   },
 });
 
@@ -155,7 +243,8 @@ export const PayeeNamedLikeAnAccount = meta.story({
       ),
     );
     await expect(payee).toHaveValue('Savings');
-    await expect(status).toBeEmptyDOMElement();
+    await expect(status).toHaveTextContent(existing);
+    await expect(status).not.toHaveTextContent('transfer');
   },
 });
 
@@ -201,7 +290,8 @@ export const TypedAccount = meta.story({
     );
 
     await userEvent.type(payee, ' bank');
-    await expect(status).toBeEmptyDOMElement();
+    await expect(status).toHaveTextContent(isNew);
+    await expect(status).not.toHaveTextContent('transfer');
   },
 });
 
@@ -242,11 +332,19 @@ export const MovedTransferByTyping = meta.story({
 
 export const EndedTransfer = meta.story({
   args: { saved: savings },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.clear(canvas.getByLabelText('Payee'));
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.clear(payee);
+    await expect(status).toHaveTextContent(
+      /deletes the transaction in “Savings”\.$/,
+    );
+    await expect(icon(canvasElement)).toBeNull();
 
-    await expect(canvas.getByRole('status')).toHaveTextContent(
+    await userEvent.type(payee, 'Bank');
+    await expect(status).toHaveTextContent(
       'deletes the transaction in “Savings”',
     );
+    await expect(status).toHaveTextContent(isNew);
   },
 });
