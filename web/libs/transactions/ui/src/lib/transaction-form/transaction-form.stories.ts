@@ -2,14 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import {
-  BoundFunctions,
-  expect,
-  fn,
-  queries,
-  waitFor,
-  within,
-} from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
@@ -524,7 +517,7 @@ const toSavings = {
 };
 
 const pickAccount = async (
-  canvas: Pick<BoundFunctions<typeof queries>, 'getByLabelText' | 'getByRole'>,
+  canvas: Pick<ReturnType<typeof within>, 'getByLabelText' | 'getByRole'>,
   userEvent: { click: (element: Element) => Promise<void> },
   name: string,
 ) => {
