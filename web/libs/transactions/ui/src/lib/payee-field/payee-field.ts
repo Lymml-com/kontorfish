@@ -21,6 +21,20 @@ export interface OtherAccountView {
   name: string;
 }
 
+/** What a group of suggestions has in common. Its text is the group's name. */
+type GroupLabel = 'yourAccounts' | 'payees';
+
+/** An Account or, without an ID, a payee. */
+interface Suggestion {
+  id?: string;
+  name: string;
+  /** Among all suggestions, whatever their group. */
+  position: number;
+}
+
+/** The most payees to suggest at once. */
+const maxPayees = 8;
+
 /** The text that was entered or, if an Account was typed or picked instead, its ID and no text. */
 export interface PayeeValue {
   payee: string;
@@ -28,8 +42,9 @@ export interface PayeeValue {
 }
 
 /**
- * A text field for the payee that suggests `accounts` as the User types. Typing the name of one or picking it makes the
- * transaction a transfer. A saved payee with such a name stays a payee until the User changes the text.
+ * A text field for the payee that suggests the `accounts` and, below them, the `payees`. Typing the name of an Account or
+ * picking it makes the transaction a transfer. A saved or picked payee with such a name stays a payee until the User
+ * changes the text.
  */
 @Component({
   selector: 'kf-payee-field',
@@ -40,8 +55,13 @@ export interface PayeeValue {
 export class PayeeField {
   /** The text it starts with. */
   readonly initial = input('');
-  /** What can be entered instead of a payee. Without any, it is an ordinary text field. */
+  /** What can be entered instead of a payee. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
+  /**
+   * The names of the known payees, most recently used first, or `null` if they aren't loaded. Without any and without
+   * Accounts, it is an ordinary text field.
+   */
+  readonly payees = input<readonly string[] | null>(null);
 
   /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
@@ -58,12 +78,39 @@ export class PayeeField {
     this.accounts().find(({ id }) => id === this.accountId()),
   );
 
-  protected readonly suggests = computed(() => this.accounts().length > 0);
-  protected readonly suggestions = computed(() => {
+  protected readonly suggests = computed(
+    () => this.accounts().length > 0 || (this.payees() ?? []).length > 0,
+  );
+  /** Those that have suggestions. */
+  protected readonly groups = computed(() => {
     // Text that wasn't typed is complete already, so it would hide the others.
     const search = nameKey(this.typed() ?? '');
-    return this.accounts().filter(({ name }) => nameKey(name).includes(search));
+    const accounts = this.accounts().filter(({ name }) =>
+      nameKey(name).includes(search),
+    );
+    const payees = payeesFor(search, this.payees() ?? []);
+    const groups: { label: GroupLabel; suggestions: Suggestion[] }[] = [
+      {
+        label: 'yourAccounts',
+        suggestions: accounts.map(({ id, name }, position) => ({
+          id,
+          name,
+          position,
+        })),
+      },
+      {
+        label: 'payees',
+        suggestions: payees.map((name, index) => ({
+          name,
+          position: accounts.length + index,
+        })),
+      },
+    ];
+    return groups.filter(({ suggestions }) => suggestions.length > 0);
   });
+  private readonly suggestions = computed(() =>
+    this.groups().flatMap(({ suggestions }) => suggestions),
+  );
   private readonly wantsSuggestions = signal(false);
   protected readonly isOpen = computed(
     () => this.wantsSuggestions() && this.suggestions().length > 0,
@@ -108,6 +155,7 @@ export class PayeeField {
   protected type(text: string): void {
     this.take(text);
     this.active.set(-1);
+    // Who removes the payee doesn't want another one, and the suggestions would cover the button to save.
     this.wantsSuggestions.set(text.trim() !== '');
   }
 
@@ -120,7 +168,7 @@ export class PayeeField {
     this.active.set(-1);
   }
 
-  protected pick({ id, name }: OtherAccountView): void {
+  protected pick({ id, name }: Suggestion): void {
     this.enter(name);
     this.accountId.set(id);
   }
@@ -187,4 +235,14 @@ export class PayeeField {
 /** What two names have in common if they are the same, as the API decides it (ADR 0018). */
 function nameKey(name: string): string {
   return name.trim().toLowerCase();
+}
+
+/** Those that start with the text come before those that only contain it. Otherwise, they keep their order. */
+function payeesFor(search: string, payees: readonly string[]): string[] {
+  const found = payees.filter((name) => nameKey(name).includes(search));
+  const startsWithIt = (name: string) => nameKey(name).startsWith(search);
+  return [
+    ...found.filter(startsWithIt),
+    ...found.filter((name) => !startsWithIt(name)),
+  ].slice(0, maxPayees);
 }

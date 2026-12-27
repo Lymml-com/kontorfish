@@ -15,6 +15,11 @@ const suggested = (canvas: { getByRole: (role: string) => HTMLElement }) =>
     .getAllByRole('option')
     .map((option) => option.textContent?.trim());
 
+/** What is submitted for an expense or income, as opposed to a transfer. */
+const withoutOtherAccount = expect.not.objectContaining({
+  otherAccountId: expect.anything(),
+});
+
 const meta = preview.meta({
   title: 'Transactions/TransactionForm',
   component: TransactionForm,
@@ -279,9 +284,53 @@ export const TransferByTyping = meta.story({
     await userEvent.type(payee, ' bank');
     await expect(status).toBeEmptyDOMElement();
     await userEvent.keyboard('{Enter}');
-    const typedOn = args.submitted.mock.lastCall?.[0];
-    await expect(typedOn).toHaveProperty('payee', ' savings bank');
-    await expect(typedOn).not.toHaveProperty('otherAccountId');
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: ' savings bank' }),
+    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
+  },
+});
+
+/** A picked payee is saved as one, even if an Account has its name, and stays one when something else is edited. */
+export const PayeeNamedLikeAnAccount = meta.story({
+  args: { accounts: [savings, visa, wallet], payees: ['Rewe', 'Savings'] },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'Payees' })).getByRole(
+        'option',
+        { name: 'Savings' },
+      ),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Savings' }),
+    );
+    await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
+  },
+});
+
+export const EditedPayeeNamedLikeAnAccount = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    payees: ['Savings'],
+    transaction: {
+      amount: -500,
+      date: '2026-12-01',
+      title: 'Tea',
+      payee: 'Savings',
+      description: null,
+    },
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Title'), ' and cake');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'Tea and cake', payee: 'Savings' }),
+    );
+    await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
   },
 });
 

@@ -38,6 +38,7 @@ function fakeStore(
     formAccount: signal(
       isLoaded ? accounts.find(({ id }) => id === accountId) : undefined,
     ).asReadonly(),
+    payees: signal<string[] | null>(['Rewe', 'Visa']).asReadonly(),
     errors: signal<TransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openForm: fn(),
@@ -114,13 +115,59 @@ export const RecordTransfer = meta.story({
     await userEvent.type(canvas.getByLabelText('Amount'), '3.50');
     await userEvent.type(canvas.getByLabelText('Payee'), 'vis');
     await userEvent.click(
-      within(canvas.getByRole('listbox')).getByRole('option', { name: 'Visa' }),
+      within(canvas.getByRole('group', { name: 'Your Accounts' })).getByRole(
+        'option',
+        { name: 'Visa' },
+      ),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(transferStore.record).toHaveBeenCalledExactlyOnceWith(
       '1',
       expect.objectContaining({ payee: '', otherAccountId: '2' }),
+    );
+  },
+});
+
+const payeeStore = fakeStore('loaded');
+
+/** Picking the payee that has the name of an Account records no transfer. */
+export const RecordWithKnownPayee = meta.story({
+  decorators: [withFakeStore(payeeStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'Payees' })).getByRole(
+        'option',
+        { name: 'Visa' },
+      ),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(payeeStore.record).toHaveBeenCalledExactlyOnceWith('1', {
+      amount: null,
+      date: expect.any(String),
+      title: '',
+      payee: 'Visa',
+      description: '',
+    });
+  },
+});
+
+const withoutPayeesStore = {
+  ...fakeStore('loaded'),
+  payees: signal(null).asReadonly(),
+};
+
+export const PayeesNotLoaded = meta.story({
+  decorators: [withFakeStore(withoutPayeesStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Payee'), 'Rewe');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(withoutPayeesStore.record).toHaveBeenCalledExactlyOnceWith(
+      '1',
+      expect.objectContaining({ payee: 'Rewe' }),
     );
   },
 });

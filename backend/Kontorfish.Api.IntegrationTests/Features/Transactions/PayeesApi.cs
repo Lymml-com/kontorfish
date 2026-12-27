@@ -28,7 +28,7 @@ internal static class PayeesApi
     public static async Task<string?> ReadAsync(HttpClient browser, Guid transaction, CancellationToken ct) =>
         (await TransactionsApi.ReadTransactionAsync(browser, transaction, ct)).GetProperty("payee").GetString();
 
-    /// <summary>The names of all payees in all Workspaces, in alphabetical order. No endpoint shows them yet.</summary>
+    /// <summary>The names of all payees in all Workspaces, in alphabetical order. The endpoint shows only one Workspace's.</summary>
     public static async Task<List<string>> ListAsync(DistributedApplication app, CancellationToken ct)
     {
         await using var db = await Database.OpenAsync(app, ct);

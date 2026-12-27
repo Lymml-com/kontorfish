@@ -26,6 +26,7 @@ import { accountAddress } from '../page';
       <kf-transaction-form
         [accounts]="store.formAccounts()"
         [accountId]="store.formAccount()?.id"
+        [payees]="store.payees()"
         [today]="today()"
         [errors]="store.errors()"
         [format]="format"

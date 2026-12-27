@@ -74,6 +74,11 @@ describe('PayeeField', () => {
         fixture.componentRef.setInput('accounts', offered);
         await fixture.whenStable();
       },
+      /** Sets the Workspace's payees, or `null` if they aren't loaded. */
+      know: async (payees: string[] | null) => {
+        fixture.componentRef.setInput('payees', payees);
+        await fixture.whenStable();
+      },
     };
   }
 
@@ -280,7 +285,7 @@ describe('PayeeField', () => {
     expect(moved.status()).toContain('moves to “Visa”');
   });
 
-  it('is an ordinary text field without Accounts', async () => {
+  it('is an ordinary text field without Accounts and payees', async () => {
     const { input, type, press, value } = await render([]);
 
     await type('Shop');
@@ -288,5 +293,87 @@ describe('PayeeField', () => {
     expect(input.hasAttribute('role')).toBe(false);
     expect(await press('ArrowDown')).toBe(false);
     expect(value()).toEqual({ payee: 'Shop' });
+  });
+
+  it('suggests the 8 most recently used payees below the Accounts', async () => {
+    const { know, press, suggested } = await render();
+    const names = [...'ihgfedcba'].map((letter) => `Shop ${letter}`);
+    await know(names);
+
+    await press('ArrowDown');
+
+    expect(suggested()).toEqual(['Savings', 'Visa', ...names.slice(0, 8)]);
+  });
+
+  it('puts payees that start with the text before those that contain it, each most recently used first', async () => {
+    const { know, type, suggested } = await render([]);
+    await know(['Old Bakery', 'BAKER', 'Doctor', 'My bakery', 'Bakery']);
+
+    await type(' bak');
+    expect(suggested()).toEqual(['BAKER', 'Bakery', 'Old Bakery', 'My bakery']);
+
+    // The limit counts what matches, so that a rarely used one can be found.
+    await know([...'abcdefgh'].map((x) => `${x} bak`).concat('Bakery'));
+    expect(suggested()).toHaveLength(8);
+    expect(suggested()[0]).toBe('Bakery');
+  });
+
+  it('closes the suggestions once the text is deleted, and then opens with the recent payees', async () => {
+    const { know, type, press, suggested } = await render([]);
+    await know(['Rewe', 'Bakery']);
+    await type('bak');
+    expect(suggested()).toEqual(['Bakery']);
+
+    await type('');
+    expect(suggested()).toEqual([]);
+    await press('ArrowDown');
+    expect(suggested()).toEqual(['Rewe', 'Bakery']);
+  });
+
+  it('keeps a picked payee with the name of an Account, unlike a typed one', async () => {
+    const { know, type, click, offer, suggested, value, status } =
+      await render();
+    await know(['Savings', 'Rewe']);
+    await type('savings');
+    expect(suggested()).toEqual(['Savings', 'Savings']);
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+
+    await click(1);
+    expect(value()).toEqual({ payee: 'Savings' });
+    expect(status()).toBe('');
+    // The transaction was moved to another Account.
+    await offer([savings]);
+    expect(value()).toEqual({ payee: 'Savings' });
+
+    await type('Savings');
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+  });
+
+  it('goes through both groups with the arrow keys', async () => {
+    const { know, press, active, value } = await render([savings]);
+    await know(['Rewe', 'Bakery']);
+
+    await press('ArrowDown');
+    expect(active()).toBe('Savings');
+    await press('ArrowDown');
+    expect(active()).toBe('Rewe');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    expect(active()).toBe('Savings');
+    await press('ArrowUp');
+    expect(active()).toBe('Bakery');
+    await press('Enter');
+
+    expect(value()).toEqual({ payee: 'Bakery' });
+  });
+
+  it("accepts any text and still suggests the Accounts if the payees couldn't be loaded", async () => {
+    const { know, press, suggested, type, value } = await render();
+    await know(null);
+
+    await press('ArrowDown');
+    expect(suggested()).toEqual(['Savings', 'Visa']);
+    await type('Rewe');
+    expect(value()).toEqual({ payee: 'Rewe' });
   });
 });

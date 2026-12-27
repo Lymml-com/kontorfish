@@ -71,6 +71,32 @@ test('a User records an expense and income and sees both in the list and the bal
   await expect(page.getByRole('row').filter({ hasText: 'Spending' })).toContainText(/€\s3,087\.50/);
 });
 
+test('a User enters a new payee and picks it for a second transaction', async ({ page }) => {
+  const address = await createAccount(page, 'Market days');
+  await page.goto(`${address}/transactions/new`);
+  await record(page, '12.50', 'Cheese', 'Cheese stall');
+  await expect(page).toHaveURL(address);
+
+  await page.getByRole('link', { name: 'Record a transaction' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByLabel('Amount', { exact: true }).fill('8');
+  await page.getByLabel('Title').fill('More cheese');
+  const payee = page.getByRole('combobox', { name: 'Payee' });
+  await payee.click();
+  // Tests that run at the same time may have used others since.
+  await expect(page.getByRole('group', { name: 'Payees' }).getByRole('option').first()).toBeVisible();
+  await payee.pressSequentially('STALL');
+  await page.getByRole('group', { name: 'Payees' }).getByRole('option', { name: 'Cheese stall' }).click();
+  await expect(payee).toHaveValue('Cheese stall');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page).toHaveURL(address);
+  expect(await rows(page)).toEqual([
+    expect.stringMatching(/^[\d/]+ More cheese Cheese stall -€ 8\.00$/),
+    expect.stringMatching(/^[\d/]+ Cheese Cheese stall -€ 12\.50$/),
+  ]);
+});
+
 test('a User sees everything that is wrong with a transaction at once and keeps what they entered', async ({
   page,
 }) => {

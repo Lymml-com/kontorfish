@@ -9,6 +9,8 @@ import type {
   GetTransactionResponse,
   ListMoreTransactionsParams,
   ListMoreTransactionsResponse,
+  ListPayeesParams,
+  ListPayeesResponse,
   ListTransactionsParams,
   ListTransactionsResponse,
 } from '../model';
@@ -209,6 +211,30 @@ export function listTransactionsResource(
   }, options);
 }
 
+export function listPayeesResource(
+  params: Signal<ListPayeesParams | undefined> | undefined,
+  options: OrvalHttpResourceOptions<ListPayeesResponse, unknown> & {
+    defaultValue: NoInfer<ListPayeesResponse>;
+  },
+): HttpResourceRef<ListPayeesResponse>;
+export function listPayeesResource(
+  params?: Signal<ListPayeesParams | undefined>,
+  options?: OrvalHttpResourceOptions<ListPayeesResponse, unknown>,
+): HttpResourceRef<ListPayeesResponse | undefined>;
+export function listPayeesResource(
+  params?: Signal<ListPayeesParams | undefined>,
+  options?: OrvalHttpResourceOptions<ListPayeesResponse, unknown>,
+): HttpResourceRef<ListPayeesResponse | undefined> {
+  return httpResource<ListPayeesResponse>(() => {
+    if (params && params() === undefined) return undefined;
+    const request = {
+      url: `/api/payees`,
+      params: filterParams(params?.() ?? {}, new Set<string>([])),
+    };
+    return applyOrvalRequestExtension(request, options);
+  }, options);
+}
+
 export function listMoreTransactionsResource(
   accountId: Signal<string | undefined>,
   params: Signal<ListMoreTransactionsParams | undefined> | undefined,
@@ -291,6 +317,7 @@ export function getStartingBalanceResource(
 
 export type ListTransactionsResourceResult =
   NonNullable<ListTransactionsResponse>;
+export type ListPayeesResourceResult = NonNullable<ListPayeesResponse>;
 export type ListMoreTransactionsResourceResult =
   NonNullable<ListMoreTransactionsResponse>;
 export type GetTransactionResourceResult = NonNullable<GetTransactionResponse>;
