@@ -47,7 +47,7 @@ esac
 case "$SCENARIO:$url" in
   paged:"$list?n=1000") respond 200 '{"tags":["0.1.0","0.1"]}' "/v2/lymml-com/kontorfish/tags/list?last=0.1&n=1000" ;;
   absolute:"$list?n=1000") respond 200 '{"tags":["0.1.0","0.1"]}' "$list?last=0.1&n=1000" ;;
-  paged:"$list?last=0.1&n=1000" | absolute:"$list?last=0.1&n=1000") respond 200 '{"tags":["latest","edge"]}' ;;
+  paged:"$list?last=0.1&n=1000" | absolute:"$list?last=0.1&n=1000") respond 200 '{"tags":["latest","nightly"]}' ;;
   missing:*) respond 404 '{"errors":[{"code":"NAME_UNKNOWN"}]}' ;;
   error:*) respond 500 '{"errors":[{"code":"UNKNOWN"}]}' ;;
   *) echo "unexpected request $SCENARIO $url" >&2; exit 1 ;;
@@ -59,12 +59,12 @@ tags() { SCENARIO="$1" PATH="$tmp/bin:$PATH" bash "$script" tags 2>/dev/null; ec
 check "tags: every page, following relative next links" "0.1.0
 0.1
 latest
-edge
+nightly
 rc=0" "$(tags paged)"
 check "tags: next links with a host" "0.1.0
 0.1
 latest
-edge
+nightly
 rc=0" "$(tags absolute)"
 check "tags: no image published yet" "rc=0" "$(tags missing)"
 check "tags: any other answer fails, so no published version looks absent" "rc=1" "$(tags error)"

@@ -65,14 +65,14 @@ rc=0" "$(tags 0.1.0)"
 check "pre-release: only its exact tag" "tags=0.2.0-rc.1
 latest=false
 rc=0" "$(tags 0.2.0-rc.1 0.1.0 0.1 latest)"
-check "exact version already published: refuse" "rc=1" "$(tags 0.1.0 edge 0.1.0 0.1 latest)"
+check "exact version already published: refuse" "rc=1" "$(tags 0.1.0 nightly 0.1.0 0.1 latest)"
 check "exact pre-release already published: refuse" "rc=1" "$(tags 0.2.0-rc.1 0.2.0-rc.1)"
 check "a pre-release of the same version doesn't block it" "tags=0.2.0 0.2 latest
 latest=true
 rc=0" "$(tags 0.2.0 0.2.0-rc.1 0.1.0 0.1 latest)"
 
 # Floating tags move only if this is the highest version in their range.
-published=(1.4.0 1.4 1 2.0.0 2.0 2 latest edge sha-abc1234)
+published=(1.4.0 1.4 1 2.0.0 2.0 2 latest nightly)
 check "patch of an older major: moves X.Y and X, not latest" "tags=1.4.1 1.4 1
 latest=false
 rc=0" "$(tags 1.4.1 "${published[@]}")"
@@ -88,8 +88,8 @@ rc=0" "$(tags 1.10.0 1.9.0 1.9 1 latest)"
 check "0.x patch below a 1.x release: moves only 0.Y" "tags=0.3.1 0.3
 latest=false
 rc=0" "$(tags 0.3.1 0.3.0 0.3 latest 1.0.0 1.0 1)"
-check "pre-releases, edge and sha tags don't count" "tags=1.5.0 1.5 1 latest
+check "pre-releases and nightly don't count" "tags=1.5.0 1.5 1 latest
 latest=true
-rc=0" "$(tags 1.5.0 1.4.0 2.0.0-rc.1 3.0.0-alpha edge sha-abc1234 latest)"
+rc=0" "$(tags 1.5.0 1.4.0 2.0.0-rc.1 3.0.0-alpha nightly latest)"
 
 finish

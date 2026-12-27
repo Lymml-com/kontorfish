@@ -56,12 +56,9 @@ jobs:
           dry-run: ${{ env.DRY_RUN }}
           older-than: ${{ env.DRY_RUN == 'true' && inputs.older-than || '30 days' }}
           use-regex: true
-          # Anything starting with a digit counts as a version. An excluded image keeps all its tags.
-          exclude-tags: '^(edge|latest|[0-9].*)$'
-          # Doesn't match `sha256-<digest>`, the tags that hold attestations.
-          delete-tags: '^sha-[0-9a-f]+$'
-          # Counts only images that match delete-tags and are past the age limit.
-          keep-n-tagged: 10
+          # No rule below deletes these; this is a safeguard. Anything starting with a digit counts as a version.
+          exclude-tags: '^(nightly|latest|[0-9].*)$'
+          # Earlier nightly builds: each new one takes the `nightly` tag from the one before.
           delete-untagged: true
           # Attestations whose image no longer exists, whatever their age.
           delete-orphaned-images: true
@@ -82,11 +79,11 @@ jobs:
             if [ "$OUTCOME" != success ] || [ -z "$DELETED" ]; then
               echo 'No complete list. The log of the cleanup step names every version it got to.'
             else
-              # Tagged builds first, then their platform images, attestations and other untagged images.
+              # Untagged images first, then attestations, which are tagged `sha256-<digest>`.
               jq -r --slurpfile versions "$RUNNER_TEMP/versions.json" '
                 ($versions | INDEX(.digest)) as $known
                 | [.[][] | $known[.] // {id: "unknown", digest: ., updated: "", tags: []}]
-                | sort_by(.tags == [], .updated)
+                | sort_by(.tags != [], .updated)
                 | if . == [] then "Nothing." else
                     "| Tags | Version ID | Last updated | Digest |", "| --- | --- | --- | --- |",
                     (.[] | "| \(.tags | join(", ")) | \(.id) | \(.updated) | `\(.digest)` |")
