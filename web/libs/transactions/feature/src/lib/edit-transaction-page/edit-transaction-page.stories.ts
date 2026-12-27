@@ -26,7 +26,7 @@ import {
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { of } from 'rxjs';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { EditTransactionPage } from './edit-transaction-page';
 
 const coffee: OpenedTransaction = {
@@ -135,6 +135,33 @@ export const MoveToAnotherAccount = meta.story({
       'a',
       expect.objectContaining({ accountId: '2', title: 'Coffee' }),
     );
+  },
+});
+
+const turnedStore = fakeStore('loaded');
+
+export const TurnIntoTransfer = meta.story({
+  decorators: [withFakeStore(turnedStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(await canvas.findByRole('listbox')).getByRole('option', {
+        name: 'Visa',
+      }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(turnedStore.edit).toHaveBeenCalledExactlyOnceWith('a', {
+      accountId: '1',
+      amount: -350,
+      date: '2026-12-01',
+      title: 'Coffee',
+      payee: '',
+      otherAccountId: '2',
+      description: '',
+      version: 7,
+      otherVersion: null,
+    });
   },
 });
 

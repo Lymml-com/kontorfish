@@ -68,7 +68,6 @@
   "inputError.otherAccount.otherWorkspace": "The Account you picked is in another Workspace. Pick another one.",
   "inputError.otherAccount.otherCurrency": "The Account you picked has another currency. Pick another one.",
   "inputError.payee.withOtherAccount": "Enter a payee or pick an Account, not both.",
-  "inputError.transfer.accountsNotEditable": "You can't change the Accounts of a transfer yet, nor turn an existing transaction into one. Delete it and record it again.",
   "inputError.amount.missing": "Enter an amount.",
   "inputError.amount.zero": "The amount can't be 0.",
   "inputError.amount.tooLarge": "The amount can be at most {{ max }}.",

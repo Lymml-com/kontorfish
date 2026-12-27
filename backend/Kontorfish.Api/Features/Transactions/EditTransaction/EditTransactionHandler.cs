@@ -1,6 +1,7 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,7 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                     new AccountScope(sides.account.WorkspaceId, sides.account.Currency),
                     sides.transaction.Date,
                     sides.transaction.Version,
+                    sides.transaction.RecurringTransactionId,
                     sides.other == null || otherAccount == null
                         ? null
                         : new SavedOtherSide(otherAccount.Id, otherAccount.Name, sides.other.Date, sides.other.Version)))
@@ -69,6 +71,11 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
 
         // Waits for an overlapping change to either side, after which the versions no longer match.
         await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (before.Other is null && request.OtherAccountId is not null && before.RecurringTransactionId is { } recurringId)
+        {
+            await db.WaitForRecurringTransactionAsync(recurringId, cancellationToken);
+        }
+
         if (await db.LockSidesAsync(transactionId, cancellationToken) is not { } sides)
         {
             // It has been deleted since.
@@ -111,6 +118,13 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                 await other.ExecuteDeleteAsync(cancellationToken);
             }
         }
+        else if (request.OtherAccountId is { } addedIn)
+        {
+            // It was read before the update.
+            await db.Entry(sides.Transaction).ReloadAsync(cancellationToken);
+            db.AddOtherSide(sides.Transaction, addedIn);
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
@@ -126,13 +140,6 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
 
         if (request.OtherAccountId is not { } otherAccountId)
         {
-            yield break;
-        }
-
-        if (before.Other is null)
-        {
-            yield return new InputError(
-                OtherAccountField, "transfer.accountsNotEditable", "An existing transaction can't become a transfer.");
             yield break;
         }
 
@@ -172,10 +179,10 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
         }
 
         await WarnAsync(request.AccountId, date, date != before.Date || request.AccountId != before.AccountId, to);
-        if (before.Other is { } other && request.OtherAccountId is { } otherAccountId)
+        if (request.OtherAccountId is { } otherAccountId)
         {
-            // Its date stays, so only a new Account can start after it.
-            await WarnAsync(otherAccountId, other.Date, otherAccountId != other.AccountId, otherTo);
+            // The date of an existing other side stays, so only a new Account can start after it. A new side gets this one's.
+            await WarnAsync(otherAccountId, before.Other?.Date ?? date, otherAccountId != before.Other?.AccountId, otherTo);
         }
 
         return unaccepted;
@@ -196,7 +203,8 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
     private sealed record PickedAccount(Guid Id, string Name, AccountScope Scope);
 
     /// <summary>What was saved. <paramref name="Other"/> is <c>null</c> unless it is one side of a transfer.</summary>
-    private sealed record SavedTransaction(Guid AccountId, AccountScope Scope, DateOnly Date, uint Version, SavedOtherSide? Other);
+    private sealed record SavedTransaction(
+        Guid AccountId, AccountScope Scope, DateOnly Date, uint Version, Guid? RecurringTransactionId, SavedOtherSide? Other);
 
     private sealed record SavedOtherSide(Guid AccountId, string AccountName, DateOnly Date, uint Version);
 }

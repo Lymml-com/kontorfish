@@ -146,6 +146,38 @@ test('a User moves the other side of a transfer and then replaces it with a paye
   await expect(balances(page)).toHaveText(/^€\s0\.00$/);
 });
 
+test('a User turns a recorded expense into a transfer', async ({ page }) => {
+  const checking = await createAccount(page, 'Turned checking', 50000);
+  const savings = await createAccount(page, 'Turned savings', 10000);
+  const recorded = await page.request.post(`/api${checking}/transactions`, {
+    data: {
+      amount: -20000,
+      date: new Date().toISOString().slice(0, 10),
+      title: 'Put aside',
+      payee: 'Bank',
+      timeZone: 'UTC',
+      acceptBeforeStart: true,
+    },
+  });
+  expect(recorded.status()).toBe(201);
+
+  await page.goto(checking);
+  await page.getByRole('link', { name: 'Put aside' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await expect(page.getByLabel('Payee')).toHaveValue('Bank');
+  await page.getByLabel('Payee').click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Turned savings' }).click();
+  await expect(page.getByRole('status')).toContainText('to “Turned savings”');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page).toHaveURL(checking);
+  await expect(balances(page)).toHaveText(/^€\s300\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Put aside' })).toContainText(/→\sTurned savings/);
+  await page.goto(savings);
+  await expect(balances(page)).toHaveText(/^€\s300\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Put aside' })).toContainText(/←\sTurned checking/);
+});
+
 test('a User is warned that a transfer is before the start of the other Account', async ({ page }) => {
   const from = await createAccount(page, 'Early transfer');
   const to = await createAccount(page, 'Late transfer', 10000);

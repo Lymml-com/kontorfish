@@ -6,7 +6,8 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// <summary>
 /// Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
 /// changes the other side, which always has the opposite one, and <paramref name="OtherAccountId"/> moves or deletes it.
-/// Everything else belongs to this side alone.
+/// Everything else belongs to this side alone, except when an expense or income becomes a transfer: the other side then starts
+/// with the same date, title and description.
 /// </summary>
 /// <param name="AccountId">
 /// The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
@@ -33,9 +34,10 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// answers 409, too.
 /// </param>
 /// <param name="OtherAccountId">
-/// The other side's Account from now on if it is one side of a transfer, instead of a payee. Another one than before moves the
-/// other side there with its date, title and description. Without it, the other side is deleted, and what remains is an
-/// ordinary expense or income. An expense or income can't become a transfer yet, so it is rejected for them.
+/// Another Account in the same Workspace with the same currency, instead of a payee. For one side of a transfer, it is the other
+/// side's Account from now on: another one than before moves the other side there with its date, title and description, and
+/// without it, the other side is deleted, and what remains is an ordinary expense or income. It turns an expense or income into
+/// a transfer: the API adds the other side there.
 /// </param>
 /// <param name="AcceptOtherSideDeletion">
 /// Whether the User has accepted that leaving out <paramref name="OtherAccountId"/> deletes the other side of a transfer.

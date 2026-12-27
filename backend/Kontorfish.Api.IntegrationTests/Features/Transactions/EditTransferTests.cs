@@ -246,11 +246,6 @@ public sealed class EditTransferTests(SharedApp sharedApp)
 
             AssertSame(before, await ReadBothAsync(browser, side, other, ct));
 
-            // An existing expense can't become a transfer yet.
-            var coffee = await TransactionsApi.RecordAsync(browser, checking, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
-            using var rejected = await TransactionsApi.PutAsync(browser, coffee, Transfer(checking, savings, -350), ct);
-            Assert.Equal(["#/otherAccountId transfer.accountsNotEditable {}"], await InputErrors.ReadAsync(rejected, ct));
-
             async Task AssertRejectedAsync(Guid accountId, Guid? otherAccountId, string? payee, params string[] errors)
             {
                 using var response = await TransfersApi.PutAsync(

@@ -359,11 +359,6 @@ export const Rejected = meta.story({
         params: {},
       },
       { reason: 'invalidInput', code: 'payee.withOtherAccount', params: {} },
-      {
-        reason: 'invalidInput',
-        code: 'transfer.accountsNotEditable',
-        params: {},
-      },
       { reason: 'invalidInput', code: 'amount.zero', params: {} },
       {
         reason: 'invalidInput',
@@ -406,7 +401,6 @@ export const Rejected = meta.story({
       'The Account you picked is in another Workspace. Pick another one.',
       'The Account you picked has another currency. Pick another one.',
       'Enter a payee or pick an Account, not both.',
-      "You can't change the Accounts of a transfer yet, nor turn an existing transaction into one. Delete it and record it again.",
       "The amount can't be 0.",
       'The amount can be at most € 10,000,000,000.00.',
       'Enter a date.',
@@ -438,9 +432,6 @@ export const Edit = meta.story({
     ).toBeVisible();
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('1,234.50');
-    // It can't become a transfer yet.
-    await expect(canvas.getByLabelText('Payee')).not.toHaveAttribute('role');
-
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenLastCalledWith({
       accountId: '1',
@@ -468,6 +459,57 @@ export const MoveToAnotherAccount = meta.story({
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       ...groceries,
       accountId: '2',
+    });
+  },
+});
+
+/** Picking an Account replaces the saved payee, and what is entered is saved with it. */
+export const TurnIntoTransfer = meta.story({
+  args: { accounts: [savings, visa, wallet], transaction: groceries },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await expect(payee).toHaveValue('Corner shop');
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await userEvent.click(payee);
+    // The saved payee doesn't narrow them down.
+    await expect(suggested(canvas)).toEqual(['Savings', 'Visa']);
+    await userEvent.click(
+      within(canvas.getByRole('listbox')).getByRole('option', {
+        name: 'Savings',
+      }),
+    );
+
+    await expect(payee).toHaveValue('Savings');
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Kontorfish also adds a transaction with the opposite amount to “Savings”.',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...groceries,
+      accountId: '1',
+      payee: '',
+      otherAccountId: '4',
+    });
+  },
+});
+
+export const TurnIntoTransferByKeyboard = meta.story({
+  args: { accounts: [savings, visa, wallet], transaction: groceries },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await userEvent.clear(payee);
+    await userEvent.keyboard('sav{ArrowDown}{Enter}');
+    await expect(payee).toHaveValue('Savings');
+
+    // Without a payee again, it stays an expense.
+    await userEvent.clear(payee);
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...groceries,
+      accountId: '1',
+      payee: '',
     });
   },
 });
