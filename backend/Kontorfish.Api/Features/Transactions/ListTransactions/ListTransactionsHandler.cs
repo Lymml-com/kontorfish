@@ -44,5 +44,5 @@ public sealed class ListTransactionsHandler(KontorfishDbContext db, TimeProvider
     }
 
     private static ListedTransaction Listed(LoadedTransaction loaded) =>
-        new(loaded.Id, loaded.Type, loaded.Date, loaded.Amount, loaded.Title, loaded.Payee);
+        new(loaded.Id, loaded.Type, loaded.Date, loaded.Amount, loaded.Title, loaded.Payee, loaded.RecurringTransactionId);
 }

@@ -1,5 +1,13 @@
 import { computed } from '@angular/core';
-import { injectRenderedAddress } from '@kontorfish/shared/data-access';
+import {
+  currentValueOf,
+  injectRenderedAddress,
+  loadTimeoutMs,
+  Opened,
+  saveTimeoutMs,
+  statusOf,
+  toOpened,
+} from '@kontorfish/shared/data-access';
 import {
   AddStartingBalanceRequest,
   getStartingBalanceResource,
@@ -14,15 +22,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { withAccountChoice } from './account-choice';
-import {
-  currentValueOf,
-  loadTimeoutMs,
-  Opened,
-  saveTimeoutMs,
-  statusOf,
-  toOpened,
-} from './resources';
-import { editErrorsOf, withSaving } from './saving';
+import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
 
 /** The opening transaction of an Account, with the Account, to correct. */
 export type OpenedStartingBalance = GetStartingBalanceResponse;
@@ -34,7 +34,7 @@ export type StartingBalanceInput = Omit<AddStartingBalanceRequest, 'timeZone'>;
 export const StartingBalanceStore = signalStore(
   withState({ _startingBalanceOf: undefined as Opened | undefined }),
   withAccountChoice(),
-  withSaving(),
+  withTransactionSaving(),
   withProps(({ _startingBalanceOf }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -82,6 +82,7 @@ export const StartingBalanceStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
+        saveErrorsOf,
       ),
     /** Resolves to whether the correction was saved. */
     editStartingBalance: (

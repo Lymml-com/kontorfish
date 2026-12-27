@@ -65,6 +65,21 @@
       "@kontorfish/preferences/feature": [
         "./libs/preferences/feature/src/index.ts"
       ],
+      "@kontorfish/recurring-transactions/api-client": [
+        "./libs/recurring-transactions/api-client/src/index.ts"
+      ],
+      "@kontorfish/recurring-transactions/api-client/mocks": [
+        "./libs/recurring-transactions/api-client/src/mocks.ts"
+      ],
+      "@kontorfish/recurring-transactions/data-access": [
+        "./libs/recurring-transactions/data-access/src/index.ts"
+      ],
+      "@kontorfish/recurring-transactions/ui": [
+        "./libs/recurring-transactions/ui/src/index.ts"
+      ],
+      "@kontorfish/recurring-transactions/feature": [
+        "./libs/recurring-transactions/feature/src/index.ts"
+      ],
       "@kontorfish/shared/data-access": [
         "./libs/shared/data-access/src/index.ts"
       ],

@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Features.Transactions.GetTransaction;
@@ -7,8 +8,10 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 public sealed class GetTransactionHandler(KontorfishDbContext db)
 {
     /// <summary>Returns <c>null</c> if there is no such expense or income, or the User can't reach its Workspace.</summary>
-    public Task<GetTransactionResponse?> HandleAsync(Guid userId, Guid transactionId, CancellationToken cancellationToken) =>
-        db.TransactionsOf(userId, TransactionType.Ordinary)
+    public Task<GetTransactionResponse?> HandleAsync(Guid userId, Guid transactionId, CancellationToken cancellationToken)
+    {
+        var recurringTransactions = db.RecurringTransactionsOf(userId);
+        return db.TransactionsOf(userId, TransactionType.Ordinary)
             .Where(transaction => transaction.Id == transactionId)
             .Join(
                 db.Accounts,
@@ -22,6 +25,11 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
                     // Only an opening transaction has none.
                     transaction.Title!,
                     transaction.Payee,
-                    transaction.Description))
+                    transaction.Description,
+                    recurringTransactions
+                        .Where(recurring => recurring.Id == transaction.RecurringTransactionId)
+                        .Select(recurring => new GetTransactionRecurringTransaction(recurring.Id, recurring.Title))
+                        .SingleOrDefault()))
             .SingleOrDefaultAsync(cancellationToken);
+    }
 }

@@ -30,8 +30,15 @@ const groceries = {
   amount: -1250,
   title: 'Groceries',
   payee: null,
+  recurringTransactionId: null,
 };
-const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
+const rent = {
+  ...groceries,
+  id: 'r',
+  date: '2027-01-01',
+  amount: -120000,
+  recurringTransactionId: 'x',
+};
 
 describe('AccountPageStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -127,7 +134,13 @@ describe('AccountPageStore', () => {
   describe('loading more', () => {
     const moreUrl = (after: string) =>
       `${url}/more?after=${encodeURIComponent(after)}`;
-    const salary = { ...groceries, id: 's', date: '2026-11-30', amount: 2000 };
+    const salary = {
+      ...groceries,
+      id: 's',
+      date: '2026-11-30',
+      amount: 2000,
+      recurringTransactionId: 'y',
+    };
     const bonus = { ...groceries, id: 'b', date: '2026-11-01', amount: 500 };
     const insurance = { ...rent, id: 'i', date: '2027-02-01' };
 

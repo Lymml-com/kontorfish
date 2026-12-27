@@ -1,6 +1,7 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Authentication;
 using Kontorfish.Api.Common.Preferences;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -27,6 +28,8 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<Transaction> Transactions => Set<Transaction>();
+
+    public DbSet<RecurringTransaction> RecurringTransactions => Set<RecurringTransaction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -70,6 +73,21 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             transaction.HasIndex(t => t.AccountId, OneOpeningTransactionIndex)
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");
+            transaction.HasOne<RecurringTransaction>().WithMany()
+                .HasForeignKey(t => t.RecurringTransactionId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<RecurringTransaction>(recurring =>
+        {
+            // As for transactions, so that those it creates can be in the Account.
+            recurring.HasOne<Account>().WithMany()
+                .HasForeignKey(r => new { r.AccountId, r.Currency })
+                .HasPrincipalKey(a => new { a.Id, a.Currency });
+            recurring.Property(r => r.Currency).HasMaxLength(3);
+            recurring.Property(r => r.Title).HasMaxLength(TransactionInput.MaxTitleLength);
+            recurring.Property(r => r.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
+            recurring.Property(r => r.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
+            recurring.Property(r => r.IntervalUnit).HasConversion<string>();
         });
     }
 }

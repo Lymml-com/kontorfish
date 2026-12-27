@@ -9,6 +9,7 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// <param name="Title">What the User recognises it by.</param>
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
 /// <param name="Description">Anything else the User wanted to remember.</param>
+/// <param name="RecurringTransaction">The recurring transaction that created it, or <c>null</c> if there is none.</param>
 public sealed record GetTransactionResponse(
     Guid Id,
     GetTransactionAccount Account,
@@ -16,9 +17,14 @@ public sealed record GetTransactionResponse(
     DateOnly Date,
     string Title,
     string? Payee,
-    string? Description);
+    string? Description,
+    GetTransactionRecurringTransaction? RecurringTransaction);
 
 /// <param name="Id">The Account's ID.</param>
 /// <param name="Name">The Account's name.</param>
 /// <param name="Currency">ISO 4217 code.</param>
 public sealed record GetTransactionAccount(Guid Id, string Name, string Currency);
+
+/// <param name="Id">The recurring transaction's ID.</param>
+/// <param name="Title">Its own title, which the transaction's can differ from.</param>
+public sealed record GetTransactionRecurringTransaction(Guid Id, string Title);

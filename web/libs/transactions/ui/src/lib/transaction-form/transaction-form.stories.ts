@@ -241,6 +241,7 @@ const groceries = {
 export const Edit = meta.story({
   args: { transaction: groceries },
   play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByText(/recurring/)).toBeNull();
     await expect(
       canvas.getByRole('heading', { name: 'Edit transaction' }),
     ).toBeVisible();
@@ -275,6 +276,26 @@ export const MoveToAnotherAccount = meta.story({
       ...groceries,
       accountId: '2',
     });
+  },
+});
+
+/** The transaction can have another title than the recurring one by now. */
+export const FromRecurringTransaction = meta.story({
+  args: {
+    transaction: groceries,
+    recurringTransaction: { id: 'x', title: 'Weekly box' },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText(/^\s*Created by the recurring transaction:/),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: 'Weekly box' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+    );
+    await expect(canvas.getByLabelText('Title')).toHaveValue('Groceries');
   },
 });
 

@@ -3,19 +3,19 @@ import { ActivatedRoute } from '@angular/router';
 import {
   answerNotFoundWhen,
   DATE_FORMAT,
-  MONEY_FORMAT,
-} from '@kontorfish/shared/data-access';
-import {
+  injectReturnAfter,
   injectToday,
-  TransactionsStore,
-} from '@kontorfish/transactions/data-access';
+  MONEY_FORMAT,
+  openForEachAddress,
+} from '@kontorfish/shared/data-access';
+import { TransactionsStore } from '@kontorfish/transactions/data-access';
 import {
   Unavailable,
   NoAccounts,
   TransactionForm,
   TransactionFormValue,
 } from '@kontorfish/transactions/ui';
-import { accountAddress, injectReturnAfter, openForEachAddress } from '../page';
+import { accountAddress } from '../page';
 
 /** The form for a new transaction, opened from the overview or, with its Account chosen, from an Account's page. */
 @Component({

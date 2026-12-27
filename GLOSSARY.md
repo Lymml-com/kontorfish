@@ -49,6 +49,11 @@ Said of a transaction dated after today. It starts to count towards the Balance 
 _German_: anstehend\
 _Avoid_: Planned, scheduled, pending, future
 
+**Recurring transaction**:
+A rule that adds the same expense or income to an Account at regular intervals, such as rent or a salary. It is not itself a transaction and doesn't count towards any balance; each transaction it creates is an ordinary one, created on its day.
+_German_: Wiederkehrende Transaktion\
+_Avoid_: Recurring payment, standing order, subscription, Dauerauftrag
+
 **Balance**:
 What an Account holds or owes today: the sum of its transactions up to and including today. Amounts owed are negative.
 _German_: Kontostand\

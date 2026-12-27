@@ -5,7 +5,11 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { FORMAT_LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
+import {
+  FORMAT_LANGUAGE,
+  LoadStatus,
+  provideApi,
+} from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
   getGetTransactionMockHandler,
@@ -14,7 +18,6 @@ import {
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
-  LoadStatus,
   OpenedTransaction,
   TransactionsError,
   TransactionsStore,
@@ -33,6 +36,7 @@ const coffee: OpenedTransaction = {
   title: 'Coffee',
   payee: 'Corner shop',
   description: null,
+  recurringTransaction: { id: 'x', title: 'Morning coffee' },
 };
 
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
@@ -194,6 +198,12 @@ export const LoadedFromApi = meta.story({
     await expect(await canvas.findByLabelText('Title')).toHaveValue('Coffee');
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('3.50');
+    await expect(
+      canvas.getByRole('link', { name: 'Morning coffee' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+    );
     // Only Accounts with its currency.
     const account = canvas.getByLabelText('Account');
     await expect(account).toHaveDisplayValue('Wallet');

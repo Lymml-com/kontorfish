@@ -4,6 +4,7 @@
   "empty": "Du hast noch keine Konten.",
   "createFirst": "Erstes Konto anlegen",
   "recordTransaction": "Transaktion erfassen",
+  "recurringTransactions": "Wiederkehrende Transaktionen",
   "createAnother": "Konto anlegen",
   "total": "Gesamt",
   "newAccount": "Neues Konto",

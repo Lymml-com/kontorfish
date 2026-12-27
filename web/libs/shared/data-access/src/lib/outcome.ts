@@ -7,3 +7,8 @@ export function isOutcomeUnknown(error: unknown): boolean {
     (error.status < 400 || error.status === 502 || error.status === 504)
   );
 }
+
+/** Whether what the request was about doesn't exist, or the User can't reach it. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
+}

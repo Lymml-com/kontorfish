@@ -1,0 +1,83 @@
+<section aria-labelledby="recurring-title">
+  <h2 id="recurring-title">{{ t('recurringTransactions') }}</h2>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p role="status">{{ shared('loading') }}</p>
+    }
+    @case ('failed') {
+      <p role="alert">{{ t('loadFailed') }}</p>
+      <button type="button" (click)="retry.emit()">
+        {{ shared('tryAgain') }}
+      </button>
+    }
+    @case ('loaded') {
+      @if (recurringTransactions().length === 0) {
+        <p>{{ t('empty') }}</p>
+        <a routerLink="/recurring-transactions/new">{{ t('setUpFirst') }}</a>
+      } @else {
+        <!-- It can be wider than a phone. Focusable, so that the keyboard can scroll it. -->
+        <div
+          class="scroller"
+          role="group"
+          tabindex="0"
+          aria-labelledby="recurring-title"
+        >
+          <table class="recurring" aria-labelledby="recurring-title">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('title') }}</th>
+                <th scope="col" class="recurring__amount">
+                  {{ t('amount') }}
+                </th>
+                <th scope="col">{{ t('account') }}</th>
+                <th scope="col">{{ t('interval') }}</th>
+                <th scope="col">{{ t('nextDate') }}</th>
+                <th scope="col">{{ t('endDate') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (recurring of recurringTransactions(); track recurring.id) {
+                <tr>
+                  <th scope="row">
+                    <a
+                      [routerLink]="[
+                        '/recurring-transactions',
+                        recurring.id,
+                        'edit',
+                      ]"
+                      >{{ recurring.title }}</a>&ngsp;
+                    @if (recurring.payee) {
+                      <span class="recurring__payee">{{
+                        recurring.payee
+                      }}</span>
+                    }
+                  </th>
+                  <td class="recurring__amount">{{ amount(recurring) }}</td>
+                  <td class="recurring__account">
+                    {{ recurring.account.name }}
+                  </td>
+                  <td>{{ interval(recurring) }}</td>
+                  <td class="recurring__date">
+                    {{
+                      recurring.isEnded ? t('ended') : day(recurring.nextDate)
+                    }}
+                  </td>
+                  <td class="recurring__date">
+                    @if (recurring.endDate) {
+                      {{ day(recurring.endDate) }}
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <a routerLink="/recurring-transactions/new">{{ t('setUpAnother') }}</a>
+      }
+    }
+  }
+  <p>
+    <a routerLink="/">{{ shared('goToAccounts') }}</a>
+  </p>
+</section>

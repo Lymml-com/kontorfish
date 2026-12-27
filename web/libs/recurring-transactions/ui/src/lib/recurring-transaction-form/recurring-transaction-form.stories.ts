@@ -1,0 +1,438 @@
+import preview from '#storybook/preview';
+import { provideRouter } from '@angular/router';
+import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
+import { applicationConfig } from '@storybook/angular-vite';
+import { expect, fn, waitFor, within } from 'storybook/test';
+import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
+import {
+  EditedRecurringTransactionView,
+  RecurringTransactionForm,
+} from './recurring-transaction-form';
+
+const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
+const yen = { id: '2', name: 'Yen', currency: 'JPY' };
+
+const meta = preview.meta({
+  title: 'RecurringTransactions/RecurringTransactionForm',
+  component: RecurringTransactionForm,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideRouter([]),
+        provideTranslations(
+          () => 'en',
+          sharedTranslations,
+          recurringTransactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    accounts: [wallet, yen],
+    today: '2026-12-31',
+    errors: [],
+    format: {
+      numbers: 'commaPoint',
+      currencyPosition: 'before',
+      currencyDisplay: 'symbol',
+    },
+    dateFormat: 'dayMonthYearPoint',
+    saving: false,
+    returnTo: '/recurring-transactions',
+    submitted: fn(),
+    deleted: fn(),
+  },
+});
+
+export const Expense = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByLabelText('Account')).toHaveDisplayValue('Wallet');
+    await expect(canvas.getByLabelText('Expense')).toBeChecked();
+    await expect(canvas.getByLabelText('Every')).toHaveValue(1);
+    await expect(
+      canvas.getByLabelText('Weeks, months or years'),
+    ).toHaveDisplayValue('months');
+    await expect(canvas.getByLabelText('First date')).toHaveValue('2026-12-31');
+    await expect(canvas.getByLabelText('End date')).toHaveValue('');
+    const amount = canvas.getByLabelText('Amount');
+    await expect(amount).toHaveAccessibleDescription(
+      'In EUR, without a sign, for example 1,234.56.',
+    );
+
+    await userEvent.type(amount, '1,212.50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Rent');
+    await userEvent.type(canvas.getByLabelText('Payee'), 'Landlord');
+    await userEvent.type(canvas.getByLabelText('Description'), 'Flat 3');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      accountId: '1',
+      amount: -121250,
+      title: 'Rent',
+      payee: 'Landlord',
+      description: 'Flat 3',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      date: '2026-12-31',
+      endDate: null,
+    });
+    await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/recurring-transactions$/),
+    );
+    await expect(canvas.queryByRole('button', { name: /Delete/ })).toBeNull();
+  },
+});
+
+/** The amount is read in the currency of the chosen Account. */
+export const IncomeInAnotherCurrency = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByLabelText('Account'), 'Yen');
+    await userEvent.click(canvas.getByLabelText('Income'));
+    await userEvent.type(canvas.getByLabelText('Amount'), '3000');
+    const every = canvas.getByLabelText('Every');
+    await userEvent.clear(every);
+    await userEvent.type(every, '2');
+    await userEvent.selectOptions(
+      canvas.getByLabelText('Weeks, months or years'),
+      'weeks',
+    );
+    const firstDate = canvas.getByLabelText('First date');
+    await userEvent.clear(firstDate);
+    await userEvent.type(firstDate, '2027-01-15');
+    await userEvent.type(canvas.getByLabelText('End date'), '2027-12-31');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        accountId: '2',
+        amount: 3000,
+        intervalCount: 2,
+        intervalUnit: 'weeks',
+        date: '2027-01-15',
+        endDate: '2027-12-31',
+      }),
+    );
+  },
+});
+
+const savings = { id: '3', name: 'Savings', currency: 'EUR' };
+
+const salary: EditedRecurringTransactionView = {
+  account: savings,
+  amount: 250000,
+  title: 'Salary',
+  payee: 'Employer',
+  description: 'Net\npay',
+  intervalCount: 2,
+  intervalUnit: 'weeks',
+  nextDate: '2027-02-28',
+  endDate: '2027-12-31',
+};
+
+/** It starts with everything that was saved. */
+export const Edit = meta.story({
+  args: { accounts: [wallet, savings], recurringTransaction: salary },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Edit recurring transaction' }),
+    ).toBeVisible();
+    await expect(canvas.queryByLabelText('First date')).toBeNull();
+    await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-02-28');
+    await expect(canvas.getByLabelText('End date')).toHaveAccessibleDescription(
+      'Optional. The last day it can be due. A day before the next date ends it.',
+    );
+    const save = canvas.getByRole('button', { name: 'Save' });
+
+    await userEvent.click(save);
+    const unchanged = {
+      accountId: '3',
+      amount: 250000,
+      title: 'Salary',
+      payee: 'Employer',
+      description: 'Net\npay',
+      intervalCount: 2,
+      intervalUnit: 'weeks',
+      date: '2027-02-28',
+      endDate: '2027-12-31',
+    };
+    await expect(args.submitted).toHaveBeenLastCalledWith(unchanged);
+
+    await userEvent.selectOptions(canvas.getByLabelText('Account'), 'Wallet');
+    await userEvent.click(canvas.getByLabelText('Expense'));
+    await userEvent.clear(canvas.getByLabelText('End date'));
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith({
+      ...unchanged,
+      accountId: '1',
+      amount: -250000,
+      endDate: null,
+    });
+  },
+});
+
+export const EditWithoutOptionalFields = meta.story({
+  args: {
+    accounts: [savings],
+    recurringTransaction: {
+      ...salary,
+      payee: null,
+      description: null,
+      endDate: null,
+    },
+  },
+  play: async ({ canvas }) => {
+    for (const label of ['Payee', 'Description', 'End date']) {
+      await expect(canvas.getByLabelText(label)).toHaveValue('');
+    }
+  },
+});
+
+export const DeletingAsksFirst = meta.story({
+  args: { accounts: [savings], recurringTransaction: salary },
+  play: async ({ args, canvas, userEvent }) => {
+    const title = canvas.getByLabelText('Title');
+    await userEvent.type(title, ' raise');
+    const button = canvas.getByRole('button', {
+      name: 'Delete recurring transaction',
+    });
+
+    await userEvent.click(button);
+    const dialog = await canvas.findByRole('dialog', {
+      name: 'Delete “Salary”?',
+    });
+    await expect(dialog).toHaveAccessibleDescription(
+      "The transactions it has already created stay. This can't be undone.",
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
+    // Gone, not only closed: the form answers only once the dialog's close event has fired.
+    await waitFor(() =>
+      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+    );
+    await expect(args.deleted).not.toHaveBeenCalled();
+    await expect(title).toHaveValue('Salary raise');
+
+    await userEvent.click(button);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Delete' }),
+    );
+    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+    await expect(args.submitted).not.toHaveBeenCalled();
+  },
+});
+
+/** Everything goes to the API, which says what is wrong. */
+export const LeftEmpty = meta.story({
+  args: { today: null },
+  play: async ({ args, canvas, userEvent }) => {
+    const every = canvas.getByLabelText('Every');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await userEvent.clear(every);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith({
+      accountId: '1',
+      amount: null,
+      title: '',
+      payee: '',
+      description: '',
+      intervalCount: null,
+      intervalUnit: 'months',
+      date: null,
+      endDate: null,
+    });
+
+    await userEvent.type(every, '1.5');
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ intervalCount: null }),
+    );
+  },
+});
+
+/** The API gets no amount and reports it as missing. The form knows better why. */
+export const UnreadableAmount = meta.story({
+  args: {
+    errors: [{ reason: 'invalidInput', code: 'amount.missing', params: {} }],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const amount = canvas.getByLabelText('Amount');
+    for (const [text, message] of [
+      ['abc', 'Enter the amount as a number like 1,234.56.'],
+      [
+        '-5',
+        'Enter the amount without a sign, and choose whether it is an expense or income.',
+      ],
+      [
+        '1.234',
+        'The amount can have at most 2 decimal places. Enter it like 1,234.56.',
+      ],
+      ['99999999999999999', 'The amount is too large.'],
+      [' ', 'Enter an amount.'],
+    ]) {
+      await userEvent.clear(amount);
+      await userEvent.type(amount, text);
+      await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+      await expect(args.submitted).toHaveBeenLastCalledWith(
+        expect.objectContaining({ amount: null }),
+      );
+      await expect(canvas.getByRole('alert')).toHaveTextContent(message);
+    }
+  },
+});
+
+/** What the API rejects, with the values it sends for the messages in the User's formats. */
+export const Rejected = meta.story({
+  args: {
+    errors: [
+      { reason: 'invalidInput', code: 'account.unknown', params: {} },
+      { reason: 'invalidInput', code: 'account.otherWorkspace', params: {} },
+      { reason: 'invalidInput', code: 'account.otherCurrency', params: {} },
+      { reason: 'invalidInput', code: 'amount.zero', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'amount.tooLarge',
+        params: { max: 1_000_000_000_000, currency: 'EUR' },
+      },
+      { reason: 'invalidInput', code: 'title.missing', params: {} },
+      { reason: 'invalidInput', code: 'title.tooLong', params: { max: 100 } },
+      { reason: 'invalidInput', code: 'payee.tooLong', params: { max: 100 } },
+      {
+        reason: 'invalidInput',
+        code: 'description.tooLong',
+        params: { max: 5000 },
+      },
+      { reason: 'invalidInput', code: 'intervalCount.missing', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'intervalCount.outOfRange',
+        params: { min: 1, max: 100 },
+      },
+      { reason: 'invalidInput', code: 'intervalUnit.missing', params: {} },
+      { reason: 'invalidInput', code: 'firstDate.missing', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'firstDate.beforeToday',
+        params: { min: '2026-12-31' },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'firstDate.tooLate',
+        params: { max: '2036-12-31' },
+      },
+      { reason: 'invalidInput', code: 'nextDate.missing', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'nextDate.beforeToday',
+        params: { min: '2026-12-31' },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'nextDate.alreadyHandled',
+        params: { last: '2026-12-31' },
+      },
+      {
+        reason: 'invalidInput',
+        code: 'nextDate.tooLate',
+        params: { max: '2036-12-31' },
+      },
+      { reason: 'invalidInput', code: 'endDate.beforeFirstDate', params: {} },
+      { reason: 'invalidInput', code: 'timeZone.unknown', params: {} },
+      { reason: 'invalidInput' },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas
+        .getAllByRole('listitem')
+        .map((item) => item.textContent?.trim().replace(/\s/g, ' ')),
+    ).toEqual([
+      "This Account doesn't exist any more. Choose another one.",
+      'This Account is in another Workspace. Choose another one.',
+      'This Account has another currency. Choose another one.',
+      "The amount can't be 0.",
+      'The amount can be at most € 10,000,000,000.00.',
+      'Enter a title.',
+      'The title can have at most 100 characters.',
+      'The payee can have at most 100 characters.',
+      'The description can have at most 5000 characters.',
+      'Enter the interval as a whole number.',
+      'The number in the interval has to be from 1 to 100.',
+      'Choose weeks, months or years.',
+      'Enter the first date.',
+      "The first date can't be before today, 31.12.2026.",
+      "The first date can't be after 31.12.2036.",
+      'Enter the next date.',
+      "The next date can't be before today, 31.12.2026.",
+      'The next date has to be after 31.12.2026, because it was already due on that day.',
+      "The next date can't be after 31.12.2036.",
+      "The end date can't be before the first date.",
+      "Kontorfish doesn't know your time zone. Choose another one in your Preferences.",
+      'Kontorfish rejected your input. Check it and try again.',
+    ]);
+  },
+});
+
+export const MaybeSaved = meta.story({
+  args: { errors: [{ reason: 'maybeSaved' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'your recurring transaction may have been saved or not',
+    );
+  },
+});
+
+export const NotSaved = meta.story({
+  args: { errors: [{ reason: 'notSaved' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "Your recurring transaction couldn't be saved.",
+    );
+  },
+});
+
+export const NotDeleted = meta.story({
+  args: { errors: [{ reason: 'notDeleted' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "Your recurring transaction couldn't be deleted.",
+    );
+  },
+});
+
+export const MaybeDeleted = meta.story({
+  args: { errors: [{ reason: 'maybeDeleted' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'your recurring transaction may have been deleted or not',
+    );
+  },
+});
+
+export const Saving = meta.story({
+  args: {
+    accounts: [savings],
+    recurringTransaction: salary,
+    saving: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: /Delete/ })).toBeDisabled();
+  },
+});
+
+/** It was deleted while its form was open. */
+export const Missing = meta.story({
+  args: {
+    accounts: [savings],
+    recurringTransaction: salary,
+    errors: [{ reason: 'missing' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "this recurring transaction doesn't exist any more",
+    );
+  },
+});

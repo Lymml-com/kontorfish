@@ -5,7 +5,11 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { FORMAT_LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
+import {
+  FORMAT_LANGUAGE,
+  LoadStatus,
+  provideApi,
+} from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import {
   getGetStartingBalanceMockHandler,
@@ -13,7 +17,6 @@ import {
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
-  LoadStatus,
   OpenedStartingBalance,
   TransactionsError,
   StartingBalanceStore,

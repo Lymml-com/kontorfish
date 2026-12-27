@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Kontorfish as one image (ADR 0004): s6-overlay runs the migration bundle once, then the .NET API
-# (the only exposed port) and the Angular SSR server, which the API reaches over loopback.
+# (the only exposed port), the Angular SSR server, which the API reaches over loopback, and the .NET worker.
 # It contains no build steps: the app comes from artifacts/, written by build/artifacts.sh (ADR 0009).
 # Build: build/artifacts.sh && docker buildx build --platform linux/amd64,linux/arm64 -t kontorfish:dev .
 
@@ -30,6 +30,7 @@ USER root
 COPY --from=s6 /s6root/ /
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY artifacts/linux-${TARGETARCH}/api/ /app/api/
+COPY artifacts/linux-${TARGETARCH}/worker/ /app/worker/
 COPY artifacts/linux-${TARGETARCH}/migrate/ /app/migrate/
 COPY artifacts/web/ /app/web/
 COPY docker/healthcheck.mjs /app/healthcheck.mjs
@@ -44,6 +45,8 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     S6_SERVICES_GRACETIME=6000 \
     S6_KILL_GRACETIME=2000
 ENV Kontorfish__SsrUrl=http://127.0.0.1:${SSR_PORT}
+# The worker writes this file after every check, and the health check looks at its age.
+ENV Kontorfish__WorkerHeartbeatFile=/tmp/kontorfish-worker-heartbeat
 EXPOSE ${ASPNETCORE_HTTP_PORTS}
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=2s --retries=3 \
     CMD ["node", "/app/healthcheck.mjs"]

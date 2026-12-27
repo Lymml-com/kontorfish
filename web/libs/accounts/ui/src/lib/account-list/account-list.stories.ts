@@ -115,6 +115,12 @@ export const EveryType = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Record a transaction' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/transactions\/new$/));
+    await expect(
+      canvas.getByRole('link', { name: 'Recurring transactions' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/recurring-transactions$/),
+    );
   },
 });
 

@@ -40,6 +40,9 @@
               <span class="transactions__payee">{{ transaction.payee }}</span>
             }
           </div>
+          @if (transaction.recurringTransactionId) {
+            <span class="transactions__mark">{{ t('recurring') }}</span>
+          }
         </th>
         <td class="transactions__amount">{{ amount(transaction) }}</td>
       </tr>

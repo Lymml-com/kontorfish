@@ -5,9 +5,10 @@
 | Project | Contents |
 |---|---|
 | `Kontorfish.Api` | The API. Slices live in `Features/<Feature>/<UseCase>/`; intentionally shared code in `Common/`. |
-| `Kontorfish.Api.Tests` | Unit tests, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. Queries and handlers that read the database are tested on EF Core's in-memory database: `InMemoryDatabase.Create()` gives each test an empty `KontorfishDbContext` of its own (see `AccountAccessTests`). That shows which rows a query returns, such as what a User can and can't reach; whether its SQL runs on PostgreSQL, and the constraints, stay with the integration tests. |
+| `Kontorfish.Worker` | The background worker, a process of its own that uses the API's data model and `Common/`. See [The worker](#the-worker). |
+| `Kontorfish.Api.Tests` | Unit tests of the API and the worker, which run the API in memory without Docker or a database (`Testing/`), and the architecture tests (`Architecture/`) that enforce the slice rules. Queries and handlers that read the database are tested on EF Core's in-memory database: `InMemoryDatabase.Create()` gives each test an empty `KontorfishDbContext` of its own (see `AccountAccessTests`). That shows which rows a query returns, such as what a User can and can't reach; whether its SQL runs on PostgreSQL, and the constraints, stay with the integration tests. |
 | `Kontorfish.Api.IntegrationTests` | Tests that boot the AppHost and call the API over HTTP. They run one at a time and share one running app (`SharedApp`), whose database is emptied before each test; what no endpoint shows or does yet goes through `Database.cs`, the API's own `KontorfishDbContext` on that database. Only tests that stop a resource or depend on the startup boot their own. |
-| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API and the web SSR dev server. |
+| `Kontorfish.AppHost` | Aspire AppHost: Postgres, the migration step, the API, the worker and the web SSR dev server. |
 | `Kontorfish.ServiceDefaults` | OpenTelemetry, service discovery and resilience defaults. |
 
 The SDK is pinned in `global.json`, package versions live in `Directory.Packages.props` (resolved versions in each project's committed `packages.lock.json`; CI restores in locked mode, so run `dotnet restore` and commit the lock files after changing packages), and `Directory.Build.props` turns on nullable, warnings as errors, the recommended analyzers and code-style checks for every project.
@@ -26,7 +27,7 @@ Run from `backend/`.
 
 | What | Command |
 |---|---|
-| Run everything (Postgres, migrations, API, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
+| Run everything (Postgres, migrations, API, worker, web, dashboard) | `dotnet run --project Kontorfish.AppHost` (or `aspire run`) |
 | Run without the web app | `dotnet run --project Kontorfish.AppHost -- --Kontorfish:IncludeWeb=false` |
 | Build (warnings fail the build; also writes the OpenAPI document) | `dotnet build Kontorfish.slnx` |
 | Format check | `dotnet format Kontorfish.slnx --verify-no-changes` |
@@ -43,7 +44,7 @@ Run from `backend/`.
 
 CI shows the results of both test suites and the line coverage in the job summary and, on PRs, in a comment. The HTML coverage report is in the run's `test-report-backend` artifact. Only the unit tests (`Kontorfish.Api.Tests`) count for coverage. The backend job fails if it is below `min-coverage` in `.github/workflows/_backend.yml`, the only place the minimum is set.
 
-`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out code that only wires up the framework, mark it `[ExcludeFromCodeCoverage]`. Queries are not left out: unit-test them on the in-memory database (see the table above).
+`Kontorfish.Api.Tests` references `Microsoft.Testing.Extensions.CodeCoverage`. `coverage.config.xml` decides what is measured: only `Kontorfish.Api`, `Kontorfish.Worker` and `Kontorfish.ServiceDefaults`, not the tests or the AppHost. Generated code is left out: source generator output under `obj/` (the OpenAPI XML comment support) and the EF Core migrations and model snapshot in `Common/Database/Migrations/`. To leave out code that only wires up the framework, mark it `[ExcludeFromCodeCoverage]`. Queries are not left out: unit-test them on the in-memory database (see the table above).
 
 To measure it the way CI does, from `backend/` (after a build; the settings path must be absolute):
 
@@ -68,7 +69,7 @@ Behind a reverse proxy that handles HTTPS, `Common/Web/ForwardedProtocol.cs` tak
 
 - The connection string is the standard ASP.NET Core one named `kontorfish`: `ConnectionStrings:kontorfish` in configuration, or the environment variable `ConnectionStrings__kontorfish`. Aspire injects it in development.
 - Migrations are applied by a separate step, never by the API at startup (ADR 0004). The step is an EF Core migration bundle. It holds a PostgreSQL advisory lock while it migrates, so two runs at the same time wait for each other.
-- In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API starts only after `migrations` exits with code 0.
+- In Aspire, `migrations-bundle` builds the bundle and `migrations` runs it. The API and the worker start only after `migrations` exits with code 0.
 
 ## OpenAPI contract
 
@@ -116,13 +117,45 @@ A balance is the sum of the Account's `Transaction`s up to and including today, 
 
 ## Transactions
 
-`GET /api/accounts/{accountId}/transactions` answers with the Account, its balances and its transactions, all read in one SQL statement so that they match. `upcoming` has those after today, the nearest first, and `transactions` the others, the newest first. Within a day, the one entered last comes first in both. `POST` on the same path records an expense or income: an `amount`, which is negative for an expense, a `date`, a `title`, an optional `payee` and `description`, and the `timeZone` that decides which day is today. The date can be up to 10 years after today. Both answer 404 if the User can't reach the Account's Workspace.
+`GET /api/accounts/{accountId}/transactions` answers with the Account, its balances and its transactions, all read in one SQL statement so that they match. `upcoming` has those after today, the nearest first, and `transactions` the others, the newest first. Within a day, the one entered last comes first in both. `POST` on the same path records an expense or income: an `amount`, which is negative for an expense, a `date`, a `title`, an optional `payee` and `description`, and the `timeZone` that decides which day is today. A listed transaction has the `recurringTransactionId` of the recurring transaction that created it, or `null`. The date can be up to 10 years after today. Both answer 404 if the User can't reach the Account's Workspace.
 
 The rules for the input are in `Common/Accounts/TransactionInput.cs` and apply to every request that implements `ITransactionInput`. Such transactions have the type `Ordinary`; whether one is an expense or income is only in the sign of its amount.
 
-`GET /api/transactions/{transactionId}` reads one with its Account, `PUT` on the same path replaces everything but the Account, and `DELETE` removes it for good. Editing keeps the moment of entry and the time zone it was recorded with, and always writes every field, so that the last of two overlapping edits wins as a whole. `db.TransactionsOf(userId, type)` in `AccountAccess` finds the transactions of one type that a User can reach. All three ask for `Ordinary` ones, so an opening transaction answers 404 here.
+`GET /api/transactions/{transactionId}` reads one with its Account and the ID and title of its recurring transaction, if any, `PUT` on the same path replaces everything but the Account, and `DELETE` removes it for good. Editing keeps the moment of entry and the time zone it was recorded with, and always writes every field, so that the last of two overlapping edits wins as a whole. `db.TransactionsOf(userId, type)` in `AccountAccess` finds the transactions of one type that a User can reach. All three ask for `Ordinary` ones, so an opening transaction answers 404 here.
 
 `/api/accounts/{accountId}/starting-balance` is the Account's opening transaction: `GET` reads it with its Account, `PUT` corrects its `amount` and `date` (keeping the moment of entry and the time zone), `DELETE` removes it, and `POST` adds one to an Account that has none. The amount can be negative but not 0, and the date can't be after today in the request's `timeZone` (`Common/Accounts/StartingBalanceInput.cs`). The first three answer 404 if the Account has none. A unique index allows one per Account, so of two `POST`s at the same time the second gets 400 with the code `startingBalance.exists`. The list of transactions says in `hasStartingBalance` whether there is one.
+
+## Recurring transactions
+
+A recurring transaction is a rule, not a transaction, and never counts towards a balance ([ADR 0015](../docs/adr/0015-recurring-transactions.md)). `Common/RecurringTransactions/` holds the entity, the rules for the interval and what creates the transactions.
+
+`POST /api/accounts/{accountId}/recurring-transactions` sets one up: an `amount`, `title`, `payee` and `description` with the rules for transactions, an interval of `intervalCount` (1 to 100) `intervalUnit` (`weeks`, `months` or `years`), a `firstDate` from today up to 10 years after today, an optional inclusive `endDate`, and the `timeZone` that decides which day is today. That time zone is stored and never changes. So is the day of the month of the first date (`OriginalDay`), because the next date is earlier in a month that doesn't have it.
+
+`GET /api/recurring-transactions` lists those of a Workspace: the active ones first, the nearest next date at the top, then the ended ones (`isEnded`), whose next date would be after their end date. Both answer 404 if the User can't reach the Workspace.
+
+`GET /api/recurring-transactions/{recurringTransactionId}` reads one, and `PUT` on the same path replaces everything but its time zone; `db.RecurringTransactionsOf(userId)` in `RecurringTransactionAccess.cs` finds those a User can reach. `PUT` runs under the lock described below:
+
+- It first creates what was due before the edit, with the old values, so that the result is the same whether or not the worker was on time.
+- A changed `nextDate` has to be from today up to 10 years after today and after `LastHandledDate`, and sets a new `OriginalDay`. If it is today, its transaction is created with the edit.
+- `shownNextDate` is the next date that the User saw before editing. If `nextDate` is the same, they haven't changed it: if it has been handled since, the rule goes on from it with the interval sent, instead of the request failing. `shownOriginalDay` belongs to it: the `originalDay` that `GET` returned. The rule gets it back if another edit has changed the next date since, because 28 February alone doesn't say that the rule is due on the 31st.
+- An `endDate` before the next date ends the rule. Continuing it needs a next date from today on, so that no gap is filled.
+- If the amount, title, payee or description changes and created transactions still exist, the request has to say in `applyTo` which ones the change applies to. `future` leaves them alone; `all` sets the changed fields, and only those, on every linked one, including those corrected by hand or moved to another Account. Without `applyTo`, the answer is 400 with the code `applyTo.missing` and their number in `count`, and nothing is saved. What is wrong with the input is reported first, without this code.
+
+`DELETE` on the same path removes one for good. It waits for whoever holds the lock described below, and the database then empties the link of the transactions it has created, which otherwise stay as they are.
+
+What it creates is an ordinary transaction with a `RecurringTransactionId`, which can be edited, moved and deleted like any other. `DueTransactions.cs` is the only place that creates them and moves on to the next date: `CreateDue` handles every date up to and including today in the rule's time zone, but none after the end date. `POST` saves the first one together with the rule if it starts today. For an existing rule, lock its row first with `LockRecurringTransactionAsync`; `CreateDueAsync` does all of it in one database transaction. `LastHandledDate` is the last day that has been handled, even if its transaction was moved or deleted since.
+
+## The worker
+
+`Kontorfish.Worker` creates the transactions that are due, directly after starting and then every minute. In the image it is an s6 service that starts after the migrations (`docker/rootfs/etc/s6-overlay/s6-rc.d/worker/`); the AppHost starts it as the resource `worker`. It needs only the database connection and opens no port.
+
+- `FindDueAsync` finds what is due, each in its own time zone. `CreateDueAsync` then locks each recurring transaction and decides again. Several workers can therefore run on one database.
+- If one recurring transaction fails, the worker logs it and goes on with the next. If the whole check fails, for example because the database is unreachable, it logs that. It tries both again a minute later.
+- After every check that worked, it writes the file in `Kontorfish:WorkerHeartbeatFile`. Only the image sets that. A check works if nothing was due or at least one recurring transaction could be processed; it doesn't if the database was unreachable or everything that was due failed, for example because the database is read-only. A single broken recurring transaction therefore also counts as a failure while it is the only one due. That is accepted: from the worker's side it looks the same.
+- The container's health check (`docker/healthcheck.mjs`) fails if the process isn't running, no check has worked since it started, or the last one that worked was more than five minutes ago.
+- It gets the API's `appsettings.json` through the project reference and can't have its own: publishing fails if both exist.
+
+The integration tests use the real worker (`WorkerTests`). After making something due in the database, they restart it, because it checks directly after starting; waiting for its next check would take up to a minute each time. In every other test it runs along, too.
 
 ## Preferences
 

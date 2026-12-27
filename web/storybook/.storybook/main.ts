@@ -22,6 +22,7 @@ export default defineMain({
           '@angular/common',
           '@angular/forms',
           '@angular/router',
+          '@angular/cdk/dialog',
           '@ngrx/signals',
           '@ngrx/signals/rxjs-interop',
           '@jsverse/transloco',

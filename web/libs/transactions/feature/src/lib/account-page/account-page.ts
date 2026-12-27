@@ -9,10 +9,10 @@ import {
   answerNotFoundWhen,
   DATE_FORMAT,
   MONEY_FORMAT,
+  openForEachAddress,
 } from '@kontorfish/shared/data-access';
 import { AccountPageStore } from '@kontorfish/transactions/data-access';
 import { AccountTransactions, Unavailable } from '@kontorfish/transactions/ui';
-import { openForEachAddress } from '../page';
 
 @Component({
   selector: 'kf-account-page',

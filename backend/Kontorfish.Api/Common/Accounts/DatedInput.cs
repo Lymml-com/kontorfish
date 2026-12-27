@@ -49,7 +49,8 @@ public static class DatedInput
         return details is not null;
     }
 
-    private static InputError? CheckAmount(long? amount, string currency) => amount switch
+    /// <summary>Also for a recurring transaction, whose amount follows the same rules.</summary>
+    internal static InputError? CheckAmount(long? amount, string currency) => amount switch
     {
         null => new InputError(AmountField, "amount.missing", "The amount is missing."),
         0 => new InputError(AmountField, "amount.zero", "The amount can't be 0."),

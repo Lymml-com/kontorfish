@@ -51,6 +51,10 @@ The API rejects invalid input with codes and the values for their messages ([ADR
 - The ui component gets the message from `injectInputErrorMessage(<name>Translations)`: the text `inputError.<code>` of its domain, in which the placeholders are the API's values. Lists are joined with commas. Format amounts with `formatMoney` before passing them on.
 - For a code without a text, and for a malformed request, which has no code, it returns a general message.
 
+## Dialogs
+
+Dialogs use `Dialog` from `@angular/cdk/dialog`, which traps the focus and closes on Escape and a click outside; `ApplyToDialog` in `libs/recurring-transactions/ui` is the reference. Its component comes with a function that opens it, so that the IDs for its name and description stay next to its template. In stories, Escape needs `fireEvent.keyDown` with a `keyCode` (see `apply-to-dialog.stories.ts`). Plain confirmations still use the browser's own dialog.
+
 ## Adding a Preference
 
 `language` and `numberFormat` are the reference; a new Preference goes through the same places.

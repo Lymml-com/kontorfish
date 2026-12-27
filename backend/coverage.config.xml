@@ -3,11 +3,13 @@
   <!-- Code coverage settings for Microsoft.Testing.Extensions.CodeCoverage; how to use them is in
        README.md. The minimum coverage is in .github/workflows/_backend.yml. -->
   <CodeCoverage>
-    <!-- Only the code that ships: the API (and the migration bundle built from it) and ServiceDefaults.
+    <!-- Only the code that ships: the API (and the migration bundle built from it), the worker and
+         ServiceDefaults.
          Not the tests and not the AppHost, which only runs in development and the integration tests. -->
     <ModulePaths>
       <Include>
         <ModulePath>.*[\\/]Kontorfish\.Api\.dll$</ModulePath>
+        <ModulePath>.*[\\/]Kontorfish\.Worker\.dll$</ModulePath>
         <ModulePath>.*[\\/]Kontorfish\.ServiceDefaults\.dll$</ModulePath>
       </Include>
     </ModulePaths>

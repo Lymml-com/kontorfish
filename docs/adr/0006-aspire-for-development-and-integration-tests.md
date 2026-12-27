@@ -1,6 +1,6 @@
 # 6. Aspire for local development and integration tests
 
-- Status: accepted
+- Status: accepted, amended by [ADR 0015](0015-recurring-transactions.md)
 - Date: 2026-12-18
 
 ## Context

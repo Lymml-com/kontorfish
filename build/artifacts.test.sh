@@ -37,14 +37,18 @@ check "MinVer's version: written to artifacts/version" "0.3.1-alpha.0.2" "$(cat 
 check "MinVer's version: printed" "==> version 0.3.1-alpha.0.2" "$(grep '^==> version' "$tmp/out")"
 check "MinVer's version: asked once, then every .NET build uses it" "minver
 publish 0.3.1-alpha.0.2
+publish 0.3.1-alpha.0.2
 ef 0.3.1-alpha.0.2
+publish 0.3.1-alpha.0.2
 publish 0.3.1-alpha.0.2
 ef 0.3.1-alpha.0.2" "$(cat "$tmp/log")"
 
 check "given version: the build succeeds" "rc=0" "$(build 1.2.0)"
 check "given version: written to artifacts/version" "1.2.0" "$(cat "$root/artifacts/version")"
 check "given version: MinVer isn't asked, every .NET build uses it" "publish 1.2.0
+publish 1.2.0
 ef 1.2.0
+publish 1.2.0
 publish 1.2.0
 ef 1.2.0" "$(cat "$tmp/log")"
 

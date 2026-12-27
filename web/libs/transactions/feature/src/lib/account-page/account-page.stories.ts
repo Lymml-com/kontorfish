@@ -71,6 +71,7 @@ const loaded = getListTransactionsMockHandler({
       amount: -120000,
       title: 'Rent',
       payee: null,
+      recurringTransactionId: 'x',
     },
   ],
   transactions: [
@@ -81,6 +82,7 @@ const loaded = getListTransactionsMockHandler({
       amount: -350,
       title: 'Coffee',
       payee: 'Corner shop',
+      recurringTransactionId: null,
     },
   ],
   moreUpcoming: null,
@@ -98,7 +100,9 @@ export const Loaded = meta.story({
       }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole('row', { name: /^2027-01-01 Rent -€\s1,200\.00$/ }),
+      canvas.getByRole('row', {
+        name: /^2027-01-01 Rent ?Recurring -€\s1,200\.00$/,
+      }),
     ).toBeVisible();
     await expect(canvas.getByText(/^-€\s1,203\.50$/)).toBeVisible();
   },
@@ -156,6 +160,7 @@ const withMore = getListTransactionsMockHandler({
       amount: -350,
       title: 'Coffee',
       payee: null,
+      recurringTransactionId: null,
     },
   ],
   moreTransactions: 'next',
@@ -173,6 +178,7 @@ const nextPart = getListMoreTransactionsMockHandler(({ request }) => {
         amount: -350,
         title: 'Tea',
         payee: null,
+        recurringTransactionId: 'x',
       },
     ],
     more: null,
@@ -190,7 +196,7 @@ export const ShowsMore = meta.story({
     );
 
     await expect(
-      await canvas.findByRole('row', { name: /^2026-12-30 Tea/ }),
+      await canvas.findByRole('row', { name: /^2026-12-30 Tea ?Recurring/ }),
     ).toBeVisible();
     const [, ...rows] = canvas.getAllByRole('row');
     await expect(rows.map((row) => row.textContent)).toEqual([
