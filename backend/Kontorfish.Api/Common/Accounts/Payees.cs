@@ -1,16 +1,13 @@
 using Kontorfish.Api.Common.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace Kontorfish.Api.Common.Accounts;
 
-/// <summary>
-/// The only place that finds, creates and deletes payees (ADR 0018). Whoever adds or removes a mention of one holds the lock
-/// on the Workspace's payees until the database transaction ends. So no one can delete a payee that someone else is about to
-/// use, and the same new name is never created twice.
-/// </summary>
+/// <summary>Finds, creates and deletes payees (ADR 0018). The backend's README says what their lock is for.</summary>
 /// <remarks>
-/// Take the lock after every other one: first the recurring transaction, then the transactions, then the payees. Whoever
-/// waits for a transaction while holding this lock could block someone who has that transaction and waits for the payees.
+/// Take the lock after every other one: first the recurring transaction, then the transactions, then the payees. Otherwise,
+/// two requests can block each other.
 /// </remarks>
 public static class Payees
 {
@@ -25,23 +22,37 @@ public static class Payees
             $"""SELECT 1 FROM "Workspaces" WHERE "Id" = ANY ({workspaceIds.ToArray()}) ORDER BY "Id" FOR NO KEY UPDATE""",
             cancellationToken);
 
-    /// <summary>
-    /// The payee with this name, ignoring case, in the Workspace of an Account, or a new one, which is saved at once. Takes the
-    /// lock on the Workspace's payees. Commit it together with a transaction that names it.
-    /// </summary>
-    /// <param name="db">Has to be in a database transaction. Saves everything it tracks.</param>
-    /// <param name="accountId">The Account of the transaction.</param>
-    /// <param name="name">The name as <see cref="TransactionTexts"/> reads it, without surrounding spaces.</param>
-    /// <param name="cancellationToken">Cancels waiting and saving.</param>
-    public static async Task<Payee> FindOrCreatePayeeAsync(
-        this KontorfishDbContext db, Guid accountId, string name, CancellationToken cancellationToken)
+    /// <summary>Like <see cref="LockPayeesAsync"/> for the Workspace of an Account, whose ID it returns.</summary>
+    public static async Task<Guid> LockPayeesOfAccountAsync(
+        this KontorfishDbContext db, Guid accountId, CancellationToken cancellationToken)
     {
         var workspaceId = await db.Accounts
             .Where(account => account.Id == accountId)
             .Select(account => account.WorkspaceId)
             .SingleAsync(cancellationToken);
-        // A statement of its own, so that the next one sees what was committed while this one waited.
         await db.LockPayeesAsync([workspaceId], cancellationToken);
+        return workspaceId;
+    }
+
+    /// <summary>
+    /// The payee with this name, ignoring case, in the Workspace of an Account, or a new one, which is saved at once. Takes the
+    /// lock on the Workspace's payees. Commit it together with a transaction that names it. Without a name, there is no payee,
+    /// and it does nothing.
+    /// </summary>
+    /// <param name="db">Has to be in a database transaction. Saves everything it tracks.</param>
+    /// <param name="accountId">The Account of the transaction.</param>
+    /// <param name="name">The name as <see cref="TransactionTexts"/> reads it: without surrounding spaces, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Cancels waiting and saving.</param>
+    public static async Task<Payee?> FindOrCreatePayeeAsync(
+        this KontorfishDbContext db, Guid accountId, string? name, CancellationToken cancellationToken)
+    {
+        if (name is null)
+        {
+            return null;
+        }
+
+        // A statement of its own, so that the next one sees what was committed while this one waited.
+        var workspaceId = await db.LockPayeesOfAccountAsync(accountId, cancellationToken);
         if (await db.Payees.SingleOrDefaultAsync(
             payee => payee.WorkspaceId == workspaceId && SameName.KeyOf(payee.Name) == SameName.KeyOf(name),
             cancellationToken) is { } existing)
@@ -53,6 +64,15 @@ public static class Payees
         db.Payees.Add(created);
         await db.SaveChangesAsync(cancellationToken);
         return created;
+    }
+
+    /// <summary>Sets both columns of the payee, or empties them without one.</summary>
+    public static UpdateSettersBuilder<Transaction> SetPayee(this UpdateSettersBuilder<Transaction> update, Payee? payee)
+    {
+        var (id, workspaceId) = (payee?.Id, payee?.WorkspaceId);
+        return update
+            .SetProperty(transaction => transaction.PayeeId, id)
+            .SetProperty(transaction => transaction.PayeeWorkspaceId, workspaceId);
     }
 
     /// <summary>

@@ -51,7 +51,7 @@ public sealed class EditAccountHandler(KontorfishDbContext db)
             // Nothing deletes an Account, so it has changed.
             return updated > 0 ? TypedResults.NoContent() : TypedResults.Conflict();
         }
-        catch (PostgresException exception) when (AccountName.IsTaken(exception))
+        catch (PostgresException exception) when (AccountName.IsNameTakenViolation(exception))
         {
             return new InvalidInput(AccountName.Taken);
         }

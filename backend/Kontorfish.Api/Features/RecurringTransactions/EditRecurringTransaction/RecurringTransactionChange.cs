@@ -145,11 +145,7 @@ public static class RecurringTransactionChange
     private static async Task OverwritePayeeAsync(
         this KontorfishDbContext db, RecurringTransaction recurring, string? name, CancellationToken cancellationToken)
     {
-        var workspaceIds = await db.Accounts
-            .Where(account => account.Id == recurring.AccountId)
-            .Select(account => account.WorkspaceId)
-            .ToListAsync(cancellationToken);
-        await db.LockPayeesAsync(workspaceIds, cancellationToken);
+        await db.LockPayeesOfAccountAsync(recurring.AccountId, cancellationToken);
         var affected = db.CreatedBy(recurring.Id).WithoutTransfers();
         var previousIds = await affected
             .Where(transaction => transaction.PayeeId != null)
@@ -157,15 +153,10 @@ public static class RecurringTransactionChange
             .Distinct()
             .ToListAsync(cancellationToken);
         // Without any, a new payee would be left that no transaction names.
-        var payee = name is not null && await affected.AnyAsync(cancellationToken)
+        var payee = await affected.AnyAsync(cancellationToken)
             ? await db.FindOrCreatePayeeAsync(recurring.AccountId, name, cancellationToken)
             : null;
-        var (payeeId, payeeWorkspaceId) = (payee?.Id, payee?.WorkspaceId);
-        await affected.ExecuteUpdateAsync(
-            update => update
-                .SetProperty(transaction => transaction.PayeeId, payeeId)
-                .SetProperty(transaction => transaction.PayeeWorkspaceId, payeeWorkspaceId),
-            cancellationToken);
+        await affected.ExecuteUpdateAsync(update => update.SetPayee(payee), cancellationToken);
         await db.DeleteUnusedPayeesAsync(previousIds, cancellationToken);
     }
 

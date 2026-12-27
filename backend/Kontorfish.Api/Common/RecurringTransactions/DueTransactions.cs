@@ -73,9 +73,7 @@ public static class DueTransactions
         this KontorfishDbContext db, RecurringTransaction recurring, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var today = TimeZoneInfo.FindSystemTimeZoneById(recurring.TimeZone).DayAt(now);
-        var payee = IsDue() && recurring.Payee is { } name
-            ? await db.FindOrCreatePayeeAsync(recurring.AccountId, name, cancellationToken)
-            : null;
+        var payee = IsDue() ? await db.FindOrCreatePayeeAsync(recurring.AccountId, recurring.Payee, cancellationToken) : null;
         while (IsDue())
         {
             db.Transactions.Add(new Transaction

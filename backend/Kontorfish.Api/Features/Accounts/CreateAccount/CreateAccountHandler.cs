@@ -61,7 +61,7 @@ public sealed class CreateAccountHandler(KontorfishDbContext db, TimeProvider ti
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (AccountName.IsTaken(exception.InnerException as PostgresException))
+        catch (DbUpdateException exception) when (AccountName.IsNameTakenViolation(exception.InnerException as PostgresException))
         {
             return new InvalidInput(AccountName.Taken);
         }

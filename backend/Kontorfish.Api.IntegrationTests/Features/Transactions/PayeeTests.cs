@@ -211,11 +211,7 @@ public sealed class PayeeTests(SharedApp sharedApp)
             await db.LockPayeesAsync([target.WorkspaceId, sides.Transaction.PayeeWorkspaceId!.Value], ct);
             var payee = await db.FindOrCreatePayeeAsync(business, "REWE", ct);
             await db.Transactions.Where(t => t.Id == id).ExecuteUpdateAsync(
-                update => update
-                    .SetProperty(t => t.AccountId, business)
-                    .SetProperty(t => t.PayeeId, payee.Id)
-                    .SetProperty(t => t.PayeeWorkspaceId, payee.WorkspaceId),
-                ct);
+                update => update.SetProperty(t => t.AccountId, business).SetPayee(payee), ct);
             await db.DeleteUnusedPayeesAsync([previous], ct);
             await moving.CommitAsync(ct);
 

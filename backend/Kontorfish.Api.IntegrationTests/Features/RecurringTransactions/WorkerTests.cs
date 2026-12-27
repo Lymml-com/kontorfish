@@ -248,7 +248,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             for (var i = 0; i < 20; i++)
             {
                 var rule = await RecurringTransactionsApi.SetUpAsync(
-                    browser, account, RecurringPayeeTests.Weekly(payees[i % payees.Length], TransactionsApi.Today.AddDays(7)), ct);
+                    browser, account, RecurringTransactionsApi.Weekly(payees[i % payees.Length], TransactionsApi.Today.AddDays(7)), ct);
                 await MakeDueAsync(db, rule, TransactionsApi.Today, ct);
             }
 

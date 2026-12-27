@@ -19,7 +19,7 @@
         active() >= 0 ? 'transaction-payee-suggestion-' + active() : null
       "
       aria-describedby="transaction-payee-hint transaction-payee-state"
-      (input)="type(field.value)"
+      (input)="onInput(field.value)"
       (click)="open()"
       (keydown)="press($event)"
       (blur)="close()"

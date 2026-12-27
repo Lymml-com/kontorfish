@@ -70,8 +70,10 @@ export class PayeeField {
 
   protected readonly t = injectTranslate(transactionsTranslations);
 
-  /** What the User typed, or `null` if they picked the text or haven't changed what it started with. */
-  private readonly typed = signal<string | null>(null);
+  /** What was typed or picked last, or `null` if it still has the text it started with. */
+  private readonly entry = signal<{ text: string; wasTyped: boolean } | null>(
+    null,
+  );
   private readonly accountId = linkedSignal<string | undefined>(
     () => this.saved()?.id,
   );
@@ -83,12 +85,10 @@ export class PayeeField {
   protected readonly initialText = computed(
     () => this.saved()?.name ?? this.initial(),
   );
-  /** What was typed or picked last, or `null` if nothing was yet. */
-  private readonly entered = signal<string | null>(null);
   /** What the text connects to, or `null` if it is empty or can't be told, because the payees aren't loaded. */
   protected readonly state = computed((): PayeeState | null => {
     if (this.account()) return 'account';
-    const key = nameKey(this.entered() ?? this.initialText());
+    const key = nameKey(this.entry()?.text ?? this.initialText());
     const payees = this.payees();
     if (key === '' || payees === null) return null;
     return payees.some((name) => nameKey(name) === key) ? 'existing' : 'new';
@@ -100,7 +100,8 @@ export class PayeeField {
   /** Those that have suggestions. */
   protected readonly groups = computed(() => {
     // Text that wasn't typed is complete already, so it would hide the others.
-    const search = nameKey(this.typed() ?? '');
+    const entry = this.entry();
+    const search = entry?.wasTyped ? nameKey(entry.text) : '';
     const accounts = this.accounts().filter(({ name }) =>
       nameKey(name).includes(search),
     );
@@ -143,15 +144,16 @@ export class PayeeField {
       // The User may have typed before the app ran in the browser.
       const entered = this.field().nativeElement.value;
       if (entered !== this.initialText()) {
-        this.take(entered);
+        this.useTyped(entered);
       }
     });
     // The transaction can be moved to another Account, which changes the ones that are offered.
     effect(() => {
-      const named = this.accountNamed(this.typed());
+      const entry = this.entry();
+      const named = entry?.wasTyped ? this.accountNamed(entry.text) : undefined;
       if (named) this.accountId.set(named.id);
       else if (this.accountId() !== undefined && !this.account()) {
-        this.enter('');
+        this.replaceText('');
       }
     });
     afterRenderEffect(() =>
@@ -168,11 +170,11 @@ export class PayeeField {
       : { payee: this.field().nativeElement.value };
   }
 
-  protected type(text: string): void {
-    this.take(text);
+  protected onInput(text: string): void {
+    this.useTyped(text);
     this.active.set(-1);
     // Who removes the payee doesn't want another one, and the suggestions would cover the button to save.
-    this.wantsSuggestions.set(text.trim() !== '');
+    this.wantsSuggestions.set(nameKey(text) !== '');
   }
 
   protected open(): void {
@@ -185,7 +187,7 @@ export class PayeeField {
   }
 
   protected pick({ id, name }: Suggestion): void {
-    this.enter(name);
+    this.replaceText(name);
     this.accountId.set(id);
   }
 
@@ -218,23 +220,20 @@ export class PayeeField {
     event.preventDefault();
   }
 
-  private take(typed: string): void {
-    this.typed.set(typed);
-    this.entered.set(typed);
-    this.accountId.set(this.accountNamed(typed)?.id);
+  private useTyped(text: string): void {
+    this.entry.set({ text, wasTyped: true });
+    this.accountId.set(this.accountNamed(text)?.id);
   }
 
-  private accountNamed(typed: string | null): OtherAccountView | undefined {
-    if (typed === null) return undefined;
-    const key = nameKey(typed);
+  private accountNamed(text: string): OtherAccountView | undefined {
+    const key = nameKey(text);
     return this.accounts().find(({ name }) => nameKey(name) === key);
   }
 
   /** Replaces the text with one that the User didn't type. */
-  private enter(text: string): void {
+  private replaceText(text: string): void {
     this.field().nativeElement.value = text;
-    this.typed.set(null);
-    this.entered.set(text);
+    this.entry.set({ text, wasTyped: false });
     this.accountId.set(undefined);
     this.close();
   }
@@ -252,7 +251,10 @@ export class PayeeField {
 
 /** What two names have in common if they are the same, as the API decides it (ADR 0018). */
 function nameKey(name: string): string {
-  return name.trim().toLowerCase();
+  // Exactly what .NET's Trim() removes. JavaScript's trim() also removes U+FEFF, but not U+0085.
+  return name
+    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+    .toLowerCase();
 }
 
 /** Those that start with the text come before those that only contain it. Otherwise, they keep their order. */

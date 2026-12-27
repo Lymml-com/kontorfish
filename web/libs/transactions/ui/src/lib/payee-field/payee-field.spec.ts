@@ -124,6 +124,26 @@ describe('PayeeField', () => {
     },
   );
 
+  it('ignores the same surrounding characters as the API', async () => {
+    const { know, type, value, status, suggested } = await render();
+    await know(['Rewe']);
+
+    // .NET's Trim keeps a byte order mark, unlike JavaScript's, so it makes another name.
+    await type('\uFEFFRewe');
+    expect(status()).toBe('This is a new payee.');
+    await type('Savings\uFEFF');
+    expect(value()).toEqual({ payee: 'Savings\uFEFF' });
+
+    // The other way around for U+0085, a line break.
+    await type('\u0085 rewe\u0085');
+    expect(status()).toBe('This payee already exists.');
+    await type('\u0085savings');
+    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    await type('\u0085');
+    expect(status()).toBe('');
+    expect(suggested()).toEqual([]);
+  });
+
   it('still suggests only what contains the text once it is the name of an Account', async () => {
     const { type, suggested } = await render([
       savings,

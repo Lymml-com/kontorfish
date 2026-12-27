@@ -23,10 +23,10 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
             await PayeesApi.RecordAsync(browser, savings, "Landlord", ct);
 
-            await RecurringTransactionsApi.SetUpAsync(browser, account, Weekly("LANDLORD", TransactionsApi.Today), ct);
-            await RecurringTransactionsApi.SetUpAsync(browser, account, Weekly("savings", TransactionsApi.Today), ct);
+            await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("LANDLORD", TransactionsApi.Today), ct);
+            await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("savings", TransactionsApi.Today), ct);
             // Until it creates something, its payee is only text.
-            await RecurringTransactionsApi.SetUpAsync(browser, account, Weekly("Later", TransactionsApi.Today.AddDays(1)), ct);
+            await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("Later", TransactionsApi.Today.AddDays(1)), ct);
 
             Assert.Equal(["Landlord", "savings"], await PayeesOfAsync(browser, account, ct));
             Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
@@ -52,7 +52,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             var version = await TransfersApi.ReadVersionsAsync(browser, transfer, ct);
 
             using var saved = await RecurringTransactionsApi.PutAsync(
-                browser, rule, Edit(account, payee, TransactionsApi.Today.AddDays(7)), ct);
+                browser, rule, RecurringTransactionsApi.Edit(account, payee, TransactionsApi.Today.AddDays(7)), ct);
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
             var expected = payee == "BANK" ? "Bank" : payee;
@@ -77,7 +77,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             }
 
             using var saved = await RecurringTransactionsApi.PutAsync(
-                browser, rule, Edit(account, "Bank", TransactionsApi.Today.AddDays(7)), ct);
+                browser, rule, RecurringTransactionsApi.Edit(account, "Bank", TransactionsApi.Today.AddDays(7)), ct);
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
             Assert.Empty(await PayeesApi.ListAsync(app, ct));
@@ -94,7 +94,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             var (account, _, rule, _) = await SetUpAsync(app, browser, ct);
 
             using var saved = await RecurringTransactionsApi.PutAsync(
-                browser, rule, Edit(account, "Bank", TransactionsApi.Today.AddDays(7), applyTo: "future"), ct);
+                browser, rule, RecurringTransactionsApi.Edit(account, "Bank", TransactionsApi.Today.AddDays(7), applyTo: "future"), ct);
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
             Assert.Equal(["Landlord", "Landlord", null], await PayeesOfAsync(browser, account, ct));
@@ -113,7 +113,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             var (rule, version) = await SetUpDueAsync(app, browser, account, "Landlord", ct);
 
             using var rejected = await RecurringTransactionsApi.PutAsync(
-                browser, rule, Edit(account, new string('a', 101), TransactionsApi.Today), ct, version);
+                browser, rule, RecurringTransactionsApi.Edit(account, new string('a', 101), TransactionsApi.Today), ct, version);
 
             // The worker may have come first.
             Assert.True(rejected.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict, $"{rejected}");
@@ -130,7 +130,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, Weekly("Landlord", TransactionsApi.Today), ct);
+            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("Landlord", TransactionsApi.Today), ct);
             var created = Assert.Single((await TransfersApi.ReadAsync(browser, account, ct)).Transactions);
             var workspace = await PayeesApi.WorkspaceOfAsync(app, account, ct);
             await using var other = await Database.OpenAsync(app, ct);
@@ -142,7 +142,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             // Due, so that the change also needs the old payee.
             await other.RecurringTransactions.Where(r => r.Id == rule)
                 .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);
-            var changing = RecurringTransactionsApi.PutAsync(browser, rule, Edit(account, "Bank", TransactionsApi.Today.AddDays(7)), ct);
+            var changing = RecurringTransactionsApi.PutAsync(browser, rule, RecurringTransactionsApi.Edit(account, "Bank", TransactionsApi.Today.AddDays(7)), ct);
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
             Assert.False(changing.IsCompleted);
             await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Workspaces" WHERE "Id" = {workspace} FOR NO KEY UPDATE NOWAIT""", ct);
@@ -153,29 +153,6 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
         }
     }
 
-    public static object Weekly(string? payee, DateOnly firstDate) => new
-    {
-        amount = -5_000,
-        title = "Rent",
-        payee,
-        intervalCount = 1,
-        intervalUnit = "weeks",
-        firstDate,
-        timeZone = "Etc/UTC",
-    };
-
-    public static object Edit(Guid accountId, string? payee, DateOnly nextDate, string applyTo = "all") => new
-    {
-        accountId,
-        amount = -5_000,
-        title = "Rent",
-        payee,
-        intervalCount = 1,
-        intervalUnit = "weeks",
-        nextDate,
-        applyTo,
-    };
-
     /// <summary>A rule with the payee "Landlord" that has created three transactions, the last of which is now a transfer.</summary>
     private static async Task<(Guid Account, Guid Savings, Guid Rule, Guid Transfer)> SetUpAsync(
         DistributedApplication app, HttpClient browser, CancellationToken ct)
@@ -183,7 +160,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
         var account = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
         var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
         var rule = await RecurringTransactionsApi.SetUpAsync(
-            browser, account, Weekly("Landlord", TransactionsApi.Today.AddDays(7)), ct);
+            browser, account, RecurringTransactionsApi.Weekly("Landlord", TransactionsApi.Today.AddDays(7)), ct);
         await using (var db = await Database.OpenAsync(app, ct))
         await using (var creating = await db.Database.BeginTransactionAsync(ct))
         {
@@ -216,7 +193,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
     private static async Task<(Guid Rule, uint Version)> SetUpDueAsync(
         DistributedApplication app, HttpClient browser, Guid account, string payee, CancellationToken ct)
     {
-        var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, Weekly(payee, TransactionsApi.Today.AddDays(7)), ct);
+        var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly(payee, TransactionsApi.Today.AddDays(7)), ct);
         await using var db = await Database.OpenAsync(app, ct);
         await db.RecurringTransactions.Where(r => r.Id == rule)
             .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);

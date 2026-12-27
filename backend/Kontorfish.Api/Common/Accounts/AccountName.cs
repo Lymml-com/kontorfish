@@ -35,7 +35,7 @@ public static class AccountName
 
     /// <summary>
     /// Whether an Account in the Workspace has the name. An overlapping request can still take it before this one saves, so
-    /// also handle <see cref="IsTaken"/>.
+    /// also handle <see cref="IsNameTakenViolation"/>.
     /// </summary>
     /// <param name="exceptFor">The Account that is being edited, which can keep its name.</param>
     public static Task<bool> IsAccountNameTakenAsync(
@@ -47,7 +47,7 @@ public static class AccountName
             cancellationToken);
 
     /// <summary>Whether saving failed because another Account has the name.</summary>
-    public static bool IsTaken(PostgresException? exception) => exception is
+    public static bool IsNameTakenViolation(PostgresException? exception) => exception is
     {
         SqlState: PostgresErrorCodes.UniqueViolation,
         ConstraintName: KontorfishDbContext.UniqueAccountNameIndex,

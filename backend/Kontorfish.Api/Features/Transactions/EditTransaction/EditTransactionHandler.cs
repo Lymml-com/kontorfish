@@ -118,15 +118,13 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
         Guid workspaceId,
         CancellationToken cancellationToken)
     {
-        var (previousPayeeId, previousWorkspaceId) = (sides.Transaction.PayeeId, sides.Transaction.PayeeWorkspaceId);
-        if (previousWorkspaceId is { } previous)
+        if (sides.Transaction.PayeeWorkspaceId is { } previousWorkspaceId)
         {
             // Both at once, because the payee is looked up in the Workspace of the new Account.
-            await db.LockPayeesAsync([previous, workspaceId], cancellationToken);
+            await db.LockPayeesAsync([previousWorkspaceId, workspaceId], cancellationToken);
         }
 
-        var payee = details.Payee is { } name ? await db.FindOrCreatePayeeAsync(request.AccountId, name, cancellationToken) : null;
-        var (payeeId, payeeWorkspaceId) = (payee?.Id, payee?.WorkspaceId);
+        var payee = await db.FindOrCreatePayeeAsync(request.AccountId, details.Payee, cancellationToken);
         var otherId = sides.Other?.Id;
         var linkedId = change is OtherSideChange.Kept ? otherId : null;
         // Also writes what stays the same, because every edit counts as a change (ADR 0016).
@@ -138,12 +136,11 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                     .SetProperty(transaction => transaction.Amount, details.Amount)
                     .SetProperty(transaction => transaction.Date, details.Date)
                     .SetProperty(transaction => transaction.Title, details.Title)
-                    .SetProperty(transaction => transaction.PayeeId, payeeId)
-                    .SetProperty(transaction => transaction.PayeeWorkspaceId, payeeWorkspaceId)
+                    .SetPayee(payee)
                     .SetProperty(transaction => transaction.Description, details.Description)
                     .SetProperty(transaction => transaction.OtherSideId, linkedId),
                 cancellationToken);
-        if (previousPayeeId is { } previousId && previousId != payeeId)
+        if (sides.Transaction.PayeeId is { } previousId && previousId != payee?.Id)
         {
             await db.DeleteUnusedPayeesAsync([previousId], cancellationToken);
         }

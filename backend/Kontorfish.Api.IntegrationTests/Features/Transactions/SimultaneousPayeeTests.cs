@@ -112,8 +112,7 @@ public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
             await using var naming = await db.Database.BeginTransactionAsync(ct);
             await db.LockSidesAsync(edited, ct);
             var payee = await db.FindOrCreatePayeeAsync(account, "Rewe", ct);
-            await db.Transactions.Where(t => t.Id == edited).ExecuteUpdateAsync(
-                update => update.SetProperty(t => t.PayeeId, payee.Id).SetProperty(t => t.PayeeWorkspaceId, payee.WorkspaceId), ct);
+            await db.Transactions.Where(t => t.Id == edited).ExecuteUpdateAsync(update => update.SetPayee(payee), ct);
             var deleting = TransactionsApi.DeleteAsync(browser, last, ct, version);
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
             Assert.False(deleting.IsCompleted);
@@ -158,7 +157,7 @@ public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
         {
             var account = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
             var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
-            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringPayeeTests.Weekly("P0", TransactionsApi.Today), ct);
+            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("P0", TransactionsApi.Today), ct);
             await using var db = await Database.OpenAsync(app, ct);
             var created = await db.CreatedBy(rule).Select(t => t.Id).SingleAsync(ct);
             for (var round = 0; round < 25; round++)
@@ -171,7 +170,7 @@ public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
                     .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);
 
                 var responses = await Task.WhenAll(
-                    RecurringTransactionsApi.PutAsync(browser, rule, RecurringPayeeTests.Edit(account, next, TransactionsApi.Today.AddDays(7)), ct),
+                    RecurringTransactionsApi.PutAsync(browser, rule, RecurringTransactionsApi.Edit(account, next, TransactionsApi.Today.AddDays(7)), ct),
                     TransactionsApi.PutAsync(browser, created, PayeesApi.Expense(account, now), ct),
                     TransactionsApi.PutAsync(browser, entered, PayeesApi.Expense(savings, next), ct),
                     TransactionsApi.PutAsync(
