@@ -10,6 +10,6 @@ public sealed class GetAccountHandler(KontorfishDbContext db)
     public Task<GetAccountResponse?> HandleAsync(Guid userId, Guid accountId, CancellationToken cancellationToken) =>
         db.AccountsOf(userId)
             .Where(account => account.Id == accountId)
-            .Select(account => new GetAccountResponse(account.Id, account.Name, account.Type, account.Currency))
+            .Select(account => new GetAccountResponse(account.Id, account.Name, account.Type, account.Currency, account.Version))
             .SingleOrDefaultAsync(cancellationToken);
 }

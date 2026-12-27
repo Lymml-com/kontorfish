@@ -8,7 +8,7 @@
 - A slice never uses another slice's types, not even one in the same feature. Duplicate small things instead.
 - Code shared on purpose goes in `Kontorfish.Api/Common/` (not `Shared`: the analyzers reject that name). `Common` never uses a slice.
 - Read and save what belongs to a Workspace only through `Common/Workspaces/WorkspaceMembership.cs` or a query built on it, such as `AccountsOf`. Answer 404 if the User isn't a member, before validating the input. Nothing enforces this rule, so cover it with an integration test and unit-test the query on `InMemoryDatabase`.
-- The first change wins ([ADR 0016](../docs/adr/0016-first-change-wins.md)): an edit or deletion sends the version that was read, and gets 409 if it is outdated, after the 404 check and before validating the input. Check the version again in the statement that saves, because another change may overlap. `EditTransaction` and `DeleteTransaction` are the reference.
+- The first change wins ([ADR 0016](../docs/adr/0016-first-change-wins.md)): an edit or deletion sends the version that was read, and gets 409 if it is outdated, after the 404 check and before validating the input. Check the version again in the statement that saves, because another change may overlap, or compare it under the lock if the slice takes one, before anything else changes the row. `EditTransaction` and `DeleteTransaction` are the reference, and `EditRecurringTransaction` for a lock.
 - No mediator library (MediatR or similar). The endpoint calls its handler directly.
 - Architecture tests in `Kontorfish.Api.Tests/Architecture/` enforce the other rules. If one fails, fix the code, not the test.
 

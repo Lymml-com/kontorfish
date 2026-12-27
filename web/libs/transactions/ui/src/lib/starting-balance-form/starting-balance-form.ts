@@ -52,6 +52,8 @@ export interface EditedStartingBalanceView {
 export type StartingBalanceFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  | { reason: 'outdated' }
   /** It puts transactions before it. `start` is its day, such as `2026-12-01`. */
   | BeforeStartView
   | ({ reason: 'invalidInput' } & InputErrorView);

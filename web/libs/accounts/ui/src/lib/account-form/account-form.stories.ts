@@ -194,6 +194,18 @@ export const Edit = meta.story({
   },
 });
 
+export const Outdated = meta.story({
+  args: {
+    account: { name: 'Visa', type: 'creditCard', currency: 'EUR' },
+    errors: [{ reason: 'outdated' }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'This Account has been changed in the meantime',
+    );
+  },
+});
+
 export const Saving = meta.story({
   args: { saving: true },
   play: async ({ canvas }) => {

@@ -53,6 +53,7 @@ export const getGetAccountResponseMock = (
   name: faker.string.alpha({ length: { min: 10, max: 20 } }),
   type: faker.helpers.arrayElement(Object.values(AccountType)),
   currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -63,6 +64,7 @@ export const getGetAccountResponseMock200 = (
   name: faker.string.alpha({ length: { min: 10, max: 20 } }),
   type: faker.helpers.arrayElement(Object.values(AccountType)),
   currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 

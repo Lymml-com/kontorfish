@@ -41,7 +41,7 @@ const listAddress = '/recurring-transactions';
         [saving]="store.saving()"
         [returnTo]="returnTo"
         (submitted)="save(recurringTransaction, $event)"
-        (deleted)="delete(recurringTransaction.id)"
+        (deleted)="delete(recurringTransaction)"
       />
     } @else {
       <kf-recurring-transaction-unavailable
@@ -75,17 +75,12 @@ export class EditRecurringTransactionPage {
   }
 
   protected save(
-    { id, nextDate, originalDay }: OpenedRecurringTransaction,
+    { id, version }: OpenedRecurringTransaction,
     { date, ...changes }: RecurringTransactionFormValue,
   ): Promise<void> {
     return this.returnAfter(
       id,
-      this.edit(id, {
-        ...changes,
-        nextDate: date,
-        shownNextDate: nextDate,
-        shownOriginalDay: originalDay,
-      }),
+      this.edit(id, { ...changes, nextDate: date, version }),
     );
   }
 
@@ -106,8 +101,8 @@ export class EditRecurringTransactionPage {
       : false;
   }
 
-  protected delete(id: string): Promise<void> {
-    return this.returnAfter(id, this.store.delete(id));
+  protected delete({ id, version }: OpenedRecurringTransaction): Promise<void> {
+    return this.returnAfter(id, this.store.delete(id, version));
   }
 
   /** Goes to the list once it has succeeded, unless the User has moved on in the meantime. */

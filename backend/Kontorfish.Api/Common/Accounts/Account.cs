@@ -16,4 +16,10 @@ public sealed class Account
 
     /// <summary>The only source of its balance (ADR 0012).</summary>
     public ICollection<Transaction> Transactions { get; } = [];
+
+    /// <summary>
+    /// Changes with every change to the row, but not with its transactions, so that a request based on an older state can be
+    /// rejected (ADR 0016). PostgreSQL's <c>xmin</c>, so nothing has to set it.
+    /// </summary>
+    public uint Version { get; private set; }
 }

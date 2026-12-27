@@ -62,6 +62,24 @@ internal static class AccountsApi
         return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 
+    /// <param name="version">The version to edit, or <c>null</c> for the current one.</param>
+    public static async Task<HttpResponseMessage> PutAccountAsync(
+        HttpClient browser, Guid id, object account, CancellationToken ct, uint? version = null)
+    {
+        var body = JsonSerializer.SerializeToNode(account, JsonSerializerOptions.Web)!.AsObject();
+        body["version"] = version ?? await ReadVersionAsync(browser, id, ct);
+        return await browser.PutAsJsonAsync($"/api/accounts/{id}", body, ct);
+    }
+
+    /// <summary>The current version, or 0 if the User can't reach the Account.</summary>
+    public static async Task<uint> ReadVersionAsync(HttpClient browser, Guid id, CancellationToken ct)
+    {
+        using var response = await GetAccountAsync(browser, id, ct);
+        return response.IsSuccessStatusCode
+            ? (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("version").GetUInt32()
+            : 0;
+    }
+
     private static string Path(Guid? workspaceId) =>
         workspaceId is null ? "/api/accounts" : $"/api/accounts?workspaceId={workspaceId}";
 }

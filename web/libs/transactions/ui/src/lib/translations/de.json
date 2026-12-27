@@ -48,6 +48,7 @@
   "startingBalanceError.missing": "Deine Änderungen konnten nicht gespeichert werden, weil dieses Konto keinen Anfangsbestand mehr hat.",
   "startingBalanceError.notDeleted": "Der Anfangsbestand konnte nicht gelöscht werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "startingBalanceError.maybeDeleted": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde der Anfangsbestand gelöscht, vielleicht auch nicht. Versuche es noch einmal.",
+  "startingBalanceError.outdated": "Der Anfangsbestand wurde inzwischen geändert. Deshalb wurde nichts gespeichert oder gelöscht. Geh zurück zum Konto und öffne ihn noch einmal, um den aktuellen Stand zu sehen.",
   "inputError.account.unknown": "Dieses Konto gibt es nicht mehr. Wähle ein anderes.",
   "inputError.account.otherWorkspace": "Dieses Konto ist in einem anderen Bereich. Wähle ein anderes.",
   "inputError.account.otherCurrency": "Dieses Konto hat eine andere Währung. Wähle ein anderes.",

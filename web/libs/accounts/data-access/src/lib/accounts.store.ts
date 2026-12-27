@@ -14,6 +14,7 @@ import {
   injectRenderedAddress,
   InputError,
   isOutcomeUnknown,
+  isOutdated,
   readInputErrors,
   TIME_ZONE,
 } from '@kontorfish/shared/data-access';
@@ -44,13 +45,22 @@ export type NewAccount = Omit<CreateAccountRequest, 'startingBalance'> & {
 /** Why an Account wasn't saved. */
 export type AccountsError =
   /** `maybeSaved`: no answer came. Trying again right away could create the Account twice. */
-  { reason: 'notSaved' | 'maybeSaved' } | InputError;
+  | { reason: 'notSaved' | 'maybeSaved' }
+  /** It has changed since it was opened. */
+  | { reason: 'outdated' }
+  | InputError;
 
 export type OpenedAccountStatus = 'loading' | 'missing' | 'failed' | 'loaded';
 
 export type OpenedAccount = GetAccountResponse;
 
+/** Replaces the name and type, unless the Account has changed since the `version` that was opened. */
 export type AccountChanges = EditAccountRequest;
+
+function errorsOf(error: unknown): AccountsError[] {
+  if (isOutdated(error)) return [{ reason: 'outdated' }];
+  return readInputErrors(error) ?? [{ reason: 'notSaved' }];
+}
 
 export const AccountsStore = signalStore(
   withState({
@@ -130,9 +140,7 @@ export const AccountsStore = signalStore(
         // Opening a form replaces the array, and that form must not show why an earlier one failed.
         if (store.errors() === errors) {
           patchState(store, {
-            errors: unknown
-              ? [{ reason: 'maybeSaved' }]
-              : (readInputErrors(error) ?? [{ reason: 'notSaved' }]),
+            errors: unknown ? [{ reason: 'maybeSaved' }] : errorsOf(error),
           });
         }
         return false;

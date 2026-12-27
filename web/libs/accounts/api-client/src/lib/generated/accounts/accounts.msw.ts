@@ -108,6 +108,7 @@ export const getGetAccountResponseMock = (
   name: faker.string.alpha({ length: { min: 10, max: 20 } }),
   type: faker.helpers.arrayElement(Object.values(AccountType)),
   currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -118,6 +119,7 @@ export const getGetAccountResponseMock200 = (
   name: faker.string.alpha({ length: { min: 10, max: 20 } }),
   type: faker.helpers.arrayElement(Object.values(AccountType)),
   currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -624,6 +626,33 @@ export const getEditAccountMockHandler404 = (
       }
 
       return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getEditAccountMockHandler409 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ accountId: string }, EditAccountRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ accountId: string }, EditAccountRequest>(
+    '*/api/accounts/:accountId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ accountId: string }, EditAccountRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 409 });
     },
     options,
   );

@@ -10,6 +10,7 @@ export * from './addStartingBalanceRequest';
 export * from './continuedTransaction';
 export * from './createTransactionRequest';
 export * from './createTransactionResponse';
+export * from './deleteStartingBalanceParams';
 export * from './deleteTransactionParams';
 export * from './editStartingBalanceRequest';
 export * from './editTransactionRequest';

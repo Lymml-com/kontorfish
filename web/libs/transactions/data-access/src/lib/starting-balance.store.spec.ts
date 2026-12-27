@@ -34,7 +34,9 @@ const loadedStartingBalance = {
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
   amount: 10000,
   date: '2026-12-01',
+  version: 7,
 };
+const deletionUrl = `${startingBalanceUrl}?version=7`;
 
 describe('StartingBalanceStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -119,19 +121,22 @@ describe('StartingBalanceStore', () => {
     expect(store.startingBalanceStatus()).toBe('missing');
   });
 
+  const entered = { amount: -500, date: '2026-11-30' };
   it.each([
-    ['adds', 'addStartingBalance', 'POST'],
-    ['corrects', 'editStartingBalance', 'PUT'],
+    ['adds', 'addStartingBalance', 'POST', entered],
+    ['corrects', 'editStartingBalance', 'PUT', { ...entered, version: 7 }],
   ] as const)(
     "%s a starting balance with the User's time zone, and loads an open list again",
-    async (_, save, method) => {
+    async (_, save, method, input) => {
       const { store, http } = await setupLoaded();
 
-      const saved = store[save]('1', { amount: -500, date: '2026-11-30' });
+      const saved =
+        save === 'editStartingBalance'
+          ? store[save]('1', { ...entered, version: 7 })
+          : store[save]('1', entered);
       const request = http.expectOne({ method, url: startingBalanceUrl });
       expect(request.request.body).toEqual({
-        amount: -500,
-        date: '2026-11-30',
+        ...input,
         timeZone: 'America/New_York',
       });
       request.flush(null);
@@ -172,6 +177,7 @@ describe('StartingBalanceStore', () => {
           store.editStartingBalance('1', {
             amount: 500,
             date: '2026-12-01',
+            version: 7,
             acceptBeforeStart: accept,
           }),
         startingBalanceUrl,
@@ -227,7 +233,10 @@ describe('StartingBalanceStore', () => {
       { reason: 'invalidInput', code: 'startingBalance.exists', params: {} },
     ]);
 
-    const deletedSince = store.editStartingBalance('1', entered);
+    const deletedSince = store.editStartingBalance('1', {
+      ...entered,
+      version: 7,
+    });
     http
       .expectOne(startingBalanceUrl)
       .flush(null, { status: 404, statusText: 'Not Found' });
@@ -235,12 +244,31 @@ describe('StartingBalanceStore', () => {
     expect(store.errors()).toEqual([{ reason: 'missing' }]);
   });
 
+  it('says that a starting balance to correct or delete has changed since it was opened', async () => {
+    const { store, http } = setup();
+    const conflict = { status: 409, statusText: 'Conflict' };
+
+    const edited = store.editStartingBalance('1', {
+      amount: 500,
+      date: '2026-12-01',
+      version: 7,
+    });
+    http.expectOne(startingBalanceUrl).flush(null, conflict);
+    expect(await edited).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'outdated' }]);
+
+    const deleted = store.deleteStartingBalance('1', 7);
+    http.expectOne(deletionUrl).flush(null, conflict);
+    expect(await deleted).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'outdated' }]);
+  });
+
   it('deletes a starting balance, also if it is already gone', async () => {
     const { store, http } = await setupLoaded();
 
-    const deleted = store.deleteStartingBalance('1');
+    const deleted = store.deleteStartingBalance('1', 7);
     http
-      .expectOne({ method: 'DELETE', url: startingBalanceUrl })
+      .expectOne({ method: 'DELETE', url: deletionUrl })
       .flush(null, { status: 404, statusText: 'Not Found' });
 
     expect(await deleted).toBe(true);

@@ -8,7 +8,7 @@ import {
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
 import {
-  StartingBalanceInput,
+  StartingBalanceCorrection,
   StartingBalanceStore,
 } from '@kontorfish/transactions/data-access';
 import { StartingBalanceForm, Unavailable } from '@kontorfish/transactions/ui';
@@ -27,8 +27,13 @@ import { accountAddress } from '../page';
         [dateFormat]="dateFormat"
         [saving]="store.saving()"
         [returnTo]="accountAddress(startingBalance.account.id)"
-        (submitted)="save(startingBalance.account.id, $event)"
-        (deleted)="delete(startingBalance.account.id)"
+        (submitted)="
+          save(startingBalance.account.id, {
+            ...$event,
+            version: startingBalance.version,
+          })
+        "
+        (deleted)="delete(startingBalance.account.id, startingBalance.version)"
       />
     } @else {
       <kf-unavailable
@@ -59,7 +64,7 @@ export class EditStartingBalancePage {
 
   protected save(
     accountId: string,
-    startingBalance: StartingBalanceInput,
+    startingBalance: StartingBalanceCorrection,
   ): Promise<void> {
     return this.returnAfter(
       accountId,
@@ -67,10 +72,10 @@ export class EditStartingBalancePage {
     );
   }
 
-  protected delete(accountId: string): Promise<void> {
+  protected delete(accountId: string, version: number): Promise<void> {
     return this.returnAfter(
       accountId,
-      this.store.deleteStartingBalance(accountId),
+      this.store.deleteStartingBalance(accountId, version),
     );
   }
 

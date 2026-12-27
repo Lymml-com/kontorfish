@@ -7,7 +7,7 @@ import {
 } from '@ngrx/signals';
 import { catchError, firstValueFrom, Observable, of, throwError } from 'rxjs';
 import { InputError, readInputErrors } from './input-errors';
-import { isNotFound, isOutcomeUnknown } from './outcome';
+import { isNotFound, isOutcomeUnknown, isOutdated } from './outcome';
 
 /** Why something wasn't saved or deleted. */
 export type SavingError =
@@ -17,6 +17,8 @@ export type SavingError =
   | { reason: 'notDeleted' | 'maybeDeleted' }
   /** What was to be edited has been deleted in the meantime. */
   | { reason: 'missing' }
+  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  | { reason: 'outdated' }
   | InputError;
 
 /**
@@ -65,13 +67,8 @@ export function withSaving<OwnError = never>() {
           errorsOf: (error: unknown) => Failure[],
         ): Promise<boolean> =>
           send(request, { reason: 'maybeSaved' }, errorsOf),
-        /** Resolves to whether it is gone, also if it already was. `errorsOf` says why it was rejected. */
-        _remove: (
-          request: Observable<unknown>,
-          errorsOf: (error: unknown) => Failure[] = () => [
-            { reason: 'notDeleted' },
-          ],
-        ): Promise<boolean> =>
+        /** Resolves to whether it is gone, also if it already was. */
+        _remove: (request: Observable<unknown>): Promise<boolean> =>
           send(
             request.pipe(
               catchError((error) =>
@@ -79,7 +76,9 @@ export function withSaving<OwnError = never>() {
               ),
             ),
             { reason: 'maybeDeleted' },
-            errorsOf,
+            (error) => [
+              { reason: isOutdated(error) ? 'outdated' : 'notDeleted' },
+            ],
           ),
       };
     }),
@@ -91,7 +90,8 @@ export function saveErrorsOf(error: unknown): SavingError[] {
   return readInputErrors(error) ?? [{ reason: 'notSaved' }];
 }
 
-/** For saving what was opened before: it may have been deleted since. */
+/** For saving what was opened before: it may have been deleted or changed since. */
 export function editErrorsOf(error: unknown): SavingError[] {
-  return isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error);
+  if (isNotFound(error)) return [{ reason: 'missing' }];
+  return isOutdated(error) ? [{ reason: 'outdated' }] : saveErrorsOf(error);
 }

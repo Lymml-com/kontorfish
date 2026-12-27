@@ -25,7 +25,6 @@ public sealed class GetRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal(account, rent.GetProperty("account").GetProperty("id").GetGuid());
             Assert.Equal("Rent", rent.GetProperty("title").GetString());
             Assert.Equal($"{next:yyyy-MM-dd}", rent.GetProperty("nextDate").GetString());
-            Assert.Equal(next.Day, rent.GetProperty("originalDay").GetInt32());
             Assert.Equal(JsonValueKind.Null, rent.GetProperty("endDate").ValueKind);
         }
     }

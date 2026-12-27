@@ -1,9 +1,9 @@
 import { inject } from '@angular/core';
 import {
+  editErrorsOf as sharedEditErrorsOf,
   injectInTimeZone,
-  isNotFound,
   readInputErrors,
-  saveErrorsOf as savingErrorsOf,
+  saveErrorsOf as sharedSaveErrorsOf,
   SavingError,
   withSaving,
 } from '@kontorfish/shared/data-access';
@@ -23,11 +23,8 @@ interface BeforeStartError {
 /** Why a transaction or starting balance wasn't saved or deleted. */
 export type TransactionsError = SavingError | BeforeStartError;
 
-/**
- * Saving and deleting for a form, which loads the Account's page again if one is shown. `OwnError` is what only the
- * store's own `errorsOf` can say.
- */
-export function withTransactionSaving<OwnError = never>() {
+/** Saving and deleting for a form, which loads the Account's page again if one is shown. */
+export function withTransactionSaving() {
   return signalStoreFeature(
     withProps(() => ({
       _api: inject(TransactionsService),
@@ -36,22 +33,26 @@ export function withTransactionSaving<OwnError = never>() {
     withMethods((_store, page = inject(AccountPageStore)) => ({
       _loadIfShown: () => page.loadIfShown(),
     })),
-    withSaving<BeforeStartError | OwnError>(),
+    withSaving<BeforeStartError>(),
   );
 }
 
-/** For saving something new. */
-export function saveErrorsOf(error: unknown): TransactionsError[] {
+function beforeStartErrorsOf(error: unknown): BeforeStartError[] | null {
   // The API sends it only once the input is valid, so it comes alone.
   const warning = readInputErrors(error)?.find(
     ({ code }) => code === 'date.beforeStart',
   );
   return warning
     ? [{ reason: 'beforeStart', start: String(warning.params?.['start']) }]
-    : savingErrorsOf(error);
+    : null;
 }
 
-/** For saving what was opened before: it may have been deleted since. */
+/** For saving something new. */
+export function saveErrorsOf(error: unknown): TransactionsError[] {
+  return beforeStartErrorsOf(error) ?? sharedSaveErrorsOf(error);
+}
+
+/** For saving what was opened before: it may have been deleted or changed since. */
 export function editErrorsOf(error: unknown): TransactionsError[] {
-  return isNotFound(error) ? [{ reason: 'missing' }] : saveErrorsOf(error);
+  return beforeStartErrorsOf(error) ?? sharedEditErrorsOf(error);
 }

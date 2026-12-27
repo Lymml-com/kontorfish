@@ -31,6 +31,7 @@ const startingBalance: OpenedStartingBalance = {
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
   amount: 10000,
   date: '2026-12-01',
+  version: 7,
 };
 
 /** Stands in for StartingBalanceStore, so the page renders a fixed state without calling the API. */
@@ -100,6 +101,7 @@ export const Correct = meta.story({
     ).toHaveBeenCalledExactlyOnceWith('1', {
       amount: -10000,
       date: '2026-12-01',
+      version: 7,
     });
   },
 });
@@ -120,7 +122,7 @@ export const Delete = meta.story({
     await waitFor(() =>
       expect(
         deletedStore.deleteStartingBalance,
-      ).toHaveBeenCalledExactlyOnceWith('1'),
+      ).toHaveBeenCalledExactlyOnceWith('1', 7),
     );
   },
 });

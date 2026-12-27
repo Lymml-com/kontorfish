@@ -23,6 +23,7 @@
   "create": "Create Account",
   "error.notSaved": "Your Account couldn't be saved. Check your connection and try again.",
   "error.maybeSaved": "Kontorfish got no answer, so your Account may have been saved or not. Check the overview before you try again.",
+  "error.outdated": "This Account has been changed in the meantime, so nothing was saved. Go back to the overview and open it again to see its current state.",
   "inputError.name.missing": "Enter a name.",
   "inputError.name.tooLong": "The name can have at most {{ max }} characters.",
   "inputError.currency.unsupported": "Choose one of these currencies: {{ supported }}.",

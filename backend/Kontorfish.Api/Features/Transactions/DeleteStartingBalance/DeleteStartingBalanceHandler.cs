@@ -7,11 +7,19 @@ namespace Kontorfish.Api.Features.Transactions.DeleteStartingBalance;
 
 public sealed class DeleteStartingBalanceHandler(KontorfishDbContext db)
 {
-    public async Task<Results<NoContent, NotFound>> HandleAsync(Guid userId, Guid accountId, CancellationToken cancellationToken)
+    /// <param name="version">The version that the User saw. A starting balance that has changed since is kept.</param>
+    public async Task<Results<NoContent, NotFound, Conflict>> HandleAsync(
+        Guid userId, Guid accountId, uint version, CancellationToken cancellationToken)
     {
-        var deleted = await db.TransactionsOf(userId, TransactionType.Opening)
-            .Where(transaction => transaction.AccountId == accountId)
-            .ExecuteDeleteAsync(cancellationToken);
-        return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        var found = db.TransactionsOf(userId, TransactionType.Opening).Where(transaction => transaction.AccountId == accountId);
+
+        // Waits for an overlapping change, after which the version no longer matches.
+        var deleted = await found.Where(transaction => transaction.Version == version).ExecuteDeleteAsync(cancellationToken);
+        if (deleted > 0)
+        {
+            return TypedResults.NoContent();
+        }
+
+        return await found.AnyAsync(cancellationToken) ? TypedResults.Conflict() : TypedResults.NotFound();
     }
 }

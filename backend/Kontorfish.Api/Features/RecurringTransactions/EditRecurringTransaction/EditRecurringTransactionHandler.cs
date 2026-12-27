@@ -9,7 +9,7 @@ namespace Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction
 
 public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, TimeProvider time)
 {
-    public async Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
+    public async Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
         Guid userId, Guid recurringTransactionId, EditRecurringTransactionRequest request, CancellationToken cancellationToken)
     {
         // Before the input, so that nobody learns from an error that it exists. Only what can't change is read here,
@@ -39,6 +39,12 @@ public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, Time
             return TypedResults.NotFound();
         }
 
+        // Before anything that is due is created, which would change the version itself.
+        if (recurring.Version != request.Version)
+        {
+            return TypedResults.Conflict();
+        }
+
         var errors = await db.CheckAndApplyEditAsync(
             recurring, request, AccountChange.Check(from, to), time.GetUtcNow(), cancellationToken);
         if (errors.Count > 0)
@@ -47,6 +53,8 @@ public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, Time
             return new InvalidInput(errors);
         }
 
+        // Even if nothing differs, because every edit has to change the version (ADR 0016).
+        db.Entry(recurring).State = EntityState.Modified;
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();

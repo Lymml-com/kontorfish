@@ -216,6 +216,7 @@ export const Failed = meta.story({
       { reason: 'missing' },
       { reason: 'notDeleted' },
       { reason: 'maybeDeleted' },
+      { reason: 'outdated' },
     ],
   },
   play: async ({ canvas }) => {
@@ -227,6 +228,7 @@ export const Failed = meta.story({
       "Your changes couldn't be saved, because this Account has no starting balance any more.",
       "The starting balance couldn't be deleted. Check your connection and try again.",
       'Kontorfish got no answer, so the starting balance may have been deleted or not. Try again.',
+      'The starting balance has been changed in the meantime, so nothing was saved or deleted. Go back to the Account and open it again to see its current state.',
     ]);
   },
 });

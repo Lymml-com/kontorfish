@@ -58,6 +58,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             account.Property(a => a.Name).HasMaxLength(AccountName.MaxLength);
             account.Property(a => a.Type).HasConversion<string>();
             account.Property(a => a.Currency).HasMaxLength(3);
+            account.Property(a => a.Version).IsRowVersion();
             // The currency is part of the key, so that a transaction can't be in another one than its Account (ADR 0003).
             account.HasMany(a => a.Transactions).WithOne()
                 .HasForeignKey(t => new { t.AccountId, t.Currency })
@@ -85,6 +86,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
                 .HasForeignKey(r => new { r.AccountId, r.Currency })
                 .HasPrincipalKey(a => new { a.Id, a.Currency });
             recurring.Property(r => r.Currency).HasMaxLength(3);
+            recurring.Property(r => r.Version).IsRowVersion();
             recurring.Property(r => r.Title).HasMaxLength(TransactionInput.MaxTitleLength);
             recurring.Property(r => r.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
             recurring.Property(r => r.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);

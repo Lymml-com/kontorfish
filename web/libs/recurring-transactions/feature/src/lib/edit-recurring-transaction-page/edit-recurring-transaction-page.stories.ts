@@ -39,8 +39,8 @@ const rent: OpenedRecurringTransaction = {
   intervalCount: 1,
   intervalUnit: 'months',
   nextDate: '2027-01-31',
-  originalDay: 31,
   endDate: null,
+  version: 7,
 };
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 
@@ -116,9 +116,8 @@ export const Edit = meta.story({
       intervalCount: 1,
       intervalUnit: 'months',
       nextDate: '2027-02-15',
-      shownNextDate: '2027-01-31',
-      shownOriginalDay: 31,
       endDate: null,
+      version: 7,
     });
   },
 });
@@ -160,7 +159,7 @@ export const AsksWhichTransactions = meta.story({
     await waitFor(() => expect(askingStore.edit).toHaveBeenCalledTimes(3));
     await expect(askingStore.edit).toHaveBeenLastCalledWith(
       'r',
-      expect.objectContaining({ title: 'Flat', applyTo: 'all' }),
+      expect.objectContaining({ title: 'Flat', applyTo: 'all', version: 7 }),
     );
   },
 });
@@ -185,7 +184,7 @@ export const Delete = meta.story({
 
     await confirmDeletion();
     await waitFor(() =>
-      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('r'),
+      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('r', 7),
     );
     await expect(navigate).not.toHaveBeenCalled();
 

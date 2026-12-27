@@ -51,6 +51,12 @@ public sealed class RecurringTransaction
     /// </summary>
     public required string TimeZone { get; init; }
 
+    /// <summary>
+    /// Changes with every change to the row, also when the next date moves on, so that a request based on an older state can
+    /// be rejected (ADR 0016). PostgreSQL's <c>xmin</c>, so nothing has to set it.
+    /// </summary>
+    public uint Version { get; private set; }
+
     /// <summary>Whether it creates nothing any more, unless its dates are changed.</summary>
     public bool IsEnded => NextDate > EndDate;
 
@@ -72,13 +78,11 @@ public sealed class RecurringTransaction
     /// Makes a date of the schedule the next one, or the first one after it that hasn't been handled. Set the interval first.
     /// </summary>
     /// <param name="date">The date of the schedule.</param>
-    /// <param name="originalDay">The day of the month that later dates return to, unless the date can't come from it.</param>
+    /// <param name="originalDay">The day of the month that later dates return to.</param>
     public void ContinueFrom(DateOnly date, int originalDay)
     {
         NextDate = date;
-        var isFromOriginalDay = originalDay is >= 1 and <= 31
-            && date.Day == Math.Min(originalDay, DateTime.DaysInMonth(date.Year, date.Month));
-        OriginalDay = isFromOriginalDay ? originalDay : date.Day;
+        OriginalDay = originalDay;
 
         while (NextDate <= LastHandledDate)
         {

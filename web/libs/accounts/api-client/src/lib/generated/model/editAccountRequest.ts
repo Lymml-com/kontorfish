@@ -7,6 +7,10 @@
 import type { AccountType } from './accountType';
 
 export interface EditAccountRequest {
+  /** The new name. */
   name: string;
+  /** The new label. */
   type: AccountType;
+  /** The version that was read before editing. If the Account has changed since, the API answers 409 and saves nothing. */
+  version: number;
 }

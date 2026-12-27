@@ -28,12 +28,31 @@ internal static class RecurringTransactionsApi
         return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 
-    public static Task<HttpResponseMessage> PutAsync(
-        HttpClient browser, Guid id, object recurringTransaction, CancellationToken ct) =>
-        browser.PutAsJsonAsync(PathOf(id), recurringTransaction, ct);
+    /// <param name="version">The version to edit, or <c>null</c> for the current one.</param>
+    public static async Task<HttpResponseMessage> PutAsync(
+        HttpClient browser, Guid id, object recurringTransaction, CancellationToken ct, uint? version = null)
+    {
+        var body = JsonSerializer.SerializeToNode(recurringTransaction, JsonSerializerOptions.Web)!.AsObject();
+        body["version"] = version ?? await ReadVersionAsync(browser, id, ct);
+        return await browser.PutAsJsonAsync(PathOf(id), body, ct);
+    }
 
-    public static Task<HttpResponseMessage> DeleteAsync(HttpClient browser, Guid id, CancellationToken ct) =>
-        browser.DeleteAsync(PathOf(id), ct);
+    /// <param name="version">The version to delete, or <c>null</c> for the current one.</param>
+    public static async Task<HttpResponseMessage> DeleteAsync(
+        HttpClient browser, Guid id, CancellationToken ct, uint? version = null)
+    {
+        version ??= await ReadVersionAsync(browser, id, ct);
+        return await browser.DeleteAsync(new Uri($"{PathOf(id)}?version={version}", UriKind.Relative), ct);
+    }
+
+    /// <summary>The current version, or 0 if the User can't reach the recurring transaction.</summary>
+    public static async Task<uint> ReadVersionAsync(HttpClient browser, Guid id, CancellationToken ct)
+    {
+        using var response = await GetAsync(browser, id, ct);
+        return response.IsSuccessStatusCode
+            ? (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("version").GetUInt32()
+            : 0;
+    }
 
     public static Task<HttpResponseMessage> GetListAsync(HttpClient browser, CancellationToken ct, Guid? workspaceId = null) =>
         browser.GetAsync(

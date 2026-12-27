@@ -30,18 +30,18 @@ const rent: NewRecurringTransaction = {
 const listedRent = { id: 'r', title: 'Rent', account: wallet };
 const openedUrl = `${origin}/api/recurring-transactions/r`;
 const editUrl = '/api/recurring-transactions/r';
+const deletionUrl = `${editUrl}?version=7`;
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 const yen = { id: '3', name: 'Yen', currency: 'JPY' };
 const openedRent = { id: 'r', title: 'Rent', account: wallet };
 const changes: RecurringTransactionChanges = {
   accountId: '2',
+  version: 7,
   amount: -130000,
   title: 'Rent',
   intervalCount: 1,
   intervalUnit: 'months',
   nextDate: '2027-02-28',
-  shownNextDate: '2027-01-31',
-  shownOriginalDay: 31,
   endDate: null,
 };
 
@@ -299,6 +299,7 @@ describe('RecurringTransactionsStore', () => {
           [{ reason: 'invalidInput', code, params }],
         ],
         [404, null, [{ reason: 'missing' }]],
+        [409, null, [{ reason: 'outdated' }]],
         [500, null, [{ reason: 'notSaved' }]],
       ] as const) {
         const edited = store.edit('r', changes);
@@ -326,10 +327,10 @@ describe('RecurringTransactionsStore', () => {
         store.load();
         await answerList([listedRent]);
 
-        const deleted = store.delete('r');
+        const deleted = store.delete('r', 7);
         expect(store.saving()).toBe(true);
         http
-          .expectOne({ method: 'DELETE', url: editUrl })
+          .expectOne({ method: 'DELETE', url: deletionUrl })
           .flush(null, { status, statusText });
 
         expect(await deleted).toBe(true);
@@ -343,15 +344,22 @@ describe('RecurringTransactionsStore', () => {
     it("says why it wasn't deleted", async () => {
       const { store, http } = setup();
 
-      const failed = store.delete('r');
+      const failed = store.delete('r', 7);
       http
-        .expectOne(editUrl)
+        .expectOne(deletionUrl)
         .flush(null, { status: 500, statusText: 'Internal Server Error' });
       expect(await failed).toBe(false);
       expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
 
-      const unanswered = store.delete('r');
-      http.expectOne(editUrl).error(new ProgressEvent('error'));
+      const outdated = store.delete('r', 7);
+      http
+        .expectOne(deletionUrl)
+        .flush(null, { status: 409, statusText: 'Conflict' });
+      expect(await outdated).toBe(false);
+      expect(store.errors()).toEqual([{ reason: 'outdated' }]);
+
+      const unanswered = store.delete('r', 7);
+      http.expectOne(deletionUrl).error(new ProgressEvent('error'));
       expect(await unanswered).toBe(false);
       expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
     });
@@ -412,7 +420,7 @@ describe('RecurringTransactionsStore against an API that never answers', () => {
     [
       'deleting one',
       (store: InstanceType<typeof RecurringTransactionsStore>) =>
-        store.delete('r'),
+        store.delete('r', 7),
       'maybeDeleted',
     ],
   ])('gives up %s after 10 seconds', async (_what, send, reason) => {

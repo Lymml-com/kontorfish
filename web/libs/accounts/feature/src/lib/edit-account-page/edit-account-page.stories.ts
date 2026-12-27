@@ -28,6 +28,7 @@ const wallet: OpenedAccount = {
   name: 'Wallet',
   type: 'cash',
   currency: 'EUR',
+  version: 7,
 };
 
 /** Stands in for AccountsStore, so the page renders a fixed state without calling the API. */
@@ -83,6 +84,7 @@ export const Edit = meta.story({
     await expect(loadedStore.edit).toHaveBeenCalledExactlyOnceWith('1', {
       name: 'Wallet 2',
       type: 'other',
+      version: 7,
     });
   },
 });

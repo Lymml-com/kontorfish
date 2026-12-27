@@ -46,6 +46,17 @@ public sealed class EditStartingBalanceHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Rejects_an_outdated_version_before_checking_the_input()
+    {
+        var account = await AddAccountAsync(Alice);
+        await AddAsync(account, TransactionType.Opening, new DateOnly(2026, 11, 1));
+
+        var result = await HandleAsync(Alice, account.Id, new DateOnly(2026, 12, 1), amount: 0, version: 1);
+
+        Assert.IsType<Conflict>(result.Result);
+    }
+
+    [Fact]
     public async Task Answers_not_found_for_an_Account_in_another_Users_Workspace()
     {
         var account = await AddAccountAsync(Guid.NewGuid());
@@ -54,10 +65,10 @@ public sealed class EditStartingBalanceHandlerTests : IDisposable
         Assert.IsType<NotFound>((await HandleAsync(Alice, account.Id, new DateOnly(2026, 12, 1))).Result);
     }
 
-    private Task<Results<NoContent, InvalidInput, NotFound>> HandleAsync(
-        Guid userId, Guid accountId, DateOnly date, long amount = 10_000) =>
+    private Task<Results<NoContent, InvalidInput, NotFound, Conflict>> HandleAsync(
+        Guid userId, Guid accountId, DateOnly date, long amount = 10_000, uint version = 0) =>
         new EditStartingBalanceHandler(_db, TimeProvider.System).HandleAsync(
-            userId, accountId, new EditStartingBalanceRequest(amount, date, "UTC"), TestContext.Current.CancellationToken);
+            userId, accountId, new EditStartingBalanceRequest(version, amount, date, "UTC"), TestContext.Current.CancellationToken);
 
     private async Task<Account> AddAccountAsync(Guid member)
     {

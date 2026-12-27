@@ -9,6 +9,7 @@ export * from './accountType';
 export * from './applyTo';
 export * from './createRecurringTransactionRequest';
 export * from './createRecurringTransactionResponse';
+export * from './deleteRecurringTransactionParams';
 export * from './editRecurringTransactionRequest';
 export * from './getRecurringTransactionAccount';
 export * from './getRecurringTransactionResponse';

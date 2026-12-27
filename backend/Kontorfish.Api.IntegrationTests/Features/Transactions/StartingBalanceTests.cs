@@ -135,6 +135,87 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task One_that_has_changed_since_it_was_read_is_neither_corrected_nor_deleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
+            var outdated = await TransactionsApi.ReadStartingBalanceVersionAsync(browser, account, ct);
+            using var saved = await TransactionsApi.EditStartingBalanceAsync(browser, account, Valid, ct, outdated);
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+
+            await AssertOutdatedAsync(1);
+
+            // One that was added anew is another one, too.
+            using var deleted = await TransactionsApi.DeleteStartingBalanceAsync(browser, account, ct);
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            using var added = await TransactionsApi.AddStartingBalanceAsync(
+                browser, account, new { amount = 700, date = "2026-12-01", timeZone = "UTC" }, ct);
+            Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+            await AssertOutdatedAsync(700);
+
+            async Task AssertOutdatedAsync(long amount)
+            {
+                foreach (var input in (object[])[new { amount = 900, date = "2026-11-30", timeZone = "UTC" }, new { }])
+                {
+                    using var edited = await TransactionsApi.EditStartingBalanceAsync(browser, account, input, ct, outdated);
+                    Assert.Equal(HttpStatusCode.Conflict, edited.StatusCode);
+                }
+
+                using var rejected = await TransactionsApi.DeleteStartingBalanceAsync(browser, account, ct, outdated);
+                Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+                Assert.Equal((amount, true, 1), await ReadAccountAsync(browser, account, ct));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_correction_and_a_deletion_that_wait_for_another_change_are_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
+            var version = await TransactionsApi.ReadStartingBalanceVersionAsync(browser, account, ct);
+
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var changing = await db.Database.BeginTransactionAsync(ct);
+            await db.Transactions.Where(t => t.AccountId == account).ExecuteUpdateAsync(update => update.SetProperty(t => t.Amount, 700), ct);
+            var editing = TransactionsApi.EditStartingBalanceAsync(browser, account, Valid, ct, version);
+            var deleting = TransactionsApi.DeleteStartingBalanceAsync(browser, account, ct, version);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(editing.IsCompleted || deleting.IsCompleted);
+            await changing.CommitAsync(ct);
+            using var edited = await editing;
+            using var deleted = await deleting;
+
+            Assert.Equal([HttpStatusCode.Conflict, HttpStatusCode.Conflict], [edited.StatusCode, deleted.StatusCode]);
+            Assert.Equal((700, true, 1), await ReadAccountAsync(browser, account, ct));
+        }
+    }
+
+    [Fact]
+    public async Task A_request_without_the_version_is_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
+            var path = new Uri($"/api/accounts/{account}/starting-balance", UriKind.Relative);
+
+            using var edited = await browser.PutAsJsonAsync(path, Valid, ct);
+            using var deleted = await browser.DeleteAsync(path, ct);
+
+            Assert.Equal([HttpStatusCode.BadRequest, HttpStatusCode.BadRequest], [edited.StatusCode, deleted.StatusCode]);
+            Assert.Equal((500, true, 1), await ReadAccountAsync(browser, account, ct));
+        }
+    }
+
+    [Fact]
     public async Task One_out_of_reach_is_as_unknown_as_one_that_does_not_exist()
     {
         var ct = TestContext.Current.CancellationToken;

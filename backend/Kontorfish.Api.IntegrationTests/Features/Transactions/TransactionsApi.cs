@@ -110,12 +110,31 @@ internal static class TransactionsApi
         HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct) =>
         browser.PostAsJsonAsync(StartingBalancePath(accountId), startingBalance, ct);
 
-    public static Task<HttpResponseMessage> EditStartingBalanceAsync(
-        HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct) =>
-        browser.PutAsJsonAsync(StartingBalancePath(accountId), startingBalance, ct);
+    /// <param name="version">The version to edit, or <c>null</c> for the current one.</param>
+    public static async Task<HttpResponseMessage> EditStartingBalanceAsync(
+        HttpClient browser, Guid accountId, object startingBalance, CancellationToken ct, uint? version = null)
+    {
+        var body = JsonSerializer.SerializeToNode(startingBalance, JsonSerializerOptions.Web)!.AsObject();
+        body["version"] = version ?? await ReadStartingBalanceVersionAsync(browser, accountId, ct);
+        return await browser.PutAsJsonAsync(StartingBalancePath(accountId), body, ct);
+    }
 
-    public static Task<HttpResponseMessage> DeleteStartingBalanceAsync(HttpClient browser, Guid accountId, CancellationToken ct) =>
-        browser.DeleteAsync(StartingBalancePath(accountId), ct);
+    /// <param name="version">The version to delete, or <c>null</c> for the current one.</param>
+    public static async Task<HttpResponseMessage> DeleteStartingBalanceAsync(
+        HttpClient browser, Guid accountId, CancellationToken ct, uint? version = null)
+    {
+        version ??= await ReadStartingBalanceVersionAsync(browser, accountId, ct);
+        return await browser.DeleteAsync(new Uri($"{StartingBalancePath(accountId)}?version={version}", UriKind.Relative), ct);
+    }
+
+    /// <summary>The current version, or 0 if there is none that the User can reach.</summary>
+    public static async Task<uint> ReadStartingBalanceVersionAsync(HttpClient browser, Guid accountId, CancellationToken ct)
+    {
+        using var response = await GetStartingBalanceAsync(browser, accountId, ct);
+        return response.IsSuccessStatusCode
+            ? (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("version").GetUInt32()
+            : 0;
+    }
 
     private static Uri StartingBalancePath(Guid accountId) => new($"/api/accounts/{accountId}/starting-balance", UriKind.Relative);
 
