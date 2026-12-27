@@ -35,6 +35,11 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
             return new InvalidInput(warnings);
         }
 
+        // Keeps the payee from being deleted until the transaction that names it is saved.
+        await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var payee = details.Payee is { } name
+            ? await db.FindOrCreatePayeeAsync(account.Id, name, cancellationToken)
+            : null;
         var transaction = new Transaction
         {
             AccountId = account.Id,
@@ -43,7 +48,7 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
             Amount = details.Amount,
             Currency = account.Currency,
             Title = details.Title,
-            Payee = details.Payee,
+            Payee = payee,
             Description = details.Description,
             CreatedAt = now,
             TimeZone = request.TimeZone,
@@ -55,6 +60,7 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.Created((string?)null, new CreateTransactionResponse(transaction.Id));
     }
 

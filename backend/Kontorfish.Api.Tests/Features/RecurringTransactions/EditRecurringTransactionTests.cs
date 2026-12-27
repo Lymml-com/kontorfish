@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Kontorfish.Api.Tests.Features.RecurringTransactions;
 
 /// <summary>
-/// What an edit changes, and who can edit. Locking and saving need PostgreSQL, so only the integration tests cover them.
+/// What an edit changes, and who can edit. Locking, saving and finding payees need PostgreSQL, so only the integration tests
+/// cover them.
 /// </summary>
 public sealed class EditRecurringTransactionTests : IDisposable
 {
@@ -94,7 +95,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
     public async Task A_day_that_has_been_handled_cannot_be_the_next_date_again()
     {
         var rent = await AddAsync("2027-01-15");
-        _db.CreateDue(rent, Now);
+        await _db.CreateDueAsync(rent, Now, TestContext.Current.CancellationToken);
 
         Assert.Equal(["nextDate.alreadyHandled 2027-01-15"], await ErrorsAsync(rent, Unchanged(rent) with { NextDate = Day("2027-01-15") }));
         Assert.Empty(await ErrorsAsync(rent, Unchanged(rent) with { NextDate = Day("2027-01-16") }));
@@ -192,7 +193,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
             [
                 unchanged => unchanged with { Amount = -130_000 },
                 unchanged => unchanged with { Title = "Flat" },
-                unchanged => unchanged with { Payee = null },
+                unchanged => unchanged with { Payee = "Landlord" },
                 unchanged => unchanged with { Description = "Flat 3" },
             ])
         {
@@ -200,7 +201,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
             Assert.Equal(("#/applyTo", "applyTo.missing", 2), (error.Pointer, error.Code, error.Params["count"]));
         }
 
-        Assert.Equal((-120_000, "Rent", "Landlord", null), (rent.Amount, rent.Title, rent.Payee, rent.Description));
+        Assert.Equal((-120_000, "Rent", null, null), (rent.Amount, rent.Title, rent.Payee, rent.Description));
         await EditAsync(rent, Unchanged(rent) with { Amount = -130_000, ApplyTo = ApplyTo.Future });
         Assert.Equal(-130_000, rent.Amount);
         Assert.Equal("2027-01-08 -120000, 2027-01-15 -120000, 2027-01-15 -120000", await CreatedAsync());
@@ -227,7 +228,6 @@ public sealed class EditRecurringTransactionTests : IDisposable
 
         async Task TurnIntoTransferAsync(Transaction transaction)
         {
-            transaction.Payee = null;
             _db.AddOtherSide(transaction, Guid.NewGuid());
             await _db.SaveChangesAsync(ct);
         }
@@ -363,7 +363,6 @@ public sealed class EditRecurringTransactionTests : IDisposable
             Amount = -120_000,
             Currency = "EUR",
             Title = "Rent",
-            Payee = "Landlord",
             IntervalCount = 1,
             IntervalUnit = unit,
             NextDate = Day(next),

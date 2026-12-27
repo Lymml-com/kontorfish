@@ -33,7 +33,7 @@ public sealed class OtherSidesQueryTests
 
         Account AddAccount(string name)
         {
-            var account = new Account { WorkspaceId = Guid.Empty, Name = name, Type = AccountType.Checking, Currency = "EUR" };
+            var account = new Account { WorkspaceId = Guid.NewGuid(), Name = name, Type = AccountType.Checking, Currency = "EUR" };
             db.Accounts.Add(account);
             return account;
         }

@@ -83,7 +83,8 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
             return TypedResults.Conflict();
         }
 
-        await SaveAsync(sides, request, details, change, cancellationToken);
+        // An Account that the User can't reach has been rejected above.
+        await SaveAsync(sides, request, details, change, to!.Scope.WorkspaceId, cancellationToken);
         await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
@@ -114,8 +115,18 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
         EditTransactionRequest request,
         TransactionDetails details,
         OtherSideChange change,
+        Guid workspaceId,
         CancellationToken cancellationToken)
     {
+        var (previousPayeeId, previousWorkspaceId) = (sides.Transaction.PayeeId, sides.Transaction.PayeeWorkspaceId);
+        if (previousWorkspaceId is { } previous)
+        {
+            // Both at once, because the payee is looked up in the Workspace of the new Account.
+            await db.LockPayeesAsync([previous, workspaceId], cancellationToken);
+        }
+
+        var payee = details.Payee is { } name ? await db.FindOrCreatePayeeAsync(request.AccountId, name, cancellationToken) : null;
+        var (payeeId, payeeWorkspaceId) = (payee?.Id, payee?.WorkspaceId);
         var otherId = sides.Other?.Id;
         var linkedId = change is OtherSideChange.Kept ? otherId : null;
         // Also writes what stays the same, because every edit counts as a change (ADR 0016).
@@ -127,10 +138,16 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                     .SetProperty(transaction => transaction.Amount, details.Amount)
                     .SetProperty(transaction => transaction.Date, details.Date)
                     .SetProperty(transaction => transaction.Title, details.Title)
-                    .SetProperty(transaction => transaction.Payee, details.Payee)
+                    .SetProperty(transaction => transaction.PayeeId, payeeId)
+                    .SetProperty(transaction => transaction.PayeeWorkspaceId, payeeWorkspaceId)
                     .SetProperty(transaction => transaction.Description, details.Description)
                     .SetProperty(transaction => transaction.OtherSideId, linkedId),
                 cancellationToken);
+        if (previousPayeeId is { } previousId && previousId != payeeId)
+        {
+            await db.DeleteUnusedPayeesAsync([previousId], cancellationToken);
+        }
+
         var other = db.Transactions.Where(transaction => transaction.Id == otherId);
         switch (change)
         {

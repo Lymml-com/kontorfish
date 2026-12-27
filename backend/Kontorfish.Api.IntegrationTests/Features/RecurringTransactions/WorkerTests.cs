@@ -232,6 +232,41 @@ public sealed class WorkerTests(SharedApp sharedApp)
         }
     }
 
+    [Fact]
+    public async Task Two_workers_find_and_create_payees_by_the_same_rules_as_a_request()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            await PayeesApi.RecordAsync(browser, savings, "Rewe", ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StopCommand, ct);
+            string[] payees = ["REWE", "savings", "Gym", "GYM"];
+            for (var i = 0; i < 20; i++)
+            {
+                var rule = await RecurringTransactionsApi.SetUpAsync(
+                    browser, account, RecurringPayeeTests.Weekly(payees[i % payees.Length], TransactionsApi.Today.AddDays(7)), ct);
+                await MakeDueAsync(db, rule, TransactionsApi.Today, ct);
+            }
+
+            await Task.WhenAll(
+                RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct),
+                RunAsync(app, OtherWorker.Name, KnownResourceCommands.StartCommand, ct));
+
+            var created = await WaitForTransactionsAsync(browser, account, 20, ct);
+            await RunAsync(app, OtherWorker.Name, KnownResourceCommands.StopCommand, ct);
+            var perPayee = created.CountBy(t => t.GetProperty("payee").GetString()!.ToUpperInvariant()).OrderBy(pair => pair.Key);
+            Assert.Equal([new("GYM", 10), new("REWE", 5), new("SAVINGS", 5)], perPayee);
+            Assert.Equal(5, created.Count(t => t.GetProperty("payee").GetString() == "Rewe"));
+            Assert.Equal(3, (await PayeesApi.ListAsync(app, ct)).Count);
+            // The payee's name didn't make it a transfer.
+            Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
+        }
+    }
+
     private static Task<Guid> SetUpWeeklyAsync(HttpClient browser, Guid account, string title, CancellationToken ct) =>
         RecurringTransactionsApi.SetUpAsync(
             browser,

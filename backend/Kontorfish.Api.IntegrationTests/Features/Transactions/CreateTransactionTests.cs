@@ -188,7 +188,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
             // PostgreSQL rounds to microseconds.
             Assert.InRange(stored.CreatedAt, before.AddMilliseconds(-1), after.AddMilliseconds(1));
             // Blank is the same as left out.
-            Assert.Equal((null, null), (stored.Payee, stored.Description));
+            Assert.Equal((null, null), (stored.PayeeId, stored.Description));
         }
     }
 

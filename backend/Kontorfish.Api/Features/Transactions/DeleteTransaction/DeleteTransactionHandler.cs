@@ -35,9 +35,19 @@ public sealed class DeleteTransactionHandler(KontorfishDbContext db)
             return TypedResults.Conflict();
         }
 
+        if (sides.Transaction.PayeeWorkspaceId is { } payeeWorkspaceId)
+        {
+            await db.LockPayeesAsync([payeeWorkspaceId], cancellationToken);
+        }
+
         await db.Transactions
             .Where(transaction => transaction.Id == transactionId || transaction.Id == sides.Transaction.OtherSideId)
             .ExecuteDeleteAsync(cancellationToken);
+        if (sides.Transaction.PayeeId is { } payeeId)
+        {
+            await db.DeleteUnusedPayeesAsync([payeeId], cancellationToken);
+        }
+
         await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }

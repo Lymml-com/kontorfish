@@ -22,7 +22,7 @@ public static class DueTransactions
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await db.LockRecurringTransactionAsync(id, cancellationToken) is { } recurring)
         {
-            db.CreateDue(recurring, time.GetUtcNow());
+            await db.CreateDueAsync(recurring, time.GetUtcNow(), cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -62,15 +62,21 @@ public static class DueTransactions
 
     /// <summary>
     /// Adds a transaction for every date up to and including today that hasn't been handled, and moves on to the next date.
-    /// The caller saves both together, and holds the lock unless the recurring transaction is new.
+    /// The caller saves both together, and holds the lock unless the recurring transaction is new. If something is due, finds
+    /// or creates its payee, whose lock has to be the last one taken (see <see cref="Payees"/>).
     /// </summary>
-    /// <param name="db">Has to track the recurring transaction.</param>
+    /// <param name="db">Has to be in a database transaction and track the recurring transaction.</param>
     /// <param name="recurring">The recurring transaction, whose time zone decides which day is today.</param>
     /// <param name="now">The current moment.</param>
-    public static void CreateDue(this KontorfishDbContext db, RecurringTransaction recurring, DateTimeOffset now)
+    /// <param name="cancellationToken">Cancels waiting and saving.</param>
+    public static async Task CreateDueAsync(
+        this KontorfishDbContext db, RecurringTransaction recurring, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var today = TimeZoneInfo.FindSystemTimeZoneById(recurring.TimeZone).DayAt(now);
-        while (recurring.NextDate <= today && !recurring.IsEnded)
+        var payee = IsDue() && recurring.Payee is { } name
+            ? await db.FindOrCreatePayeeAsync(recurring.AccountId, name, cancellationToken)
+            : null;
+        while (IsDue())
         {
             db.Transactions.Add(new Transaction
             {
@@ -81,13 +87,15 @@ public static class DueTransactions
                 Amount = recurring.Amount,
                 Currency = recurring.Currency,
                 Title = recurring.Title,
-                Payee = recurring.Payee,
+                Payee = payee,
                 Description = recurring.Description,
                 CreatedAt = now.ToUniversalTime(),
                 TimeZone = recurring.TimeZone,
             });
             recurring.MoveOn();
         }
+
+        bool IsDue() => recurring.NextDate <= today && !recurring.IsEnded;
     }
 
     /// <summary>
