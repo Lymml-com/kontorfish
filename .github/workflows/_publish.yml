@@ -7,14 +7,9 @@ on:
   workflow_call:
     inputs:
       tags:
-        description: Image tags to push, separated by spaces or newlines (e.g. `edge`, or `1.2.3 1.2 1 latest`).
+        description: Image tags to push, separated by spaces or newlines (e.g. `nightly`, or `1.2.3 1.2 1 latest`).
         type: string
         required: true
-
-      sha-tag:
-        description: Also push `sha-<short commit>`.
-        type: boolean
-        default: false
 
       compare-with:
         description: >-
@@ -166,7 +161,6 @@ jobs:
           IMAGE: ${{ needs.decide.outputs.image }}
           BASES: ${{ needs.decide.outputs.bases }}
           TAGS: ${{ inputs.tags }}
-          SHA_TAG: ${{ inputs.sha-tag }}
         run: |
           printf '%s\n' "$BASES" >"$RUNNER_TEMP/bases"
           version="$(cat artifacts/version)"
@@ -182,7 +176,6 @@ jobs:
             echo EOF
             echo 'tags<<EOF'
             for tag in $TAGS; do echo "$IMAGE:$tag"; done
-            if [ "$SHA_TAG" = true ]; then echo "$IMAGE:sha-${commit::7}"; fi
             echo EOF
             # Build from exactly the base-image digests recorded in the labels, even if a tag moves meanwhile.
             echo 'contexts<<EOF'

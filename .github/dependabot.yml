@@ -1,7 +1,7 @@
 version: 2
 # Not covered here:
-# - Base images in the Dockerfile: `edge` is rebuilt on each push to main, and nightly when the aspnet or
-#   node digest changes (ADR 0009).
+# - Base images in the Dockerfile: the nightly run rebuilds `nightly` when the aspnet or node digest changes
+#   (ADR 0009).
 # - Postgres in e2e/compose.yml: changing it changes which Postgres version Kontorfish supports.
 # - Node (Dockerfile, version files) and s6-overlay: Dependabot can't update them; they're updated by hand.
 updates:
