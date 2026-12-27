@@ -7,6 +7,9 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// <param name="AccountId">
 /// The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
 /// </param>
+/// <param name="Version">
+/// The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing.
+/// </param>
 /// <param name="Amount">In the minor unit of the Account's currency, negative for an expense.</param>
 /// <param name="Date">The calendar day it counts for.</param>
 /// <param name="Title">What the User recognises it by.</param>
@@ -22,6 +25,7 @@ namespace Kontorfish.Api.Features.Transactions.EditTransaction;
 /// </param>
 public sealed record EditTransactionRequest(
     Guid AccountId,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? Amount,
     DateOnly? Date,
     string? Title,

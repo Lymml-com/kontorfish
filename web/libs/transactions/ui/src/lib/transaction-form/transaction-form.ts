@@ -69,6 +69,8 @@ export interface TransactionOriginView {
 export type TransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   | { reason: 'notDeleted' | 'maybeDeleted' }
+  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  | { reason: 'outdated' }
   /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
   | BeforeStartView
   | ({ reason: 'invalidInput' } & InputErrorView);

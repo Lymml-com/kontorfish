@@ -3,6 +3,7 @@ import {
   choicesInCurrencyOf,
   currentValueOf,
   injectRenderedAddress,
+  isOutdated,
   LoadStatus,
   loadTimeoutMs,
   Opened,
@@ -25,7 +26,12 @@ import {
   withState,
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
-import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
+import {
+  editErrorsOf,
+  saveErrorsOf,
+  TransactionsError,
+  withTransactionSaving,
+} from './saving';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
@@ -33,8 +39,24 @@ export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
 /** An expense or income that can be edited, with its Account. */
 export type OpenedTransaction = GetTransactionResponse;
 
-/** Replaces everything that was saved. The amount is as in `NewTransaction`. */
+/**
+ * Replaces everything that was saved, unless it has changed since the `version` that was opened. The amount is as in
+ * `NewTransaction`.
+ */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
+
+/** The transaction has changed since it was opened, so it was neither saved nor deleted. */
+interface OutdatedError {
+  reason: 'outdated';
+}
+
+/** Says so if the transaction is outdated, and otherwise what `errorsOf` says. */
+function unlessOutdated(
+  errorsOf: (error: unknown) => TransactionsError[],
+): (error: unknown) => (TransactionsError | OutdatedError)[] {
+  return (error) =>
+    isOutdated(error) ? [{ reason: 'outdated' }] : errorsOf(error);
+}
 
 /** The forms to record, edit and delete an expense or income, with the Accounts it can belong to. */
 export const TransactionsStore = signalStore(
@@ -44,7 +66,7 @@ export const TransactionsStore = signalStore(
     _openedIn: undefined as string | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving(),
+  withTransactionSaving<OutdatedError>(),
   withProps(({ _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -125,12 +147,19 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        editErrorsOf,
+        unlessOutdated(editErrorsOf),
       ),
-    /** Resolves to whether the transaction is gone, also if it already was. */
-    delete: (id: string): Promise<boolean> =>
+    /**
+     * Resolves to whether the transaction is gone, also if it already was. `version` is that of the opened transaction.
+     */
+    delete: (id: string, version: number): Promise<boolean> =>
       store._remove(
-        store._api.deleteTransaction(id, { timeout: saveTimeoutMs }),
+        store._api.deleteTransaction(
+          id,
+          { version },
+          { timeout: saveTimeoutMs },
+        ),
+        unlessOutdated(() => [{ reason: 'notDeleted' }]),
       ),
   })),
 );

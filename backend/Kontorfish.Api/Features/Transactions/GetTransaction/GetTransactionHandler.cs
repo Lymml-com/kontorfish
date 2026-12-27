@@ -29,7 +29,8 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
                     recurringTransactions
                         .Where(recurring => recurring.Id == transaction.RecurringTransactionId)
                         .Select(recurring => new GetTransactionRecurringTransaction(recurring.Id, recurring.Title))
-                        .SingleOrDefault()))
+                        .SingleOrDefault(),
+                    transaction.Version))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

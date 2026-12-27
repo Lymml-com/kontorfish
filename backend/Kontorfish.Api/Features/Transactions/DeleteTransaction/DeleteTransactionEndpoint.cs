@@ -10,8 +10,12 @@ public sealed class DeleteTransactionEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapDelete("/transactions/{transactionId:guid}", (
-                Guid transactionId, ClaimsPrincipal user, KontorfishDbContext db, CancellationToken cancellationToken) =>
-                new DeleteTransactionHandler(db).HandleAsync(user.GetUserId(), transactionId, cancellationToken))
+                Guid transactionId,
+                uint version,
+                ClaimsPrincipal user,
+                KontorfishDbContext db,
+                CancellationToken cancellationToken) =>
+                new DeleteTransactionHandler(db).HandleAsync(user.GetUserId(), transactionId, version, cancellationToken))
             .WithName("DeleteTransaction")
             .WithTags("Transactions")
             .Produces(StatusCodes.Status401Unauthorized);

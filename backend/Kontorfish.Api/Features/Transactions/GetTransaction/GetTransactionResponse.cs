@@ -10,6 +10,7 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
 /// <param name="Description">Anything else the User wanted to remember.</param>
 /// <param name="RecurringTransaction">The recurring transaction that created it, or <c>null</c> if there is none.</param>
+/// <param name="Version">To send along when editing or deleting it, which fails if it has changed since.</param>
 public sealed record GetTransactionResponse(
     Guid Id,
     GetTransactionAccount Account,
@@ -18,7 +19,8 @@ public sealed record GetTransactionResponse(
     string Title,
     string? Payee,
     string? Description,
-    GetTransactionRecurringTransaction? RecurringTransaction);
+    GetTransactionRecurringTransaction? RecurringTransaction,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version);
 
 /// <param name="Id">The Account's ID.</param>
 /// <param name="Name">The Account's name.</param>

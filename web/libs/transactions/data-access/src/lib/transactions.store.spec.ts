@@ -39,6 +39,7 @@ const groceries = {
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
+const deletionUrl = `${transactionUrl}?version=7`;
 const loadedTransaction = {
   id: 'a',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
@@ -48,6 +49,7 @@ const loadedTransaction = {
   payee: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Weekly box' },
+  version: 7,
 };
 const coffee: NewTransaction = {
   amount: -350,
@@ -307,12 +309,13 @@ describe('TransactionsStore', () => {
   it("edits a transaction with the User's time zone, and loads an open list again", async () => {
     const { store, http } = await setupLoaded();
 
-    const edited = store.edit('a', { ...coffee, accountId: '2' });
+    const edited = store.edit('a', { ...coffee, accountId: '2', version: 7 });
     expect(store.saving()).toBe(true);
     const request = http.expectOne({ method: 'PUT', url: transactionUrl });
     expect(request.request.body).toEqual({
       ...coffee,
       accountId: '2',
+      version: 7,
       timeZone: 'America/New_York',
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
@@ -329,7 +332,7 @@ describe('TransactionsStore', () => {
   it('says that a transaction to edit has been deleted in the meantime', async () => {
     const { store, http } = setup();
 
-    const edited = store.edit('a', { ...coffee, accountId: '2' });
+    const edited = store.edit('a', { ...coffee, accountId: '2', version: 7 });
     http
       .expectOne(transactionUrl)
       .flush(null, { status: 404, statusText: 'Not Found' });
@@ -341,10 +344,10 @@ describe('TransactionsStore', () => {
   it('deletes a transaction and loads an open list again', async () => {
     const { store, http } = await setupLoaded();
 
-    const deleted = store.delete('a');
+    const deleted = store.delete('a', 7);
     expect(store.saving()).toBe(true);
     http
-      .expectOne({ method: 'DELETE', url: transactionUrl })
+      .expectOne({ method: 'DELETE', url: deletionUrl })
       .flush(null, { status: 204, statusText: 'No Content' });
 
     expect(await deleted).toBe(true);
@@ -359,26 +362,41 @@ describe('TransactionsStore', () => {
   it('tells a failed deletion apart from one without an answer, after which trying again succeeds', async () => {
     const { store, http } = setup();
 
-    const failed = store.delete('a');
+    const failed = store.delete('a', 7);
     http
-      .expectOne(transactionUrl)
+      .expectOne(deletionUrl)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     expect(await failed).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
 
-    const unanswered = store.delete('a');
+    const unanswered = store.delete('a', 7);
     http
-      .expectOne(transactionUrl)
+      .expectOne(deletionUrl)
       .error(new ProgressEvent('error'), { status: 0, statusText: '-' });
     expect(await unanswered).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
 
-    const again = store.delete('a');
+    const again = store.delete('a', 7);
     http
-      .expectOne(transactionUrl)
+      .expectOne(deletionUrl)
       .flush(null, { status: 404, statusText: 'Not Found' });
     expect(await again).toBe(true);
     expect(store.errors()).toEqual([]);
+  });
+
+  it('says that a transaction to edit or delete has changed since it was opened', async () => {
+    const { store, http } = setup();
+    const conflict = { status: 409, statusText: 'Conflict' };
+
+    const edited = store.edit('a', { ...coffee, accountId: '2', version: 7 });
+    http.expectOne(transactionUrl).flush(null, conflict);
+    expect(await edited).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'outdated' }]);
+
+    const deleted = store.delete('a', 7);
+    http.expectOne(deletionUrl).flush(null, conflict);
+    expect(await deleted).toBe(false);
+    expect(store.errors()).toEqual([{ reason: 'outdated' }]);
   });
 
   it('asks only for a transaction, whatever the address of the page contains', async () => {
@@ -418,6 +436,7 @@ describe('TransactionsStore', () => {
           store.edit('a', {
             ...coffee,
             accountId: '1',
+            version: 7,
             acceptBeforeStart: accept,
           }),
         transactionUrl,

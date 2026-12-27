@@ -334,6 +334,7 @@ export const getGetTransactionResponseMock = (
     null,
     { ...getGetTransactionResponseGetTransactionRecurringTransactionMock() },
   ]),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -361,6 +362,7 @@ export const getGetTransactionResponseMock200 = (
     null,
     { ...getGetTransactionResponseGetTransactionRecurringTransactionMock() },
   ]),
+  version: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -1126,6 +1128,36 @@ export const getEditTransactionMockHandler404 = (
   );
 };
 
+export const getEditTransactionMockHandler409 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<
+            { transactionId: string },
+            EditTransactionRequest
+          >
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ transactionId: string }, EditTransactionRequest>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<
+        HttpResponseResolver<{ transactionId: string }, EditTransactionRequest>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 409 });
+    },
+    options,
+  );
+};
+
 export const getDeleteTransactionMockHandler = (
   overrideResponse?:
     | void
@@ -1213,6 +1245,29 @@ export const getDeleteTransactionMockHandler404 = (
       }
 
       return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getDeleteTransactionMockHandler409 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ transactionId: string }>(
+    '*/api/transactions/:transactionId',
+    async (
+      info: Parameters<HttpResponseResolver<{ transactionId: string }>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 409 });
     },
     options,
   );

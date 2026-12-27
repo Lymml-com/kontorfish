@@ -29,7 +29,9 @@ public sealed class DeleteRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal(salary, listed.GetProperty("id").GetGuid());
             var after = await CreatedAsync(app, "Rent", ct);
             Assert.Null(after.RecurringTransactionId);
-            Assert.EquivalentWithExclusions(before, after, strict: true, nameof(Transaction.RecurringTransactionId));
+            // Losing the link is a change, too.
+            Assert.EquivalentWithExclusions(
+                before, after, strict: true, nameof(Transaction.RecurringTransactionId), nameof(Transaction.Version));
             Assert.Equal(salary, (await CreatedAsync(app, "Salary", ct)).RecurringTransactionId);
             var (shown, _) = await TransactionsApi.ReadAsync(browser, account, ct);
             Assert.Equal(198_000, shown.GetProperty("balance").GetInt64());

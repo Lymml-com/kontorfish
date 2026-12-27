@@ -241,6 +241,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       },
@@ -258,6 +261,19 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "uint32"
+            }
           }
         ],
         "responses": {
@@ -269,6 +285,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
@@ -1858,6 +1877,7 @@
       "EditTransactionRequest": {
         "required": [
           "accountId",
+          "version",
           "amount",
           "date",
           "title",
@@ -1869,6 +1889,11 @@
             "type": "string",
             "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.",
             "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing.",
+            "format": "uint32"
           },
           "amount": {
             "type": [
@@ -2206,7 +2231,8 @@
           "title",
           "payee",
           "description",
-          "recurringTransaction"
+          "recurringTransaction",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -2257,6 +2283,11 @@
                 "$ref": "#/components/schemas/GetTransactionRecurringTransaction"
               }
             ]
+          },
+          "version": {
+            "type": "integer",
+            "description": "To send along when editing or deleting it, which fails if it has changed since.",
+            "format": "uint32"
           }
         }
       },
