@@ -24,7 +24,7 @@ public sealed class ListMoreTransactionsHandler(KontorfishDbContext db)
                 : TypedResults.NotFound();
         }
 
-        var part = db.Transactions.Where(transaction => transaction.AccountId == accountId).PartAfter(position);
+        var part = db.Transactions.Where(transaction => transaction.AccountId == accountId).PartAfter(db, position);
         var loaded = await account.Select(account => part.ToList()).SingleOrDefaultAsync(cancellationToken);
         if (loaded is null)
         {
@@ -40,6 +40,7 @@ public sealed class ListMoreTransactionsHandler(KontorfishDbContext db)
                 transaction.Amount,
                 transaction.Title,
                 transaction.Payee,
+                transaction.OtherAccount,
                 transaction.RecurringTransactionId))],
             more));
     }

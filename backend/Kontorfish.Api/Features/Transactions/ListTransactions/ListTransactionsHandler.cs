@@ -13,8 +13,8 @@ public sealed class ListTransactionsHandler(KontorfishDbContext db, TimeProvider
     {
         var today = TimeZoneName.FindOrUtc(timeZone).DayAt(time.GetUtcNow());
         var transactions = db.Transactions.Where(transaction => transaction.AccountId == accountId);
-        var upcomingPart = transactions.FirstPart(upcoming: true, today);
-        var transactionsPart = transactions.FirstPart(upcoming: false, today);
+        var upcomingPart = transactions.FirstPart(db, upcoming: true, today);
+        var transactionsPart = transactions.FirstPart(db, upcoming: false, today);
         // One SQL statement, so that the balances always match the transactions.
         var found = await db.AccountsOf(userId)
             .Where(account => account.Id == accountId)
@@ -44,5 +44,6 @@ public sealed class ListTransactionsHandler(KontorfishDbContext db, TimeProvider
     }
 
     private static ListedTransaction Listed(LoadedTransaction loaded) =>
-        new(loaded.Id, loaded.Type, loaded.Date, loaded.Amount, loaded.Title, loaded.Payee, loaded.RecurringTransactionId);
+        new(
+            loaded.Id, loaded.Type, loaded.Date, loaded.Amount, loaded.Title, loaded.Payee, loaded.OtherAccount, loaded.RecurringTransactionId);
 }

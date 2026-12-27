@@ -4,6 +4,7 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { OtherAccount } from './otherAccount';
 import type { TransactionType } from './transactionType';
 
 export interface ListedTransaction {
@@ -25,6 +26,7 @@ export interface ListedTransaction {
    * @nullable
    */
   payee: string | null;
+  otherAccount: null | OtherAccount;
   /**
    * The recurring transaction that created it, or `null` if there is none.
    * @nullable

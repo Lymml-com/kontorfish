@@ -43,6 +43,9 @@ public sealed record TransactionsAccount(
 /// <param name="Amount">In the currency's minor unit, negative for an expense.</param>
 /// <param name="Title">What the User recognises it by.</param>
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
+/// <param name="OtherAccount">
+/// If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
+/// </param>
 /// <param name="RecurringTransactionId">The recurring transaction that created it, or <c>null</c> if there is none.</param>
 public sealed record ListedTransaction(
     Guid Id,
@@ -51,4 +54,5 @@ public sealed record ListedTransaction(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     string? Title,
     string? Payee,
+    OtherAccount? OtherAccount,
     Guid? RecurringTransactionId);

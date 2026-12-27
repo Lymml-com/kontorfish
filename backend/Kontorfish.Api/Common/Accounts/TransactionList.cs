@@ -1,3 +1,5 @@
+using Kontorfish.Api.Common.Database;
+
 namespace Kontorfish.Api.Common.Accounts;
 
 /// <summary>A transaction as an Account's list shows it, with what decides its position.</summary>
@@ -8,6 +10,7 @@ public sealed record LoadedTransaction(
     long Amount,
     string? Title,
     string? Payee,
+    OtherAccount? OtherAccount,
     Guid? RecurringTransactionId,
     DateTimeOffset CreatedAt)
 {
@@ -25,19 +28,21 @@ public static class TransactionList
 {
     /// <summary>The first part of a section, with one more transaction than fits to show whether there are more.</summary>
     /// <param name="transactions">One Account's transactions.</param>
+    /// <param name="db">Where to look up the other Account of a transfer.</param>
     /// <param name="upcoming">Whether to load the upcoming section or the one up to today.</param>
     /// <param name="today">The day it is for the User.</param>
     public static IQueryable<LoadedTransaction> FirstPart(
-        this IQueryable<Transaction> transactions, bool upcoming, DateOnly today) =>
+        this IQueryable<Transaction> transactions, KontorfishDbContext db, bool upcoming, DateOnly today) =>
         // The same comparison as in Balances.IsUpcoming, which can't be translated to SQL.
         (upcoming ? transactions.Where(transaction => transaction.Date > today) : transactions.Where(transaction => transaction.Date <= today))
-            .Part(upcoming);
+            .Part(db, upcoming);
 
     /// <summary>
     /// The part of the section that continues right after the position, with one more transaction than fits. It doesn't
     /// ask which day is today: the section keeps the transactions it had when its first part was loaded.
     /// </summary>
-    public static IQueryable<LoadedTransaction> PartAfter(this IQueryable<Transaction> transactions, TransactionPosition position)
+    public static IQueryable<LoadedTransaction> PartAfter(
+        this IQueryable<Transaction> transactions, KontorfishDbContext db, TransactionPosition position)
     {
         var (date, opening, createdAt, id) = (position.Date, position.Opening, position.CreatedAt, position.Id);
         // On the position's day, nothing follows the opening transaction, and it follows every other. The range on the
@@ -53,22 +58,26 @@ public static class TransactionList
                         && (transaction.Type == TransactionType.Opening
                             || transaction.CreatedAt < createdAt
                             || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0))))))
-            .Part(position.Upcoming);
+            .Part(db, position.Upcoming);
     }
 
-    private static IQueryable<LoadedTransaction> Part(this IQueryable<Transaction> transactions, bool upcoming) =>
+    private static IQueryable<LoadedTransaction> Part(
+        this IQueryable<Transaction> transactions, KontorfishDbContext db, bool upcoming) =>
         (upcoming ? transactions.OrderBy(transaction => transaction.Date) : transactions.OrderByDescending(transaction => transaction.Date))
             .ThenBy(transaction => transaction.Type == TransactionType.Opening)
             .ThenByDescending(transaction => transaction.CreatedAt)
             .ThenByDescending(transaction => transaction.Id)
             .Take(TransactionPosition.PartSize + 1)
-            .Select(transaction => new LoadedTransaction(
-                transaction.Id,
-                transaction.Type,
-                transaction.Date,
-                transaction.Amount,
-                transaction.Title,
-                transaction.Payee,
-                transaction.RecurringTransactionId,
-                transaction.CreatedAt));
+            .LeftJoin(db.Transactions, side => side.OtherSideId, other => other.Id, (transaction, other) => new { transaction, other })
+            .LeftJoin(db.Accounts, sides => sides.other!.AccountId, account => account.Id, (sides, account) => new { sides.transaction, account })
+            .Select(found => new LoadedTransaction(
+                found.transaction.Id,
+                found.transaction.Type,
+                found.transaction.Date,
+                found.transaction.Amount,
+                found.transaction.Title,
+                found.transaction.Payee,
+                found.account == null ? null : new OtherAccount(found.account.Id, found.account.Name),
+                found.transaction.RecurringTransactionId,
+                found.transaction.CreatedAt));
 }

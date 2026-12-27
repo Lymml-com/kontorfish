@@ -17,20 +17,28 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
                 db.Accounts,
                 transaction => transaction.AccountId,
                 account => account.Id,
-                (transaction, account) => new GetTransactionResponse(
-                    transaction.Id,
-                    new GetTransactionAccount(account.Id, account.Name, account.Currency),
-                    transaction.Amount,
-                    transaction.Date,
+                (transaction, account) => new { transaction, account })
+            .LeftJoin(db.Transactions, side => side.transaction.OtherSideId, other => other.Id, (side, other) => new { side.transaction, side.account, other })
+            .LeftJoin(
+                db.Accounts,
+                sides => sides.other!.AccountId,
+                otherAccount => otherAccount.Id,
+                (sides, otherAccount) => new GetTransactionResponse(
+                    sides.transaction.Id,
+                    new GetTransactionAccount(sides.account.Id, sides.account.Name, sides.account.Currency),
+                    sides.transaction.Amount,
+                    sides.transaction.Date,
                     // Only an opening transaction has none.
-                    transaction.Title!,
-                    transaction.Payee,
-                    transaction.Description,
+                    sides.transaction.Title!,
+                    sides.transaction.Payee,
+                    otherAccount == null ? null : new OtherAccount(otherAccount.Id, otherAccount.Name),
+                    sides.transaction.Description,
                     recurringTransactions
-                        .Where(recurring => recurring.Id == transaction.RecurringTransactionId)
+                        .Where(recurring => recurring.Id == sides.transaction.RecurringTransactionId)
                         .Select(recurring => new GetTransactionRecurringTransaction(recurring.Id, recurring.Title))
                         .SingleOrDefault(),
-                    transaction.Version))
+                    sides.transaction.Version,
+                    sides.other == null ? null : sides.other.Version))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

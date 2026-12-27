@@ -24,6 +24,7 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                     transaction.AccountId,
                     transaction.Date,
                     transaction.Version,
+                    IsTransfer = transaction.OtherSideId != null,
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (before is null)
@@ -34,6 +35,13 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
         if (before.Version != request.Version)
         {
             return TypedResults.Conflict();
+        }
+
+        if (before.IsTransfer)
+        {
+            // Otherwise, the two sides would no longer match.
+            return new InvalidInput(new InputError(
+                "#", "transfer.notEditable", "A transfer can't be edited. Delete it and record it again."));
         }
 
         var from = before.Scope;

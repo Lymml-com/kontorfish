@@ -31,5 +31,6 @@ export * from './listMoreTransactionsParams';
 export * from './listMoreTransactionsResponse';
 export * from './listTransactionsParams';
 export * from './listTransactionsResponse';
+export * from './otherAccount';
 export * from './transactionsAccount';
 export * from './transactionType';

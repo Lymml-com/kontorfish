@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227122341_AccountAndRecurringTransactionVersion";
+    public override string LastMigrationId => "20261227141204_Transfers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -90,6 +90,9 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(5000)
                     .HasColumnType("character varying(5000)");
 
+                b.Property<Guid?>("OtherSideId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Payee")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
@@ -125,7 +128,10 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"Type\" = 'Opening'");
 
-                b.ToTable("Transactions");
+                b.ToTable("Transactions", t =>
+                    {
+                        t.HasCheckConstraint("CK_Transactions_Transfer", "\"OtherSideId\" IS NULL OR (\"OtherSideId\" <> \"Id\" AND \"Type\" = 'Ordinary' AND \"Payee\" IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Authentication.FirstSignUp", b =>

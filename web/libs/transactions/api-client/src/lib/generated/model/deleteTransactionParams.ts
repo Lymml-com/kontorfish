@@ -8,4 +8,9 @@
 export type DeleteTransactionParams = {
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   version: number | string;
+  /**
+   * The otherVersion that was read with it, if it is one side of a transfer. The other side is deleted, too.
+   * @pattern ^-?(?:0|[1-9]\d*)$
+   */
+  otherVersion?: number | string;
 };

@@ -10,8 +10,12 @@ namespace Kontorfish.Api.Features.Transactions.CreateTransaction;
 /// <param name="Description">Anything else the User wants to remember.</param>
 /// <param name="TimeZone">IANA name of the User's time zone, such as <c>Europe/Berlin</c>. It decides which day is today.</param>
 /// <param name="AcceptBeforeStart">
-/// Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
-/// Without it, the API answers <c>date.beforeStart</c> and saves nothing.
+/// Whether the User has accepted that it is dated before the starting balance of its Account, or of the other Account, which
+/// may already include it. Without it, the API answers <c>date.beforeStart</c> and saves nothing.
+/// </param>
+/// <param name="OtherAccountId">
+/// Instead of a payee, another Account in the same Workspace with the same currency. The transaction then becomes one side
+/// of a transfer, and the other side is added to that Account with the opposite amount and the same date and texts.
 /// </param>
 public sealed record CreateTransactionRequest(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? Amount,
@@ -20,4 +24,5 @@ public sealed record CreateTransactionRequest(
     string TimeZone,
     string? Payee = null,
     string? Description = null,
-    bool AcceptBeforeStart = false) : ITransactionInput;
+    bool AcceptBeforeStart = false,
+    Guid? OtherAccountId = null) : ITransactionInput;

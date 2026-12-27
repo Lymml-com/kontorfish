@@ -22,7 +22,18 @@ import type {
   InvalidInputProblem,
   ListMoreTransactionsResponse,
   ListTransactionsResponse,
+  OtherAccount,
 } from '../model';
+
+export const getListTransactionsResponseOtherAccountMock = (
+  overrideResponse: Partial<OtherAccount> = {},
+): OtherAccount => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
 
 export const getListTransactionsResponseMock = (
   overrideResponse: Partial<Extract<ListTransactionsResponse, object>> = {},
@@ -51,6 +62,10 @@ export const getListTransactionsResponseMock = (
       faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
     ]),
+    otherAccount: faker.helpers.arrayElement([
+      null,
+      { ...getListTransactionsResponseOtherAccountMock() },
+    ]),
     recurringTransactionId: faker.helpers.arrayElement([
       faker.string.uuid(),
       null,
@@ -75,6 +90,10 @@ export const getListTransactionsResponseMock = (
     payee: faker.helpers.arrayElement([
       faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+    ]),
+    otherAccount: faker.helpers.arrayElement([
+      null,
+      { ...getListTransactionsResponseOtherAccountMock() },
     ]),
     recurringTransactionId: faker.helpers.arrayElement([
       faker.string.uuid(),
@@ -115,6 +134,10 @@ export const getListTransactionsResponseMock200 = (
       faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
     ]),
+    otherAccount: faker.helpers.arrayElement([
+      null,
+      { ...getListTransactionsResponseOtherAccountMock() },
+    ]),
     recurringTransactionId: faker.helpers.arrayElement([
       faker.string.uuid(),
       null,
@@ -139,6 +162,10 @@ export const getListTransactionsResponseMock200 = (
     payee: faker.helpers.arrayElement([
       faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+    ]),
+    otherAccount: faker.helpers.arrayElement([
+      null,
+      { ...getListTransactionsResponseOtherAccountMock() },
     ]),
     recurringTransactionId: faker.helpers.arrayElement([
       faker.string.uuid(),
@@ -202,6 +229,16 @@ export const getCreateTransactionResponseMock400 = (
   ...overrideResponse,
 });
 
+export const getListMoreTransactionsResponseOtherAccountMock = (
+  overrideResponse: Partial<OtherAccount> = {},
+): OtherAccount => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
+
 export const getListMoreTransactionsResponseMock = (
   overrideResponse: Partial<Extract<ListMoreTransactionsResponse, object>> = {},
 ): ListMoreTransactionsResponse => ({
@@ -220,6 +257,10 @@ export const getListMoreTransactionsResponseMock = (
     payee: faker.helpers.arrayElement([
       faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+    ]),
+    otherAccount: faker.helpers.arrayElement([
+      null,
+      { ...getListMoreTransactionsResponseOtherAccountMock() },
     ]),
     recurringTransactionId: faker.helpers.arrayElement([
       faker.string.uuid(),
@@ -251,6 +292,10 @@ export const getListMoreTransactionsResponseMock200 = (
     payee: faker.helpers.arrayElement([
       faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+    ]),
+    otherAccount: faker.helpers.arrayElement([
+      null,
+      { ...getListMoreTransactionsResponseOtherAccountMock() },
     ]),
     recurringTransactionId: faker.helpers.arrayElement([
       faker.string.uuid(),
@@ -300,6 +345,16 @@ export const getListMoreTransactionsResponseMock400 = (
   ...overrideResponse,
 });
 
+export const getGetTransactionResponseOtherAccountMock = (
+  overrideResponse: Partial<OtherAccount> = {},
+): OtherAccount => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
+
 export const getGetTransactionResponseGetTransactionRecurringTransactionMock = (
   overrideResponse: Partial<GetTransactionRecurringTransaction> = {},
 ): GetTransactionRecurringTransaction => ({
@@ -326,6 +381,10 @@ export const getGetTransactionResponseMock = (
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
   ]),
+  otherAccount: faker.helpers.arrayElement([
+    null,
+    { ...getGetTransactionResponseOtherAccountMock() },
+  ]),
   description: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
@@ -335,6 +394,7 @@ export const getGetTransactionResponseMock = (
     { ...getGetTransactionResponseGetTransactionRecurringTransactionMock() },
   ]),
   version: faker.number.int(),
+  otherVersion: faker.helpers.arrayElement([faker.number.int(), null]),
   ...overrideResponse,
 });
 
@@ -354,6 +414,10 @@ export const getGetTransactionResponseMock200 = (
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
   ]),
+  otherAccount: faker.helpers.arrayElement([
+    null,
+    { ...getGetTransactionResponseOtherAccountMock() },
+  ]),
   description: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
@@ -363,6 +427,7 @@ export const getGetTransactionResponseMock200 = (
     { ...getGetTransactionResponseGetTransactionRecurringTransactionMock() },
   ]),
   version: faker.number.int(),
+  otherVersion: faker.helpers.arrayElement([faker.number.int(), null]),
   ...overrideResponse,
 });
 

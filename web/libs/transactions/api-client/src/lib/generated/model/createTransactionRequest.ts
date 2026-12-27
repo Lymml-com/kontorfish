@@ -34,8 +34,14 @@ export interface CreateTransactionRequest {
    */
   description?: string | null;
   /**
-   * Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
-   * Without it, the API answers `date.beforeStart` and saves nothing.
+   * Whether the User has accepted that it is dated before the starting balance of its Account, or of the other Account, which
+   * may already include it. Without it, the API answers `date.beforeStart` and saves nothing.
    */
   acceptBeforeStart?: boolean;
+  /**
+   * Instead of a payee, another Account in the same Workspace with the same currency. The transaction then becomes one side
+   * of a transfer, and the other side is added to that Account with the opposite amount and the same date and texts.
+   * @nullable
+   */
+  otherAccountId?: string | null;
 }

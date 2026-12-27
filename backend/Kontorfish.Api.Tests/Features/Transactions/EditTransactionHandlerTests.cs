@@ -66,6 +66,23 @@ public sealed class EditTransactionHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Rejects_a_transfer_unless_the_version_is_outdated()
+    {
+        var workspace = await AddWorkspaceAsync(Alice);
+        var account = await AddAccountAsync(workspace, "EUR");
+        var side = await AddExpenseAsync(account);
+        _db.AddOtherSide(side, (await AddAccountAsync(workspace, "EUR")).Id);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        foreach (var id in (Guid[])[side.Id, side.OtherSideId!.Value])
+        {
+            var rejected = await HandleAsync(Alice, id, account.Id);
+            Assert.Equal(["transfer.notEditable"], Assert.IsType<InvalidInput>(rejected.Result).Errors.Select(error => error.Code));
+            Assert.IsType<Conflict>((await HandleAsync(Alice, id, account.Id, outdatedBy: 1)).Result);
+        }
+    }
+
+    [Fact]
     public async Task Finds_no_opening_transaction_to_move()
     {
         var workspace = await AddWorkspaceAsync(Alice);
