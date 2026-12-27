@@ -30,6 +30,7 @@ const coffee = {
   amount: -350,
   title: 'Coffee',
   payee: null,
+  otherAccount: null as { id: string; name: string } | null,
 };
 
 describe('transactionsRoutes', () => {
@@ -99,10 +100,7 @@ describe('transactionsRoutes', () => {
         });
       await settle();
     };
-    const answerTransaction = async (transaction: {
-      id: string;
-      title: string;
-    }) => {
+    const answerTransaction = async (transaction: typeof coffee) => {
       TestBed.tick();
       http
         .expectOne({
@@ -274,4 +272,28 @@ describe('transactionsRoutes', () => {
     await vi.waitFor(() => expect(router.url).toBe('/accounts/1'));
     await answerList(wallet, 0);
   });
+
+  it.each([
+    { amount: -20000, accounts: ['Wallet', 'Visa'] },
+    { amount: 20000, accounts: ['Visa', 'Wallet'] },
+  ])(
+    'shows a transfer of $amount without a form, from and to the right Account',
+    async ({ amount, accounts }) => {
+      const { router, page, title, answerTransaction } = await openForm();
+      await router.navigateByUrl('/accounts/1/transactions/a/edit');
+
+      await answerTransaction({
+        ...coffee,
+        amount,
+        otherAccount: { id: '2', name: 'Visa' },
+      });
+
+      expect(title()).toBeNull();
+      expect(
+        [...page().querySelectorAll('dd a')].map((link) => link.textContent),
+      ).toEqual(accounts);
+      expect(page().querySelector('dl')?.textContent).toContain('200');
+      expect(page().querySelector('dl')?.textContent).not.toContain('-');
+    },
+  );
 });

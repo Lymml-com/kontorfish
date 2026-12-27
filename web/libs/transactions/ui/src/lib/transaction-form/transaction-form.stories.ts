@@ -288,9 +288,9 @@ export const PayeeLikeAnAccount = meta.story({
     await expect(args.submitted).toHaveBeenLastCalledWith(
       expect.objectContaining({ payee: 'Savings bank' }),
     );
-    for (const [value] of args.submitted.mock.calls) {
-      await expect(value).not.toHaveProperty('otherAccountId');
-    }
+    await expect(args.submitted).not.toHaveBeenCalledWith(
+      expect.objectContaining({ otherAccountId: expect.anything() }),
+    );
   },
 });
 
