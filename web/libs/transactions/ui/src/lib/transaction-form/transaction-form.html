@@ -14,13 +14,21 @@
       amount: amount.value,
       date: date.value,
       title: title.value,
-      payee: payee.value,
       description: description.value,
+      ...payee.value(),
     })
   "
 >
   <h2 id="transaction-title">
-    {{ t(transaction() ? 'editTransaction' : 'newTransaction') }}
+    {{
+      t(
+        transfer()
+          ? 'editTransfer'
+          : transaction()
+            ? 'editTransaction'
+            : 'newTransaction'
+      )
+    }}
   </h2>
 
   @if (recurringTransaction(); as recurring) {
@@ -115,18 +123,12 @@
     [attr.value]="initial().title"
   />
 
-  <label for="transaction-payee">{{ t('payee') }}</label>
-  <input
+  <kf-payee-field
     #payee
-    id="transaction-payee"
-    name="payee"
-    type="text"
-    [attr.value]="initial().payee"
-    aria-describedby="transaction-payee-hint"
+    [initial]="initial().payee"
+    [accounts]="otherAccounts()"
+    [saved]="transfer()?.otherAccount ?? null"
   />
-  <p id="transaction-payee-hint" class="transaction__hint">
-    {{ t('optional') }}
-  </p>
 
   <label for="transaction-description">{{ t('description') }}</label>
   <!-- Its content is its starting value, like the attribute of the other fields. -->
@@ -152,7 +154,7 @@
       [disabled]="saving() || !interactive()"
       (click)="confirmsDeletion.set(true)"
     >
-      {{ t('deleteTransaction') }}
+      {{ t(transfer() ? 'deleteTransfer' : 'deleteTransaction') }}
     </button>
   }
 </form>
@@ -163,17 +165,35 @@
     [confirmLabel]="t('delete')"
     (answered)="answerDeletion($event)"
   >
-    <p>{{ t('deleteExplanation') }}</p>
+    <p>
+      @if (transfer(); as transfer) {
+        {{
+          t('deleteTransferExplanation', {
+            from: transfer.from,
+            to: transfer.to,
+          })
+        }}
+      } @else {
+        {{ t('deleteExplanation') }}
+      }
+    </p>
   </kf-confirmation>
 }
 
-@if (warning()) {
+@if (warnings().length > 0) {
+  @let account = deletedIn();
   <kf-confirmation
-    [question]="t('beforeStartQuestion')"
-    [confirmLabel]="t('saveAnyway')"
+    [question]="
+      account === undefined
+        ? t('beforeStartQuestion')
+        : t('deletesOtherSideQuestion', { account })
+    "
+    [confirmLabel]="t(account === undefined ? 'saveAnyway' : 'saveAndDelete')"
     [cancelLabel]="t('goBack')"
     (answered)="answerWarning($event)"
   >
-    <p>{{ t('beforeStartExplanation', { start: warningStart() }) }}</p>
+    @for (warning of warnings(); track $index) {
+      <p>{{ explanation(warning) }}</p>
+    }
   </kf-confirmation>
 }

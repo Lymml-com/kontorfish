@@ -6,6 +6,7 @@ using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.Features.RecurringTransactions.EditRecurringTransaction;
 using Kontorfish.Api.Tests.Testing;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kontorfish.Api.Tests.Features.RecurringTransactions;
 
@@ -203,6 +204,40 @@ public sealed class EditRecurringTransactionTests : IDisposable
         await EditAsync(rent, Unchanged(rent) with { Amount = -130_000, ApplyTo = ApplyTo.Future });
         Assert.Equal(-130_000, rent.Amount);
         Assert.Equal("2027-01-08 -120000, 2027-01-15 -120000, 2027-01-15 -120000", await CreatedAsync());
+    }
+
+    [Fact]
+    public async Task Transfers_need_no_choice_for_a_new_payee_and_dont_count_for_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var rent = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
+        await EditAsync(rent, Unchanged(rent));
+        await _db.SaveChangesAsync(ct);
+        var created = await _db.Transactions.ToListAsync(ct);
+        Assert.Equal(2, created.Count);
+
+        await TurnIntoTransferAsync(created[0]);
+        Assert.Equal(1, await CountAsync(Unchanged(rent) with { Payee = "Bank" }));
+        Assert.Equal(2, await CountAsync(Unchanged(rent) with { Payee = "Bank", Amount = -130_000 }));
+        Assert.Equal(2, await CountAsync(Unchanged(rent) with { Payee = "Bank", Title = "Flat" }));
+
+        await TurnIntoTransferAsync(created[1]);
+        await EditAsync(rent, Unchanged(rent) with { Payee = "Bank" });
+        Assert.Equal("Bank", rent.Payee);
+
+        async Task TurnIntoTransferAsync(Transaction transaction)
+        {
+            transaction.Payee = null;
+            _db.AddOtherSide(transaction, Guid.NewGuid());
+            await _db.SaveChangesAsync(ct);
+        }
+
+        async Task<object> CountAsync(EditRecurringTransactionRequest request)
+        {
+            var error = Assert.Single(await _db.CheckAndApplyEditAsync(rent, request, null, Now, ct));
+            Assert.Equal("applyTo.missing", error.Code);
+            return error.Params["count"];
+        }
     }
 
     [Fact]

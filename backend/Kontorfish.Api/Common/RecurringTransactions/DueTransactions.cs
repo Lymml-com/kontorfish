@@ -107,4 +107,37 @@ public static class DueTransactions
             .ToListAsync(cancellationToken);
         return found.SingleOrDefault();
     }
+
+    /// <summary>The transactions that a recurring one has created, not the other sides of those that became transfers.</summary>
+    public static IQueryable<Transaction> CreatedBy(this KontorfishDbContext db, Guid id) =>
+        db.Transactions.Where(transaction => transaction.RecurringTransactionId == id);
+
+    /// <summary>
+    /// Keeps everyone else from changing the transactions that a recurring one has created, and the other sides of those that
+    /// became transfers, until the current database transaction ends. Locks them in the order of
+    /// <see cref="Transfers.LockSidesAsync"/>, so that neither blocks the other.
+    /// </summary>
+    /// <param name="db">Has to hold the recurring transaction's lock, so that no other side is added meanwhile.</param>
+    /// <param name="id">The recurring transaction's ID.</param>
+    /// <param name="cancellationToken">Cancels waiting.</param>
+    public static Task LockCreatedAndOtherSidesAsync(
+        this KontorfishDbContext db, Guid id, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            SELECT 1 FROM "Transactions"
+            WHERE "Id" IN (
+                SELECT unnest(ARRAY["Id", "OtherSideId"]) FROM "Transactions" WHERE "RecurringTransactionId" = {id})
+            ORDER BY "Id" FOR UPDATE
+            """,
+            cancellationToken);
+
+    /// <summary>
+    /// Waits for whoever holds the lock and keeps everyone from taking it until the current database transaction ends. Call
+    /// it before locking a transaction that it created and turning that into a transfer: whoever changes all it has created
+    /// then knows every other side before locking them.
+    /// </summary>
+    public static Task WaitForRecurringTransactionAsync(
+        this KontorfishDbContext db, Guid id, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "RecurringTransactions" WHERE "Id" = {id} FOR KEY SHARE""", cancellationToken);
 }

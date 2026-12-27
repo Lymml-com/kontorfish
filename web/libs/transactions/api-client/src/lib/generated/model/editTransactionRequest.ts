@@ -6,10 +6,14 @@
  */
 
 /**
- * Replaces everything that a User can change, so what is left out is removed.
+ * Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also
+ * changes the other side, which always has the opposite one. The date and texts belong to this side alone.
  */
 export interface EditTransactionRequest {
-  /** The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency. */
+  /**
+   * The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.
+   * The two sides of a transfer can't be in the same one.
+   */
   accountId: string;
   /** The version that was read before editing. If the transaction has changed since, the API answers 409 and saves nothing. */
   version: number;
@@ -44,8 +48,28 @@ export interface EditTransactionRequest {
    */
   description?: string | null;
   /**
-   * Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.
-   * Without it, the API answers `date.beforeStart` and saves nothing.
+   * Whether the User has accepted that a transaction is dated before the starting balance of its Account, which may already
+   * include it. That is this one or, if OtherAccountId adds or moves the other side of a transfer, that
+   * side. Without it, the API answers `date.beforeStart` and saves nothing.
    */
   acceptBeforeStart?: boolean;
+  /**
+   * The `otherVersion` that was read with it if it is one side of a transfer. If the other side has changed since, the API
+   * answers 409, too.
+   * @nullable
+   */
+  otherVersion?: number | null;
+  /**
+   * Another Account in the same Workspace with the same currency, instead of a payee. It turns an expense or income into a
+   * transfer: the API adds the other side there, with the same date, title and description. For one side of a transfer,
+   * another Account than before moves the other side there, which keeps its own date, title and description. Without one, the
+   * other side is deleted, and an ordinary expense or income remains.
+   * @nullable
+   */
+  otherAccountId?: string | null;
+  /**
+   * Whether the User has accepted that leaving out OtherAccountId deletes the other side of a transfer.
+   * Without it, the API answers `transfer.deletesOtherSide` and saves nothing.
+   */
+  acceptOtherSideDeletion?: boolean;
 }

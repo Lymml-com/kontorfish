@@ -30,14 +30,19 @@ _German_: Transaktion\
 _Avoid_: Booking, entry, Buchung, Umsatz
 
 **Expense**:
-A transaction that lowers an Account's Balance. The opening transaction is never one.
+A transaction that lowers an Account's Balance. The opening transaction and either side of a transfer are never one.
 _German_: Ausgabe\
 _Avoid_: Debit, payment, spending
 
 **Income**:
-A transaction that raises an Account's Balance, including a refund. The opening transaction is never one.
+A transaction that raises an Account's Balance, including a refund. The opening transaction and either side of a transfer are never one.
 _German_: Einnahme\
 _Avoid_: Credit, deposit, revenue
+
+**Transfer**:
+Two linked transactions that move money from one Account to another in the same Workspace. The money stays within the Workspace, so a transfer is neither an expense nor income.
+_German_: Umbuchung\
+_Avoid_: Internal payment, rebooking, Überweisung
 
 **Opening transaction**:
 The transaction that brings an Account to its starting balance: what it held at the start of the day the User began tracking it. An Account that started at zero has none.

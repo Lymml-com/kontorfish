@@ -1,0 +1,47 @@
+:host {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.payee__suggesting {
+  position: relative;
+}
+
+ul {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  max-height: 12rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid;
+}
+
+li {
+  padding: 0.375rem 0.5rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+li:hover,
+li[aria-selected='true'] {
+  color: HighlightText;
+  background: Highlight;
+}
+
+.payee__hint,
+.payee__transfer {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}

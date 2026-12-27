@@ -78,6 +78,31 @@ public sealed class ListTransactionsInPartsTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_part_names_the_Account_of_the_other_side_of_a_transfer()
+    {
+        var account = await AddAccountAsync(Alice);
+        var savings = new Account { WorkspaceId = account.WorkspaceId, Name = "Savings", Type = AccountType.Savings, Currency = "EUR" };
+        _db.Accounts.Add(savings);
+        await AddAsync(account, "Next month", Today.AddDays(1));
+        await AddPastAsync(account, 50);
+        await AddAsync(account, "Long ago", Today.AddDays(-60));
+        foreach (var side in _db.Transactions.Where(t => t.Title == "Next month" || t.Title == "Past 0" || t.Title == "Long ago").ToList())
+        {
+            _db.AddOtherSide(side, savings.Id);
+        }
+
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var list = await ListAsync(Alice, account.Id);
+        var next = await MoreAsync(Alice, account.Id, list!.MoreTransactions);
+
+        var expected = new OtherAccount(savings.Id, "Savings");
+        Assert.Equal(expected, Assert.Single(list.Upcoming).OtherAccount);
+        Assert.Equal([("Past 0", expected)], list.Transactions.Where(t => t.OtherAccount is not null).Select(t => (t.Title, t.OtherAccount)));
+        Assert.Equal(expected, Assert.Single(next.Transactions).OtherAccount);
+    }
+
+    [Fact]
     public async Task The_next_part_continues_after_a_deleted_transaction_that_ended_the_previous_one()
     {
         var account = await AddAccountAsync(Alice);

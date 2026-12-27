@@ -10,7 +10,10 @@ public enum ApplyTo
     /// <summary>Only those that it creates from now on.</summary>
     Future,
 
-    /// <summary>Those that it has already created too, including those corrected by hand.</summary>
+    /// <summary>
+    /// Those that it has already created too, including those corrected by hand. For a transfer, the amount also changes the
+    /// other side, and the payee changes nothing.
+    /// </summary>
     All,
 }
 

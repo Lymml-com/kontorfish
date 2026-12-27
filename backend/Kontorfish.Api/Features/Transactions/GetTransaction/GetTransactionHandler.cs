@@ -13,24 +13,27 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
         var recurringTransactions = db.RecurringTransactionsOf(userId);
         return db.TransactionsOf(userId, TransactionType.Ordinary)
             .Where(transaction => transaction.Id == transactionId)
+            .WithOtherSides(db)
             .Join(
                 db.Accounts,
-                transaction => transaction.AccountId,
+                sides => sides.Transaction.AccountId,
                 account => account.Id,
-                (transaction, account) => new GetTransactionResponse(
-                    transaction.Id,
+                (sides, account) => new GetTransactionResponse(
+                    sides.Transaction.Id,
                     new GetTransactionAccount(account.Id, account.Name, account.Currency),
-                    transaction.Amount,
-                    transaction.Date,
+                    sides.Transaction.Amount,
+                    sides.Transaction.Date,
                     // Only an opening transaction has none.
-                    transaction.Title!,
-                    transaction.Payee,
-                    transaction.Description,
+                    sides.Transaction.Title!,
+                    sides.Transaction.Payee,
+                    sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
+                    sides.Transaction.Description,
                     recurringTransactions
-                        .Where(recurring => recurring.Id == transaction.RecurringTransactionId)
+                        .Where(recurring => recurring.Id == sides.Transaction.RecurringTransactionId)
                         .Select(recurring => new GetTransactionRecurringTransaction(recurring.Id, recurring.Title))
                         .SingleOrDefault(),
-                    transaction.Version))
+                    sides.Transaction.Version,
+                    sides.Other == null ? null : sides.Other.Version))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

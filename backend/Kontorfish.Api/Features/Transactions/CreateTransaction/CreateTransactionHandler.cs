@@ -18,21 +18,26 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
             return TypedResults.NotFound();
         }
 
+        var other = request.OtherAccountId is { } otherId
+            ? await db.AccountsOf(userId).SingleOrDefaultAsync(account => account.Id == otherId, cancellationToken)
+            : null;
+
         var now = time.GetUtcNow().ToUniversalTime();
-        if (!request.TryRead(account.Currency, now, out var details, out var errors))
+        var otherErrors = CheckOther(request, account, other);
+        if (!request.TryRead(account.Currency, now, out var details, out var errors) || otherErrors.Count > 0)
         {
-            return new InvalidInput(errors);
+            return new InvalidInput([.. errors, .. otherErrors]);
         }
 
         if (!request.AcceptBeforeStart
-            && BeforeStart.CheckTransaction(
-                await db.StartOfAsync(userId, accountId, cancellationToken), details.Date, changed: true) is { } warning)
+            && await WarnBeforeStartAsync(userId, account, other, details.Date, cancellationToken) is { Count: > 0 } warnings)
         {
-            return new InvalidInput(warning);
+            return new InvalidInput(warnings);
         }
 
         var transaction = new Transaction
         {
+            AccountId = account.Id,
             Type = TransactionType.Ordinary,
             Date = details.Date,
             Amount = details.Amount,
@@ -43,8 +48,37 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
             CreatedAt = now,
             TimeZone = request.TimeZone,
         };
-        account.Transactions.Add(transaction);
+        db.Transactions.Add(transaction);
+        if (other is not null)
+        {
+            db.AddOtherSide(transaction, other.Id);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Created((string?)null, new CreateTransactionResponse(transaction.Id));
+    }
+
+    private static List<InputError> CheckOther(CreateTransactionRequest request, Account account, Account? other) =>
+        request.OtherAccountId is { } otherId
+            ? [.. OtherAccountInput.Check(account.Id, ScopeOf(account), otherId, other is null ? null : ScopeOf(other), request.Payee)]
+            : [];
+
+    private static AccountScope ScopeOf(Account account) => new(account.WorkspaceId, account.Currency);
+
+    /// <summary>One warning for each Account that starts after the day.</summary>
+    private async Task<List<InputError>> WarnBeforeStartAsync(
+        Guid userId, Account account, Account? other, DateOnly date, CancellationToken cancellationToken)
+    {
+        List<InputError> warnings = [];
+        foreach (var affected in other is null ? [account] : (Account[])[account, other])
+        {
+            var start = await db.StartOfAsync(userId, affected.Id, cancellationToken);
+            if (BeforeStart.CheckTransaction(start, date, changed: true, other is null ? null : affected.Name) is { } warning)
+            {
+                warnings.Add(warning);
+            }
+        }
+
+        return warnings;
     }
 }

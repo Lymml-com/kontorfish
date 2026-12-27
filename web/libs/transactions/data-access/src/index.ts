@@ -1,5 +1,5 @@
 export * from './lib/account-choice';
 export * from './lib/account-page.store';
-export type { TransactionsError } from './lib/saving';
+export type { TransactionEditError, TransactionsError } from './lib/saving';
 export * from './lib/starting-balance.store';
 export * from './lib/transactions.store';

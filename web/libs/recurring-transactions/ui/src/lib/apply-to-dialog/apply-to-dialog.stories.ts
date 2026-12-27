@@ -76,7 +76,7 @@ export const Choices = meta.story({
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute('aria-modal', 'true');
       await expect(dialog).toHaveAccessibleDescription(
-        '3 transactions from this recurring transaction already exist. “All” also overwrites transactions that you corrected by hand, and a new amount changes past balances.',
+        '3 transactions that already exist can change, too. “All” also overwrites transactions that you corrected by hand, and a new amount changes past balances. For transfers, a new amount also changes the transaction in the other Account, and a new payee changes nothing.',
       );
 
       await userEvent.click(screen.getByRole('button', { name }));
@@ -151,7 +151,7 @@ export const OneTransactionInGerman = meta.story({
       name: 'Welche Transaktionen sollen sich ändern?',
     });
     await expect(dialog).toHaveAccessibleDescription(
-      'Es gibt schon 1 Transaktion aus dieser wiederkehrenden Transaktion. „Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände.',
+      '1 Transaktion, die es schon gibt, kann sich auch ändern. „Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag auch die Transaktion im anderen Konto, und ein neuer Empfänger oder Auftraggeber ändert nichts.',
     );
     for (const name of ['Nur zukünftige', 'Alle', 'Abbrechen']) {
       await expect(screen.getByRole('button', { name })).toBeVisible();

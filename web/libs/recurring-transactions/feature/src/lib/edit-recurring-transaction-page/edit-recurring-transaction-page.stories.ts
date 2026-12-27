@@ -146,7 +146,7 @@ export const AsksWhichTransactions = meta.story({
 
     await userEvent.click(save);
     await expect(await screen.findByRole('dialog')).toHaveTextContent(
-      '3 transactions from this recurring transaction already exist.',
+      '3 transactions that already exist can change, too.',
     );
     await pressEscape();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

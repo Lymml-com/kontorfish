@@ -8,6 +8,7 @@ import {
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
 import {
+  OpenedTransaction,
   TransactionChanges,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
@@ -30,9 +31,13 @@ import { accountAddress } from '../page';
         [saving]="store.saving()"
         [returnTo]="returnTo()"
         (submitted)="
-          save(transaction.id, { ...$event, version: transaction.version })
+          save(transaction.id, {
+            ...$event,
+            version: transaction.version,
+            otherVersion: transaction.otherVersion,
+          })
         "
-        (deleted)="delete(transaction.id, transaction.version)"
+        (deleted)="delete(transaction)"
       />
     } @else {
       <kf-unavailable
@@ -70,8 +75,12 @@ export class EditTransactionPage {
     return this.returnAfter(id, this.store.edit(id, changes));
   }
 
-  protected delete(id: string, version: number): Promise<void> {
-    return this.returnAfter(id, this.store.delete(id, version));
+  protected delete({
+    id,
+    version,
+    otherVersion,
+  }: OpenedTransaction): Promise<void> {
+    return this.returnAfter(id, this.store.delete(id, version, otherVersion));
   }
 
   private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {

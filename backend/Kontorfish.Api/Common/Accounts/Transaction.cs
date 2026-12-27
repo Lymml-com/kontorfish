@@ -16,6 +16,12 @@ public sealed class Transaction
     /// <summary>The recurring transaction that created it, or <c>null</c> if a User entered it or that one was deleted.</summary>
     public Guid? RecurringTransactionId { get; init; }
 
+    /// <summary>
+    /// The transaction in another Account that it is linked to as one side of a transfer (ADR 0017), or <c>null</c> if it is
+    /// an expense, income or opening transaction. The database only accepts it if that one links back.
+    /// </summary>
+    public Guid? OtherSideId { get; set; }
+
     public required TransactionType Type { get; init; }
 
     /// <summary>The day it counts for, as on a bank statement. A calendar day, so it is never converted.</summary>
@@ -30,7 +36,7 @@ public sealed class Transaction
     /// <summary>What the User recognises it by. Only an opening transaction has none.</summary>
     public string? Title { get; set; }
 
-    /// <summary>Who was paid or who paid, if the User has entered it.</summary>
+    /// <summary>Who was paid or who paid, if the User has entered it. Neither side of a transfer has one.</summary>
     public string? Payee { get; set; }
 
     public string? Description { get; set; }

@@ -9,7 +9,10 @@ public enum TransactionType
     /// <summary>Brings an Account to its starting balance. Reports on income and spending must leave it out.</summary>
     Opening,
 
-    /// <summary>An expense if its amount is negative, otherwise income.</summary>
+    /// <summary>
+    /// Either side of a transfer if it has an <see cref="Transaction.OtherSideId"/>, which reports on income and spending
+    /// must leave out as well. Otherwise an expense if its amount is negative, and income if not.
+    /// </summary>
     Ordinary,
 }
 

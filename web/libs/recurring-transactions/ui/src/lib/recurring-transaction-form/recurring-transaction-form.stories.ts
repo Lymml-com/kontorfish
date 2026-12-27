@@ -84,6 +84,22 @@ export const Expense = meta.story({
   },
 });
 
+/** A recurring transaction can't be a transfer, so another Account's name is only text. */
+export const PayeeWithoutAccounts = meta.story({
+  args: { accounts: [wallet, { ...wallet, id: '3', name: 'Savings' }] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('textbox', { name: 'Payee' });
+    await userEvent.type(payee, 'Sav');
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await userEvent.type(payee, 'ings');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Savings' }),
+    );
+  },
+});
+
 /** The amount is read in the currency of the chosen Account. */
 export const IncomeInAnotherCurrency = meta.story({
   play: async ({ args, canvas, userEvent }) => {

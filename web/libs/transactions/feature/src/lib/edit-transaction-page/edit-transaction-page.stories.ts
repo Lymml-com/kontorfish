@@ -19,13 +19,14 @@ import {
 import {
   AccountPageStore,
   OpenedTransaction,
+  TransactionEditError,
   TransactionsError,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { of } from 'rxjs';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { EditTransactionPage } from './edit-transaction-page';
 
 const coffee: OpenedTransaction = {
@@ -35,9 +36,11 @@ const coffee: OpenedTransaction = {
   date: '2026-12-01',
   title: 'Coffee',
   payee: 'Corner shop',
+  otherAccount: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Morning coffee' },
   version: 7,
+  otherVersion: null,
 };
 
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
@@ -58,7 +61,7 @@ function fakeStore(status: LoadStatus) {
   };
 }
 
-const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
+const withFakeStore = (store: object) =>
   moduleMetadata({
     providers: [{ provide: TransactionsStore, useValue: store }],
   });
@@ -112,6 +115,7 @@ export const Edit = meta.story({
       payee: 'Corner shop',
       description: '',
       version: 7,
+      otherVersion: null,
     });
   },
 });
@@ -134,6 +138,33 @@ export const MoveToAnotherAccount = meta.story({
   },
 });
 
+const turnedStore = fakeStore('loaded');
+
+export const TurnIntoTransfer = meta.story({
+  decorators: [withFakeStore(turnedStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(await canvas.findByRole('listbox')).getByRole('option', {
+        name: 'Visa',
+      }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(turnedStore.edit).toHaveBeenCalledExactlyOnceWith('a', {
+      accountId: '1',
+      amount: -350,
+      date: '2026-12-01',
+      title: 'Coffee',
+      payee: '',
+      otherAccountId: '2',
+      description: '',
+      version: 7,
+      otherVersion: null,
+    });
+  },
+});
+
 const deletedStore = fakeStore('loaded');
 
 export const Delete = meta.story({
@@ -148,7 +179,92 @@ export const Delete = meta.story({
     );
 
     await waitFor(() =>
-      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7),
+      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7, null),
+    );
+  },
+});
+
+const transfer: OpenedTransaction = {
+  ...coffee,
+  payee: null,
+  otherAccount: { id: '2', name: 'Visa' },
+  recurringTransaction: null,
+  otherVersion: 8,
+};
+const transferStore = {
+  ...fakeStore('loaded'),
+  opened: signal(transfer).asReadonly(),
+};
+
+/** Editing and deleting a transfer send the versions of both sides. */
+export const EditTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Income'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(transferStore.edit).toHaveBeenCalledExactlyOnceWith('a', {
+      accountId: '1',
+      amount: 350,
+      date: '2026-12-01',
+      title: 'Coffee',
+      payee: '',
+      otherAccountId: '2',
+      description: '',
+      version: 7,
+      otherVersion: 8,
+    });
+  },
+});
+
+const endedStore = {
+  ...fakeStore('loaded'),
+  opened: signal(transfer).asReadonly(),
+  errors: signal<TransactionEditError[]>([
+    { reason: 'deletesOtherSide', account: 'Visa' },
+  ]).asReadonly(),
+};
+
+/** Confirming that the other side is deleted still sends the versions of both. */
+export const ReplaceAccountWithPayee = meta.story({
+  decorators: [withFakeStore(endedStore)],
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'Bank');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Save and delete' }),
+    );
+
+    await waitFor(() =>
+      expect(endedStore.edit).toHaveBeenLastCalledWith('a', {
+        accountId: '1',
+        amount: -350,
+        date: '2026-12-01',
+        title: 'Coffee',
+        payee: 'Bank',
+        description: '',
+        acceptOtherSideDeletion: true,
+        version: 7,
+        otherVersion: 8,
+      }),
+    );
+  },
+});
+
+export const DeleteTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete transfer' }),
+    );
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() =>
+      expect(transferStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7, 8),
     );
   },
 });

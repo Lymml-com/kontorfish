@@ -142,7 +142,7 @@ test('a User changes a recurring transaction, which leaves its transactions alon
 
   // Closing the question saves nothing and keeps the input.
   const question = page.getByRole('dialog', { name: 'Which transactions should change?' });
-  await expect(question).toHaveAccessibleDescription(/^1 transaction from .* already exists\. “All” also overwrites/);
+  await expect(question).toHaveAccessibleDescription(/^1 transaction that already exists can change, too\. “All” also overwrites/);
   await page.keyboard.press('Escape');
   await expect(question).toBeHidden();
   await expect(save).toBeFocused();

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Kontorfish.Api.Common.Accounts;
 
 namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 
@@ -8,9 +9,15 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// <param name="Date">The calendar day it counts for.</param>
 /// <param name="Title">What the User recognises it by.</param>
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
+/// <param name="OtherAccount">
+/// If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
+/// </param>
 /// <param name="Description">Anything else the User wanted to remember.</param>
 /// <param name="RecurringTransaction">The recurring transaction that created it, or <c>null</c> if there is none.</param>
 /// <param name="Version">To send along when editing or deleting it, which fails if it has changed since.</param>
+/// <param name="OtherVersion">
+/// The version of the other side if it is part of a transfer, to send along as well. Otherwise <c>null</c>.
+/// </param>
 public sealed record GetTransactionResponse(
     Guid Id,
     GetTransactionAccount Account,
@@ -18,9 +25,11 @@ public sealed record GetTransactionResponse(
     DateOnly Date,
     string Title,
     string? Payee,
+    OtherAccount? OtherAccount,
     string? Description,
     GetTransactionRecurringTransaction? RecurringTransaction,
-    [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version);
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version,
+    [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint? OtherVersion);
 
 /// <param name="Id">The Account's ID.</param>
 /// <param name="Name">The Account's name.</param>

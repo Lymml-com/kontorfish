@@ -67,15 +67,22 @@ public static class RecurringTransactionChange
         var after = new PassedOn(request.Amount!.Value, texts);
         if (after != before)
         {
-            var created = db.Transactions.Where(transaction => transaction.RecurringTransactionId == recurring.Id);
-            if (request.ApplyTo is null && await created.CountAsync(cancellationToken) is > 0 and var count)
+            var created = db.CreatedBy(recurring.Id);
+            var onlyPayeeChanges = after == before with { Texts = before.Texts with { Payee = after.Texts.Payee } };
+            var affected = onlyPayeeChanges ? created.WithoutTransfers() : created;
+            if (request.ApplyTo is null && await affected.CountAsync(cancellationToken) is > 0 and var count)
             {
                 return [ApplyToMissing(count)];
             }
 
             if (request.ApplyTo is ApplyTo.All)
             {
-                await OverwriteAsync(created, before, after, cancellationToken);
+                if (after.Amount != before.Amount)
+                {
+                    await db.OverwriteAmountAsync(recurring.Id, after.Amount, cancellationToken);
+                }
+
+                await OverwriteTextsAsync(created, before.Texts, after.Texts, cancellationToken);
             }
         }
 
@@ -91,33 +98,47 @@ public static class RecurringTransactionChange
     /// <summary>What a recurring transaction passes on to those it creates and that can be changed there afterwards.</summary>
     private sealed record PassedOn(long Amount, TransactionTexts Texts);
 
-    /// <summary>Sets only what the edit changes, so that other corrections stay.</summary>
-    private static Task<int> OverwriteAsync(
-        IQueryable<Transaction> created, PassedOn before, PassedOn after, CancellationToken cancellationToken) =>
-        created.ExecuteUpdateAsync(
-            update =>
-            {
-                if (after.Amount != before.Amount)
-                {
-                    update.SetProperty(transaction => transaction.Amount, after.Amount);
-                }
+    /// <summary>Both sides of a transfer always have opposite amounts (ADR 0017).</summary>
+    private static async Task OverwriteAmountAsync(
+        this KontorfishDbContext db, Guid recurringId, long amount, CancellationToken cancellationToken)
+    {
+        await db.LockCreatedAndOtherSidesAsync(recurringId, cancellationToken);
+        var created = db.CreatedBy(recurringId);
+        await created.ExecuteUpdateAsync(
+            update => update.SetProperty(transaction => transaction.Amount, amount), cancellationToken);
+        await db.OtherSidesOf(created).ExecuteUpdateAsync(
+            update => update.SetProperty(transaction => transaction.Amount, -amount), cancellationToken);
+    }
 
-                if (after.Texts.Title != before.Texts.Title)
-                {
-                    update.SetProperty(transaction => transaction.Title, after.Texts.Title);
-                }
+    /// <summary>
+    /// Sets only what the edit changes, so that other corrections stay. The other side of a transfer keeps its own texts, and
+    /// neither side gets a payee.
+    /// </summary>
+    private static async Task OverwriteTextsAsync(
+        IQueryable<Transaction> created, TransactionTexts before, TransactionTexts after, CancellationToken cancellationToken)
+    {
+        if (after.Title != before.Title)
+        {
+            await created.ExecuteUpdateAsync(
+                update => update.SetProperty(transaction => transaction.Title, after.Title), cancellationToken);
+        }
 
-                if (after.Texts.Payee != before.Texts.Payee)
-                {
-                    update.SetProperty(transaction => transaction.Payee, after.Texts.Payee);
-                }
+        if (after.Description != before.Description)
+        {
+            await created.ExecuteUpdateAsync(
+                update => update.SetProperty(transaction => transaction.Description, after.Description), cancellationToken);
+        }
 
-                if (after.Texts.Description != before.Texts.Description)
-                {
-                    update.SetProperty(transaction => transaction.Description, after.Texts.Description);
-                }
-            },
-            cancellationToken);
+        if (after.Payee != before.Payee)
+        {
+            await created.WithoutTransfers().ExecuteUpdateAsync(
+                update => update.SetProperty(transaction => transaction.Payee, after.Payee), cancellationToken);
+        }
+    }
+
+    /// <summary>Those that a new payee applies to. A transfer has another Account instead.</summary>
+    private static IQueryable<Transaction> WithoutTransfers(this IQueryable<Transaction> created) =>
+        created.Where(transaction => transaction.OtherSideId == null);
 
     private static InputError? CheckAndSetNextDate(
         RecurringTransaction recurring, DateOnly? next, DateOnly shown, int shownOriginalDay, DateOnly today)
@@ -171,7 +192,7 @@ public static class RecurringTransactionChange
         new Dictionary<string, object> { ["count"] = count },
         string.Create(
             CultureInfo.InvariantCulture,
-            $"Choose whether the change applies to future transactions only or also to the {count} already created."));
+            $"Choose whether the change applies to future transactions only or also to {count} already created."));
 
     private static InputError BeforeToday(DateOnly today) => new(
         NextDateField,

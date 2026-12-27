@@ -25,17 +25,23 @@ import {
   withState,
 } from '@ngrx/signals';
 import { AccountChoice, withAccountChoice } from './account-choice';
-import { editErrorsOf, saveErrorsOf, withTransactionSaving } from './saving';
+import {
+  DeletesOtherSideError,
+  saveErrorsOf,
+  transactionEditErrorsOf,
+  withTransactionSaving,
+} from './saving';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewTransaction = Omit<CreateTransactionRequest, 'timeZone'>;
 
-/** An expense or income that can be edited, with its Account. */
+/** An expense, income or one side of a transfer, with its Account. */
 export type OpenedTransaction = GetTransactionResponse;
 
 /**
- * Replaces everything that was saved, unless it has changed since the `version` that was opened. The amount is as in
- * `NewTransaction`.
+ * Replaces everything that was saved, unless it has changed since the `version` that was opened, or the other side of a
+ * transfer since `otherVersion`. The amount is as in `NewTransaction`; the other side gets the opposite one. For a transfer,
+ * another `otherAccountId` moves the other side, and none deletes it, which needs `acceptOtherSideDeletion`.
  */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
@@ -47,7 +53,7 @@ export const TransactionsStore = signalStore(
     _openedIn: undefined as string | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving(),
+  withTransactionSaving<DeletesOtherSideError>(),
   withProps(({ _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -79,10 +85,21 @@ export const TransactionsStore = signalStore(
     return {
       openedStatus,
       opened,
-      /** The Accounts that the opened transaction can belong to: those with its currency. */
-      openedAccounts: computed((): AccountChoice[] =>
-        choicesInCurrencyOf(opened()?.account, formAccounts()),
-      ),
+      /**
+       * The Accounts that the opened transaction and, if it is a transfer, its other side can belong to: those with its
+       * currency.
+       */
+      openedAccounts: computed((): AccountChoice[] => {
+        const { account, otherAccount } = opened() ?? {};
+        const choices = choicesInCurrencyOf(account, formAccounts());
+        // Without the other side's own, the form couldn't show it, and saving would end the transfer.
+        return account && otherAccount
+          ? choicesInCurrencyOf(
+              { ...otherAccount, currency: account.currency },
+              choices,
+            )
+          : choices;
+      }),
     };
   }),
   withMethods((store) => ({
@@ -128,16 +145,21 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        editErrorsOf,
+        transactionEditErrorsOf,
       ),
     /**
-     * Resolves to whether the transaction is gone, also if it already was. `version` is that of the opened transaction.
+     * Resolves to whether the transaction is gone, also if it already was. The versions are those of the opened
+     * transaction. If it is a transfer, the other side is gone, too.
      */
-    delete: (id: string, version: number): Promise<boolean> =>
+    delete: (
+      id: string,
+      version: number,
+      otherVersion: number | null,
+    ): Promise<boolean> =>
       store._remove(
         store._api.deleteTransaction(
           id,
-          { version },
+          { version, otherVersion: otherVersion ?? undefined },
           { timeout: saveTimeoutMs },
         ),
       ),

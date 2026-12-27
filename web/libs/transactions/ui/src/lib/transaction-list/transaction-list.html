@@ -36,7 +36,18 @@
                 >{{ transaction.title }}</a
               >
             }
-            @if (transaction.payee) {
+            @if (transaction.otherAccount; as other) {
+              @let goesTo = transaction.amount < 0;
+              <span class="transactions__payee">
+                <span
+                  role="img"
+                  [attr.aria-label]="t(goesTo ? 'transferTo' : 'transferFrom')"
+                  >{{ goesTo ? '→' : '←' }}</span>&nbsp;<a
+                  [routerLink]="['/accounts', other.id]"
+                  >{{ other.name }}</a
+                >
+              </span>
+            } @else if (transaction.payee) {
               <span class="transactions__payee">{{ transaction.payee }}</span>
             }
           </div>

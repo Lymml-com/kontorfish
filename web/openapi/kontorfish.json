@@ -274,6 +274,19 @@
               ],
               "format": "uint32"
             }
+          },
+          {
+            "name": "otherVersion",
+            "in": "query",
+            "description": "The otherVersion that was read with it, if it is one side of a transfer. The other side is deleted, too.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "uint32"
+            }
           }
         ],
         "responses": {
@@ -1479,6 +1492,7 @@
           "amount",
           "title",
           "payee",
+          "otherAccount",
           "recurringTransactionId"
         ],
         "type": "object",
@@ -1515,6 +1529,17 @@
               "string"
             ],
             "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "otherAccount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
+                "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
           },
           "recurringTransactionId": {
             "type": [
@@ -1712,8 +1737,16 @@
           },
           "acceptBeforeStart": {
             "type": "boolean",
-            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, or of the other Account, which\nmay already include it. Without it, the API answers `date.beforeStart` and saves nothing.",
             "default": false
+          },
+          "otherAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Instead of a payee, another Account in the same Workspace with the same currency. The transaction then becomes one side\nof a transfer, and the other side is added to that Account with the opposite amount and the same date and texts.",
+            "format": "uuid"
           }
         }
       },
@@ -1870,7 +1903,7 @@
                 "type": "null"
               },
               {
-                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist, otherwise ignored.",
+                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist and that the change could apply to, otherwise ignored. A new payee can't apply to\ntransfers.",
                 "$ref": "#/components/schemas/ApplyTo"
               }
             ]
@@ -1932,7 +1965,7 @@
         "properties": {
           "accountId": {
             "type": "string",
-            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.",
+            "description": "The Account it belongs to from now on: the same as before, or another one in the same Workspace with the same currency.\nThe two sides of a transfer can't be in the same one.",
             "format": "uuid"
           },
           "version": {
@@ -1983,11 +2016,32 @@
           },
           "acceptBeforeStart": {
             "type": "boolean",
-            "description": "Whether the User has accepted that it is dated before the starting balance of its Account, which may already include it.\nWithout it, the API answers `date.beforeStart` and saves nothing.",
+            "description": "Whether the User has accepted that a transaction is dated before the starting balance of its Account, which may already\ninclude it. That is this one or, if OtherAccountId adds or moves the other side of a transfer, that\nside. Without it, the API answers `date.beforeStart` and saves nothing.",
+            "default": false
+          },
+          "otherVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The `otherVersion` that was read with it if it is one side of a transfer. If the other side has changed since, the API\nanswers 409, too.",
+            "format": "uint32"
+          },
+          "otherAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Another Account in the same Workspace with the same currency, instead of a payee. It turns an expense or income into a\ntransfer: the API adds the other side there, with the same date, title and description. For one side of a transfer,\nanother Account than before moves the other side there, which keeps its own date, title and description. Without one, the\nother side is deleted, and an ordinary expense or income remains.",
+            "format": "uuid"
+          },
+          "acceptOtherSideDeletion": {
+            "type": "boolean",
+            "description": "Whether the User has accepted that leaving out OtherAccountId deletes the other side of a transfer.\nWithout it, the API answers `transfer.deletesOtherSide` and saves nothing.",
             "default": false
           }
         },
-        "description": "Replaces everything that a User can change, so what is left out is removed."
+        "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one. The date and texts belong to this side alone."
       },
       "ForgotPasswordRequest": {
         "required": [
@@ -2291,9 +2345,11 @@
           "date",
           "title",
           "payee",
+          "otherAccount",
           "description",
           "recurringTransaction",
-          "version"
+          "version",
+          "otherVersion"
         ],
         "type": "object",
         "properties": {
@@ -2327,6 +2383,17 @@
             ],
             "description": "Who was paid or who paid, if the User has entered it."
           },
+          "otherAccount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
+                "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
+          },
           "description": {
             "type": [
               "null",
@@ -2348,6 +2415,14 @@
           "version": {
             "type": "integer",
             "description": "To send along when editing or deleting it, which fails if it has changed since.",
+            "format": "uint32"
+          },
+          "otherVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version of the other side if it is part of a transfer, to send along as well. Otherwise `null`.",
             "format": "uint32"
           }
         }
@@ -2682,6 +2757,7 @@
           "amount",
           "title",
           "payee",
+          "otherAccount",
           "recurringTransactionId"
         ],
         "type": "object",
@@ -2718,6 +2794,17 @@
               "string"
             ],
             "description": "Who was paid or who paid, if the User has entered it."
+          },
+          "otherAccount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
+                "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
           },
           "recurringTransactionId": {
             "type": [
@@ -2847,6 +2934,25 @@
           "apostrophePoint"
         ],
         "description": "How numbers are written, named by the separators of the thousands and of the decimal places."
+      },
+      "OtherAccount": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          }
+        },
+        "description": "The Account that the money of a transfer goes to or comes from, seen from one of its sides."
       },
       "ProblemDetails": {
         "type": "object",

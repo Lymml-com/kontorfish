@@ -72,6 +72,10 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             transaction.Property(t => t.Title).HasMaxLength(TransactionInput.MaxTitleLength);
             transaction.Property(t => t.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
             transaction.Property(t => t.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
+            transaction.ToTable(table => table.HasCheckConstraint(
+                "CK_Transactions_Transfer",
+                $"\"{nameof(Transaction.OtherSideId)}\" IS NULL OR (\"{nameof(Transaction.OtherSideId)}\" <> \"{nameof(Transaction.Id)}\""
+                    + $" AND \"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Ordinary)}' AND \"{nameof(Transaction.Payee)}\" IS NULL)"));
             transaction.HasIndex(t => t.AccountId, OneOpeningTransactionIndex)
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");

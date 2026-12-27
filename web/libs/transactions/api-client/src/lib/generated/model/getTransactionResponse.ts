@@ -6,6 +6,7 @@
  */
 import type { GetTransactionAccount } from './getTransactionAccount';
 import type { GetTransactionRecurringTransaction } from './getTransactionRecurringTransaction';
+import type { OtherAccount } from './otherAccount';
 
 export interface GetTransactionResponse {
   /** The transaction's ID. */
@@ -23,6 +24,7 @@ export interface GetTransactionResponse {
    * @nullable
    */
   payee: string | null;
+  otherAccount: null | OtherAccount;
   /**
    * Anything else the User wanted to remember.
    * @nullable
@@ -31,4 +33,9 @@ export interface GetTransactionResponse {
   recurringTransaction: null | GetTransactionRecurringTransaction;
   /** To send along when editing or deleting it, which fails if it has changed since. */
   version: number;
+  /**
+   * The version of the other side if it is part of a transfer, to send along as well. Otherwise `null`.
+   * @nullable
+   */
+  otherVersion: number | null;
 }

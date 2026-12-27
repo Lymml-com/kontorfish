@@ -16,6 +16,15 @@ public sealed class BeforeStartTests
     }
 
     [Fact]
+    public void Only_the_warning_about_a_side_of_a_transfer_names_its_Account()
+    {
+        var date = new DateOnly(2026, 11, 30);
+
+        Assert.Equal("Savings", BeforeStart.CheckTransaction(Start, date, changed: true, "Savings")?.Params["account"]);
+        Assert.DoesNotContain("account", BeforeStart.CheckTransaction(Start, date, changed: true)!.Params.Keys);
+    }
+
+    [Fact]
     public void A_transaction_on_or_after_the_start_or_in_an_Account_without_one_is_not()
     {
         Assert.Null(BeforeStart.CheckTransaction(Start, Start, changed: true));
