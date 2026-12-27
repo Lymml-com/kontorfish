@@ -15,6 +15,8 @@ import {
   EditTransactionRequest,
   getTransactionResource,
   GetTransactionResponse,
+  ListPayeesParams,
+  listPayeesResource,
 } from '@kontorfish/transactions/api-client';
 import {
   patchState,
@@ -45,16 +47,21 @@ export type OpenedTransaction = GetTransactionResponse;
  */
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
-/** The forms to record, edit and delete an expense or income, with the Accounts it can belong to. */
+/**
+ * The forms to record, edit and delete an expense or income, with the Accounts it can belong to and the payees to
+ * suggest.
+ */
 export const TransactionsStore = signalStore(
   withState({
     _opened: undefined as Opened | undefined,
     /** The Account that the page's address names, which must be the transaction's. */
     _openedIn: undefined as string | undefined,
+    // A new object is a new request.
+    _payeesParams: undefined as ListPayeesParams | undefined,
   }),
   withAccountChoice(),
   withTransactionSaving<DeletesOtherSideError>(),
-  withProps(({ _opened }) => {
+  withProps(({ _opened, _payeesParams }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
       _transaction: getTransactionResource(
@@ -67,8 +74,23 @@ export const TransactionsStore = signalStore(
           },
         },
       ),
+      _payees: listPayeesResource(_payeesParams, {
+        request: (request) => ({
+          ...atRenderedAddress(request),
+          timeout: loadTimeoutMs,
+        }),
+      }),
     };
   }),
+  withComputed(({ _payees }) => ({
+    /**
+     * The names of the payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
+     * and if they couldn't be loaded, which doesn't keep a form from opening.
+     */
+    payees: computed(
+      (): readonly string[] | null => currentValueOf(_payees)?.names ?? null,
+    ),
+  })),
   withComputed(({ _transaction, _openedIn, _accountsStatus, formAccounts }) => {
     const openedStatus = computed((): LoadStatus => {
       const status = statusOf(_transaction);
@@ -104,11 +126,12 @@ export const TransactionsStore = signalStore(
   }),
   withMethods((store) => ({
     /**
-     * Loads the Accounts for the form for a new transaction, which must not show why an earlier one failed. The form
-     * is `missing` if it is opened for an Account that isn't among them.
+     * Loads the Accounts and payees for the form for a new transaction, which must not show why an earlier one failed.
+     * The form is `missing` if it is opened for an Account that isn't among them.
      */
     openForm: (accountId?: string) => {
       store._loadAccounts(accountId);
+      patchState(store, { _payeesParams: {} });
       store._clearErrors();
     },
     /** Resolves to whether the transaction was saved. */
@@ -127,11 +150,15 @@ export const TransactionsStore = signalStore(
         saveErrorsOf,
       ),
     /**
-     * Loads a transaction and the Accounts for its form, which must not show why an earlier one failed. It is `missing`
-     * if it doesn't belong to the Account that the page's address names.
+     * Loads a transaction and the Accounts and payees for its form, which must not show why an earlier one failed. It is
+     * `missing` if it doesn't belong to the Account that the page's address names.
      */
     openTransaction: (accountId: string, id: string) => {
-      patchState(store, { _opened: toOpened(id), _openedIn: accountId });
+      patchState(store, {
+        _opened: toOpened(id),
+        _openedIn: accountId,
+        _payeesParams: {},
+      });
       store._loadAccounts();
       store._clearErrors();
     },

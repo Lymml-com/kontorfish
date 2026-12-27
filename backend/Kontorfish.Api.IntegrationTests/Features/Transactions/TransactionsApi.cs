@@ -10,11 +10,12 @@ internal static class TransactionsApi
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     /// <summary>Creates an Account and returns its ID.</summary>
-    public static async Task<Guid> CreateAccountAsync(HttpClient browser, CancellationToken ct, long startingBalance = 0)
+    public static async Task<Guid> CreateAccountAsync(
+        HttpClient browser, CancellationToken ct, long startingBalance = 0, string name = "Wallet")
     {
         using var response = await AccountsApi.PostAccountAsync(
             browser,
-            new { name = "Wallet", type = "cash", currency = "EUR", startingBalance = new { amount = startingBalance, timeZone = "UTC" } },
+            new { name, type = "cash", currency = "EUR", startingBalance = new { amount = startingBalance, timeZone = "UTC" } },
             ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();

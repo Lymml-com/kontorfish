@@ -148,7 +148,7 @@ public sealed class GetTransactionHandlerTests : IDisposable
             Amount = -1250,
             Currency = account.Currency,
             Title = title,
-            Payee = payee,
+            Payee = payee is null ? null : new Payee { WorkspaceId = account.WorkspaceId, Name = payee },
             Description = description,
             CreatedAt = DateTimeOffset.UnixEpoch,
             TimeZone = "Europe/Berlin",

@@ -1,5 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
+using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Kontorfish.Api.Common.Accounts;
 
@@ -7,6 +10,10 @@ namespace Kontorfish.Api.Common.Accounts;
 public static class AccountName
 {
     public const int MaxLength = 100;
+
+    /// <summary>Another Account in the Workspace has the name.</summary>
+    public static InputError Taken { get; } =
+        new("#/name", "name.taken", "Another Account in the Workspace already has this name.");
 
     /// <summary>Trims the name, or says why it is rejected. The request has to call the field <c>name</c>.</summary>
     public static bool TryParse(
@@ -25,4 +32,24 @@ public static class AccountName
         };
         return error is null;
     }
+
+    /// <summary>
+    /// Whether an Account in the Workspace has the name. An overlapping request can still take it before this one saves, so
+    /// also handle <see cref="IsNameTakenViolation"/>.
+    /// </summary>
+    /// <param name="exceptFor">The Account that is being edited, which can keep its name.</param>
+    public static Task<bool> IsAccountNameTakenAsync(
+        this KontorfishDbContext db, Guid workspaceId, string name, CancellationToken cancellationToken, Guid? exceptFor = null) =>
+        db.Accounts.AnyAsync(
+            account => account.WorkspaceId == workspaceId
+                && account.Id != exceptFor
+                && SameName.KeyOf(account.Name) == SameName.KeyOf(name),
+            cancellationToken);
+
+    /// <summary>Whether saving failed because another Account has the name.</summary>
+    public static bool IsNameTakenViolation(PostgresException? exception) => exception is
+    {
+        SqlState: PostgresErrorCodes.UniqueViolation,
+        ConstraintName: KontorfishDbContext.UniqueAccountNameIndex,
+    };
 }

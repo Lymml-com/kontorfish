@@ -30,7 +30,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var today = TransactionsApi.Today;
             var id = await SetUpRentAsync(browser, account, today, ct);
             var created = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions).GetRawText();
@@ -44,7 +44,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             var edited = await RecurringTransactionsApi.ReadAsync(browser, id, ct);
             Assert.Equal(id, edited.GetProperty("id").GetGuid());
             Assert.Equal(other, edited.GetProperty("account").GetProperty("id").GetGuid());
-            Assert.Equal("Wallet", edited.GetProperty("account").GetProperty("name").GetString());
+            Assert.Equal("Other", edited.GetProperty("account").GetProperty("name").GetString());
             Assert.Equal("EUR", edited.GetProperty("account").GetProperty("currency").GetString());
             Assert.Equal(5_000, edited.GetProperty("amount").GetInt64());
             Assert.Equal("Salary", edited.GetProperty("title").GetString());
@@ -152,7 +152,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var today = TransactionsApi.Today;
             var id = await SetUpRentAsync(browser, account, today, ct);
             var corrected = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions)
@@ -322,7 +322,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             await using var creating = await creator.Database.BeginTransactionAsync(ct);
             var rent = await creator.LockRecurringTransactionAsync(id, ct);
             rent!.NextDate = today.AddDays(-7);
-            creator.CreateDue(rent, DateTimeOffset.UtcNow);
+            await creator.CreateDueAsync(rent, DateTimeOffset.UtcNow, ct);
             await creator.SaveChangesAsync(ct);
             var saving = RecurringTransactionsApi.PutAsync(
                 browser, id, new Edit(account, -130_000, "Rent", 1, "weeks", today.AddDays(7), ApplyTo: "all"), ct, version);

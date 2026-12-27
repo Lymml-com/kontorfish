@@ -65,7 +65,7 @@ test('a User corrects the amount and date of a starting balance', async ({ page,
 
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^-€\s1,013\.25$/);
-  expect(await rows(page)).toEqual(['12/01/2026 Groceries -€ 12.50', '11/01/2026 Starting balance -€ 1,000.75']);
+  expect(await rows(page)).toEqual(['12/01/2026 Groceries Unknown payee -€ 12.50', '11/01/2026 Starting balance -€ 1,000.75']);
 });
 
 test('a User sees what is wrong with a starting balance', async ({ page }) => {
@@ -94,7 +94,7 @@ test.describe('in a browser far ahead of UTC', () => {
 
     await expect(page).toHaveURL(address);
     await expect(page.getByRole('definition')).toHaveText(/^-€\s12\.50$/);
-    expect(await rows(page)).toEqual(['12/01/2026 Groceries -€ 12.50']);
+    expect(await rows(page)).toEqual(['12/01/2026 Groceries Unknown payee -€ 12.50']);
 
     const rendered = await openWithoutJavaScript(browser, page);
     const response = await rendered.goto(`${address}/starting-balance/edit`);
@@ -111,7 +111,7 @@ test.describe('in a browser far ahead of UTC', () => {
 
     await expect(page).toHaveURL(address);
     await expect(page.getByRole('definition')).toHaveText(/^€\s37\.50$/);
-    expect(await rows(page)).toEqual(['12/01/2026 Groceries -€ 12.50', '11/30/2026 Starting balance € 50.00']);
+    expect(await rows(page)).toEqual(['12/01/2026 Groceries Unknown payee -€ 12.50', '11/30/2026 Starting balance € 50.00']);
     await expect(page.getByRole('link', { name: 'Add a starting balance' })).toHaveCount(0);
   });
 });

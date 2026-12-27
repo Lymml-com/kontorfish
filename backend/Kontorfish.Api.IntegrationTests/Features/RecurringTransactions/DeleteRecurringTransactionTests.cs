@@ -103,7 +103,7 @@ public sealed class DeleteRecurringTransactionTests(SharedApp sharedApp)
             await using var creating = await worker.Database.BeginTransactionAsync(ct);
             var rent = await worker.LockRecurringTransactionAsync(id, ct);
             rent!.NextDate = TransactionsApi.Today;
-            worker.CreateDue(rent, DateTimeOffset.UtcNow);
+            await worker.CreateDueAsync(rent, DateTimeOffset.UtcNow, ct);
             await worker.SaveChangesAsync(ct);
             var deleting = RecurringTransactionsApi.DeleteAsync(browser, id, ct, version);
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
@@ -124,7 +124,7 @@ public sealed class DeleteRecurringTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var id = await SetUpWeeklyAsync(browser, account, "Rent", TransactionsApi.Today.AddDays(7), ct);
             var version = await RecurringTransactionsApi.ReadVersionAsync(browser, id, ct);
 

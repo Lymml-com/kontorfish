@@ -68,6 +68,7 @@ public sealed class TransferLinkTests(SharedApp sharedApp)
             foreach (var (type, payee) in (ValueTuple<TransactionType, string?>[])[(TransactionType.Ordinary, "Bank"), (TransactionType.Opening, null)])
             {
                 await using var db = await Database.OpenAsync(app, ct);
+                var workspaceId = await db.Accounts.Where(a => a.Id == checking).Select(a => a.WorkspaceId).SingleAsync(ct);
                 var side = new Transaction
                 {
                     AccountId = checking,
@@ -75,7 +76,7 @@ public sealed class TransferLinkTests(SharedApp sharedApp)
                     Date = new DateOnly(2026, 12, 1),
                     Amount = -100,
                     Currency = "EUR",
-                    Payee = payee,
+                    Payee = payee is null ? null : new Payee { WorkspaceId = workspaceId, Name = payee },
                     CreatedAt = DateTimeOffset.UnixEpoch,
                     TimeZone = "UTC",
                 };

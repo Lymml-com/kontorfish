@@ -15,6 +15,7 @@ import {
   getGetTransactionMockHandler,
   getGetTransactionMockHandler404,
   getListAccountsMockHandler,
+  getListPayeesMockHandler,
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
@@ -53,6 +54,7 @@ function fakeStore(status: LoadStatus) {
     openedAccounts: signal(
       status === 'loaded' ? [coffee.account, visa] : [],
     ).asReadonly(),
+    payees: signal(['Rewe', 'Corner shop']).asReadonly(),
     errors: signal<TransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openTransaction: fn(),
@@ -162,6 +164,22 @@ export const TurnIntoTransfer = meta.story({
       version: 7,
       otherVersion: null,
     });
+  },
+});
+
+const otherPayeeStore = fakeStore('loaded');
+
+export const PickAnotherPayee = meta.story({
+  decorators: [withFakeStore(otherPayeeStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(canvas.getByRole('option', { name: 'Rewe' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(otherPayeeStore.edit).toHaveBeenCalledExactlyOnceWith(
+      'a',
+      expect.objectContaining({ payee: 'Rewe' }),
+    );
   },
 });
 
@@ -310,9 +328,10 @@ export const LoadedFromApi = meta.story({
           },
         ],
       }),
+      getListPayeesMockHandler({ names: ['Rewe', 'Corner shop'] }),
     );
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByLabelText('Title')).toHaveValue('Coffee');
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('3.50');
@@ -326,6 +345,10 @@ export const LoadedFromApi = meta.story({
     const account = canvas.getByLabelText('Account');
     await expect(account).toHaveDisplayValue('Wallet');
     await expect(account.querySelectorAll('option')).toHaveLength(1);
+    await userEvent.click(
+      await canvas.findByRole('combobox', { name: 'Payee' }),
+    );
+    await expect(canvas.getByRole('option', { name: 'Rewe' })).toBeVisible();
   },
 });
 

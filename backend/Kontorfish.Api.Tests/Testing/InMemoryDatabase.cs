@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Kontorfish.Api.Tests.Testing;
 
@@ -13,5 +14,7 @@ internal static class InMemoryDatabase
     public static KontorfishDbContext Create() =>
         new(new DbContextOptionsBuilder<KontorfishDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            // It has no transactions, and fails by default if a handler begins one.
+            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options);
 }

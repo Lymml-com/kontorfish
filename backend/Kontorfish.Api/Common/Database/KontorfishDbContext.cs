@@ -17,6 +17,12 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
     /// <summary>The unique index that allows an Account only one opening transaction.</summary>
     public const string OneOpeningTransactionIndex = "IX_Transactions_AccountId_Opening";
 
+    /// <summary>
+    /// The unique index that allows a name only once in a Workspace, as <see cref="SameName"/> compares it. EF Core can't
+    /// declare an index on an expression, so it is only in the migration <c>UniqueAccountNames</c>.
+    /// </summary>
+    public const string UniqueAccountNameIndex = "IX_Accounts_WorkspaceId_Name";
+
     public DbSet<FirstSignUp> FirstSignUps => Set<FirstSignUp>();
 
     public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
@@ -29,11 +35,14 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
 
     public DbSet<Transaction> Transactions => Set<Transaction>();
 
+    public DbSet<Payee> Payees => Set<Payee>();
+
     public DbSet<RecurringTransaction> RecurringTransactions => Set<RecurringTransaction>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        SameName.AddTo(builder);
         builder.Entity<FirstSignUp>().Property(signUp => signUp.Id).ValueGeneratedNever();
         builder.Entity<UserPreferences>(preferences =>
         {
@@ -64,18 +73,38 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
                 .HasForeignKey(t => new { t.AccountId, t.Currency })
                 .HasPrincipalKey(a => new { a.Id, a.Currency });
         });
+        builder.Entity<Payee>(payee =>
+        {
+            // Its unique index on the name is only in the migration Payees, like that of the Accounts.
+            payee.HasOne<Workspace>().WithMany().HasForeignKey(p => p.WorkspaceId);
+            payee.Property(p => p.Name).HasMaxLength(TransactionInput.MaxPayeeLength);
+            payee.ToTable(table => table.HasCheckConstraint(
+                "CK_Payees_Name", $"\"{nameof(Payee.Name)}\" <> '' AND \"{nameof(Payee.Name)}\" = btrim(\"{nameof(Payee.Name)}\")"));
+        });
         builder.Entity<Transaction>(transaction =>
         {
             transaction.Property(t => t.Type).HasConversion<string>();
             transaction.Property(t => t.Version).IsRowVersion();
             transaction.Property(t => t.Currency).HasMaxLength(3);
             transaction.Property(t => t.Title).HasMaxLength(TransactionInput.MaxTitleLength);
-            transaction.Property(t => t.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
             transaction.Property(t => t.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
             transaction.ToTable(table => table.HasCheckConstraint(
                 "CK_Transactions_Transfer",
                 $"\"{nameof(Transaction.OtherSideId)}\" IS NULL OR (\"{nameof(Transaction.OtherSideId)}\" <> \"{nameof(Transaction.Id)}\""
-                    + $" AND \"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Ordinary)}' AND \"{nameof(Transaction.Payee)}\" IS NULL)"));
+                    + $" AND \"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Ordinary)}' AND \"{nameof(Transaction.PayeeId)}\" IS NULL)"));
+            // Both foreign keys contain the payee's Workspace, so that it is also the Account's.
+            transaction.HasOne(t => t.Payee).WithMany()
+                .HasForeignKey(t => new { t.PayeeId, t.PayeeWorkspaceId })
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            transaction.HasOne<Account>().WithMany()
+                .HasForeignKey(t => new { t.AccountId, t.PayeeWorkspaceId })
+                .HasPrincipalKey(a => new { a.Id, a.WorkspaceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            // PostgreSQL doesn't check a foreign key if one of its columns is null.
+            transaction.ToTable(table => table.HasCheckConstraint(
+                "CK_Transactions_Payee",
+                $"(\"{nameof(Transaction.PayeeId)}\" IS NULL) = (\"{nameof(Transaction.PayeeWorkspaceId)}\" IS NULL)"));
             transaction.HasIndex(t => t.AccountId, OneOpeningTransactionIndex)
                 .IsUnique()
                 .HasFilter($"\"{nameof(Transaction.Type)}\" = '{nameof(TransactionType.Opening)}'");

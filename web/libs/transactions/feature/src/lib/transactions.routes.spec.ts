@@ -77,10 +77,11 @@ describe('transactionsRoutes', () => {
       select.value = option.value;
       select.dispatchEvent(new Event('change'));
     };
-    /** Answers the request for the Accounts to choose from. */
+    /** Answers the requests for the Accounts to choose from and the payees to suggest. */
     const answerAccounts = async () => {
       TestBed.tick();
       http.expectOne(`${origin}/api/accounts`).flush({ accounts });
+      http.expectOne(`${origin}/api/payees`).flush({ names: [] });
       await settle();
     };
     const answerList = async (account: { id: string }, balance: number) => {

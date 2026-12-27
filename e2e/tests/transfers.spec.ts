@@ -59,6 +59,30 @@ test('a User records a transfer, sees it in both Accounts and deletes it from th
   await expect(page.getByRole('row').filter({ hasText: 'Savings plan' })).toHaveCount(0);
 });
 
+test('a User makes a transfer by typing the name of an Account', async ({ page }) => {
+  const checking = await createAccount(page, 'Typed checking', 50000);
+  const savings = await createAccount(page, 'Typed savings', 10000);
+
+  await page.goto(`${checking}/transactions/new`);
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByLabel('Amount', { exact: true }).fill('200');
+  await page.getByLabel('Title').fill('Typed plan');
+  const payee = page.getByLabel('Payee');
+  await payee.pressSequentially('typed savings');
+  await expect(page.getByRole('status')).toContainText('to “Typed savings”');
+  await payee.pressSequentially(' bank');
+  await expect(page.getByRole('status')).toHaveText('This is a new payee.');
+  await payee.fill('typed savings');
+  await payee.press('Enter');
+
+  await expect(page).toHaveURL(checking);
+  await expect(balances(page)).toHaveText(/^€\s300\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Typed plan' })).toContainText(/→\sTyped savings/);
+  await page.goto(savings);
+  await expect(balances(page)).toHaveText(/^€\s300\.00$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Typed plan' })).toContainText(/←\sTyped checking/);
+});
+
 test('a User edits a transfer from either Account', async ({ page }) => {
   const checking = await createAccount(page, 'Edited checking', 50000);
   const savings = await createAccount(page, 'Edited savings', 10000);

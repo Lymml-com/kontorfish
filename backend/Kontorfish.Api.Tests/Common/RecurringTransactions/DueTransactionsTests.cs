@@ -18,14 +18,14 @@ public sealed class DueTransactionsTests : IDisposable
         var rent = await AddAsync("2027-01-31", timeZone: "Europe/Berlin");
         var now = new DateTimeOffset(2027, 1, 31, 12, 0, 0, TimeSpan.FromHours(1));
 
-        _db.CreateDue(rent, now);
+        await _db.CreateDueAsync(rent, now, TestContext.Current.CancellationToken);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var created = Assert.Single(_db.Transactions);
         Assert.Equal(
             (rent.AccountId, TransactionType.Ordinary, new DateOnly(2027, 1, 31), -120_000, "EUR"),
             (created.AccountId, created.Type, created.Date, created.Amount, created.Currency));
-        Assert.Equal(("Rent", "Landlord", "Flat 3"), (created.Title, created.Payee, created.Description));
+        Assert.Equal(("Rent", "Flat 3"), (created.Title, created.Description));
         Assert.Equal((rent.Id, "Europe/Berlin"), (created.RecurringTransactionId, created.TimeZone));
         // PostgreSQL only accepts UTC.
         Assert.Equal((now, TimeSpan.Zero), (created.CreatedAt, created.CreatedAt.Offset));
@@ -53,7 +53,7 @@ public sealed class DueTransactionsTests : IDisposable
         foreach (var next in following.Split(' '))
         {
             var due = recurring.NextDate;
-            _db.CreateDue(recurring, StartOf(due));
+            await _db.CreateDueAsync(recurring, StartOf(due), TestContext.Current.CancellationToken);
 
             Assert.Equal((due, Day(next)), (recurring.LastHandledDate, recurring.NextDate));
         }
@@ -68,8 +68,8 @@ public sealed class DueTransactionsTests : IDisposable
     {
         var recurring = await AddAsync(next, count, unit);
 
-        _db.CreateDue(recurring, StartOf(Day(today)));
-        _db.CreateDue(recurring, StartOf(Day(today)));
+        await _db.CreateDueAsync(recurring, StartOf(Day(today)), TestContext.Current.CancellationToken);
+        await _db.CreateDueAsync(recurring, StartOf(Day(today)), TestContext.Current.CancellationToken);
 
         Assert.Equal(created, await CreatedAsync());
         Assert.Equal(Day(nextAfter), recurring.NextDate);
@@ -84,7 +84,7 @@ public sealed class DueTransactionsTests : IDisposable
     {
         var recurring = await AddAsync("2027-01-31", end: end);
 
-        _db.CreateDue(recurring, StartOf(new DateOnly(2027, 12, 31)));
+        await _db.CreateDueAsync(recurring, StartOf(new DateOnly(2027, 12, 31)), TestContext.Current.CancellationToken);
 
         Assert.Equal(created, await CreatedAsync());
         Assert.True(recurring.IsEnded);
@@ -95,7 +95,7 @@ public sealed class DueTransactionsTests : IDisposable
     {
         var recurring = await AddAsync("2027-01-31");
 
-        _db.CreateDue(recurring, StartOf(new DateOnly(2027, 1, 30)));
+        await _db.CreateDueAsync(recurring, StartOf(new DateOnly(2027, 1, 30)), TestContext.Current.CancellationToken);
 
         Assert.Equal("", await CreatedAsync());
         Assert.Equal((new DateOnly(2027, 1, 31), null), (recurring.NextDate, recurring.LastHandledDate));
@@ -114,7 +114,8 @@ public sealed class DueTransactionsTests : IDisposable
         var created = 0;
         _db.ChangeTracker.Tracked += (_, _) => Assert.True(++created <= 10, "It goes on forever.");
 
-        Assert.Throws<InvalidOperationException>(() => _db.CreateDue(recurring, StartOf(new DateOnly(2027, 1, 31))));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _db.CreateDueAsync(recurring, StartOf(new DateOnly(2027, 1, 31)), TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -130,10 +131,10 @@ public sealed class DueTransactionsTests : IDisposable
         var recurring = await AddAsync(date, timeZone: timeZone);
         var begins = DateTimeOffset.Parse(midnight, CultureInfo.InvariantCulture);
 
-        _db.CreateDue(recurring, begins.AddSeconds(-1));
+        await _db.CreateDueAsync(recurring, begins.AddSeconds(-1), TestContext.Current.CancellationToken);
         Assert.Equal("", await CreatedAsync());
 
-        _db.CreateDue(recurring, begins);
+        await _db.CreateDueAsync(recurring, begins, TestContext.Current.CancellationToken);
         Assert.Equal(date, await CreatedAsync());
     }
 
@@ -158,7 +159,6 @@ public sealed class DueTransactionsTests : IDisposable
             Amount = -120_000,
             Currency = "EUR",
             Title = "Rent",
-            Payee = "Landlord",
             Description = "Flat 3",
             IntervalCount = count,
             IntervalUnit = unit,

@@ -15,6 +15,11 @@ const suggested = (canvas: { getByRole: (role: string) => HTMLElement }) =>
     .getAllByRole('option')
     .map((option) => option.textContent?.trim());
 
+/** What is submitted for an expense or income, as opposed to a transfer. */
+const withoutOtherAccount = expect.not.objectContaining({
+  otherAccountId: expect.anything(),
+});
+
 const meta = preview.meta({
   title: 'Transactions/TransactionForm',
   component: TransactionForm,
@@ -179,13 +184,13 @@ export const UnreadableAmount = meta.story({
 
 const savings = { id: '4', name: 'Savings', currency: 'EUR' };
 
-/** Only the other Accounts in the same currency are suggested, and only picking one makes a transfer. */
+/** Only the other Accounts in the same currency are suggested, and picking one makes a transfer. */
 export const Transfer = meta.story({
   args: { accounts: [savings, visa, wallet, yen] },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toHaveAccessibleDescription(
-      /^Optional\. Pick one of your Accounts to record a transfer\.\s*$/,
+      /^Optional\. Type or pick one of your Accounts to record a transfer\.\s*$/,
     );
     await expect(payee).toHaveAttribute('aria-expanded', 'false');
     await userEvent.type(canvas.getByLabelText('Amount'), '200');
@@ -261,40 +266,78 @@ export const TransferByKeyboard = meta.story({
   },
 });
 
-/** Text is a payee, even if it is the name of an Account, and also after one was picked. */
-export const PayeeLikeAnAccount = meta.story({
+/** Typing the name of an Account does the same as picking it, until the User types on. */
+export const TransferByTyping = meta.story({
   args: { accounts: [savings, visa, wallet] },
   play: async ({ args, canvas, userEvent }) => {
-    const save = canvas.getByRole('button', { name: 'Save' });
     const payee = canvas.getByLabelText('Payee');
-    await userEvent.type(payee, 'Savings');
-    await userEvent.click(save);
-    await expect(canvas.queryByRole('listbox')).toBeNull();
-    await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: 'Savings' }),
+    const status = canvas.getByRole('status');
+    await userEvent.type(payee, ' savings');
+    await expect(status).toHaveTextContent(
+      'Kontorfish also adds a transaction with the opposite amount to “Savings”.',
     );
-    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+    );
 
-    await userEvent.click(payee);
-    await userEvent.click(
-      within(canvas.getByRole('listbox')).getByRole('option', {
-        name: 'Savings',
-      }),
-    );
-    await expect(canvas.getByRole('status')).not.toBeEmptyDOMElement();
     await userEvent.type(payee, ' bank');
-    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
-    await userEvent.click(save);
+    await expect(status).toBeEmptyDOMElement();
+    await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: 'Savings bank' }),
+      expect.objectContaining({ payee: ' savings bank' }),
     );
-    await expect(args.submitted).not.toHaveBeenCalledWith(
-      expect.objectContaining({ otherAccountId: expect.anything() }),
-    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
   },
 });
 
-/** Choosing another Account keeps the one picked instead of a payee, unless it is the same or in another currency. */
+/** A picked payee is saved as one, even if an Account has its name, and stays one when something else is edited. */
+export const PayeeNamedLikeAnAccount = meta.story({
+  args: { accounts: [savings, visa, wallet], payees: ['Rewe', 'Savings'] },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'Payees' })).getByRole(
+        'option',
+        { name: 'Savings' },
+      ),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Savings' }),
+    );
+    await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
+  },
+});
+
+export const EditedPayeeNamedLikeAnAccount = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    payees: ['Savings'],
+    transaction: {
+      amount: -500,
+      date: '2026-12-01',
+      title: 'Tea',
+      payee: 'Savings',
+      description: null,
+    },
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      /^This payee already exists\.$/,
+    );
+    await userEvent.type(canvas.getByLabelText('Title'), ' and cake');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'Tea and cake', payee: 'Savings' }),
+    );
+    await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
+  },
+});
+
+/** Choosing another Account keeps the one entered instead of a payee, unless it is the same or in another currency. */
 export const TransferFromAnotherAccount = meta.story({
   args: { accounts: [savings, visa, wallet, yen] },
   play: async ({ args, canvas, userEvent }) => {
@@ -321,7 +364,7 @@ export const TransferFromAnotherAccount = meta.story({
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
 
     await userEvent.selectOptions(account, 'Wallet');
-    await pickSavings();
+    await userEvent.type(payee, 'savings');
     await userEvent.selectOptions(account, 'Yen');
     await waitFor(() => expect(payee).toHaveValue(''));
     // Nothing to pick, but what is entered stays.
@@ -504,6 +547,36 @@ export const TurnIntoTransferByKeyboard = meta.story({
       accountId: '1',
       payee: '',
     });
+  },
+});
+
+/** A payee that was saved with the name of an Account stays one when something else is edited. */
+export const EditPayeeLikeAnAccount = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    transaction: { ...groceries, payee: 'Savings' },
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const title = canvas.getByLabelText('Title');
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.type(title, ' for two');
+    await userEvent.click(payee);
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...groceries,
+      accountId: '1',
+      title: 'Groceries for two',
+      payee: 'Savings',
+    });
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'Savings');
+    await expect(canvas.getByRole('status')).toHaveTextContent('“Savings”');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+    );
   },
 });
 
@@ -770,6 +843,7 @@ export const EditIncome = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByLabelText('Income')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('0.05');
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 

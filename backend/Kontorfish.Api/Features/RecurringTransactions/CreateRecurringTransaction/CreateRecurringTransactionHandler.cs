@@ -54,9 +54,12 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             EndDate = request.EndDate,
             TimeZone = request.TimeZone,
         };
+        // Keeps the payee from being deleted until the transaction that names it is saved.
+        await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.RecurringTransactions.Add(recurring);
-        db.CreateDue(recurring, now);
+        await db.CreateDueAsync(recurring, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.Created((string?)null, new CreateRecurringTransactionResponse(recurring.Id));
     }
 }

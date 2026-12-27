@@ -33,8 +33,14 @@ public static class RecurringTransactionChange
         CancellationToken cancellationToken)
     {
         var (shownNextDate, shownOriginalDay) = (recurring.NextDate, recurring.OriginalDay);
+        if (request.ApplyTo is ApplyTo.All)
+        {
+            // Before creating what is due, which can lock the payees: that lock has to be the last one.
+            await db.LockCreatedAndOtherSidesAsync(recurring.Id, cancellationToken);
+        }
+
         // What was due before the edit gets the values from before it, no matter whether the worker was on time.
-        db.CreateDue(recurring, now);
+        await db.CreateDueAsync(recurring, now, cancellationToken);
         // Now, so that they count as created below.
         await db.SaveChangesAsync(cancellationToken);
 
@@ -83,6 +89,10 @@ public static class RecurringTransactionChange
                 }
 
                 await OverwriteTextsAsync(created, before.Texts, after.Texts, cancellationToken);
+                if (after.Texts.Payee != before.Texts.Payee)
+                {
+                    await db.OverwritePayeeAsync(recurring, after.Texts.Payee, cancellationToken);
+                }
             }
         }
 
@@ -91,18 +101,17 @@ public static class RecurringTransactionChange
         recurring.Title = texts.Title;
         recurring.Payee = texts.Payee;
         recurring.Description = texts.Description;
-        db.CreateDue(recurring, now);
+        await db.CreateDueAsync(recurring, now, cancellationToken);
         return [];
     }
 
     /// <summary>What a recurring transaction passes on to those it creates and that can be changed there afterwards.</summary>
     private sealed record PassedOn(long Amount, TransactionTexts Texts);
 
-    /// <summary>Both sides of a transfer always have opposite amounts (ADR 0017).</summary>
+    /// <summary>Both sides of a transfer always have opposite amounts (ADR 0017). The caller has locked them.</summary>
     private static async Task OverwriteAmountAsync(
         this KontorfishDbContext db, Guid recurringId, long amount, CancellationToken cancellationToken)
     {
-        await db.LockCreatedAndOtherSidesAsync(recurringId, cancellationToken);
         var created = db.CreatedBy(recurringId);
         await created.ExecuteUpdateAsync(
             update => update.SetProperty(transaction => transaction.Amount, amount), cancellationToken);
@@ -111,8 +120,7 @@ public static class RecurringTransactionChange
     }
 
     /// <summary>
-    /// Sets only what the edit changes, so that other corrections stay. The other side of a transfer keeps its own texts, and
-    /// neither side gets a payee.
+    /// Sets only what the edit changes, so that other corrections stay. The other side of a transfer keeps its own texts.
     /// </summary>
     private static async Task OverwriteTextsAsync(
         IQueryable<Transaction> created, TransactionTexts before, TransactionTexts after, CancellationToken cancellationToken)
@@ -128,12 +136,28 @@ public static class RecurringTransactionChange
             await created.ExecuteUpdateAsync(
                 update => update.SetProperty(transaction => transaction.Description, after.Description), cancellationToken);
         }
+    }
 
-        if (after.Payee != before.Payee)
-        {
-            await created.WithoutTransfers().ExecuteUpdateAsync(
-                update => update.SetProperty(transaction => transaction.Payee, after.Payee), cancellationToken);
-        }
+    /// <summary>
+    /// Gives the payee to every transaction it applies to and deletes those that no transaction names any more. The caller
+    /// has locked the transactions and hasn't changed the recurring transaction's Account yet.
+    /// </summary>
+    private static async Task OverwritePayeeAsync(
+        this KontorfishDbContext db, RecurringTransaction recurring, string? name, CancellationToken cancellationToken)
+    {
+        await db.LockPayeesOfAccountAsync(recurring.AccountId, cancellationToken);
+        var affected = db.CreatedBy(recurring.Id).WithoutTransfers();
+        var previousIds = await affected
+            .Where(transaction => transaction.PayeeId != null)
+            .Select(transaction => transaction.PayeeId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        // Without any, a new payee would be left that no transaction names.
+        var payee = await affected.AnyAsync(cancellationToken)
+            ? await db.FindOrCreatePayeeAsync(recurring.AccountId, name, cancellationToken)
+            : null;
+        await affected.ExecuteUpdateAsync(update => update.SetPayee(payee), cancellationToken);
+        await db.DeleteUnusedPayeesAsync(previousIds, cancellationToken);
     }
 
     /// <summary>Those that a new payee applies to. A transfer has another Account instead.</summary>

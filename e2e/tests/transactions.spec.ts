@@ -15,7 +15,7 @@ async function createAccount(page: Page, name: string, startingBalance = 0): Pro
 }
 
 const english = { amount: 'Amount', title: 'Title', payee: 'Payee', save: 'Save' };
-const german = { amount: 'Betrag', title: 'Titel', payee: 'Empfänger oder Auftraggeber', save: 'Speichern' };
+const german = { amount: 'Betrag', title: 'Titel', payee: 'Zahlungspartner', save: 'Speichern' };
 
 /** Fills in and submits the form that the page shows. */
 async function record(page: Page, amount: string, title: string, payee = '', texts = english): Promise<void> {
@@ -62,13 +62,41 @@ test('a User records an expense and income and sees both in the list and the bal
   await record(page, '3,000', 'Salary');
   await expect(page.getByRole('definition')).toHaveText(/^€\s3,087\.50$/);
   expect(await rows(page)).toEqual([
-    expect.stringMatching(/^[\d/]+ Salary € 3,000\.00$/),
+    expect.stringMatching(/^[\d/]+ Salary Unknown payee € 3,000\.00$/),
     expect.stringMatching(/^[\d/]+ Groceries Corner shop -€ 12\.50$/),
     expect.stringMatching(/^[\d/]+ Starting balance € 100\.00$/),
   ]);
 
   await page.getByRole('link', { name: 'Go to your Accounts' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Spending' })).toContainText(/€\s3,087\.50/);
+});
+
+test('a User enters a new payee and picks it for a second transaction', async ({ page }) => {
+  const address = await createAccount(page, 'Market days');
+  await page.goto(`${address}/transactions/new`);
+  await record(page, '12.50', 'Cheese', 'Cheese stall');
+  await expect(page).toHaveURL(address);
+
+  await page.getByRole('link', { name: 'Record a transaction' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByLabel('Amount', { exact: true }).fill('8');
+  await page.getByLabel('Title').fill('More cheese');
+  const payee = page.getByRole('combobox', { name: 'Payee' });
+  await payee.click();
+  // Tests that run at the same time may have used others since.
+  await expect(page.getByRole('group', { name: 'Payees' }).getByRole('option').first()).toBeVisible();
+  await payee.pressSequentially('STALL');
+  await expect(page.getByRole('status')).toHaveText('This is a new payee.');
+  await page.getByRole('group', { name: 'Payees' }).getByRole('option', { name: 'Cheese stall' }).click();
+  await expect(payee).toHaveValue('Cheese stall');
+  await expect(page.getByRole('status')).toHaveText('This payee already exists.');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page).toHaveURL(address);
+  expect(await rows(page)).toEqual([
+    expect.stringMatching(/^[\d/]+ More cheese Cheese stall -€ 8\.00$/),
+    expect.stringMatching(/^[\d/]+ Cheese Cheese stall -€ 12\.50$/),
+  ]);
 });
 
 test('a User sees everything that is wrong with a transaction at once and keeps what they entered', async ({
@@ -91,7 +119,7 @@ test('a User sees everything that is wrong with a transaction at once and keeps 
   await page.getByLabel('Date').fill('2026-12-01');
   await record(page, '1.23', 'Corrected');
   await expect(page).toHaveURL(address);
-  expect(await rows(page)).toEqual(['12/01/2026 Corrected -€ 1.23']);
+  expect(await rows(page)).toEqual(['12/01/2026 Corrected Unknown payee -€ 1.23']);
 });
 
 test('a User turns an expense into income and then deletes it', async ({ page, browser }) => {
@@ -130,7 +158,7 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
 
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^€\s103\.00$/);
-  expect(await rows(page)).toContain('12/01/2026 Refund € 3.00');
+  expect(await rows(page)).toContain('12/01/2026 Refund Unknown payee € 3.00');
 
   await page.getByRole('link', { name: 'Refund' }).click();
   await page.getByRole('button', { name: 'Delete transaction' }).click();
@@ -169,7 +197,7 @@ test('a User is warned about a transaction before the starting balance and saves
   await expect(page.getByRole('definition')).toHaveText(/^€\s87\.50$/);
   expect(await rows(page)).toEqual([
     expect.stringMatching(/^[\d/]+ Starting balance € 100\.00$/),
-    '12/01/2026 Forgotten -€ 12.50',
+    '12/01/2026 Forgotten Unknown payee -€ 12.50',
   ]);
 });
 

@@ -41,7 +41,7 @@ async function expectBalances(page: Page, address: string, name: string, timeZon
   await expect(balances(page)).toHaveText(expected);
   const upcoming = page.getByRole('table', { name: 'Upcoming transactions' });
   await expect(upcoming.getByRole('rowheader')).toHaveText(
-    timeZone === kiritimati ? [] : ['Today in Kiritimati'],
+    timeZone === kiritimati ? [] : [/^\s*Today in Kiritimati\s*Unknown payee\s*$/],
   );
   await page.goto('/');
   // Another Account may have something upcoming, so that this one has an empty cell.
@@ -140,7 +140,7 @@ test('a User records an upcoming transaction, which only the projected balance c
 
   await expect(page).toHaveURL(address);
   const upcoming = page.getByRole('table', { name: 'Upcoming transactions' });
-  await expect(upcoming.getByRole('rowheader').last()).toHaveText('Next week');
+  await expect(upcoming.getByRole('rowheader').last()).toHaveText(/^\s*Next week\s*Unknown payee\s*$/);
   await expect(balances(page).last()).toHaveText(/^€\s50\.00$/);
   await expect(page.getByRole('term')).toHaveText(['Balance', 'Projected balance']);
 });

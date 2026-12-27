@@ -1,0 +1,196 @@
+using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
+using Kontorfish.Api.IntegrationTests.Features.Accounts;
+using Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kontorfish.Api.IntegrationTests.Features.Transactions;
+
+/// <summary>Overlapping requests that name the same payee or remove mentions of it.</summary>
+public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
+{
+    [Fact]
+    public async Task Requests_that_name_the_same_new_payee_all_succeed_and_share_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            for (var round = 0; round < 10; round++)
+            {
+                string[] spellings = [$"Shop {round}", $"SHOP {round}", $"shop {round}", $"sHOP {round} ", $" Shop {round}"];
+                var edited = await PayeesApi.RecordAsync(browser, account, null, ct);
+
+                var saved = await Task.WhenAll(
+                    [
+                        TransactionsApi.PutAsync(browser, edited, PayeesApi.Expense(account, $"SHOP {round}"), ct),
+                        .. spellings.Select(name => TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, name), ct)),
+                    ]);
+
+                Assert.Equal(
+                    [HttpStatusCode.NoContent, .. spellings.Select(_ => HttpStatusCode.Created)],
+                    saved.Select(response => response.StatusCode));
+                Assert.Equal(round + 1, (await PayeesApi.ListAsync(app, ct)).Count);
+            }
+
+            await using var db = await Database.OpenAsync(app, ct);
+            Assert.All(await MentionsAsync(db, ct), mentions => Assert.Equal(6, mentions));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Naming_a_payee_while_its_last_mention_is_removed_always_works(bool deletes)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var last = await PayeesApi.RecordAsync(browser, account, "Rewe", ct);
+            for (var round = 0; round < 30; round++)
+            {
+                var version = await TransactionsApi.ReadVersionAsync(browser, last, ct);
+                var removing = deletes
+                    ? TransactionsApi.DeleteAsync(browser, last, ct, version)
+                    : TransactionsApi.PutAsync(browser, last, PayeesApi.Expense(account, null), ct, version);
+                var naming = PayeesApi.RecordAsync(browser, account, "Rewe", ct);
+
+                using var removed = await removing;
+                Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+                last = await naming;
+                Assert.Equal("Rewe", await PayeesApi.ReadAsync(browser, last, ct));
+                Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Naming_a_payee_waits_for_whoever_deletes_it_and_then_creates_it_again()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var last = await PayeesApi.RecordAsync(browser, account, "Rewe", ct);
+
+            // What a deletion does, held up before it is committed.
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var deleting = await db.Database.BeginTransactionAsync(ct);
+            var payee = (await db.LockSidesAsync(last, ct))!.Transaction;
+            await db.LockPayeesAsync([payee.PayeeWorkspaceId!.Value], ct);
+            await db.Transactions.Where(t => t.Id == last).ExecuteDeleteAsync(ct);
+            await db.DeleteUnusedPayeesAsync([payee.PayeeId!.Value], ct);
+            var naming = PayeesApi.RecordAsync(browser, account, "REWE", ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(naming.IsCompleted);
+            await deleting.CommitAsync(ct);
+
+            Assert.Equal("REWE", await PayeesApi.ReadAsync(browser, await naming, ct));
+            Assert.Equal(["REWE"], await PayeesApi.ListAsync(app, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Removing_the_last_mention_waits_for_whoever_names_the_payee_and_then_keeps_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var last = await PayeesApi.RecordAsync(browser, account, "Rewe", ct);
+            var edited = await PayeesApi.RecordAsync(browser, account, null, ct);
+            var version = await TransactionsApi.ReadVersionAsync(browser, last, ct);
+
+            // What an edit does, held up before it is committed.
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var naming = await db.Database.BeginTransactionAsync(ct);
+            await db.LockSidesAsync(edited, ct);
+            var payee = await db.FindOrCreatePayeeAsync(account, "Rewe", ct);
+            await db.Transactions.Where(t => t.Id == edited).ExecuteUpdateAsync(update => update.SetPayee(payee), ct);
+            var deleting = TransactionsApi.DeleteAsync(browser, last, ct, version);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(deleting.IsCompleted);
+            await naming.CommitAsync(ct);
+
+            using var deleted = await deleting;
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            Assert.Equal("Rewe", await PayeesApi.ReadAsync(browser, edited, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Transactions_that_swap_their_payees_do_not_block_each_other()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var first = await PayeesApi.RecordAsync(browser, account, "Rewe", ct);
+            var second = await PayeesApi.RecordAsync(browser, account, "Edeka", ct);
+            for (var round = 0; round < 20; round++)
+            {
+                var (toFirst, toSecond) = round % 2 == 0 ? ("Edeka", "Rewe") : ("Rewe", "Edeka");
+                await Task.WhenAll(
+                    PayeesApi.SetAsync(browser, first, account, toFirst, ct),
+                    PayeesApi.SetAsync(browser, second, account, toSecond, ct));
+
+                Assert.Equal(toFirst, await PayeesApi.ReadAsync(browser, first, ct));
+                Assert.Equal(toSecond, await PayeesApi.ReadAsync(browser, second, ct));
+                Assert.Equal(["Edeka", "Rewe"], await PayeesApi.ListAsync(app, ct));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Changing_everything_at_once_leaves_no_payee_unused_or_missing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("P0", TransactionsApi.Today), ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            var created = await db.CreatedBy(rule).Select(t => t.Id).SingleAsync(ct);
+            for (var round = 0; round < 25; round++)
+            {
+                var (now, next) = ($"P{round}", $"P{round + 1}");
+                var entered = await PayeesApi.RecordAsync(browser, account, now, ct);
+                var toTransfer = await PayeesApi.RecordAsync(browser, account, now, ct);
+                // So that the change to all also creates one with the old payee first.
+                await db.RecurringTransactions.Where(r => r.Id == rule)
+                    .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);
+
+                var responses = await Task.WhenAll(
+                    RecurringTransactionsApi.PutAsync(browser, rule, RecurringTransactionsApi.Edit(account, next, TransactionsApi.Today.AddDays(7)), ct),
+                    TransactionsApi.PutAsync(browser, created, PayeesApi.Expense(account, now), ct),
+                    TransactionsApi.PutAsync(browser, entered, PayeesApi.Expense(savings, next), ct),
+                    TransactionsApi.PutAsync(
+                        browser,
+                        toTransfer,
+                        new { accountId = account, otherAccountId = savings, amount = -1, date = "2026-12-01", title = "Plan", timeZone = "UTC" },
+                        ct),
+                    TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, next), ct));
+
+                // Only the rule and its transaction can be changed by two of them, or by the worker.
+                Assert.All(responses[..2], r => Assert.True(r.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.Conflict, $"{r}"));
+                Assert.Equal(
+                    [HttpStatusCode.NoContent, HttpStatusCode.NoContent, HttpStatusCode.Created], responses[2..].Select(r => r.StatusCode));
+                Assert.DoesNotContain(0, await MentionsAsync(db, ct));
+                Assert.False(await db.Transactions.AnyAsync(t => t.PayeeId == null && t.OtherSideId == null, ct));
+            }
+        }
+    }
+
+    /// <summary>How many transactions name each payee.</summary>
+    private static Task<List<int>> MentionsAsync(KontorfishDbContext db, CancellationToken ct) =>
+        db.Payees.Select(payee => db.Transactions.Count(t => t.PayeeId == payee.Id)).ToListAsync(ct);
+}

@@ -47,8 +47,10 @@
                   >{{ other.name }}</a
                 >
               </span>
-            } @else if (transaction.payee) {
-              <span class="transactions__payee">{{ transaction.payee }}</span>
+            } @else if (transaction.type !== 'opening') {
+              <span class="transactions__payee">{{
+                transaction.payee || t('unknownPayee')
+              }}</span>
             }
           </div>
           @if (transaction.recurringTransactionId) {

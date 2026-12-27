@@ -57,5 +57,30 @@ internal static class RecurringTransactionsApi
         return [.. body.GetProperty("recurringTransactions").EnumerateArray()];
     }
 
+    /// <summary>What sets up a weekly expense, which differs only in its payee and first date.</summary>
+    public static object Weekly(string? payee, DateOnly firstDate) => new
+    {
+        amount = -5_000,
+        title = "Rent",
+        payee,
+        intervalCount = 1,
+        intervalUnit = "weeks",
+        firstDate,
+        timeZone = "Etc/UTC",
+    };
+
+    /// <summary>What edits one set up with <see cref="Weekly"/>.</summary>
+    public static object Edit(Guid accountId, string? payee, DateOnly nextDate, string applyTo = "all") => new
+    {
+        accountId,
+        amount = -5_000,
+        title = "Rent",
+        payee,
+        intervalCount = 1,
+        intervalUnit = "weeks",
+        nextDate,
+        applyTo,
+    };
+
     private static Uri PathOf(Guid id) => new($"/api/recurring-transactions/{id}", UriKind.Relative);
 }

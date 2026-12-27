@@ -21,6 +21,7 @@ import type {
   GetTransactionResponse,
   InvalidInputProblem,
   ListMoreTransactionsResponse,
+  ListPayeesResponse,
   ListTransactionsResponse,
   OtherAccount,
 } from '../model';
@@ -226,6 +227,26 @@ export const getCreateTransactionResponseMock400 = (
     params: {},
     detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
   })),
+  ...overrideResponse,
+});
+
+export const getListPayeesResponseMock = (
+  overrideResponse: Partial<Extract<ListPayeesResponse, object>> = {},
+): ListPayeesResponse => ({
+  names: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+  ...overrideResponse,
+});
+
+export const getListPayeesResponseMock200 = (
+  overrideResponse: Partial<Extract<ListPayeesResponse, object>> = {},
+): ListPayeesResponse => ({
+  names: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
   ...overrideResponse,
 });
 
@@ -802,6 +823,92 @@ export const getCreateTransactionMockHandler404 = (
         HttpResponseResolver<{ accountId: string }, CreateTransactionRequest>
       >[0],
     ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getListPayeesMockHandler = (
+  overrideResponse?:
+    | ListPayeesResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<ListPayeesResponse> | ListPayeesResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListPayeesResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListPayeesMockHandler200 = (
+  overrideResponse?:
+    | ListPayeesResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<ListPayeesResponse> | ListPayeesResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListPayeesResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListPayeesMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getListPayeesMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
       if (typeof overrideResponse === 'function') {
         await overrideResponse(info);
       }
@@ -1882,6 +1989,7 @@ export const getAddStartingBalanceMockHandler404 = (
 export const getTransactionsMock = () => [
   getListTransactionsMockHandler(),
   getCreateTransactionMockHandler(),
+  getListPayeesMockHandler(),
   getListMoreTransactionsMockHandler(),
   getGetTransactionMockHandler(),
   getEditTransactionMockHandler(),

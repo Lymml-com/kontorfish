@@ -138,7 +138,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var today = TransactionsApi.Today;
             var id = await SetUpWeeklyAsync(browser, account, "Rent", ct);
             using var edited = await EditAsync(browser, id, other, -2_000, "Flat", today.AddDays(7), ct);
@@ -229,6 +229,41 @@ public sealed class WorkerTests(SharedApp sharedApp)
             var perRuleAndDate = await db.Transactions.Where(t => t.RecurringTransactionId != null)
                 .GroupBy(t => new { t.RecurringTransactionId, t.Date }).Select(group => group.Count()).ToListAsync(ct);
             Assert.Equal(Enumerable.Repeat(1, 2 * rules), perRuleAndDate);
+        }
+    }
+
+    [Fact]
+    public async Task Two_workers_find_and_create_payees_by_the_same_rules_as_a_request()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            await PayeesApi.RecordAsync(browser, savings, "Rewe", ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StopCommand, ct);
+            string[] payees = ["REWE", "savings", "Gym", "GYM"];
+            for (var i = 0; i < 20; i++)
+            {
+                var rule = await RecurringTransactionsApi.SetUpAsync(
+                    browser, account, RecurringTransactionsApi.Weekly(payees[i % payees.Length], TransactionsApi.Today.AddDays(7)), ct);
+                await MakeDueAsync(db, rule, TransactionsApi.Today, ct);
+            }
+
+            await Task.WhenAll(
+                RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct),
+                RunAsync(app, OtherWorker.Name, KnownResourceCommands.StartCommand, ct));
+
+            var created = await WaitForTransactionsAsync(browser, account, 20, ct);
+            await RunAsync(app, OtherWorker.Name, KnownResourceCommands.StopCommand, ct);
+            var perPayee = created.CountBy(t => t.GetProperty("payee").GetString()!.ToUpperInvariant()).OrderBy(pair => pair.Key);
+            Assert.Equal([new("GYM", 10), new("REWE", 5), new("SAVINGS", 5)], perPayee);
+            Assert.Equal(5, created.Count(t => t.GetProperty("payee").GetString() == "Rewe"));
+            Assert.Equal(3, (await PayeesApi.ListAsync(app, ct)).Count);
+            // The payee's name didn't make it a transfer.
+            Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
         }
     }
 

@@ -15,21 +15,38 @@ import {
 import { injectTranslate } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
-/** An Account to pick instead of a payee. */
+/** An Account to enter instead of a payee. */
 export interface OtherAccountView {
   id: string;
   name: string;
 }
 
-/** The text that was entered or, if an Account was picked instead, its ID and no text. */
+/** What a group of suggestions has in common. Its text is the group's name. */
+type GroupLabel = 'yourAccounts' | 'payees';
+
+/** An Account or, without an ID, a payee. */
+interface Suggestion {
+  id?: string;
+  name: string;
+  /** Among all suggestions, whatever their group. */
+  position: number;
+}
+
+type PayeeState = 'account' | 'existing' | 'new';
+
+/** The most payees to suggest at once. */
+const maxPayees = 8;
+
+/** The text that was entered or, if an Account was typed or picked instead, its ID and no text. */
 export interface PayeeValue {
   payee: string;
   otherAccountId?: string;
 }
 
 /**
- * A text field for the payee that suggests `accounts` as the User types. Only picking one makes the transaction a
- * transfer; typing its name doesn't, and typing after picking one is a payee again.
+ * A text field for the payee that suggests the `accounts` and, below them, the `payees`. Typing the name of an Account or
+ * picking it makes the transaction a transfer. A saved or picked payee with such a name stays a payee until the User
+ * changes the text. An icon and a text say what is entered: an Account, an existing payee or a new one.
  */
 @Component({
   selector: 'kf-payee-field',
@@ -40,33 +57,77 @@ export interface PayeeValue {
 export class PayeeField {
   /** The text it starts with. */
   readonly initial = input('');
-  /** To pick from. Without any, it is an ordinary text field. */
+  /** What can be entered instead of a payee. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
+  /**
+   * The names of the known payees, most recently used first, or `null` if they aren't loaded. Without any and without
+   * Accounts, it is an ordinary text field.
+   */
+  readonly payees = input<readonly string[] | null>(null);
 
-  /** The Account of a saved transfer's other side, which is picked at first. It has to be among the `accounts`. */
+  /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
 
   protected readonly t = injectTranslate(transactionsTranslations);
 
-  private readonly text = signal('');
-  private readonly pickedId = linkedSignal<string | undefined>(
+  /** What was typed or picked last, or `null` if it still has the text it started with. */
+  private readonly entry = signal<{ text: string; wasTyped: boolean } | null>(
+    null,
+  );
+  private readonly accountId = linkedSignal<string | undefined>(
     () => this.saved()?.id,
   );
-  protected readonly picked = computed(() =>
-    this.accounts().find(({ id }) => id === this.pickedId()),
+  /** The Account that was typed or picked. */
+  protected readonly account = computed(() =>
+    this.accounts().find(({ id }) => id === this.accountId()),
   );
 
-  protected readonly suggests = computed(() => this.accounts().length > 0);
-  protected readonly suggestions = computed(() => {
-    // An Account's own name would only suggest the one that is picked already, and a saved payee usually none.
-    const search =
-      this.picked() || this.text() === this.initial()
-        ? ''
-        : this.text().trim().toLowerCase();
-    return this.accounts().filter(({ name }) =>
-      name.toLowerCase().includes(search),
-    );
+  protected readonly initialText = computed(
+    () => this.saved()?.name ?? this.initial(),
+  );
+  /** What the text connects to, or `null` if it is empty or can't be told, because the payees aren't loaded. */
+  protected readonly state = computed((): PayeeState | null => {
+    if (this.account()) return 'account';
+    const key = nameKey(this.entry()?.text ?? this.initialText());
+    const payees = this.payees();
+    if (key === '' || payees === null) return null;
+    return payees.some((name) => nameKey(name) === key) ? 'existing' : 'new';
   });
+
+  protected readonly suggests = computed(
+    () => this.accounts().length > 0 || (this.payees() ?? []).length > 0,
+  );
+  /** Those that have suggestions. */
+  protected readonly groups = computed(() => {
+    // Text that wasn't typed is complete already, so it would hide the others.
+    const entry = this.entry();
+    const search = entry?.wasTyped ? nameKey(entry.text) : '';
+    const accounts = this.accounts().filter(({ name }) =>
+      nameKey(name).includes(search),
+    );
+    const payees = payeesFor(search, this.payees() ?? []);
+    const groups: { label: GroupLabel; suggestions: Suggestion[] }[] = [
+      {
+        label: 'yourAccounts',
+        suggestions: accounts.map(({ id, name }, position) => ({
+          id,
+          name,
+          position,
+        })),
+      },
+      {
+        label: 'payees',
+        suggestions: payees.map((name, index) => ({
+          name,
+          position: accounts.length + index,
+        })),
+      },
+    ];
+    return groups.filter(({ suggestions }) => suggestions.length > 0);
+  });
+  private readonly suggestions = computed(() =>
+    this.groups().flatMap(({ suggestions }) => suggestions),
+  );
   private readonly wantsSuggestions = signal(false);
   protected readonly isOpen = computed(
     () => this.wantsSuggestions() && this.suggestions().length > 0,
@@ -80,15 +141,20 @@ export class PayeeField {
 
   constructor() {
     afterNextRender(() => {
-      // The User may have replaced the saved Account before the app ran in the browser.
+      // The User may have typed before the app ran in the browser.
       const entered = this.field().nativeElement.value;
-      if (this.picked() && entered !== this.picked()?.name) {
-        this.pickedId.set(undefined);
+      if (entered !== this.initialText()) {
+        this.useTyped(entered);
       }
     });
+    // The transaction can be moved to another Account, which changes the ones that are offered.
     effect(() => {
-      // The transaction was moved to the Account that was picked, or to one in another currency.
-      if (this.pickedId() !== undefined && !this.picked()) this.enter('');
+      const entry = this.entry();
+      const named = entry?.wasTyped ? this.accountNamed(entry.text) : undefined;
+      if (named) this.accountId.set(named.id);
+      else if (this.accountId() !== undefined && !this.account()) {
+        this.replaceText('');
+      }
     });
     afterRenderEffect(() =>
       this.options()[this.active()]?.nativeElement.scrollIntoView({
@@ -98,22 +164,20 @@ export class PayeeField {
   }
 
   value(): PayeeValue {
-    const picked = this.picked();
-    // Not from the signal, which misses what was entered before the app ran in the browser.
-    return picked
-      ? { payee: '', otherAccountId: picked.id }
+    const account = this.account();
+    return account
+      ? { payee: '', otherAccountId: account.id }
       : { payee: this.field().nativeElement.value };
   }
 
-  protected type(text: string): void {
-    this.text.set(text);
-    this.pickedId.set(undefined);
+  protected onInput(text: string): void {
+    this.useTyped(text);
     this.active.set(-1);
-    this.wantsSuggestions.set(text.trim() !== '');
+    // Who removes the payee doesn't want another one, and the suggestions would cover the button to save.
+    this.wantsSuggestions.set(nameKey(text) !== '');
   }
 
   protected open(): void {
-    this.text.set(this.field().nativeElement.value);
     this.wantsSuggestions.set(true);
   }
 
@@ -122,9 +186,9 @@ export class PayeeField {
     this.active.set(-1);
   }
 
-  protected pick({ id, name }: OtherAccountView): void {
-    this.enter(name);
-    this.pickedId.set(id);
+  protected pick({ id, name }: Suggestion): void {
+    this.replaceText(name);
+    this.accountId.set(id);
   }
 
   protected press(event: KeyboardEvent): void {
@@ -156,10 +220,21 @@ export class PayeeField {
     event.preventDefault();
   }
 
-  private enter(text: string): void {
+  private useTyped(text: string): void {
+    this.entry.set({ text, wasTyped: true });
+    this.accountId.set(this.accountNamed(text)?.id);
+  }
+
+  private accountNamed(text: string): OtherAccountView | undefined {
+    const key = nameKey(text);
+    return this.accounts().find(({ name }) => nameKey(name) === key);
+  }
+
+  /** Replaces the text with one that the User didn't type. */
+  private replaceText(text: string): void {
     this.field().nativeElement.value = text;
-    this.text.set(text);
-    this.pickedId.set(undefined);
+    this.entry.set({ text, wasTyped: false });
+    this.accountId.set(undefined);
     this.close();
   }
 
@@ -172,4 +247,22 @@ export class PayeeField {
     const from = active === -1 && step === -1 ? 0 : active;
     this.active.set((from + step + count) % count);
   }
+}
+
+/** What two names have in common if they are the same, as the API decides it (ADR 0018). */
+function nameKey(name: string): string {
+  // Exactly what .NET's Trim() removes. JavaScript's trim() also removes U+FEFF, but not U+0085.
+  return name
+    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+    .toLowerCase();
+}
+
+/** Those that start with the text come before those that only contain it. Otherwise, they keep their order. */
+function payeesFor(search: string, payees: readonly string[]): string[] {
+  const found = payees.filter((name) => nameKey(name).includes(search));
+  const startsWithIt = (name: string) => nameKey(name).startsWith(search);
+  return [
+    ...found.filter(startsWithIt),
+    ...found.filter((name) => !startsWithIt(name)),
+  ].slice(0, maxPayees);
 }

@@ -163,7 +163,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct);
-            var other = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var other = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var id = await TransactionsApi.RecordAsync(browser, account, "Coffee", -350, new DateOnly(2026, 12, 1), ct);
             var version = await TransactionsApi.ReadVersionAsync(browser, id, ct);
 
@@ -224,7 +224,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
-            var target = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var target = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var opening = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions).GetProperty("id").GetGuid();
 
             using var read = await TransactionsApi.GetTransactionAsync(browser, opening, ct);
@@ -249,7 +249,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
         using (browser)
         {
             var from = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 10_000);
-            var to = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500);
+            var to = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 500, name: "Other");
             var id = await TransactionsApi.RecordAsync(
                 browser, from, "Coffee", -350, new DateOnly(2026, 12, 1), ct, acceptBeforeStart: true);
 

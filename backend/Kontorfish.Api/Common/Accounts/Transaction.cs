@@ -36,8 +36,18 @@ public sealed class Transaction
     /// <summary>What the User recognises it by. Only an opening transaction has none.</summary>
     public string? Title { get; set; }
 
-    /// <summary>Who was paid or who paid, if the User has entered it. Neither side of a transfer has one.</summary>
-    public string? Payee { get; set; }
+    /// <summary>
+    /// Who was paid or who paid, if the User has entered it. Neither side of a transfer has one. Only <see cref="Payees"/>
+    /// finds or creates one.
+    /// </summary>
+    public Payee? Payee { get; set; }
+
+    public Guid? PayeeId { get; private set; }
+
+    /// <summary>
+    /// The Workspace of the payee, or <c>null</c> without one. The database only accepts the Account's Workspace.
+    /// </summary>
+    public Guid? PayeeWorkspaceId { get; private set; }
 
     public string? Description { get; set; }
 

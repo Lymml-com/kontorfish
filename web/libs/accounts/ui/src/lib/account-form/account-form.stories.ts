@@ -263,6 +263,26 @@ export const Rejected = meta.story({
   },
 });
 
+/** The User can correct the name and try again. */
+export const NameTaken = meta.story({
+  args: {
+    account: { name: 'Visa', type: 'creditCard', currency: 'EUR' },
+    errors: [{ reason: 'invalidInput', code: 'name.taken', params: {} }],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('alert').textContent?.trim()).toBe(
+      'Another Account already has this name. Choose a different one.',
+    );
+
+    await userEvent.type(canvas.getByLabelText('Name'), ' 2');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'Visa 2' }),
+    );
+  },
+});
+
 /**
  * Codes this version doesn't know, a malformed request, for which the API sends none, and a limit without a currency,
  * because the request had none.
