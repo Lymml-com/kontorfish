@@ -20,7 +20,6 @@ export default defineMain({
         include: [
           '@angular/core',
           '@angular/common',
-          '@angular/forms',
           '@angular/router',
           '@angular/cdk/dialog',
           '@ngrx/signals',

@@ -9,7 +9,7 @@ using OpenTelemetry.Trace;
 
 namespace Microsoft.Extensions.Hosting;
 
-// Common Aspire services: service discovery, resilience, health checks and OpenTelemetry.
+// Common Aspire services: health checks and OpenTelemetry.
 // See https://aka.ms/aspire/service-defaults
 public static class Extensions
 {
@@ -21,14 +21,6 @@ public static class Extensions
         builder.ConfigureOpenTelemetry();
 
         builder.AddDefaultHealthChecks();
-
-        builder.Services.AddServiceDiscovery();
-
-        builder.Services.ConfigureHttpClientDefaults(http =>
-        {
-            http.AddStandardResilienceHandler();
-            http.AddServiceDiscovery();
-        });
 
         return builder;
     }
