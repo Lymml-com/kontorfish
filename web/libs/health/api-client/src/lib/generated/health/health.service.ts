@@ -5,15 +5,17 @@
  * OpenAPI spec version: 1.0.0
  */
 import { HttpClient } from '@angular/common/http';
-import type { HttpContext, HttpParams } from '@angular/common/http';
+import type {
+  HttpContext,
+  HttpHeaders,
+  HttpParams,
+} from '@angular/common/http';
 
 import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
 import type { GetHealthResponse } from '../model';
-
-import type { HttpHeaders } from '@angular/common/http';
 
 interface HttpClientOptions {
   readonly headers?: HttpHeaders | Record<string, string | string[]>;
