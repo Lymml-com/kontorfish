@@ -20,7 +20,7 @@ _German_: Bereich\
 _Avoid_: Account, profile, household
 
 **Account**:
-Anything with a balance of its own in one currency, such as a checking account, a credit card or cash. A card that spends directly from another Account, such as a debit card, is not an Account. Every Account belongs to exactly one Workspace.
+Anything with a balance of its own in one currency, such as a checking account, a credit card or cash. A card that spends directly from another Account, such as a debit card, is not an Account. Every Account belongs to exactly one Workspace, and no two in it have the same name.
 _German_: Konto\
 _Avoid_: Identity, wallet
 
@@ -43,6 +43,11 @@ _Avoid_: Credit, deposit, revenue
 Two linked transactions that move money from one Account to another in the same Workspace. The money stays within the Workspace, so a transfer is neither an expense nor income.
 _German_: Umbuchung\
 _Avoid_: Internal payment, rebooking, Überweisung
+
+**Payee**:
+The other party of an expense or income: the person or organisation outside the Workspace that the money goes to or comes from, such as a shop or an employer. A payee exists only while a transaction names it. A transfer has another Account instead.
+_German_: Zahlungspartner\
+_Avoid_: Counterparty, recipient, merchant, contact, Empfänger, Auftraggeber
 
 **Opening transaction**:
 The transaction that brings an Account to its starting balance: what it held at the start of the day the User began tracking it. An Account that started at zero has none.

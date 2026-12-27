@@ -1,6 +1,6 @@
 # 17. A transfer is two linked transactions
 
-- Status: accepted
+- Status: accepted, amended by [ADR 0018](0018-payees-exist-through-transactions.md)
 - Date: 2026-12-27
 
 ## Context
