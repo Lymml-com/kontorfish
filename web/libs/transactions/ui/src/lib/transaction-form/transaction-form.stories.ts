@@ -600,6 +600,26 @@ const pickAccount = async (
   );
 };
 
+/** The other side of a transfer that a recurring transaction created in "Savings". */
+export const RecurringTransfer = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    transaction: { ...toSavings, amount: 20000 },
+    recurringTransaction: { id: 'x', title: 'Monthly savings' },
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Edit transfer' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: 'Monthly savings' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+    );
+  },
+});
+
 export const EditTransfer = meta.story({
   args: { accounts: [savings, visa, wallet], transaction: toSavings },
   play: async ({ args, canvas, userEvent }) => {

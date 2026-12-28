@@ -385,6 +385,45 @@ export const AllShown = meta.story({
   },
 });
 
+/** Both sides of a transfer are marked, whichever of them the recurring transaction created. */
+export const RecurringTransfers = meta.story({
+  args: {
+    transactions: [
+      {
+        id: 'b',
+        type: 'ordinary',
+        date: '2026-12-02',
+        amount: -20000,
+        title: 'Savings plan',
+        payee: null,
+        otherAccount: { id: '2', name: 'Savings' },
+        recurringTransactionId: 'x',
+      },
+      {
+        id: 'a',
+        type: 'ordinary',
+        date: '2026-12-01',
+        amount: 5000,
+        title: 'Pocket money',
+        payee: null,
+        otherAccount: { id: '3', name: 'Checking' },
+        recurringTransactionId: 'y',
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [, to, from] = canvas.getAllByRole('row');
+    await expect(within(to).getByText('Recurring')).toBeVisible();
+    await expect(
+      within(to).getByRole('link', { name: 'Savings' }),
+    ).toBeVisible();
+    await expect(within(from).getByText('Recurring')).toBeVisible();
+    await expect(
+      within(from).getByRole('link', { name: 'Checking' }),
+    ).toBeVisible();
+  },
+});
+
 /** Instead of a payee, a transfer shows where the money goes or comes from, which leads to that Account. */
 export const Transfers = meta.story({
   args: {
@@ -418,6 +457,7 @@ export const Transfers = meta.story({
       '← Checking',
     );
     await expect(canvas.queryByText('Unknown payee')).toBeNull();
+    await expect(canvas.queryByText('Recurring')).toBeNull();
     await expect(within(to).getByRole('img', { name: 'To' })).toBeVisible();
     await expect(within(from).getByRole('img', { name: 'From' })).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Savings' })).toHaveAttribute(

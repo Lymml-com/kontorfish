@@ -1583,7 +1583,7 @@
               "null",
               "string"
             ],
-            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
             "format": "uuid"
           }
         }
@@ -2444,7 +2444,7 @@
                 "type": "null"
               },
               {
-                "description": "The recurring transaction that created it, or `null` if there is none.",
+                "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
                 "$ref": "#/components/schemas/GetTransactionRecurringTransaction"
               }
             ]
@@ -2848,7 +2848,7 @@
               "null",
               "string"
             ],
-            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
             "format": "uuid"
           }
         }

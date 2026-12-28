@@ -46,7 +46,9 @@ public sealed record TransactionsAccount(
 /// <param name="OtherAccount">
 /// If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
 /// </param>
-/// <param name="RecurringTransactionId">The recurring transaction that created it, or <c>null</c> if there is none.</param>
+/// <param name="RecurringTransactionId">
+/// The recurring transaction that created it or the other side of its transfer, or <c>null</c> if there is none.
+/// </param>
 public sealed record ListedTransaction(
     Guid Id,
     TransactionType Type,
