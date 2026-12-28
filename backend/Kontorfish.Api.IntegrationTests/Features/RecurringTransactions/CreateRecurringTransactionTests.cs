@@ -41,9 +41,9 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal(JsonValueKind.Null, shown.GetProperty("projectedBalance").ValueKind);
 
             await using var db = await Database.OpenAsync(app, ct);
-            var stored = Assert.Single(await db.RecurringTransactions.ToListAsync(ct));
+            var stored = Assert.Single(await db.RecurringTransactions.Include(r => r.Payee).ToListAsync(ct));
             Assert.Equal(
-                ("Rent", "Landlord", "Flat\n3", tomorrow.AddYears(1)), (stored.Title, stored.Payee, stored.Description, stored.EndDate));
+                ("Rent", "Landlord", "Flat\n3", tomorrow.AddYears(1)), (stored.Title, stored.Payee?.Name, stored.Description, stored.EndDate));
             Assert.Equal(
                 (3, IntervalUnit.Months, tomorrow, tomorrow.Day, "Etc/UTC"),
                 (stored.IntervalCount, stored.IntervalUnit, stored.NextDate, stored.OriginalDay, stored.TimeZone));

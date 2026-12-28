@@ -62,18 +62,18 @@ public static class DueTransactions
 
     /// <summary>
     /// Adds a transaction for every date up to and including today that hasn't been handled, and moves on to the next date.
-    /// The caller saves both together, and holds the lock unless the recurring transaction is new. If something is due, finds
-    /// or creates its payee, whose lock has to be the last one taken (see <see cref="Payees"/>).
+    /// The caller saves both together, and holds the lock unless the recurring transaction is new. It needs no
+    /// lock on the payees, because the recurring transaction itself keeps its payee from being deleted.
     /// </summary>
     /// <param name="db">Has to be in a database transaction and track the recurring transaction.</param>
     /// <param name="recurring">The recurring transaction, whose time zone decides which day is today.</param>
     /// <param name="now">The current moment.</param>
-    /// <param name="cancellationToken">Cancels waiting and saving.</param>
+    /// <param name="cancellationToken">Cancels reading.</param>
     public static async Task CreateDueAsync(
         this KontorfishDbContext db, RecurringTransaction recurring, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var today = TimeZoneInfo.FindSystemTimeZoneById(recurring.TimeZone).DayAt(now);
-        var payee = IsDue() ? await db.FindOrCreatePayeeAsync(recurring.AccountId, recurring.Payee, cancellationToken) : null;
+        var payee = IsDue() ? await db.LoadPayeeAsync(recurring, cancellationToken) : null;
         while (IsDue())
         {
             db.Transactions.Add(new Transaction
@@ -94,6 +94,20 @@ public static class DueTransactions
         }
 
         bool IsDue() => recurring.NextDate <= today && !recurring.IsEnded;
+    }
+
+    /// <summary>
+    /// The payee of a recurring transaction, which <see cref="LockRecurringTransactionAsync"/> doesn't read. Reads it only
+    /// the first time.
+    /// </summary>
+    /// <param name="db">Has to track the recurring transaction.</param>
+    /// <param name="recurring">The recurring transaction, which has to be locked unless it is new.</param>
+    /// <param name="cancellationToken">Cancels reading.</param>
+    public static async Task<Payee?> LoadPayeeAsync(
+        this KontorfishDbContext db, RecurringTransaction recurring, CancellationToken cancellationToken)
+    {
+        await db.Entry(recurring).Reference(r => r.Payee).LoadAsync(cancellationToken);
+        return recurring.Payee;
     }
 
     /// <summary>

@@ -35,7 +35,7 @@ public static class RecurringTransactionChange
         var (shownNextDate, shownOriginalDay) = (recurring.NextDate, recurring.OriginalDay);
         if (request.ApplyTo is ApplyTo.All)
         {
-            // Before creating what is due, which can lock the payees: that lock has to be the last one.
+            // Before the payees, whose lock has to be the last one.
             await db.LockCreatedAndOtherSidesAsync(recurring.Id, cancellationToken);
         }
 
@@ -68,8 +68,15 @@ public static class RecurringTransactionChange
             return errors;
         }
 
+        var payeeBefore = await db.LoadPayeeAsync(recurring, cancellationToken);
+        if (await db.IsNameOfAsync(payeeBefore, texts.Payee, cancellationToken))
+        {
+            // Another spelling means the same payee, which keeps its own.
+            texts = texts with { Payee = payeeBefore?.Name };
+        }
+
         var before = new PassedOn(
-            recurring.Amount, new TransactionTexts(recurring.Title, recurring.Payee, recurring.Description));
+            recurring.Amount, new TransactionTexts(recurring.Title, payeeBefore?.Name, recurring.Description));
         var after = new PassedOn(request.Amount!.Value, texts);
         if (after != before)
         {
@@ -89,18 +96,18 @@ public static class RecurringTransactionChange
                 }
 
                 await OverwriteTextsAsync(created, before.Texts, after.Texts, cancellationToken);
-                if (after.Texts.Payee != before.Texts.Payee)
-                {
-                    await db.OverwritePayeeAsync(recurring, after.Texts.Payee, cancellationToken);
-                }
             }
         }
 
         recurring.AccountId = request.AccountId;
         recurring.Amount = after.Amount;
         recurring.Title = texts.Title;
-        recurring.Payee = texts.Payee;
         recurring.Description = texts.Description;
+        if (after.Texts.Payee != before.Texts.Payee)
+        {
+            await db.ChangePayeeAsync(recurring, after.Texts.Payee, request.ApplyTo is ApplyTo.All, cancellationToken);
+        }
+
         await db.CreateDueAsync(recurring, now, cancellationToken);
         return [];
     }
@@ -139,24 +146,27 @@ public static class RecurringTransactionChange
     }
 
     /// <summary>
-    /// Gives the payee to every transaction it applies to and deletes those that no transaction names any more. The caller
-    /// has locked the transactions and hasn't changed the recurring transaction's Account yet.
+    /// Finds or creates the payee, gives it to the recurring transaction and, for all, to every created transaction it applies
+    /// to, and deletes those that nothing names any more. Saves everything. For all, the caller has locked the transactions.
     /// </summary>
-    private static async Task OverwritePayeeAsync(
-        this KontorfishDbContext db, RecurringTransaction recurring, string? name, CancellationToken cancellationToken)
+    private static async Task ChangePayeeAsync(
+        this KontorfishDbContext db, RecurringTransaction recurring, string? name, bool forAll, CancellationToken cancellationToken)
     {
         await db.LockPayeesOfAccountAsync(recurring.AccountId, cancellationToken);
-        var affected = db.CreatedBy(recurring.Id).WithoutTransfers();
-        var previousIds = await affected
-            .Where(transaction => transaction.PayeeId != null)
-            .Select(transaction => transaction.PayeeId!.Value)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        // Without any, a new payee would be left that no transaction names.
-        var payee = await affected.AnyAsync(cancellationToken)
-            ? await db.FindOrCreatePayeeAsync(recurring.AccountId, name, cancellationToken)
-            : null;
-        await affected.ExecuteUpdateAsync(update => update.SetPayee(payee), cancellationToken);
+        List<Guid> previousIds = recurring.PayeeId is { } previousId ? [previousId] : [];
+        recurring.ChangePayee(await db.FindOrCreatePayeeAsync(recurring.AccountId, name, cancellationToken));
+        if (forAll)
+        {
+            var affected = db.CreatedBy(recurring.Id).WithoutTransfers();
+            previousIds.AddRange(await affected
+                .Where(transaction => transaction.PayeeId != null)
+                .Select(transaction => transaction.PayeeId!.Value)
+                .Distinct()
+                .ToListAsync(cancellationToken));
+            await affected.ExecuteUpdateAsync(update => update.SetPayee(recurring.Payee), cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
         await db.DeleteUnusedPayeesAsync(previousIds, cancellationToken);
     }
 

@@ -69,6 +69,85 @@ public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Recurring_transactions_and_the_worker_never_lose_a_payee_that_others_stop_naming()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            for (var round = 0; round < 20; round++)
+            {
+                var (shared, next) = ($"P{round}", $"P{round + 1}");
+                var transaction = await PayeesApi.RecordAsync(browser, account, shared, ct);
+                var weekly = RecurringTransactionsApi.Weekly(shared, TransactionsApi.Today.AddDays(7));
+                var deleted = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
+                var edited = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
+                var due = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
+                await db.RecurringTransactions.Where(r => r.Id == due)
+                    .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);
+
+                // What the worker does.
+                await using var worker = await Database.OpenAsync(app, ct);
+                var creating = worker.CreateDueAsync(due, TimeProvider.System, ct);
+                var responses = await Task.WhenAll(
+                    TransactionsApi.DeleteAsync(browser, transaction, ct),
+                    RecurringTransactionsApi.DeleteAsync(browser, deleted, ct),
+                    RecurringTransactionsApi.PutAsync(
+                        browser, edited, RecurringTransactionsApi.Edit(account, next, TransactionsApi.Today.AddDays(7)), ct),
+                    // Rejected if the worker has moved it on since the version was read.
+                    RecurringTransactionsApi.DeleteAsync(browser, due, ct),
+                    RecurringTransactionsApi.PostAsync(
+                        browser, account, RecurringTransactionsApi.Weekly(next.ToLowerInvariant(), TransactionsApi.Today), ct));
+                await creating;
+
+                Assert.Equal(
+                    [HttpStatusCode.NoContent, HttpStatusCode.NoContent, HttpStatusCode.NoContent, HttpStatusCode.Created],
+                    ((HttpResponseMessage[])[.. responses[..3], responses[4]]).Select(r => r.StatusCode));
+                Assert.True(responses[3].StatusCode is HttpStatusCode.NoContent or HttpStatusCode.Conflict, $"{responses[3]}");
+                Assert.DoesNotContain(0, await MentionsAsync(db, ct));
+                Assert.False(await db.Transactions.AnyAsync(t => t.PayeeId == null, ct));
+                Assert.False(await db.RecurringTransactions.AnyAsync(r => r.PayeeId == null, ct));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_recurring_transaction_that_stops_naming_a_payee_waits_for_whoever_names_it(bool deletes)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var next = TransactionsApi.Today.AddDays(7);
+            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("Rewe", next), ct);
+            var edited = await PayeesApi.RecordAsync(browser, account, null, ct);
+            var version = await RecurringTransactionsApi.ReadVersionAsync(browser, rule, ct);
+
+            // What an edit of a transaction does, held up before it is committed.
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var naming = await db.Database.BeginTransactionAsync(ct);
+            await db.LockSidesAsync(edited, ct);
+            var payee = await db.FindOrCreatePayeeAsync(account, "Rewe", ct);
+            await db.Transactions.Where(t => t.Id == edited).ExecuteUpdateAsync(update => update.SetPayee(payee), ct);
+            var removing = deletes
+                ? RecurringTransactionsApi.DeleteAsync(browser, rule, ct, version)
+                : RecurringTransactionsApi.PutAsync(browser, rule, RecurringTransactionsApi.Edit(account, null, next), ct, version);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.False(removing.IsCompleted);
+            await naming.CommitAsync(ct);
+
+            using var removed = await removing;
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+            Assert.Equal("Rewe", await PayeesApi.ReadAsync(browser, edited, ct));
+        }
+    }
+
+    [Fact]
     public async Task Naming_a_payee_waits_for_whoever_deletes_it_and_then_creates_it_again()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -190,7 +269,9 @@ public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
         }
     }
 
-    /// <summary>How many transactions name each payee.</summary>
+    /// <summary>How many transactions and recurring transactions name each payee.</summary>
     private static Task<List<int>> MentionsAsync(KontorfishDbContext db, CancellationToken ct) =>
-        db.Payees.Select(payee => db.Transactions.Count(t => t.PayeeId == payee.Id)).ToListAsync(ct);
+        db.Payees
+            .Select(payee => db.Transactions.Count(t => t.PayeeId == payee.Id) + db.RecurringTransactions.Count(r => r.PayeeId == payee.Id))
+            .ToListAsync(ct);
 }

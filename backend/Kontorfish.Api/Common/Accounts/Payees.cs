@@ -36,11 +36,11 @@ public static class Payees
 
     /// <summary>
     /// The payee with this name, ignoring case, in the Workspace of an Account, or a new one, which is saved at once. Takes the
-    /// lock on the Workspace's payees. Commit it together with a transaction that names it. Without a name, there is no payee,
+    /// lock on the Workspace's payees. Commit it together with what names it. Without a name, there is no payee,
     /// and it does nothing.
     /// </summary>
     /// <param name="db">Has to be in a database transaction. Saves everything it tracks.</param>
-    /// <param name="accountId">The Account of the transaction.</param>
+    /// <param name="accountId">The Account of the transaction or recurring transaction.</param>
     /// <param name="name">The name as <see cref="TransactionTexts"/> reads it: without surrounding spaces, or <c>null</c>.</param>
     /// <param name="cancellationToken">Cancels waiting and saving.</param>
     public static async Task<Payee?> FindOrCreatePayeeAsync(
@@ -66,6 +66,16 @@ public static class Payees
         return created;
     }
 
+    /// <summary>
+    /// Whether the name means this payee, ignoring case, or there is neither. Only the database decides that, so that it is
+    /// the same as in <see cref="FindOrCreatePayeeAsync"/>.
+    /// </summary>
+    public static async Task<bool> IsNameOfAsync(
+        this KontorfishDbContext db, Payee? payee, string? name, CancellationToken cancellationToken) =>
+        name == payee?.Name
+        || (payee is not null && name is not null && await db.Payees.AnyAsync(
+            other => other.Id == payee.Id && SameName.KeyOf(other.Name) == SameName.KeyOf(name), cancellationToken));
+
     /// <summary>Sets both columns of the payee, or empties them without one.</summary>
     public static UpdateSettersBuilder<Transaction> SetPayee(this UpdateSettersBuilder<Transaction> update, Payee? payee)
     {
@@ -76,12 +86,14 @@ public static class Payees
     }
 
     /// <summary>
-    /// Deletes those of these payees that no transaction names any more. The caller holds the lock on their Workspace's
-    /// payees and has saved what removes the mentions.
+    /// Deletes those of these payees that no transaction and no recurring transaction names any more. The caller holds the lock
+    /// on their Workspace's payees and has saved what removes the mentions.
     /// </summary>
     public static Task DeleteUnusedPayeesAsync(
         this KontorfishDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         db.Payees
-            .Where(payee => ids.Contains(payee.Id) && !db.Transactions.Any(transaction => transaction.PayeeId == payee.Id))
+            .Where(payee => ids.Contains(payee.Id)
+                && !db.Transactions.Any(transaction => transaction.PayeeId == payee.Id)
+                && !db.RecurringTransactions.Any(recurring => recurring.PayeeId == payee.Id))
             .ExecuteDeleteAsync(cancellationToken);
 }

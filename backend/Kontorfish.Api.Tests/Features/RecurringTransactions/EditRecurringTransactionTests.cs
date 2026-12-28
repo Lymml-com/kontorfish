@@ -208,7 +208,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
     }
 
     [Fact]
-    public async Task Transfers_need_no_choice_for_a_new_payee_and_dont_count_for_it()
+    public async Task Transfers_dont_count_for_a_new_payee()
     {
         var ct = TestContext.Current.CancellationToken;
         var rent = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
@@ -221,10 +221,6 @@ public sealed class EditRecurringTransactionTests : IDisposable
         Assert.Equal(1, await CountAsync(Unchanged(rent) with { Payee = "Bank" }));
         Assert.Equal(2, await CountAsync(Unchanged(rent) with { Payee = "Bank", Amount = -130_000 }));
         Assert.Equal(2, await CountAsync(Unchanged(rent) with { Payee = "Bank", Title = "Flat" }));
-
-        await TurnIntoTransferAsync(created[1]);
-        await EditAsync(rent, Unchanged(rent) with { Payee = "Bank" });
-        Assert.Equal("Bank", rent.Payee);
 
         async Task TurnIntoTransferAsync(Transaction transaction)
         {
@@ -328,7 +324,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         recurring.IntervalUnit,
         recurring.NextDate,
         recurring.EndDate,
-        recurring.Payee,
+        recurring.Payee?.Name,
         recurring.Description);
 
     private async Task EditAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>

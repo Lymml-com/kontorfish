@@ -20,7 +20,7 @@ public sealed class GetRecurringTransactionHandler(KontorfishDbContext db)
                     new GetRecurringTransactionAccount(account.Id, account.Name, account.Currency),
                     recurring.Amount,
                     recurring.Title,
-                    recurring.Payee,
+                    recurring.Payee == null ? null : recurring.Payee.Name,
                     recurring.Description,
                     recurring.IntervalCount,
                     recurring.IntervalUnit,

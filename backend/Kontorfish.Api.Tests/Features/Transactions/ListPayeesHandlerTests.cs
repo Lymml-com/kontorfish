@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.Features.Transactions.ListPayees;
 using Kontorfish.Api.Tests.Testing;
@@ -28,6 +29,30 @@ public sealed class ListPayeesHandlerTests : IDisposable
         await AddTransactionAsync(account, payee: null, enteredOn: 5, date: 5);
 
         Assert.Equal(["Rewe", "Landlord", "Bakery"], (await HandleAsync(null))?.Names);
+    }
+
+    [Fact]
+    public async Task Lists_the_payees_that_only_recurring_transactions_name_last()
+    {
+        var account = await AddAccountAsync(Alice);
+        var gym = AddPayee(account, "Gym");
+        _db.RecurringTransactions.Add(new RecurringTransaction
+        {
+            AccountId = account.Id,
+            Amount = -100,
+            Currency = "EUR",
+            Title = "Membership",
+            Payee = gym,
+            IntervalCount = 1,
+            IntervalUnit = IntervalUnit.Months,
+            NextDate = new DateOnly(2027, 1, 1),
+            OriginalDay = 1,
+            TimeZone = "UTC",
+        });
+        await AddTransactionAsync(account, AddPayee(account, "Rewe"), enteredOn: 1, date: 1);
+        await AddTransactionAsync(account, AddPayee(account, "Bakery"), enteredOn: 2, date: 1);
+
+        Assert.Equal(["Bakery", "Rewe", "Gym"], (await HandleAsync(null))?.Names);
     }
 
     [Fact]

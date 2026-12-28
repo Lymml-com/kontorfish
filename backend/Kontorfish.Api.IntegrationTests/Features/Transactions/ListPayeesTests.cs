@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
+using Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Transactions;
 
@@ -29,6 +30,15 @@ public sealed class ListPayeesTests(SharedApp sharedApp)
 
             await RecordAsync(savings, "rewe", "2026-10-01");
             Assert.Equal(["Rewe", "Landlord", "Bakery"], await ListNamesAsync(browser, ct));
+
+            // Those that no transaction names come last, but one with both keeps its place.
+            foreach (var payee in (string[])["Gym", "Bakery"])
+            {
+                await RecurringTransactionsApi.SetUpAsync(
+                    browser, wallet, RecurringTransactionsApi.Weekly(payee, TransactionsApi.Today.AddDays(1)), ct);
+            }
+
+            Assert.Equal(["Rewe", "Landlord", "Bakery", "Gym"], await ListNamesAsync(browser, ct));
         }
 
         async Task<Guid> RecordAsync(Guid account, string? payee, string date)

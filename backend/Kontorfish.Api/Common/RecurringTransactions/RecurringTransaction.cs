@@ -1,3 +1,5 @@
+using Kontorfish.Api.Common.Accounts;
+
 namespace Kontorfish.Api.Common.RecurringTransactions;
 
 /// <summary>
@@ -18,7 +20,18 @@ public sealed class RecurringTransaction
 
     public required string Title { get; set; }
 
-    public string? Payee { get; set; }
+    /// <summary>
+    /// Who is paid or who pays, if the User has entered it. Naming one keeps it alive (ADR 0019). Only <see cref="Payees"/>
+    /// finds or creates one. Change it with <see cref="ChangePayee"/>.
+    /// </summary>
+    public Payee? Payee { get; set; }
+
+    public Guid? PayeeId { get; private set; }
+
+    /// <summary>
+    /// The Workspace of the payee, or <c>null</c> without one. The database only accepts the Account's Workspace.
+    /// </summary>
+    public Guid? PayeeWorkspaceId { get; private set; }
 
     public string? Description { get; set; }
 
@@ -59,6 +72,13 @@ public sealed class RecurringTransaction
 
     /// <summary>Whether it creates nothing any more, unless its dates are changed.</summary>
     public bool IsEnded => NextDate > EndDate;
+
+    public void ChangePayee(Payee? payee)
+    {
+        Payee = payee;
+        // EF Core wouldn't empty the Workspace, because it also belongs to the foreign key to the Account.
+        (PayeeId, PayeeWorkspaceId) = (payee?.Id, payee?.WorkspaceId);
+    }
 
     /// <summary>Marks <see cref="NextDate"/> as handled and goes to the one after it.</summary>
     public void MoveOn()

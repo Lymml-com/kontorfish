@@ -38,6 +38,9 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             return new InvalidInput(errors);
         }
 
+        // Keeps the payee from being deleted until the recurring transaction that names it is saved.
+        await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var payee = await db.FindOrCreatePayeeAsync(account.Id, texts.Payee, cancellationToken);
         var firstDate = request.FirstDate!.Value;
         var recurring = new RecurringTransaction
         {
@@ -45,7 +48,7 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             Amount = request.Amount!.Value,
             Currency = account.Currency,
             Title = texts.Title,
-            Payee = texts.Payee,
+            Payee = payee,
             Description = texts.Description,
             IntervalCount = (int)request.IntervalCount!.Value,
             IntervalUnit = request.IntervalUnit!.Value,
@@ -54,8 +57,6 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             EndDate = request.EndDate,
             TimeZone = request.TimeZone,
         };
-        // Keeps the payee from being deleted until the transaction that names it is saved.
-        await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.RecurringTransactions.Add(recurring);
         await db.CreateDueAsync(recurring, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

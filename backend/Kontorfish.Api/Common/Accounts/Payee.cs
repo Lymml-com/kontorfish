@@ -1,8 +1,8 @@
 namespace Kontorfish.Api.Common.Accounts;
 
 /// <summary>
-/// The other party of expenses and income, outside the Workspace. It exists only while a transaction names it (ADR 0018), so
-/// only <see cref="Payees"/> creates and deletes one.
+/// The other party of expenses and income, outside the Workspace. It exists only while a transaction or a
+/// recurring transaction names it (ADR 0019), so only <see cref="Payees"/> creates and deletes one.
 /// </summary>
 public sealed class Payee
 {
