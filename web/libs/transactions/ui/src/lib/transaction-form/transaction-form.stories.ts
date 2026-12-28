@@ -190,7 +190,7 @@ export const Transfer = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toHaveAccessibleDescription(
-      /^Optional\. Type or pick one of your Accounts to record a transfer\.\s*$/,
+      /^Optional\. For a transfer, type or pick one of your Accounts\.\s*$/,
     );
     await expect(payee).toHaveAttribute('aria-expanded', 'false');
     await userEvent.type(canvas.getByLabelText('Amount'), '200');

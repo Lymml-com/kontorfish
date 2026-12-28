@@ -3,8 +3,8 @@ using Kontorfish.Api.Common.Accounts;
 namespace Kontorfish.Api.Common.RecurringTransactions;
 
 /// <summary>
-/// A rule that adds the same expense or income to an Account at regular intervals (ADR 0015). It is not a transaction and
-/// never counts towards a balance.
+/// A rule that adds the same expense, income or transfer at regular intervals (ADR 0015, ADR 0019). It is not a transaction
+/// and never counts towards a balance.
 /// </summary>
 public sealed class RecurringTransaction
 {
@@ -32,6 +32,18 @@ public sealed class RecurringTransaction
     /// The Workspace of the payee, or <c>null</c> without one. The database only accepts the Account's Workspace.
     /// </summary>
     public Guid? PayeeWorkspaceId { get; private set; }
+
+    /// <summary>
+    /// The Account that the other sides are added to if it creates transfers, otherwise <c>null</c>. The database only accepts
+    /// a different one in the same Workspace with the same currency, and only without a payee. Change it with
+    /// <see cref="ChangeOtherAccount"/>.
+    /// </summary>
+    public Guid? OtherAccountId { get; private set; }
+
+    /// <summary>
+    /// The Workspace of the other Account, or <c>null</c> without one. The database only accepts the Account's Workspace.
+    /// </summary>
+    public Guid? OtherAccountWorkspaceId { get; private set; }
 
     public string? Description { get; set; }
 
@@ -79,6 +91,10 @@ public sealed class RecurringTransaction
         // EF Core wouldn't empty the Workspace, because it also belongs to the foreign key to the Account.
         (PayeeId, PayeeWorkspaceId) = (payee?.Id, payee?.WorkspaceId);
     }
+
+    /// <param name="other">An Account that follows the rules in <see cref="OtherAccountInput"/>, or <c>null</c> for none.</param>
+    public void ChangeOtherAccount(Account? other) =>
+        (OtherAccountId, OtherAccountWorkspaceId) = (other?.Id, other?.WorkspaceId);
 
     /// <summary>Marks <see cref="NextDate"/> as handled and goes to the one after it.</summary>
     public void MoveOn()

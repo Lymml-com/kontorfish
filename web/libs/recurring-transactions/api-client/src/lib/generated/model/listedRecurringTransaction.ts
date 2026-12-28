@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { IntervalUnit } from './intervalUnit';
+import type { OtherAccount } from './otherAccount';
 import type { RecurringTransactionAccount } from './recurringTransactionAccount';
 
 export interface ListedRecurringTransaction {
@@ -21,6 +22,7 @@ export interface ListedRecurringTransaction {
    * @nullable
    */
   payee: string | null;
+  otherAccount: null | OtherAccount;
   /** It repeats every this many units. */
   intervalCount: number;
   /** What IntervalCount counts. */

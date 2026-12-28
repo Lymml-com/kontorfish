@@ -27,6 +27,7 @@ public sealed class GetRecurringTransactionHandlerTests : IDisposable
                 -120_000,
                 "Rent",
                 "Landlord",
+                null,
                 "Flat 3",
                 3,
                 IntervalUnit.Months,
@@ -34,6 +35,27 @@ public sealed class GetRecurringTransactionHandlerTests : IDisposable
                 new DateOnly(2027, 12, 31),
                 0),
             await HandleAsync(rent.Id));
+    }
+
+    [Fact]
+    public async Task Names_the_other_Account_if_it_creates_transfers()
+    {
+        var plan = await AddAsync(Alice);
+        var savings = new Account
+        {
+            WorkspaceId = plan.PayeeWorkspaceId!.Value,
+            Name = "Savings",
+            Type = AccountType.Savings,
+            Currency = "EUR",
+        };
+        _db.Accounts.Add(savings);
+        plan.ChangePayee(null);
+        plan.ChangeOtherAccount(savings);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var read = await HandleAsync(plan.Id);
+
+        Assert.Equal((null, new OtherAccount(savings.Id, "Savings")), (read!.Payee, read.OtherAccount));
     }
 
     [Fact]

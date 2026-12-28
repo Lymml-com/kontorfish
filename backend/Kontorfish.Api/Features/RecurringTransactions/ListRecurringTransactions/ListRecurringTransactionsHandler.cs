@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,10 @@ public sealed class ListRecurringTransactionsHandler(KontorfishDbContext db)
                     Recurring = recurring,
                     account.Name,
                     Payee = recurring.Payee == null ? null : recurring.Payee.Name,
+                    OtherAccount = db.Accounts
+                        .Where(other => other.Id == recurring.OtherAccountId)
+                        .Select(other => new OtherAccount(other.Id, other.Name))
+                        .SingleOrDefault(),
                 })
             .ToListAsync(cancellationToken);
         // Not in SQL, where the order of the titles would depend on the collation of the self-hoster's database.
@@ -43,6 +48,7 @@ public sealed class ListRecurringTransactionsHandler(KontorfishDbContext db)
                     item.Recurring.Amount,
                     item.Recurring.Title,
                     item.Payee,
+                    item.OtherAccount,
                     item.Recurring.IntervalCount,
                     item.Recurring.IntervalUnit,
                     item.Recurring.NextDate,

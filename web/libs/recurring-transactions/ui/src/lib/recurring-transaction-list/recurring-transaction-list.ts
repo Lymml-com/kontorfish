@@ -11,6 +11,7 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  OtherAccountView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { IntervalUnitView } from '../interval-unit';
@@ -23,6 +24,8 @@ export interface RecurringTransactionView {
   amount: number;
   title: string;
   payee: string | null;
+  /** If it creates transfers, where the money goes to or, if the amount is positive, comes from. */
+  otherAccount: OtherAccountView | null;
   intervalCount: number;
   intervalUnit: IntervalUnitView;
   /** A calendar day, such as `2026-12-31`. Not shown if it has ended. */

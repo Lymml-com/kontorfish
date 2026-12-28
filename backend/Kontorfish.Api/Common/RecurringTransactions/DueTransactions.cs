@@ -62,7 +62,7 @@ public static class DueTransactions
 
     /// <summary>
     /// Adds a transaction for every date up to and including today that hasn't been handled, and moves on to the next date.
-    /// The caller saves both together, and holds the lock unless the recurring transaction is new. It needs no
+    /// With another Account, each is a transfer with both sides. The caller saves everything together, and holds the lock unless the recurring transaction is new. It needs no
     /// lock on the payees, because the recurring transaction itself keeps its payee from being deleted.
     /// </summary>
     /// <param name="db">Has to be in a database transaction and track the recurring transaction.</param>
@@ -76,7 +76,7 @@ public static class DueTransactions
         var payee = IsDue() ? await db.LoadPayeeAsync(recurring, cancellationToken) : null;
         while (IsDue())
         {
-            db.Transactions.Add(new Transaction
+            var created = new Transaction
             {
                 AccountId = recurring.AccountId,
                 RecurringTransactionId = recurring.Id,
@@ -89,7 +89,13 @@ public static class DueTransactions
                 Description = recurring.Description,
                 CreatedAt = now.ToUniversalTime(),
                 TimeZone = recurring.TimeZone,
-            });
+            };
+            db.Transactions.Add(created);
+            if (recurring.OtherAccountId is { } otherAccountId)
+            {
+                db.AddOtherSide(created, otherAccountId);
+            }
+
             recurring.MoveOn();
         }
 

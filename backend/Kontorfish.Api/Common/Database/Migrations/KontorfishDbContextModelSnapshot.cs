@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228113158_RecurringPayees";
+    public override string LastMigrationId => "20261228114736_RecurringTransfers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -333,6 +333,12 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("OriginalDay")
                     .HasColumnType("integer");
 
+                b.Property<Guid?>("OtherAccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("OtherAccountWorkspaceId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid?>("PayeeId")
                     .HasColumnType("uuid");
 
@@ -358,12 +364,20 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AccountId", "Currency");
 
+                b.HasIndex("AccountId", "OtherAccountWorkspaceId");
+
                 b.HasIndex("AccountId", "PayeeWorkspaceId");
+
+                b.HasIndex("OtherAccountId", "Currency");
+
+                b.HasIndex("OtherAccountId", "OtherAccountWorkspaceId");
 
                 b.HasIndex("PayeeId", "PayeeWorkspaceId");
 
                 b.ToTable("RecurringTransactions", t =>
                     {
+                        t.HasCheckConstraint("CK_RecurringTransactions_OtherAccount", "(\"OtherAccountId\" IS NULL) = (\"OtherAccountWorkspaceId\" IS NULL) AND (\"OtherAccountId\" IS NULL OR (\"OtherAccountId\" <> \"AccountId\" AND \"PayeeId\" IS NULL))");
+
                         t.HasCheckConstraint("CK_RecurringTransactions_Payee", "(\"PayeeId\" IS NULL) = (\"PayeeWorkspaceId\" IS NULL)");
                     });
             });
@@ -547,7 +561,25 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
                     .WithMany()
+                    .HasForeignKey("AccountId", "OtherAccountWorkspaceId")
+                    .HasPrincipalKey("Id", "WorkspaceId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
+                    .WithMany()
                     .HasForeignKey("AccountId", "PayeeWorkspaceId")
+                    .HasPrincipalKey("Id", "WorkspaceId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("OtherAccountId", "Currency")
+                    .HasPrincipalKey("Id", "Currency")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("OtherAccountId", "OtherAccountWorkspaceId")
                     .HasPrincipalKey("Id", "WorkspaceId")
                     .OnDelete(DeleteBehavior.Restrict);
 

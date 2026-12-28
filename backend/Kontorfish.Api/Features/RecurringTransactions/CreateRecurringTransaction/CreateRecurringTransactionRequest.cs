@@ -15,6 +15,10 @@ namespace Kontorfish.Api.Features.RecurringTransactions.CreateRecurringTransacti
 /// <param name="EndDate">The last day it can be due, or <c>null</c> if it goes on.</param>
 /// <param name="Payee">Who is paid or who pays.</param>
 /// <param name="Description">Anything else the User wants to remember.</param>
+/// <param name="OtherAccountId">
+/// Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a
+/// transfer: a transaction in its own Account and one with the opposite amount in the other Account.
+/// </param>
 public sealed record CreateRecurringTransactionRequest(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long? Amount,
     string? Title,
@@ -24,4 +28,5 @@ public sealed record CreateRecurringTransactionRequest(
     string TimeZone,
     DateOnly? EndDate = null,
     string? Payee = null,
-    string? Description = null);
+    string? Description = null,
+    Guid? OtherAccountId = null);

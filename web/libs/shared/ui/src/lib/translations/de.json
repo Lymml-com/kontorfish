@@ -15,10 +15,12 @@
   "cancel": "Abbrechen",
   "optional": "Optional.",
   "payee": "Zahlungspartner",
-  "payeeHint": "Optional. Gib eines deiner Konten ein oder wähle es aus, um eine Umbuchung zu erfassen.",
+  "payeeHint": "Optional. Für eine Umbuchung gibst du eines deiner Konten ein oder wählst es aus.",
   "suggestions": "Vorschläge",
   "yourAccounts": "Deine Konten",
   "payees": "Zahlungspartner",
   "existingPayee": "Diesen Zahlungspartner gibt es schon.",
-  "newPayee": "Das ist ein neuer Zahlungspartner."
+  "newPayee": "Das ist ein neuer Zahlungspartner.",
+  "transferFrom": "Von",
+  "transferTo": "An"
 }

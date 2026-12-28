@@ -24,8 +24,6 @@
   "deleteQuestion": "„{{ title }}“ löschen?",
   "deleteExplanation": "Das lässt sich nicht rückgängig machen.",
   "delete": "Löschen",
-  "transferFrom": "Von",
-  "transferTo": "An",
   "deleteTransfer": "Umbuchung löschen",
   "deleteTransferExplanation": "Damit werden die Transaktion in „{{ from }}“ und die in „{{ to }}“ gelöscht. Das lässt sich nicht rückgängig machen.",
   "transactionNotFound": "Transaktion nicht gefunden",

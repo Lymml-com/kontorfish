@@ -135,6 +135,25 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             recurring.ToTable(table => table.HasCheckConstraint(
                 "CK_RecurringTransactions_Payee",
                 $"(\"{nameof(RecurringTransaction.PayeeId)}\" IS NULL) = (\"{nameof(RecurringTransaction.PayeeWorkspaceId)}\" IS NULL)"));
+            // The other Account has the same currency and, like the payee, the same Workspace.
+            recurring.HasOne<Account>().WithMany()
+                .HasForeignKey(r => new { r.OtherAccountId, r.Currency })
+                .HasPrincipalKey(a => new { a.Id, a.Currency })
+                .OnDelete(DeleteBehavior.Restrict);
+            recurring.HasOne<Account>().WithMany()
+                .HasForeignKey(r => new { r.OtherAccountId, r.OtherAccountWorkspaceId })
+                .HasPrincipalKey(a => new { a.Id, a.WorkspaceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            recurring.HasOne<Account>().WithMany()
+                .HasForeignKey(r => new { r.AccountId, r.OtherAccountWorkspaceId })
+                .HasPrincipalKey(a => new { a.Id, a.WorkspaceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            recurring.ToTable(table => table.HasCheckConstraint(
+                "CK_RecurringTransactions_OtherAccount",
+                $"(\"{nameof(RecurringTransaction.OtherAccountId)}\" IS NULL) = (\"{nameof(RecurringTransaction.OtherAccountWorkspaceId)}\" IS NULL)"
+                    + $" AND (\"{nameof(RecurringTransaction.OtherAccountId)}\" IS NULL"
+                    + $" OR (\"{nameof(RecurringTransaction.OtherAccountId)}\" <> \"{nameof(RecurringTransaction.AccountId)}\""
+                    + $" AND \"{nameof(RecurringTransaction.PayeeId)}\" IS NULL))"));
         });
     }
 }

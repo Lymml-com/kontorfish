@@ -109,6 +109,45 @@ test('a recurring transaction that starts today creates its first transaction ri
   await expect(page.getByRole('definition')).toHaveText(/^\s*-€\s12\.50\s*$/);
 });
 
+test('a recurring transaction with another Account that is due today creates both sides of a transfer', async ({ page }) => {
+  const checking = await createAccount(page, 'Plan checking');
+  const savings = await createAccount(page, 'Plan savings');
+  await page.goto('/recurring-transactions/new');
+  const save = page.getByRole('button', { name: 'Save' });
+  // Enabled once the app runs in the browser. The first date starts as today.
+  await expect(save).toBeEnabled();
+  await page.getByLabel('Account', { exact: true }).selectOption({ label: 'Plan checking' });
+  await page.getByLabel('Amount', { exact: true }).fill('50');
+  await page.getByLabel('Title').fill('Monthly plan');
+  await page.getByLabel('Payee').fill('plan savings');
+  await expect(page.getByRole('status')).toContainText('to “Plan savings”');
+  await save.click();
+
+  await expect(page).toHaveURL('/recurring-transactions');
+  const row = page.getByRole('row').filter({ hasText: 'Monthly plan' });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('rowheader')).toHaveText(/^\s*Monthly plan\s+→\sPlan savings\s*$/);
+
+  // Saving it again keeps the other Account.
+  await row.getByRole('link', { name: 'Monthly plan' }).click();
+  await expect(page.getByLabel('Payee')).toHaveValue('Plan savings');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page).toHaveURL('/recurring-transactions');
+  await expect(row).toContainText('Plan savings');
+
+  for (const [account, balance, other] of [
+    [checking, /^\s*-€\s50\.00\s*$/, /→\sPlan savings/],
+    [savings, /^\s*€\s50\.00\s*$/, /←\sPlan checking/],
+  ] as const) {
+    await page.goto(account);
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(other);
+    await expect(row).toContainText('Recurring');
+    await expect(page.getByRole('definition')).toHaveText(balance);
+  }
+});
+
 test('a User changes a recurring transaction, which leaves its transactions alone, and ends it', async ({ page }) => {
   const account = await createAccount(page, 'Changed');
   const today = dayFromToday(0);

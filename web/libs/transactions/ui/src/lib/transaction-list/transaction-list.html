@@ -41,7 +41,9 @@
               <span class="transactions__payee">
                 <span
                   role="img"
-                  [attr.aria-label]="t(goesTo ? 'transferTo' : 'transferFrom')"
+                  [attr.aria-label]="
+                    shared(goesTo ? 'transferTo' : 'transferFrom')
+                  "
                   >{{ goesTo ? '→' : '←' }}</span>&nbsp;<a
                   [routerLink]="['/accounts', other.id]"
                   >{{ other.name }}</a

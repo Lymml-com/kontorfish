@@ -15,10 +15,12 @@
   "cancel": "Cancel",
   "optional": "Optional.",
   "payee": "Payee",
-  "payeeHint": "Optional. Type or pick one of your Accounts to record a transfer.",
+  "payeeHint": "Optional. For a transfer, type or pick one of your Accounts.",
   "suggestions": "Suggestions",
   "yourAccounts": "Your Accounts",
   "payees": "Payees",
   "existingPayee": "This payee already exists.",
-  "newPayee": "This is a new payee."
+  "newPayee": "This is a new payee.",
+  "transferFrom": "From",
+  "transferTo": "To"
 }

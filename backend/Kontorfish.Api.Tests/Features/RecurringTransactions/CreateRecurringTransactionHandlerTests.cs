@@ -128,6 +128,29 @@ public sealed class CreateRecurringTransactionHandlerTests : IDisposable
         Assert.Empty(_db.RecurringTransactions);
     }
 
+    [Fact]
+    public async Task Another_Account_has_to_be_a_different_one_in_the_same_Workspace_with_the_same_currency()
+    {
+        var checking = await AddAccountAsync(Alice);
+        var savings = await AddAccountAsync(checking.WorkspaceId, "EUR");
+        var dollars = await AddAccountAsync(checking.WorkspaceId, "USD");
+        var inAnotherWorkspace = await AddAccountAsync(Alice);
+        var bobs = await AddAccountAsync(Guid.NewGuid());
+        Task<IEnumerable<string>> CheckAsync(Guid other, string? payee = null) =>
+            ErrorsOfAsync(checking.Id, Rent with { OtherAccountId = other, Payee = payee });
+
+        Assert.Equal(["otherAccount.same"], await CheckAsync(checking.Id));
+        Assert.Equal(["otherAccount.otherCurrency"], await CheckAsync(dollars.Id));
+        Assert.Equal(["otherAccount.otherWorkspace"], await CheckAsync(inAnotherWorkspace.Id));
+        Assert.Equal(["otherAccount.unknown"], await CheckAsync(bobs.Id));
+        Assert.Equal(["payee.withOtherAccount"], await CheckAsync(savings.Id, "Bank"));
+        Assert.Empty(_db.RecurringTransactions);
+
+        Assert.Empty(await CheckAsync(savings.Id, " "));
+        var saved = Assert.Single(_db.RecurringTransactions);
+        Assert.Equal((savings.Id, checking.WorkspaceId), (saved.OtherAccountId, saved.OtherAccountWorkspaceId));
+    }
+
     private Task<Results<Created<CreateRecurringTransactionResponse>, InvalidInput, NotFound>> HandleAsync(
         Guid accountId, CreateRecurringTransactionRequest request) =>
         new CreateRecurringTransactionHandler(_db, new FixedTime(Now))
@@ -142,7 +165,12 @@ public sealed class CreateRecurringTransactionHandlerTests : IDisposable
         workspace.Members.Add(new WorkspaceMember { UserId = member });
         _db.Workspaces.Add(workspace);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var account = new Account { WorkspaceId = workspace.Id, Name = "Checking", Type = AccountType.Checking, Currency = "EUR" };
+        return await AddAccountAsync(workspace.Id, "EUR");
+    }
+
+    private async Task<Account> AddAccountAsync(Guid workspaceId, string currency)
+    {
+        var account = new Account { WorkspaceId = workspaceId, Name = "Checking", Type = AccountType.Checking, Currency = currency };
         _db.Accounts.Add(account);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return account;

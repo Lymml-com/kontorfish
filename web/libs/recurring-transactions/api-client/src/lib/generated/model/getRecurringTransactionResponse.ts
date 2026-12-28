@@ -6,6 +6,7 @@
  */
 import type { GetRecurringTransactionAccount } from './getRecurringTransactionAccount';
 import type { IntervalUnit } from './intervalUnit';
+import type { OtherAccount } from './otherAccount';
 
 export interface GetRecurringTransactionResponse {
   /** The recurring transaction's ID. */
@@ -21,6 +22,7 @@ export interface GetRecurringTransactionResponse {
    * @nullable
    */
   payee: string | null;
+  otherAccount: null | OtherAccount;
   /**
    * Anything else the User wanted to remember.
    * @nullable

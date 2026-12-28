@@ -39,6 +39,19 @@ public sealed class ListRecurringTransactionsHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Lists_one_that_creates_transfers_once_with_both_Accounts()
+    {
+        var workspace = await AddWorkspaceAsync(Alice);
+        var checking = await AddAccountAsync(workspace);
+        var savings = await AddAccountAsync(workspace, "Savings");
+        await AddAsync(checking, "Plan", "2027-01-05", other: savings);
+
+        var listed = Assert.Single((await HandleAsync(null))!.RecurringTransactions);
+
+        Assert.Equal(("Checking", new OtherAccount(savings.Id, "Savings")), (listed.Account.Name, listed.OtherAccount));
+    }
+
+    [Fact]
     public async Task Lists_only_those_of_the_Workspace_and_none_of_another_Users()
     {
         var home = await AddWorkspaceAsync(Alice);
@@ -66,18 +79,18 @@ public sealed class ListRecurringTransactionsHandlerTests : IDisposable
         return workspace.Id;
     }
 
-    private async Task<Account> AddAccountAsync(Guid workspaceId)
+    private async Task<Account> AddAccountAsync(Guid workspaceId, string name = "Checking")
     {
-        var account = new Account { WorkspaceId = workspaceId, Name = "Checking", Type = AccountType.Checking, Currency = "EUR" };
+        var account = new Account { WorkspaceId = workspaceId, Name = name, Type = AccountType.Checking, Currency = "EUR" };
         _db.Accounts.Add(account);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return account;
     }
 
-    private async Task AddAsync(Account account, string title, string nextDate, string? endDate = null)
+    private async Task AddAsync(Account account, string title, string nextDate, string? endDate = null, Account? other = null)
     {
         var next = DateOnly.Parse(nextDate, CultureInfo.InvariantCulture);
-        _db.RecurringTransactions.Add(new RecurringTransaction
+        var recurring = new RecurringTransaction
         {
             AccountId = account.Id,
             Amount = -100,
@@ -89,7 +102,9 @@ public sealed class ListRecurringTransactionsHandlerTests : IDisposable
             OriginalDay = next.Day,
             EndDate = endDate is null ? null : DateOnly.Parse(endDate, CultureInfo.InvariantCulture),
             TimeZone = "UTC",
-        });
+        };
+        recurring.ChangeOtherAccount(other);
+        _db.RecurringTransactions.Add(recurring);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

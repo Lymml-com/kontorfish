@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.RecurringTransactions;
 
 namespace Kontorfish.Api.Features.RecurringTransactions.ListRecurringTransactions;
@@ -13,6 +14,9 @@ public sealed record ListRecurringTransactionsResponse(IReadOnlyList<ListedRecur
 /// <param name="Amount">In the minor unit of the Account's currency, negative for an expense.</param>
 /// <param name="Title">What the User recognises it by.</param>
 /// <param name="Payee">Who is paid or who pays, if the User has entered it.</param>
+/// <param name="OtherAccount">
+/// If it creates transfers, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
+/// </param>
 /// <param name="IntervalCount">It repeats every this many units.</param>
 /// <param name="IntervalUnit">What <paramref name="IntervalCount"/> counts.</param>
 /// <param name="NextDate">The next day it is due. If it has ended, it isn't due on that day any more.</param>
@@ -24,6 +28,7 @@ public sealed record ListedRecurringTransaction(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     string Title,
     string? Payee,
+    OtherAccount? OtherAccount,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int IntervalCount,
     IntervalUnit IntervalUnit,
     DateOnly NextDate,

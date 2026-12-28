@@ -47,7 +47,20 @@
                         'edit',
                       ]"
                       >{{ recurring.title }}</a>&ngsp;
-                    @if (recurring.payee) {
+                    @if (recurring.otherAccount; as other) {
+                      @let goesTo = recurring.amount < 0;
+                      <span class="recurring__payee"
+                        ><span
+                          role="img"
+                          [attr.aria-label]="
+                            shared(goesTo ? 'transferTo' : 'transferFrom')
+                          "
+                          >{{ goesTo ? '→' : '←' }}</span
+                        >&nbsp;<a [routerLink]="['/accounts', other.id]">{{
+                          other.name
+                        }}</a></span
+                      >
+                    } @else if (recurring.payee) {
                       <span class="recurring__payee">{{
                         recurring.payee
                       }}</span>

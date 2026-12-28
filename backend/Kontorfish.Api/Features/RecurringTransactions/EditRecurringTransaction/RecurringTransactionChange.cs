@@ -59,6 +59,7 @@ public static class RecurringTransactionChange
             accountError,
             DatedInput.CheckAmount(request.Amount, recurring.Currency),
             .. textErrors,
+            .. CheckOtherAccount(recurring, request),
             .. intervalErrors,
             CheckAndSetNextDate(recurring, request.NextDate, shownNextDate, shownOriginalDay, today),
         ];
@@ -174,6 +175,22 @@ public static class RecurringTransactionChange
     /// <summary>Those that a new payee applies to. A transfer has another Account instead.</summary>
     private static IQueryable<Transaction> WithoutTransfers(this IQueryable<Transaction> created) =>
         created.Where(transaction => transaction.OtherSideId == null);
+
+    /// <summary>
+    /// Whether the edit fits the other Account, if there is one. An edit can't change that one yet, and the database makes sure
+    /// that it has the Workspace and currency of the Account from before the edit.
+    /// </summary>
+    private static IEnumerable<InputError> CheckOtherAccount(
+        RecurringTransaction recurring, EditRecurringTransactionRequest request)
+    {
+        if (recurring is not { OtherAccountId: { } otherId, OtherAccountWorkspaceId: { } workspaceId })
+        {
+            return [];
+        }
+
+        var scope = new AccountScope(workspaceId, recurring.Currency);
+        return OtherAccountInput.Check(request.AccountId, scope, otherId, scope, request.Payee);
+    }
 
     private static InputError? CheckAndSetNextDate(
         RecurringTransaction recurring, DateOnly? next, DateOnly shown, int shownOriginalDay, DateOnly today)

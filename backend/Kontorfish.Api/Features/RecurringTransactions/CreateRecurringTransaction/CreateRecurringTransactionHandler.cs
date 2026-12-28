@@ -20,6 +20,10 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             return TypedResults.NotFound();
         }
 
+        var other = request.OtherAccountId is { } otherId
+            ? await db.AccountsOf(userId).SingleOrDefaultAsync(account => account.Id == otherId, cancellationToken)
+            : null;
+
         // The same moment for both, so that a first date that was today when checked is also created.
         var now = time.GetUtcNow();
         TimeZoneName.TryFind(request.TimeZone, DatedInput.TimeZoneField, out var timeZone, out var timeZoneError);
@@ -28,6 +32,7 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
         [
             DatedInput.CheckAmount(request.Amount, account.Currency),
             .. textErrors,
+            .. CheckOther(request, account, other),
             .. IntervalInput.Check(request.IntervalCount, request.IntervalUnit),
             .. FirstDates.Check(request.FirstDate, request.EndDate, timeZone?.DayAt(now)),
             timeZoneError,
@@ -57,10 +62,19 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
             EndDate = request.EndDate,
             TimeZone = request.TimeZone,
         };
+        recurring.ChangeOtherAccount(other);
         db.RecurringTransactions.Add(recurring);
         await db.CreateDueAsync(recurring, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.Created((string?)null, new CreateRecurringTransactionResponse(recurring.Id));
     }
+
+    private static IEnumerable<InputError> CheckOther(
+        CreateRecurringTransactionRequest request, Account account, Account? other) =>
+        request.OtherAccountId is { } otherId
+            ? OtherAccountInput.Check(account.Id, ScopeOf(account), otherId, other is null ? null : ScopeOf(other), request.Payee)
+            : [];
+
+    private static AccountScope ScopeOf(Account account) => new(account.WorkspaceId, account.Currency);
 }
