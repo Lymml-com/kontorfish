@@ -2887,7 +2887,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The names of the Workspace's payees, most recently used first."
+            "description": "The names of the Workspace's payees, most recently used first, then those that only recurring transactions name."
           }
         }
       },

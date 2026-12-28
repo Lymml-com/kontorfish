@@ -6,6 +6,6 @@
  */
 
 export interface ListPayeesResponse {
-  /** The names of the Workspace's payees, most recently used first. */
+  /** The names of the Workspace's payees, most recently used first, then those that only recurring transactions name. */
   names: string[];
 }
