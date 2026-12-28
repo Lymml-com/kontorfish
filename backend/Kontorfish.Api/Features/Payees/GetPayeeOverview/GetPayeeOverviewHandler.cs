@@ -8,26 +8,52 @@ namespace Kontorfish.Api.Features.Payees.GetPayeeOverview;
 public sealed class GetPayeeOverviewHandler(KontorfishDbContext db, TimeProvider time)
 {
     /// <summary>Returns <c>null</c> if the payee doesn't exist or the User can't reach its Workspace.</summary>
-    public Task<GetPayeeOverviewResponse?> HandleAsync(
+    public async Task<GetPayeeOverviewResponse?> HandleAsync(
         Guid userId, Guid payeeId, string? timeZone, CancellationToken cancellationToken)
     {
         var today = TimeZoneName.FindOrUtc(timeZone).DayAt(time.GetUtcNow());
         // Only expenses and income have a payee, so neither transfers nor opening transactions have to be left out.
-        return db.PayeesOf(userId)
+        var transactions = db.Transactions.Where(transaction => transaction.PayeeId == payeeId);
+        var upcomingPart = transactions.FirstPartOfPayee(db, upcoming: true, today);
+        var transactionsPart = transactions.FirstPartOfPayee(db, upcoming: false, today);
+        // One SQL statement, so that the totals always match the transactions.
+        var found = await db.PayeesOf(userId)
             .Where(payee => payee.Id == payeeId)
-            .Select(payee => new GetPayeeOverviewResponse(
+            .Select(payee => new
+            {
                 payee.Id,
                 payee.Name,
-                db.Transactions
+                Totals = transactions
                     // The same comparison as in Balances.IsUpcoming, which can't be translated to SQL.
-                    .Where(transaction => transaction.PayeeId == payee.Id && transaction.Date <= today)
+                    .Where(transaction => transaction.Date <= today)
                     .GroupBy(transaction => transaction.Currency)
                     .OrderBy(inCurrency => inCurrency.Key)
                     .Select(inCurrency => new PayeeTotal(
                         inCurrency.Key,
                         inCurrency.Sum(transaction => transaction.Amount < 0 ? -transaction.Amount : 0),
                         inCurrency.Sum(transaction => transaction.Amount > 0 ? transaction.Amount : 0)))
-                    .ToList()))
+                    .ToList(),
+                Upcoming = upcomingPart.ToList(),
+                Transactions = transactionsPart.ToList(),
+            })
             .SingleOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        var (upcoming, moreUpcoming) = TransactionPosition.Split(found.Upcoming, loaded => loaded.PositionIn(upcoming: true));
+        var (listed, moreTransactions) = TransactionPosition.Split(found.Transactions, loaded => loaded.PositionIn(upcoming: false));
+        return new GetPayeeOverviewResponse(
+            found.Id,
+            found.Name,
+            found.Totals,
+            [.. upcoming.Select(Listed)],
+            moreUpcoming,
+            [.. listed.Select(Listed)],
+            moreTransactions);
     }
+
+    private static PayeeTransaction Listed(LoadedPayeeTransaction loaded) =>
+        new(loaded.Id, loaded.Date, loaded.Amount, loaded.Title, loaded.Account, loaded.RecurringTransactionId);
 }

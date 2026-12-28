@@ -8,6 +8,8 @@ import type {
   GetPayeeOverviewParams,
   GetPayeeOverviewResponse,
   GetPayeeResponse,
+  ListMorePayeeTransactionsParams,
+  ListMorePayeeTransactionsResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
 } from '../model';
@@ -227,6 +229,41 @@ export function listPayeesWithMentionsResource(
   }, options);
 }
 
+export function listMorePayeeTransactionsResource(
+  payeeId: Signal<string | undefined>,
+  params: Signal<ListMorePayeeTransactionsParams | undefined> | undefined,
+  options: OrvalHttpResourceOptions<
+    ListMorePayeeTransactionsResponse,
+    unknown
+  > & { defaultValue: NoInfer<ListMorePayeeTransactionsResponse> },
+): HttpResourceRef<ListMorePayeeTransactionsResponse>;
+export function listMorePayeeTransactionsResource(
+  payeeId: Signal<string | undefined>,
+  params?: Signal<ListMorePayeeTransactionsParams | undefined>,
+  options?: OrvalHttpResourceOptions<
+    ListMorePayeeTransactionsResponse,
+    unknown
+  >,
+): HttpResourceRef<ListMorePayeeTransactionsResponse | undefined>;
+export function listMorePayeeTransactionsResource(
+  payeeId: Signal<string | undefined>,
+  params?: Signal<ListMorePayeeTransactionsParams | undefined>,
+  options?: OrvalHttpResourceOptions<
+    ListMorePayeeTransactionsResponse,
+    unknown
+  >,
+): HttpResourceRef<ListMorePayeeTransactionsResponse | undefined> {
+  return httpResource<ListMorePayeeTransactionsResponse>(() => {
+    if (payeeId() === undefined) return undefined;
+    if (params && params() === undefined) return undefined;
+    const request = {
+      url: `/api/payees/${payeeId()}/transactions/more`,
+      params: filterParams(params?.() ?? {}, new Set<string>([])),
+    };
+    return applyOrvalRequestExtension(request, options);
+  }, options);
+}
+
 export function getPayeeOverviewResource(
   payeeId: Signal<string | undefined>,
   params: Signal<GetPayeeOverviewParams | undefined> | undefined,
@@ -258,6 +295,8 @@ export function getPayeeOverviewResource(
 export type GetPayeeResourceResult = NonNullable<GetPayeeResponse>;
 export type ListPayeesWithMentionsResourceResult =
   NonNullable<ListPayeesWithMentionsResponse>;
+export type ListMorePayeeTransactionsResourceResult =
+  NonNullable<ListMorePayeeTransactionsResponse>;
 export type GetPayeeOverviewResourceResult =
   NonNullable<GetPayeeOverviewResponse>;
 
