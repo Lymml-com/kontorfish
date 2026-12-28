@@ -14,4 +14,6 @@ export interface PayeeWithMentions {
   transactionCount: number;
   /** How many recurring transactions name it, including ended ones. */
   recurringTransactionCount: number;
+  /** To send along when merging it, which fails if it has changed since. */
+  version: number;
 }

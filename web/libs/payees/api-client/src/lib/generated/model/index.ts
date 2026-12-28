@@ -11,5 +11,6 @@ export * from './inputErrorParams';
 export * from './invalidInputProblem';
 export * from './listPayeesWithMentionsParams';
 export * from './listPayeesWithMentionsResponse';
+export * from './mergePayeesRequest';
 export * from './payeeWithMentions';
 export * from './renamePayeeRequest';

@@ -33,9 +33,9 @@ public sealed class ListPayeesWithMentionsHandlerTests : IDisposable
         Assert.Equivalent(
             new[]
             {
-                new PayeeWithMentions(rewe.Id, "Rewe", 2, 0),
-                new PayeeWithMentions(landlord.Id, "Landlord", 1, 1),
-                new PayeeWithMentions(gym.Id, "Gym", 0, 2),
+                new PayeeWithMentions(rewe.Id, "Rewe", 2, 0, rewe.Version),
+                new PayeeWithMentions(landlord.Id, "Landlord", 1, 1, landlord.Version),
+                new PayeeWithMentions(gym.Id, "Gym", 0, 2, gym.Version),
             },
             (await HandleAsync(null))?.Payees,
             strict: true);

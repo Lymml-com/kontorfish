@@ -21,7 +21,8 @@ public sealed class ListPayeesWithMentionsHandler(KontorfishDbContext db)
                 payee.Id,
                 payee.Name,
                 db.Transactions.Count(transaction => transaction.PayeeId == payee.Id),
-                db.RecurringTransactions.Count(recurring => recurring.PayeeId == payee.Id)))
+                db.RecurringTransactions.Count(recurring => recurring.PayeeId == payee.Id),
+                payee.Version))
             .ToListAsync(cancellationToken));
     }
 }

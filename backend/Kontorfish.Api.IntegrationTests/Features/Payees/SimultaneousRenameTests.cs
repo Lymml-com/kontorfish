@@ -1,12 +1,11 @@
 using System.Text.Json;
 using Kontorfish.Api.Common.Accounts;
-using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
 using Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 using Kontorfish.Api.IntegrationTests.Features.Transactions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
+using static Kontorfish.Api.IntegrationTests.Features.Payees.OverlappingRequests;
 
 namespace Kontorfish.Api.IntegrationTests.Features.Payees;
 
@@ -16,8 +15,6 @@ namespace Kontorfish.Api.IntegrationTests.Features.Payees;
 /// </summary>
 public sealed class SimultaneousRenameTests(SharedApp sharedApp)
 {
-    private static DateOnly NextWeek => TransactionsApi.Today.AddDays(7);
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -85,13 +82,8 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             await using var holder = await Database.OpenAsync(app, ct);
             // Keeping the payee of a recurring transaction needs no lock on the payees, so hold the row itself for that.
             await using var holding = recurring && before == after
-                ? await holder.Database.BeginTransactionAsync(ct)
+                ? await HoldRecurringTransactionAsync(holder, edited, ct)
                 : await HoldPayeesAsync(holder, app, account, ct);
-            if (recurring && before == after)
-            {
-                await holder.LockRecurringTransactionAsync(edited, ct);
-            }
-
             var editing = EditAsync(browser, account, edited, after, recurring, ct);
             await holder.UntilWaitingAsync(ct, editing);
             var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
@@ -401,65 +393,11 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
         return (app, browser, account, await PayeesApi.FindIdAsync(browser, "Rwe", ct));
     }
 
-    /// <summary>Stops everyone who adds or removes a mention, or renames a payee, when they need the lock on the payees.</summary>
-    private static async Task<IDbContextTransaction> HoldPayeesAsync(
-        KontorfishDbContext holder, DistributedApplication app, Guid account, CancellationToken ct)
-    {
-        var workspace = await PayeesApi.WorkspaceOfAsync(app, account, ct);
-        var holding = await holder.Database.BeginTransactionAsync(ct);
-        await holder.LockPayeesAsync([workspace], ct);
-        return holding;
-    }
-
-    /// <summary>Stops a rename when it has taken all its locks and saves the name.</summary>
-    private static async Task<IDbContextTransaction> HoldPayeeAsync(KontorfishDbContext holder, Guid payee, CancellationToken ct)
-    {
-        var holding = await holder.Database.BeginTransactionAsync(ct);
-        await holder.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Payees" WHERE "Id" = {payee} FOR UPDATE""", ct);
-        return holding;
-    }
-
-    /// <summary>Enters a transaction or a recurring transaction with this payee.</summary>
-    private static Task<HttpResponseMessage> NameAsync(
-        HttpClient browser, Guid account, string? payee, bool recurring, CancellationToken ct) => recurring
-        ? RecurringTransactionsApi.PostAsync(browser, account, RecurringTransactionsApi.Weekly(payee, NextWeek), ct)
-        : TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, payee), ct);
-
-    private static Task<HttpResponseMessage> EditAsync(
-        HttpClient browser, Guid account, Guid id, string? payee, bool recurring, CancellationToken ct) => recurring
-        ? RecurringTransactionsApi.PutAsync(browser, id, RecurringTransactionsApi.Edit(account, payee, NextWeek), ct)
-        : TransactionsApi.PutAsync(browser, id, PayeesApi.Expense(account, payee), ct);
-
-    private static Task<HttpResponseMessage> DeleteAsync(HttpClient browser, Guid id, bool recurring, CancellationToken ct) =>
-        recurring ? RecurringTransactionsApi.DeleteAsync(browser, id, ct) : TransactionsApi.DeleteAsync(browser, id, ct);
-
-    /// <summary>What the worker does with a rule that is due today, without committing.</summary>
-    private static Task CreateDueTodayAsync(KontorfishDbContext db, Guid rule, CancellationToken ct) =>
-        CreateDueAsync(db, rule, TransactionsApi.Today, ct);
-
-    private static async Task CreateDueAsync(KontorfishDbContext db, Guid rule, DateOnly from, CancellationToken ct)
-    {
-        var recurring = await db.LockRecurringTransactionAsync(rule, ct);
-        recurring!.NextDate = from;
-        await db.CreateDueAsync(recurring, DateTimeOffset.UtcNow, ct);
-        await db.SaveChangesAsync(ct);
-    }
-
-    private static async Task<Guid> IdOfAsync(Task<HttpResponseMessage> creating, CancellationToken ct)
-    {
-        using var response = await creating;
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
-    }
-
     private static async Task<string?> ReadNameAsync(HttpClient browser, Guid payee, CancellationToken ct)
     {
         using var response = await PayeesApi.GetPayeeAsync(browser, payee, ct);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("name").GetString();
     }
-
-    private static async Task<IEnumerable<HttpStatusCode>> StatusesAsync(params Task<HttpResponseMessage>[] requests) =>
-        (await Task.WhenAll(requests)).Select(response => response.StatusCode);
 
     /// <summary>
     /// Checks how many mentions the payee has and that its rename counted as a change to every one: PostgreSQL gives all rows
@@ -475,12 +413,5 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             .. await db.RecurringTransactions.Where(r => r.PayeeId == payee).Select(r => r.Version).ToListAsync(ct),
         ];
         Assert.Equal(Enumerable.Repeat(version, count), versions);
-    }
-
-    private static async Task AssertNoneUnusedAsync(DistributedApplication app, CancellationToken ct)
-    {
-        await using var db = await Database.OpenAsync(app, ct);
-        Assert.False(await db.Payees.AnyAsync(
-            payee => !db.Transactions.Any(t => t.PayeeId == payee.Id) && !db.RecurringTransactions.Any(r => r.PayeeId == payee.Id), ct));
     }
 }

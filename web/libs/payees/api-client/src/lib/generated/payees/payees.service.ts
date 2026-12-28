@@ -19,6 +19,7 @@ import type {
   GetPayeeResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
+  MergePayeesRequest,
   RenamePayeeRequest,
 } from '../model';
 
@@ -161,6 +162,20 @@ export class PayeesService {
       observe: 'body',
     });
   }
+  mergePayees<TData = void>(
+    payeeId: string,
+    mergePayeesRequest: MergePayeesRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.post<TData>(
+      `/api/payees/${payeeId}/merge`,
+      mergePayeesRequest,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
   listPayeesWithMentions<TData = ListPayeesWithMentionsResponse>(
     params?: ListPayeesWithMentionsParams,
     options?: HttpClientBodyOptions,
@@ -180,5 +195,6 @@ export class PayeesService {
 
 export type RenamePayeeClientResult = NonNullable<void>;
 export type GetPayeeClientResult = NonNullable<GetPayeeResponse>;
+export type MergePayeesClientResult = NonNullable<void>;
 export type ListPayeesWithMentionsClientResult =
   NonNullable<ListPayeesWithMentionsResponse>;

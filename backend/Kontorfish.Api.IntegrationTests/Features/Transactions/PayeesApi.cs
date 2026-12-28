@@ -41,6 +41,19 @@ internal static class PayeesApi
             .GetProperty("payees").EnumerateArray()
             .Single(payee => payee.GetProperty("name").GetString() == name).GetProperty("id").GetGuid();
 
+    /// <summary>The names of the User's payees with how many transactions and recurring transactions name each, by name.</summary>
+    public static async Task<List<(string? Name, int Transactions, int RecurringTransactions)>> ListWithMentionsAsync(
+        HttpClient browser, CancellationToken ct) =>
+    [
+        .. (await browser.GetFromJsonAsync<JsonElement>(new Uri("/api/payees/with-mentions", UriKind.Relative), ct))
+            .GetProperty("payees").EnumerateArray()
+            .Select(payee => (
+                Name: payee.GetProperty("name").GetString(),
+                payee.GetProperty("transactionCount").GetInt32(),
+                payee.GetProperty("recurringTransactionCount").GetInt32()))
+            .OrderBy(payee => payee.Name, StringComparer.Ordinal),
+    ];
+
     public static Task<HttpResponseMessage> GetPayeeAsync(HttpClient browser, Guid id, CancellationToken ct) =>
         browser.GetAsync(PathOf(id), ct);
 
@@ -52,6 +65,21 @@ internal static class PayeesApi
     public static Task<HttpResponseMessage> RenameAsync(
         HttpClient browser, Guid id, string? name, CancellationToken ct, uint? version = null) =>
         Versions.PutAsync(browser, PathOf(id), new { name }, version, ct);
+
+    /// <summary>Merges a payee into the one to keep.</summary>
+    /// <param name="version">The version of the payee that disappears, or <c>null</c> for the current one.</param>
+    /// <param name="keptVersion">The version of the one to keep, or <c>null</c> for the current one.</param>
+    public static async Task<HttpResponseMessage> MergeAsync(
+        HttpClient browser, Guid id, Guid keptPayeeId, CancellationToken ct, uint? version = null, uint? keptVersion = null) =>
+        await browser.PostAsJsonAsync(
+            new Uri($"{PathOf(id)}/merge", UriKind.Relative),
+            new
+            {
+                keptPayeeId,
+                version = version ?? await ReadVersionAsync(browser, id, ct),
+                keptVersion = keptVersion ?? await ReadVersionAsync(browser, keptPayeeId, ct),
+            },
+            ct);
 
     /// <summary>The ID of the Workspace that an Account is in.</summary>
     public static async Task<Guid> WorkspaceOfAsync(DistributedApplication app, Guid account, CancellationToken ct)

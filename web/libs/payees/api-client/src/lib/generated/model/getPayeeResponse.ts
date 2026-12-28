@@ -10,6 +10,6 @@ export interface GetPayeeResponse {
   id: string;
   /** The payee's name, unique in the Workspace. */
   name: string;
-  /** To send along when renaming it, which fails if it has changed since. */
+  /** To send along when renaming or merging it, which fails if it has changed since. */
   version: number;
 }

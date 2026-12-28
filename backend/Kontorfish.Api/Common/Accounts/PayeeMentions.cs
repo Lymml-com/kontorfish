@@ -62,6 +62,21 @@ public static class PayeeMentions
                 cancellationToken);
     }
 
+    /// <summary>
+    /// Makes everything that names the payee name another one in the same Workspace, which also changes the versions. The caller
+    /// holds the locks of <see cref="BeginWithLockedMentionsAsync"/> for the first payee.
+    /// </summary>
+    public static async Task MoveMentionsAsync(
+        this KontorfishDbContext db, Guid fromPayeeId, Guid toPayeeId, CancellationToken cancellationToken)
+    {
+        await db.RecurringTransactions
+            .Where(recurring => recurring.PayeeId == fromPayeeId)
+            .ExecuteUpdateAsync(update => update.SetProperty(recurring => recurring.PayeeId, toPayeeId), cancellationToken);
+        await db.Transactions
+            .Where(transaction => transaction.PayeeId == fromPayeeId)
+            .ExecuteUpdateAsync(update => update.SetProperty(transaction => transaction.PayeeId, toPayeeId), cancellationToken);
+    }
+
     /// <summary>Recurring transactions before transactions, and each by ID, like everyone else who locks several.</summary>
     private static async Task LockMentionsAsync(this KontorfishDbContext db, Guid[] payeeIds, CancellationToken cancellationToken)
     {

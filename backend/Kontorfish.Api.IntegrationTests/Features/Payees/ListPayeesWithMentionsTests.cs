@@ -33,6 +33,12 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
 
             Assert.Equal([("Gym", 0, 2), ("Landlord", 1, 1), ("Rewe", 2, 0)], Mentions(payees));
             Assert.Equal(3, payees.Select(payee => payee.GetProperty("id").GetGuid()).Where(id => id != Guid.Empty).Distinct().Count());
+            foreach (var payee in payees)
+            {
+                Assert.Equal(
+                    await PayeesApi.ReadVersionAsync(browser, payee.GetProperty("id").GetGuid(), ct),
+                    payee.GetProperty("version").GetUInt32());
+            }
         }
     }
 

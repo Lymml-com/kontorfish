@@ -892,6 +892,59 @@
         }
       }
     },
+    "/api/payees/{payeeId}/merge": {
+      "post": {
+        "tags": [
+          "Payees"
+        ],
+        "operationId": "MergePayees",
+        "parameters": [
+          {
+            "name": "payeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergePayeesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
     "/api/payees/with-mentions": {
       "get": {
         "tags": [
@@ -2307,7 +2360,7 @@
           },
           "version": {
             "type": "integer",
-            "description": "To send along when renaming it, which fails if it has changed since.",
+            "description": "To send along when renaming or merging it, which fails if it has changed since.",
             "format": "uint32"
           }
         }
@@ -3180,6 +3233,31 @@
           }
         }
       },
+      "MergePayeesRequest": {
+        "required": [
+          "keptPayeeId",
+          "version",
+          "keptVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "keptPayeeId": {
+            "type": "string",
+            "description": "The payee that stays, with its name. Everything that names the other one names it afterwards.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version of the payee that disappears, as it was read before merging. If either payee has changed since, the API answers\n409 and saves nothing.",
+            "format": "uint32"
+          },
+          "keptVersion": {
+            "type": "integer",
+            "description": "The same for the payee that stays.",
+            "format": "uint32"
+          }
+        }
+      },
       "NumberFormatPreference": {
         "enum": [
           "automatic",
@@ -3214,7 +3292,8 @@
           "id",
           "name",
           "transactionCount",
-          "recurringTransactionCount"
+          "recurringTransactionCount",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -3236,6 +3315,11 @@
             "type": "integer",
             "description": "How many recurring transactions name it, including ended ones.",
             "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "description": "To send along when merging it, which fails if it has changed since.",
+            "format": "uint32"
           }
         }
       },
