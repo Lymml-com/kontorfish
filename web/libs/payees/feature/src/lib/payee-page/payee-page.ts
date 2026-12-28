@@ -9,6 +9,7 @@ import { PayeePageStore } from '@kontorfish/payees/data-access';
 import {
   PayeeOverview,
   PayeeRecurringTransactions,
+  PayeeTransactions,
   PayeeUnavailable,
 } from '@kontorfish/payees/ui';
 import {
@@ -20,7 +21,12 @@ import {
 
 @Component({
   selector: 'kf-payee-page',
-  imports: [PayeeOverview, PayeeRecurringTransactions, PayeeUnavailable],
+  imports: [
+    PayeeOverview,
+    PayeeRecurringTransactions,
+    PayeeTransactions,
+    PayeeUnavailable,
+  ],
   template: `
     @if (store.payee(); as payee) {
       <kf-payee-overview [payee]="payee" [format]="format">
@@ -28,6 +34,15 @@ import {
           [recurringTransactions]="payee.recurringTransactions"
           [format]="format"
           [dateFormat]="dateFormat"
+        />
+        <kf-payee-transactions
+          [upcoming]="store.upcoming()"
+          [moreUpcoming]="store.moreUpcoming()"
+          [transactions]="store.transactions()"
+          [moreTransactions]="store.moreTransactions()"
+          [format]="format"
+          [dateFormat]="dateFormat"
+          (showMore)="store.loadMore($event)"
         />
       </kf-payee-overview>
     } @else {

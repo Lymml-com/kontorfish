@@ -103,7 +103,7 @@
     {{ t('amountHint', { currency: account().currency, example: example() }) }}
   </p>
 
-  <label for="transaction-date">{{ t('date') }}</label>
+  <label for="transaction-date">{{ shared('date') }}</label>
   <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
   <input
     #date

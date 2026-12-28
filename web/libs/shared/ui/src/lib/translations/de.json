@@ -38,5 +38,10 @@
   "interval.years.many": "Alle {{ count }} Jahre",
   "nextDate": "Nächstes Datum",
   "endDate": "Enddatum",
-  "ended": "Beendet"
+  "ended": "Beendet",
+  "date": "Datum",
+  "recurring": "Wiederkehrend",
+  "upcomingTransactions": "Anstehende Transaktionen",
+  "showMore": "Mehr anzeigen",
+  "moreTransactionsNotLoaded": "Weitere Transaktionen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal."
 }

@@ -34,7 +34,13 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
             Assert.Equal((id, "Rewe"), (overview.GetProperty("id").GetGuid(), overview.GetProperty("name").GetString()));
             Assert.Equal([("EUR", 1_290, 300)], TotalsOf(overview));
 
-            Assert.Equal([("EUR", 1_250, 300)], TotalsOf(await ReadAsync(browser, id, Midway, ct)));
+            Assert.Equal([-5], AmountsOf(overview, "upcoming"));
+            Assert.Equal([-40, 300, -250, -1_000], AmountsOf(overview, "transactions"));
+
+            var inMidway = await ReadAsync(browser, id, Midway, ct);
+            Assert.Equal([("EUR", 1_250, 300)], TotalsOf(inMidway));
+            Assert.Equal([-40, -5], AmountsOf(inMidway, "upcoming"));
+            Assert.Equal([300, -250, -1_000], AmountsOf(inMidway, "transactions"));
         }
     }
 
@@ -138,4 +144,7 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
             total.GetProperty("expenses").GetInt64(),
             total.GetProperty("income").GetInt64())),
     ];
+
+    private static List<long> AmountsOf(JsonElement overview, string section) =>
+        [.. overview.GetProperty(section).EnumerateArray().Select(transaction => transaction.GetProperty("amount").GetInt64())];
 }

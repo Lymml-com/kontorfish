@@ -1,7 +1,7 @@
 <table class="transactions" [attr.aria-labelledby]="labelledBy()">
   <thead>
     <tr>
-      <th scope="col">{{ t('date') }}</th>
+      <th scope="col">{{ shared('date') }}</th>
       <th scope="col">{{ t('title') }}</th>
       <th scope="col" class="transactions__amount">{{ t('amount') }}</th>
     </tr>
@@ -49,7 +49,7 @@
             }
           </div>
           @if (transaction.recurringTransactionId) {
-            <span class="transactions__mark">{{ t('recurring') }}</span>
+            <span class="transactions__mark">{{ shared('recurring') }}</span>
           }
         </th>
         <td class="transactions__amount">{{ amount(transaction) }}</td>

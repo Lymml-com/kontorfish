@@ -6,6 +6,7 @@
  */
 import type { PayeeRecurringTransaction } from './payeeRecurringTransaction';
 import type { PayeeTotal } from './payeeTotal';
+import type { PayeeTransaction } from './payeeTransaction';
 
 export interface GetPayeeOverviewResponse {
   /** The payee's ID. */
@@ -22,4 +23,25 @@ export interface GetPayeeOverviewResponse {
    * then the ended ones, the one that ended last at the top.
    */
   recurringTransactions: PayeeRecurringTransaction[];
+  /**
+   * The first 50 transactions after today that name the payee, from all Accounts of the Workspace, the nearest day first.
+   * Within a day, the one entered last comes first.
+   */
+  upcoming: PayeeTransaction[];
+  /**
+   * If there are more upcoming transactions, where the next part starts: pass it to
+   * `/payees/{payeeId}/transactions/more`. Otherwise `null`.
+   * @nullable
+   */
+  moreUpcoming: string | null;
+  /**
+   * The first 50 up to today, which are those that the totals count, the newest first. Within a day, the one entered last
+   * comes first.
+   */
+  transactions: PayeeTransaction[];
+  /**
+   * The same as `moreUpcoming`, for the transactions up to today.
+   * @nullable
+   */
+  moreTransactions: string | null;
 }
