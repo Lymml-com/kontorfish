@@ -42,12 +42,12 @@
 }
 
 // Inside, because the row would cut it off.
-a.transactions__title:focus-visible,
-.transactions__payee a:focus-visible {
+a.transactions__title:focus-visible {
   outline-offset: -2px;
 }
 
 .transactions__payee {
+  --other-account-outline-offset: -2px;
   color: #59636e;
 }
 

@@ -601,7 +601,7 @@ const pickAccount = async (
 };
 
 /** The other side of a transfer that a recurring transaction created in "Savings". */
-export const RecurringTransfer = meta.story({
+export const TransferFromRecurringTransaction = meta.story({
   args: {
     accounts: [savings, visa, wallet],
     transaction: { ...toSavings, amount: 20000 },

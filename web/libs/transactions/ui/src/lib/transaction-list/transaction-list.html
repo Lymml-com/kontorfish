@@ -37,18 +37,11 @@
               >
             }
             @if (transaction.otherAccount; as other) {
-              @let goesTo = transaction.amount < 0;
-              <span class="transactions__payee">
-                <span
-                  role="img"
-                  [attr.aria-label]="
-                    shared(goesTo ? 'transferTo' : 'transferFrom')
-                  "
-                  >{{ goesTo ? '→' : '←' }}</span>&nbsp;<a
-                  [routerLink]="['/accounts', other.id]"
-                  >{{ other.name }}</a
-                >
-              </span>
+              <kf-other-account
+                class="transactions__payee"
+                [account]="other"
+                [amount]="transaction.amount"
+              />
             } @else if (transaction.type !== 'opening') {
               <span class="transactions__payee">{{
                 transaction.payee || t('unknownPayee')

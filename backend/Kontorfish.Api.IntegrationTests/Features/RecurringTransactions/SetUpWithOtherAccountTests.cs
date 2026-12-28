@@ -11,7 +11,7 @@ using Npgsql;
 namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 
 /// <summary>Recurring transactions that have another Account instead of a payee, so that they create transfers.</summary>
-public sealed class SetUpRecurringTransferTests(SharedApp sharedApp)
+public sealed class SetUpWithOtherAccountTests(SharedApp sharedApp)
 {
     [Theory]
     [InlineData(-5_000)]
@@ -76,6 +76,13 @@ public sealed class SetUpRecurringTransferTests(SharedApp sharedApp)
             db.Add(new WorkspaceMember { WorkspaceId = othersWorkspace, UserId = user });
             await db.SaveChangesAsync(ct);
             await AssertRejectedAsync(others, "otherAccount.otherWorkspace");
+
+            var home = await db.Accounts.Where(a => a.Id == checking).Select(a => a.WorkspaceId).SingleAsync(ct);
+            // No endpoint creates one in another currency yet.
+            var dollars = new Account { WorkspaceId = home, Name = "Dollars", Type = AccountType.Checking, Currency = "USD" };
+            db.Add(dollars);
+            await db.SaveChangesAsync(ct);
+            await AssertRejectedAsync(dollars.Id, "otherAccount.otherCurrency");
 
             Assert.Empty(await db.RecurringTransactions.ToListAsync(ct));
             Assert.Empty(await db.Payees.ToListAsync(ct));

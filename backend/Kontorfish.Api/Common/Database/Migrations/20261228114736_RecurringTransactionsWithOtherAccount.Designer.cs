@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Kontorfish.Api.Common.Database.Migrations;
 
 [DbContext(typeof(KontorfishDbContext))]
-[Migration("20261228114736_RecurringTransfers")]
-partial class _20261228114736_RecurringTransfers
+[Migration("20261228114736_RecurringTransactionsWithOtherAccount")]
+partial class _20261228114736_RecurringTransactionsWithOtherAccount
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

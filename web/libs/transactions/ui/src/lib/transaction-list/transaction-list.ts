@@ -6,6 +6,7 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  OtherAccount,
   OtherAccountView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
@@ -31,7 +32,7 @@ export interface TransactionView {
 /** Transactions of one Account, in the order given. Each leads to its form. Those of a recurring one are marked. */
 @Component({
   selector: 'kf-transaction-list',
-  imports: [RouterLink],
+  imports: [OtherAccount, RouterLink],
   templateUrl: './transaction-list.html',
   styleUrl: './transaction-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 
 /// <summary>Transactions that a recurring one created and that a User has turned into transfers.</summary>
-public sealed class RecurringTransfersTests(SharedApp sharedApp)
+public sealed class CreatedTransfersTests(SharedApp sharedApp)
 {
     [Fact]
     public async Task Both_sides_of_a_transfer_show_the_rule_and_outlive_it()

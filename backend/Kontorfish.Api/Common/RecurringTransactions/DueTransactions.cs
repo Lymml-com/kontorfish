@@ -61,9 +61,9 @@ public static class DueTransactions
     }
 
     /// <summary>
-    /// Adds a transaction for every date up to and including today that hasn't been handled, and moves on to the next date.
-    /// With another Account, each is a transfer with both sides. The caller saves everything together, and holds the lock unless the recurring transaction is new. It needs no
-    /// lock on the payees, because the recurring transaction itself keeps its payee from being deleted.
+    /// Adds a transaction, or both sides of a transfer, for every unhandled date up to and including today, and moves on to
+    /// the next date. The caller saves everything together, and holds the lock unless the recurring transaction is new. It
+    /// needs none on the payees, because the recurring transaction itself keeps its payee from being deleted.
     /// </summary>
     /// <param name="db">Has to be in a database transaction and track the recurring transaction.</param>
     /// <param name="recurring">The recurring transaction, whose time zone decides which day is today.</param>

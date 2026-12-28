@@ -11,6 +11,7 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  OtherAccount,
   OtherAccountView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
@@ -37,7 +38,7 @@ export interface RecurringTransactionView {
 /** The User's recurring transactions in the order given, or why there are none to see. */
 @Component({
   selector: 'kf-recurring-transaction-list',
-  imports: [RouterLink],
+  imports: [OtherAccount, RouterLink],
   templateUrl: './recurring-transaction-list.html',
   styleUrl: './recurring-transaction-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
