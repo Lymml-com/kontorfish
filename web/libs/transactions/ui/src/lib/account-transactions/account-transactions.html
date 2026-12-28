@@ -39,7 +39,7 @@
         section;
         context: {
           id: 'account-upcoming',
-          name: 'upcoming',
+          title: t('upcoming'),
           section: 'upcoming',
           transactions: upcoming(),
           more: moreUpcoming(),
@@ -53,7 +53,7 @@
         section;
         context: {
           id: 'account-transactions',
-          name: 'transactions',
+          title: shared('transactions'),
           section: 'transactions',
           transactions: transactions(),
           more: moreTransactions(),
@@ -67,13 +67,13 @@
 <ng-template
   #section
   let-id="id"
-  let-name="name"
+  let-title="title"
   let-section="section"
   let-transactions="transactions"
   let-more="more"
 >
   <div role="group" [attr.aria-labelledby]="id">
-    <h3 [id]="id">{{ t(name) }}</h3>
+    <h3 [id]="id">{{ title }}</h3>
     <kf-transaction-list
       [labelledBy]="id"
       [accountId]="account().id"

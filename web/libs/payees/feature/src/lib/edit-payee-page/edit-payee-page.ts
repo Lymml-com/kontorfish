@@ -4,8 +4,6 @@ import {
   computed,
   DestroyRef,
   inject,
-  signal,
-  viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -42,10 +40,10 @@ import {
         [others]="others()"
         [errors]="store.mergeErrors()"
         [saving]="store.saving()"
-        (chosen)="askToMerge(payee, $event)"
+        (chosen)="store.askToMerge(payee, $event)"
         (retry)="store.load()"
       />
-      @if (asked() ?? store.offeredMerge(); as merge) {
+      @if (store.offeredMerge(); as merge) {
         <kf-merge-confirmation
           [payee]="merge.payee"
           [kept]="merge.kept.name"
@@ -66,9 +64,6 @@ export class EditPayeePage {
   protected readonly others = computed(() =>
     this.store.payees().filter(({ id }) => id !== this.store.opened()?.id),
   );
-  /** The merge that the User has chosen and is asked to confirm. */
-  protected readonly asked = signal<PayeeMergeOffer | null>(null);
-  private readonly form = viewChild(PayeeForm);
 
   constructor() {
     openForEachAddress(() => this.open());
@@ -77,7 +72,6 @@ export class EditPayeePage {
   }
 
   protected open(): void {
-    this.asked.set(null);
     this.store.open(this.route.snapshot.params['payeeId']);
     this.store.load();
   }
@@ -86,27 +80,12 @@ export class EditPayeePage {
     return this.returnToList(id, this.store.rename(id, { name, version }));
   }
 
-  protected askToMerge({ id }: OpenedPayee, keptId: string): void {
-    const find = (id: string) =>
-      this.store.payees().find((payee) => payee.id === id);
-    const [payee, kept] = [find(id), find(keptId)];
-    if (payee && kept) this.asked.set({ payee, kept });
-    // Only the kept one comes from the list, so this one is gone, and loading it again says so.
-    else this.open();
-  }
-
   protected async answerMerge(
     { payee, kept }: PayeeMergeOffer,
     confirmed: boolean,
   ): Promise<void> {
-    const wasOffered = !this.asked();
-    this.asked.set(null);
-    if (confirmed) {
-      await this.returnToList(payee.id, this.store.merge(payee, kept));
-    } else if (wasOffered) {
-      this.store.declineMerge();
-      this.form()?.focusSave();
-    }
+    if (!confirmed) return this.store.declineMerge();
+    await this.returnToList(payee.id, this.store.merge(payee, kept));
   }
 
   /** Goes to the list once it has succeeded, unless the User has opened something else in the meantime. */

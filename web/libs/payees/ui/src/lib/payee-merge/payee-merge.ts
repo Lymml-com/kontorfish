@@ -16,7 +16,7 @@ import {
   injectTranslate,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { PayeeFormError } from '../payee-form/payee-form';
+import { PayeeError } from '../payee-error';
 import { payeesTranslations } from '../translations/payees.translations';
 
 /** A payee that can be kept. */
@@ -40,7 +40,7 @@ export class PayeeMerge {
   /** All payees of the Workspace but this one, in the order given. */
   readonly others = input.required<readonly KeptPayeeView[]>();
   /** Why nothing was merged. */
-  readonly errors = input<readonly PayeeFormError[]>([]);
+  readonly errors = input<readonly PayeeError[]>([]);
   readonly saving = input(false);
   /** The ID of the payee to keep. */
   readonly chosen = output<string>();
@@ -59,6 +59,10 @@ export class PayeeMerge {
     computation: () => false,
   });
   private readonly choice = viewChild<ElementRef<HTMLSelectElement>>('choice');
+
+  protected readonly busy = computed(
+    () => this.saving() || this.status() !== 'loaded',
+  );
 
   protected readonly messages = computed(() =>
     this.nothingChosen()
@@ -83,6 +87,7 @@ export class PayeeMerge {
   }
 
   protected submit(): void {
+    if (this.busy()) return;
     // From the element, because the User may have chosen before the app ran in the browser.
     const id = this.choice()?.nativeElement.value ?? '';
     this.choose(id);

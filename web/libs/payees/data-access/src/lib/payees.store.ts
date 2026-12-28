@@ -57,9 +57,10 @@ export const PayeesStore = signalStore(
     _openedParams: undefined as Opened | undefined,
     /** What the errors of the last attempt to save are about. */
     _attempt: 'rename' as 'rename' | 'merge',
-    /** The payee that couldn't be renamed, and the one that has the name. */
-    _taken: undefined as
-      { payee: VersionOfPayee; kept: Pick<Payee, 'id' | 'name'> } | undefined,
+    /** The payee to merge, as it was opened, and the one to keep, with its name if the API said that it has the new one. */
+    _wanted: undefined as
+      | { payee: VersionOfPayee; kept: { id: string; name?: string } }
+      | undefined,
   }),
   withProps(({ _listParams, _openedParams }) => {
     const atRenderedAddress = injectRenderedAddress();
@@ -115,46 +116,37 @@ export const PayeesStore = signalStore(
     };
   }),
   withSaving(),
-  withComputed(({ status, payees, _taken }) => ({
-    /** What the current list says about the two payees, once it is loaded. */
-    _offer: computed((): PayeeMergeOffer | EditError | undefined => {
-      const taken = _taken();
-      if (!taken || status() !== 'loaded') return undefined;
+  withComputed(({ status, payees, _wanted }) => ({
+    /** The wanted merge as the current list has it, once that is loaded, or why it can't be offered. */
+    _offer: computed((): { merge?: PayeeMergeOffer; errors?: EditError[] } => {
+      const wanted = _wanted();
+      if (!wanted || status() !== 'loaded') return {};
       const find = (id: string) => payees().find((payee) => payee.id === id);
-      const [payee, kept] = [find(taken.payee.id), find(taken.kept.id)];
-      if (!payee || !kept) return { reason: 'missing' };
-      return payee.version === taken.payee.version &&
-        kept.name === taken.kept.name
-        ? { payee, kept }
-        : { reason: 'outdated' };
+      const [payee, kept] = [find(wanted.payee.id), find(wanted.kept.id)];
+      if (!payee || !kept) return { errors: [{ reason: 'missing' }] };
+      return payee.version === wanted.payee.version &&
+        kept.name === (wanted.kept.name ?? kept.name)
+        ? { merge: { payee, kept } }
+        : { errors: [{ reason: 'outdated' }] };
     }),
   })),
   withComputed(({ errors, _attempt, _offer }) => {
     // Without those of deleting, which Users can't do.
     const errorsOf = (attempt: 'rename' | 'merge') =>
-      computed(() => {
-        const offer = _offer();
-        if (offer && 'reason' in offer) {
-          return attempt === 'merge' ? [offer] : [];
-        }
-        return _attempt() === attempt ? (errors() as EditError[]) : [];
-      });
+      _attempt() === attempt ? (errors() as EditError[]) : [];
     return {
-      /** The merge to offer because another payee has the new name. */
-      offeredMerge: computed(() => {
-        const offer = _offer();
-        return offer && 'kept' in offer ? offer : undefined;
-      }),
+      /** The merge to confirm, because the User asked for it or another payee has the new name. */
+      offeredMerge: computed(() => _offer().merge),
       /** Why the last attempt to save failed, if it was to rename the payee. */
-      editErrors: errorsOf('rename'),
+      editErrors: computed(() => (_offer().errors ? [] : errorsOf('rename'))),
       /** The same if it was to merge it, or why a merge can't be offered. */
-      mergeErrors: errorsOf('merge'),
+      mergeErrors: computed(() => _offer().errors ?? errorsOf('merge')),
     };
   }),
   withMethods((store) => ({
     /** Loads a payee for its page, which must not show why an earlier attempt to save failed. */
     open: (id: string) => {
-      patchState(store, { _openedParams: toOpened(id), _taken: undefined });
+      patchState(store, { _openedParams: toOpened(id), _wanted: undefined });
       store._clearErrors();
     },
     /**
@@ -162,7 +154,7 @@ export const PayeesStore = signalStore(
      * loaded again.
      */
     rename: async (id: string, changes: PayeeChanges): Promise<boolean> => {
-      patchState(store, { _attempt: 'rename', _taken: undefined });
+      patchState(store, { _attempt: 'rename', _wanted: undefined });
       const renamed = await store._save(
         store._api.renamePayee(id, changes, { timeout: saveTimeoutMs }),
         editErrorsOf,
@@ -171,18 +163,23 @@ export const PayeesStore = signalStore(
       if (kept) {
         store._loadIfShown();
         const payee = { id, version: changes.version };
-        patchState(store, { _taken: { payee, kept } });
+        patchState(store, { _wanted: { payee, kept } });
       }
       return renamed;
     },
+    /** Leads to `offeredMerge`, or to `mergeErrors` if the payee isn't in the list as it was opened. */
+    askToMerge: ({ id, version }: VersionOfPayee, keptId: string) =>
+      patchState(store, {
+        _wanted: { payee: { id, version }, kept: { id: keptId } },
+      }),
     /** For when the User doesn't want the offered merge. */
-    declineMerge: () => patchState(store, { _taken: undefined }),
+    declineMerge: () => patchState(store, { _wanted: undefined }),
     /**
      * Makes everything that names the payee name the kept one, and deletes the payee, unless either has changed since it was
      * loaded. Resolves to whether they were merged.
      */
     merge: (payee: VersionOfPayee, kept: VersionOfPayee): Promise<boolean> => {
-      patchState(store, { _attempt: 'merge', _taken: undefined });
+      patchState(store, { _attempt: 'merge', _wanted: undefined });
       return store._save(
         store._api.mergePayees(
           payee.id,

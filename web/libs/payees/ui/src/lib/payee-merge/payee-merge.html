@@ -49,10 +49,17 @@
         <p id="merge-hint" class="merge__hint">
           {{ t('mergeHint', { name: name() }) }}
         </p>
-        <button type="submit" [disabled]="saving() || !interactive()">
-          {{ t('mergeInto') }}
-        </button>
       }
     }
+  }
+  @if (status() === 'loading' || others().length > 0) {
+    <!-- It stays while the list is loaded again, and isn't disabled while saving, so that it keeps the focus. -->
+    <button
+      type="submit"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+    >
+      {{ t('mergeInto') }}
+    </button>
   }
 </form>

@@ -237,6 +237,43 @@ describe('PayeesStore', () => {
       expect(store.editErrors()).toEqual([]);
     });
 
+    describe('if the User wants to merge it into one from the list', () => {
+      const listed = { ...payee('Rwe'), id: 'p', version: 7 };
+      const kept = payee('Rewe');
+
+      it('has them confirm the merge of the two as they are in the list, until they decline', async () => {
+        const { store, answerList } = setup();
+        store.load();
+        await answerList([kept, listed]);
+
+        store.askToMerge(opened, 'Rewe');
+        expect(store.offeredMerge()).toEqual({ payee: listed, kept });
+
+        store.declineMerge();
+        expect(store.offeredMerge()).toBeUndefined();
+        expect(store.mergeErrors()).toEqual([]);
+      });
+
+      it.each([
+        [
+          'has changed since it was opened',
+          [kept, { ...listed, version: 9 }],
+          'outdated',
+        ],
+        ['is gone', [kept], 'missing'],
+      ])('says so instead if it %s', async (_, payees, reason) => {
+        const { store, answerList } = setup();
+        store.load();
+        await answerList(payees);
+
+        store.askToMerge(opened, 'Rewe');
+
+        expect(store.offeredMerge()).toBeUndefined();
+        expect(store.mergeErrors()).toEqual([{ reason }]);
+        expect(store.editErrors()).toEqual([]);
+      });
+    });
+
     describe('if another payee has the new name', () => {
       const listed = { ...payee('Rwe'), id: 'p', version: 7 };
       const taken = { ...payee('Rewe'), id: 'q', version: 8 };

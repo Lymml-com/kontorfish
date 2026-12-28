@@ -1,6 +1,5 @@
 {
   "account": "Account",
-  "transactions": "Transactions",
   "upcoming": "Upcoming transactions",
   "showMore": "Show more",
   "empty": "This Account doesn't have any transactions yet.",

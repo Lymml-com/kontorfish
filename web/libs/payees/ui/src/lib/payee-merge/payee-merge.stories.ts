@@ -127,10 +127,17 @@ export const Rejected = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Merge into…' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.selectOptions(
+      canvas.getByLabelText('Payee to keep'),
+      'Rewe',
+    );
+    const merge = canvas.getByRole('button', { name: 'Merge into…' });
+    await expect(merge).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(merge);
+
+    await expect(args.chosen).not.toHaveBeenCalled();
   },
 });
 

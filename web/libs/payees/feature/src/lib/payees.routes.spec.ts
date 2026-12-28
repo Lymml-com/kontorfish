@@ -31,8 +31,8 @@ describe('payeesRoutes', () => {
     };
   });
 
-  /** Opens the page of the payee "Rwe". */
-  async function open() {
+  /** Opens the page of the payee "Rwe", which can have changed again by the time the list is loaded. */
+  async function open(listedVersion = 7) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -55,7 +55,7 @@ describe('payeesRoutes', () => {
         .expectOne(`${origin}/api/payees/${id}`)
         .flush({ id, name: 'Rwe', version: 7 });
       http.expectOne(listUrl).flush({
-        payees: [listed(id, 'Rwe', 7), listed('r', 'Rewe', 8)],
+        payees: [listed(id, 'Rwe', listedVersion), listed('r', 'Rewe', 8)],
       });
       await settle();
     };
@@ -159,6 +159,19 @@ describe('payeesRoutes', () => {
     http.expectNone({ method: 'POST' });
     expect(router.url).toBe('/payees/p/edit');
     expect(choice()?.value).toBe('r');
+  });
+
+  it("doesn't ask to confirm a merge if the payee has changed since it was opened", async () => {
+    const { page, submit, settle } = await open(9);
+    const choice = page().querySelector<HTMLSelectElement>('select[name=kept]');
+    if (choice) choice.value = 'r';
+    submit('kf-payee-merge');
+    await settle();
+
+    expect(page().querySelector('dialog')).toBeNull();
+    expect(
+      page().querySelector('kf-payee-merge [role=alert]')?.textContent,
+    ).toContain('One of the two payees has been changed in the meantime');
   });
 
   /** Renames the payee to "rewe", which "Rewe" already is, and answers with the list as it is by then. */

@@ -3,7 +3,7 @@
   class="payee"
   novalidate
   aria-labelledby="payee-title"
-  (submit)="$event.preventDefault(); submitted.emit(field.value)"
+  (submit)="$event.preventDefault(); submit(field.value)"
 >
   <h2 id="payee-title">{{ t('editPayee') }}</h2>
 
@@ -15,7 +15,7 @@
     </ul>
   }
 
-  <label for="payee-name">{{ t('name') }}</label>
+  <label for="payee-name">{{ shared('name') }}</label>
   <!-- An attribute, because a property would replace what was typed before the app runs in the browser. -->
   <input
     #field
@@ -28,7 +28,12 @@
   />
   <p id="payee-name-hint" class="payee__hint">{{ t('nameHint') }}</p>
 
-  <button #save type="submit" [disabled]="saving() || !interactive()">
+  <!-- Not disabled while saving, which would take the focus from it. -->
+  <button
+    type="submit"
+    [disabled]="!interactive()"
+    [attr.aria-disabled]="saving() || null"
+  >
     {{ shared('save') }}
   </button>
   <a routerLink="/payees">{{ shared('cancel') }}</a>

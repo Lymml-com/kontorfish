@@ -10,13 +10,13 @@ import {
   getListPayeesWithMentionsMockHandler,
   getMergePayeesMockHandler409,
   getRenamePayeeMockHandler400,
-  getRenamePayeeMockHandler409,
 } from '@kontorfish/payees/api-client/mocks';
 import { PayeesStore } from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
 import { expect, waitFor, within } from 'storybook/test';
 import { EditPayeePage } from './edit-payee-page';
@@ -68,13 +68,17 @@ const dialogRemoved = (canvas: ReturnType<typeof within>) =>
     expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
   );
 
-/** The page says so and keeps what was entered. */
+/** The page says so and keeps what was entered, and the focus. */
 export const ChangedMeanwhile = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
       listHandler(),
       getGetPayeeMockHandler(payee),
-      getRenamePayeeMockHandler409(),
+      // Long enough for the browser to take the focus from a disabled button.
+      http.put('*/api/payees/:payeeId', async () => {
+        await delay(100);
+        return new HttpResponse(null, { status: 409 });
+      }),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -82,12 +86,14 @@ export const ChangedMeanwhile = meta.story({
     await expect(name).toHaveValue('Rwe');
     await userEvent.clear(name);
     await userEvent.type(name, 'Rewe');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       'This payee has been changed in the meantime',
     );
     await expect(name).toHaveValue('Rewe');
+    await expect(save).toHaveFocus();
   },
 });
 
@@ -131,6 +137,37 @@ export const Merge = meta.story({
     );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(choice).toHaveValue('2');
+    await expect(merge).toHaveFocus();
+  },
+});
+
+/** The list is loaded again, because the payees may have been merged. */
+export const MergeWithoutAnswer = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      listHandler(),
+      getGetPayeeMockHandler(payee),
+      http.post('*/api/payees/:payeeId/merge', () => HttpResponse.error()),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.selectOptions(
+      await canvas.findByLabelText('Payee to keep'),
+      'Rewe',
+    );
+    const merge = canvas.getByRole('button', { name: 'Merge into…' });
+    await userEvent.click(merge);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Merge' }));
+
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'Kontorfish got no answer',
+    );
+    await expect(await canvas.findByLabelText('Payee to keep')).toHaveValue(
+      '2',
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Merge into…' }),
+    ).toHaveFocus();
   },
 });
 
@@ -200,6 +237,7 @@ export const NameTaken = meta.story({
     );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(name).toHaveValue(' rewe');
+    await expect(save).toHaveFocus();
   },
 });
 
