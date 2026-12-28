@@ -26,6 +26,7 @@ import {
   MoneyFormat,
   ParsedUnsigned,
   parseUnsigned,
+  PayeeField,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { intervalUnits, IntervalUnitView } from '../interval-unit';
@@ -93,7 +94,7 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 /** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
-  imports: [Confirmation, RouterLink],
+  imports: [Confirmation, PayeeField, RouterLink],
   templateUrl: './recurring-transaction-form.html',
   styleUrl: './recurring-transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,6 +102,8 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 export class RecurringTransactionForm {
   /** To choose from, in this order. At least one. */
   readonly accounts = input.required<readonly FormAccountView[]>();
+  /** The names of the payees to suggest, most recently used first, or `null` if they aren't loaded. */
+  readonly payees = input<readonly string[] | null>(null);
   /** Its Account is chosen at first, otherwise the first one. */
   readonly recurringTransaction = input<EditedRecurringTransactionView>();
   /** What the first date of a new one starts as. If it changes, it never replaces a date that was entered. */

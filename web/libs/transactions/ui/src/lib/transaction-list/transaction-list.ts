@@ -6,9 +6,9 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  OtherAccountView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { OtherAccountView } from '../payee-field/payee-field';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 export interface TransactionView {
