@@ -15,6 +15,7 @@ import {
 const origin = document.location.origin;
 const listUrl = `${origin}/api/recurring-transactions`;
 const accountsUrl = `${origin}/api/accounts`;
+const payeesUrl = `${origin}/api/payees`;
 const createUrl = '/api/accounts/1/recurring-transactions';
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const rent: NewRecurringTransaction = {
@@ -46,7 +47,13 @@ const changes: RecurringTransactionChanges = {
 };
 
 describe('RecurringTransactionsStore', () => {
-  const stable = () => TestBed.inject(ApplicationRef).whenStable();
+  /** Answers the requests for payees that a test doesn't answer itself. */
+  const stable = () => {
+    TestBed.inject(HttpTestingController)
+      .match(payeesUrl)
+      .forEach((request) => request.flush({ names: [] }));
+    return TestBed.inject(ApplicationRef).whenStable();
+  };
 
   function setup() {
     TestBed.configureTestingModule({
@@ -122,6 +129,50 @@ describe('RecurringTransactionsStore', () => {
     expect(store.formStatus()).toBe('failed');
   });
 
+  it('loads the payees each time a form is opened, without those before', async () => {
+    const { store, http } = setup();
+    store.openForm();
+    TestBed.tick();
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    http.expectOne(payeesUrl).flush({ names: ['Rewe', 'Landlord'] });
+    await stable();
+    expect(store.payees()).toEqual(['Rewe', 'Landlord']);
+
+    store.openRecurringTransaction('r');
+    expect(store.payees()).toBeNull();
+    TestBed.tick();
+    http.expectOne(openedUrl).flush(openedRent);
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    http.expectOne(payeesUrl).flush({ names: [] });
+    await stable();
+    expect(store.payees()).toEqual([]);
+  });
+
+  it("opens both forms while the payees are loading and if they can't be loaded", async () => {
+    const { store, http } = setup();
+    store.openForm();
+    TestBed.tick();
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    TestBed.tick();
+    await vi.waitFor(() => expect(store.formStatus()).toBe('loaded'));
+    expect(store.payees()).toBeNull();
+    http.expectOne(payeesUrl).error(new ProgressEvent('error'));
+    await stable();
+    expect(store.formStatus()).toBe('loaded');
+    expect(store.payees()).toBeNull();
+
+    store.openRecurringTransaction('r');
+    TestBed.tick();
+    http.expectOne(openedUrl).flush(openedRent);
+    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    http
+      .expectOne(payeesUrl)
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await stable();
+    expect(store.openedStatus()).toBe('loaded');
+    expect(store.payees()).toBeNull();
+  });
+
   it("sets one up with the User's time zone, and loads an open list again", async () => {
     const { store, http, answerList } = setup();
     store.load();
@@ -185,6 +236,7 @@ describe('RecurringTransactionsStore', () => {
     store.openForm();
     TestBed.tick();
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+    http.expectOne(payeesUrl).flush({ names: [] });
     http
       .expectOne(createUrl)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
@@ -248,6 +300,7 @@ describe('RecurringTransactionsStore', () => {
       TestBed.tick();
       http.expectOne(`${origin}/api/recurring-transactions/..%2Faccounts`);
       http.expectOne(accountsUrl);
+      http.expectOne(payeesUrl);
     });
 
     it('saves the changes and loads an open list again', async () => {

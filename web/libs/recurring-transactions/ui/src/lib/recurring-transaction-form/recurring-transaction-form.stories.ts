@@ -12,6 +12,9 @@ import {
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const yen = { id: '2', name: 'Yen', currency: 'JPY' };
 
+const existing = 'This payee already exists.';
+const isNew = 'This is a new payee.';
+
 const meta = preview.meta({
   title: 'RecurringTransactions/RecurringTransactionForm',
   component: RecurringTransactionForm,
@@ -84,18 +87,95 @@ export const Expense = meta.story({
   },
 });
 
-/** A recurring transaction can't be a transfer, so another Account's name is only text. */
+/** A recurring transaction can't be a transfer yet, so another Account isn't offered, and its name means a payee. */
 export const PayeeWithoutAccounts = meta.story({
-  args: { accounts: [wallet, { ...wallet, id: '3', name: 'Savings' }] },
+  args: {
+    accounts: [wallet, { ...wallet, id: '3', name: 'Savings' }],
+    payees: ['Rewe'],
+  },
   play: async ({ args, canvas, userEvent }) => {
-    const payee = canvas.getByRole('textbox', { name: 'Payee' });
-    await userEvent.type(payee, 'Sav');
-    await expect(canvas.queryByRole('listbox')).toBeNull();
-    await userEvent.type(payee, 'ings');
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await userEvent.click(payee);
+    await expect(
+      within(canvas.getByRole('listbox'))
+        .getAllByRole('option')
+        .map((option) => option.textContent?.trim()),
+    ).toEqual(['Rewe']);
+    await userEvent.type(payee, 'Savings');
+    await expect(canvas.getByRole('status')).toHaveTextContent(isNew);
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ payee: 'Savings' }),
+    );
+  },
+});
+
+export const PickedPayee = meta.story({
+  args: { payees: ['Rewe', 'Landlord'] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await userEvent.type(payee, 'land');
+    await userEvent.click(canvas.getByRole('option', { name: 'Landlord' }));
+    await expect(payee).toHaveValue('Landlord');
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Landlord' }),
+    );
+  },
+});
+
+/** Typing an existing payee's name is the same as picking it, whatever the case. */
+export const TypedPayee = meta.story({
+  args: { payees: ['Rewe', 'Landlord'] },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.type(payee, 'rewe');
+    await expect(status).toHaveTextContent(existing);
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(existing),
+    );
+    await expect(canvasElement.querySelector('svg')).toBeVisible();
+
+    await userEvent.type(payee, 'e');
+    await expect(status).toHaveTextContent(isNew);
+    await expect(canvasElement.querySelector('svg')).toBeVisible();
+  },
+});
+
+/** Enter picks the active suggestion, and submits the form only without one. */
+export const PayeeByKeyboard = meta.story({
+  args: { payees: ['Rewe', 'Landlord'] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    payee.focus();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    await expect(payee).toHaveValue('Landlord');
+    await expect(args.submitted).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Landlord' }),
+    );
+  },
+});
+
+/** Any text is accepted, and none is called new. */
+export const PayeesNotLoaded = meta.story({
+  args: { payees: null },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: 'Payee' }),
+      'Landlord',
+    );
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Landlord' }),
     );
   },
 });
@@ -148,11 +228,17 @@ const salary: EditedRecurringTransactionView = {
 
 /** It starts with everything that was saved. */
 export const Edit = meta.story({
-  args: { accounts: [wallet, savings], recurringTransaction: salary },
+  args: {
+    accounts: [wallet, savings],
+    payees: ['Rewe', 'Employer'],
+    recurringTransaction: salary,
+  },
   play: async ({ args, canvas, userEvent }) => {
     await expect(
       canvas.getByRole('heading', { name: 'Edit recurring transaction' }),
     ).toBeVisible();
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('Employer');
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
     await expect(canvas.queryByLabelText('First date')).toBeNull();
     await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-02-28');
     await expect(canvas.getByLabelText('End date')).toHaveAccessibleDescription(

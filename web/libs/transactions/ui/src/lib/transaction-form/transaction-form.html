@@ -129,7 +129,23 @@
     [accounts]="otherAccounts()"
     [payees]="payees()"
     [saved]="transfer()?.otherAccount ?? null"
-  />
+  >
+    @let saved = transfer()?.otherAccount;
+    @if (payee.account(); as account) {
+      @if (saved) {
+        {{
+          t(
+            saved.id === account.id ? 'savedTransferHint' : 'movedTransferHint',
+            { account: account.name, from: saved.name }
+          )
+        }}
+      } @else {
+        {{ t('transferHint', { account: account.name }) }}
+      }
+    } @else if (saved) {
+      {{ t('endedTransferHint', { account: saved.name }) }}
+    }
+  </kf-payee-field>
 
   <label for="transaction-description">{{ t('description') }}</label>
   <!-- Its content is its starting value, like the attribute of the other fields. -->
@@ -142,7 +158,7 @@
     aria-describedby="transaction-description-hint"
   ></textarea>
   <p id="transaction-description-hint" class="transaction__hint">
-    {{ t('optional') }}
+    {{ shared('optional') }}
   </p>
 
   <button type="submit" [disabled]="saving() || !interactive()">

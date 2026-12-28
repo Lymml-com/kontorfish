@@ -71,6 +71,24 @@ public sealed class GetTransactionHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Names_the_recurring_transaction_on_both_sides_of_a_transfer_it_created()
+    {
+        var account = await AddAccountAsync(Alice);
+        var savings = new Account { WorkspaceId = account.WorkspaceId, Name = "Savings", Type = AccountType.Savings, Currency = "EUR" };
+        _db.Accounts.Add(savings);
+        var plan = await AddRecurringTransactionAsync(account, "Savings plan");
+        var side = await AddTransactionAsync(account, TransactionType.Ordinary, "Holidays", createdBy: plan);
+        _db.AddOtherSide(side, savings.Id);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var created = await HandleAsync(Alice, side.Id);
+        var other = await HandleAsync(Alice, side.OtherSideId!.Value);
+
+        var expected = new GetTransactionRecurringTransaction(plan.Id, "Savings plan");
+        Assert.Equal((expected, expected), (created?.RecurringTransaction, other?.RecurringTransaction));
+    }
+
+    [Fact]
     public async Task Returns_nothing_for_a_transaction_in_another_Users_Workspace()
     {
         var account = await AddAccountAsync(Guid.NewGuid());

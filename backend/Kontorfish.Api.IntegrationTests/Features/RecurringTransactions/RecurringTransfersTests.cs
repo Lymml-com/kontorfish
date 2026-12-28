@@ -9,7 +9,7 @@ namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 public sealed class RecurringTransfersTests(SharedApp sharedApp)
 {
     [Fact]
-    public async Task A_created_transaction_stays_linked_to_the_rule_as_a_transfer_and_both_sides_outlive_it()
+    public async Task Both_sides_of_a_transfer_show_the_rule_and_outlive_it()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -18,13 +18,18 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
             var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
 
             Assert.Equal(rule, RuleIdOf(await TransactionsApi.ReadTransactionAsync(browser, side, ct)));
-            Assert.Null(RuleIdOf(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
+            Assert.Equal(rule, RuleIdOf(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
+            Assert.Equal(rule, await ReadListedRuleAsync(browser, checking, ct));
+            Assert.Equal(rule, await ReadListedRuleAsync(browser, savings, ct));
 
             using var deleted = await RecurringTransactionsApi.DeleteAsync(browser, rule, ct);
 
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
             Assert.Equal((-5_000, 5_000), await ReadBalancesAsync(browser, checking, savings, ct));
             Assert.Null(RuleIdOf(await TransactionsApi.ReadTransactionAsync(browser, side, ct)));
+            Assert.Null(RuleIdOf(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
+            Assert.Null(await ReadListedRuleAsync(browser, checking, ct));
+            Assert.Null(await ReadListedRuleAsync(browser, savings, ct));
             Assert.Equal("Savings", OtherAccountOf(await TransactionsApi.ReadTransactionAsync(browser, side, ct)));
             Assert.Equal("Checking", OtherAccountOf(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
         }
@@ -54,6 +59,31 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
 
             using var outdated = await TransfersApi.PutAsync(browser, other, Transfer(savings, checking, 1), opened, ct);
             Assert.Equal(HttpStatusCode.Conflict, outdated.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_remains_of_an_ended_transfer_belongs_to_the_rule_only_on_the_created_side(bool fromCreatedSide)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
+            var (kept, account, amount) = fromCreatedSide ? (side, checking, -5_000) : (other, savings, 5_000);
+            var versions = await TransfersApi.ReadVersionsAsync(browser, kept, ct);
+            using var ended = await TransfersApi.PutAsync(browser, kept, Ended(account, amount), versions, ct);
+            Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+
+            await SaveAsync(browser, rule, Rule(checking, -6_000, "Holidays"), ct);
+
+            var remaining = await TransactionsApi.ReadTransactionAsync(browser, kept, ct);
+            Guid? expectedRule = fromCreatedSide ? rule : null;
+            Assert.Equal(expectedRule, RuleIdOf(remaining));
+            Assert.Equal(expectedRule, await ReadListedRuleAsync(browser, account, ct));
+            Assert.Equal(fromCreatedSide ? (-6_000, "Holidays", null) : (5_000, "Plan", null), ReadFields(remaining));
         }
     }
 
@@ -429,6 +459,13 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
     {
         var rule = transaction.GetProperty("recurringTransaction");
         return rule.ValueKind == JsonValueKind.Null ? null : rule.GetProperty("id").GetGuid();
+    }
+
+    /// <summary>The rule that an Account's list gives for its only transaction.</summary>
+    private static async Task<Guid?> ReadListedRuleAsync(HttpClient browser, Guid account, CancellationToken ct)
+    {
+        var rule = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions).GetProperty("recurringTransactionId");
+        return rule.ValueKind == JsonValueKind.Null ? null : rule.GetGuid();
     }
 
     private static string? OtherAccountOf(JsonElement transaction) =>
