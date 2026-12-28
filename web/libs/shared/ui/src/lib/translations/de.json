@@ -25,5 +25,18 @@
   "transferTo": "An",
   "name": "Name",
   "transactions": "Transaktionen",
-  "recurringTransactions": "Wiederkehrende Transaktionen"
+  "recurringTransactions": "Wiederkehrende Transaktionen",
+  "title": "Titel",
+  "amount": "Betrag",
+  "account": "Konto",
+  "interval": "Intervall",
+  "interval.weeks.one": "Jede Woche",
+  "interval.months.one": "Jeden Monat",
+  "interval.years.one": "Jedes Jahr",
+  "interval.weeks.many": "Alle {{ count }} Wochen",
+  "interval.months.many": "Alle {{ count }} Monate",
+  "interval.years.many": "Alle {{ count }} Jahre",
+  "nextDate": "Nächstes Datum",
+  "endDate": "Enddatum",
+  "ended": "Beendet"
 }

@@ -39,32 +39,57 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task There_are_no_totals_for_a_payee_that_only_a_recurring_transaction_names()
+    public async Task Lists_recurring_transactions_including_ended_ones_which_do_not_count_towards_the_totals()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var wallet = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var checking = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Checking");
+            var nextWeek = TransactionsApi.Today.AddDays(7);
+            object Membership(string title, int intervalCount, DateOnly? endDate) => new
+            {
+                amount = -3_000,
+                title,
+                payee = "Gym",
+                intervalCount,
+                intervalUnit = "months",
+                firstDate = nextWeek,
+                nextDate = nextWeek,
+                endDate,
+                accountId = wallet,
+                timeZone = "UTC",
+            };
+            var ended = await RecurringTransactionsApi.SetUpAsync(browser, wallet, Membership("Sauna", 1, null), ct);
+            using (var end = await RecurringTransactionsApi.PutAsync(
+                browser, ended, Membership("Sauna", 1, nextWeek.AddDays(-1)), ct))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, end.StatusCode);
+            }
+
+            var active = await RecurringTransactionsApi.SetUpAsync(
+                browser, checking, Membership("Membership", 3, nextWeek.AddYears(1)), ct);
             await RecurringTransactionsApi.SetUpAsync(
-                browser,
-                account,
-                new
-                {
-                    amount = -3_000,
-                    title = "Membership",
-                    payee = "Gym",
-                    intervalCount = 1,
-                    intervalUnit = "months",
-                    firstDate = TransactionsApi.Today.AddDays(7),
-                    timeZone = "UTC",
-                },
-                ct);
+                browser, wallet, RecurringTransactionsApi.Weekly("Landlord", nextWeek), ct);
 
             var overview = await ReadAsync(browser, await PayeesApi.FindIdAsync(browser, "Gym", ct), "UTC", ct);
 
             Assert.Equal("Gym", overview.GetProperty("name").GetString());
             Assert.Empty(TotalsOf(overview));
+            var listed = overview.GetProperty("recurringTransactions").EnumerateArray().ToList();
+            Assert.Equal(
+                [(active, false), (ended, true)],
+                listed.Select(recurring => (recurring.GetProperty("id").GetGuid(), recurring.GetProperty("isEnded").GetBoolean())));
+            Assert.Equal(checking, listed[0].GetProperty("account").GetProperty("id").GetGuid());
+            Assert.Equal("Checking", listed[0].GetProperty("account").GetProperty("name").GetString());
+            Assert.Equal("EUR", listed[0].GetProperty("account").GetProperty("currency").GetString());
+            Assert.Equal(-3_000, listed[0].GetProperty("amount").GetInt64());
+            Assert.Equal("Membership", listed[0].GetProperty("title").GetString());
+            Assert.Equal(3, listed[0].GetProperty("intervalCount").GetInt32());
+            Assert.Equal("months", listed[0].GetProperty("intervalUnit").GetString());
+            Assert.Equal($"{nextWeek:yyyy-MM-dd}", listed[0].GetProperty("nextDate").GetString());
+            Assert.Equal($"{nextWeek.AddYears(1):yyyy-MM-dd}", listed[0].GetProperty("endDate").GetString());
         }
     }
 

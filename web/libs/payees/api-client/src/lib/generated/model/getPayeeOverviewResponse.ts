@@ -4,6 +4,7 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { PayeeRecurringTransaction } from './payeeRecurringTransaction';
 import type { PayeeTotal } from './payeeTotal';
 
 export interface GetPayeeOverviewResponse {
@@ -16,4 +17,9 @@ export interface GetPayeeOverviewResponse {
    * each currency, sorted by its code. Empty if no transaction counts yet.
    */
   totals: PayeeTotal[];
+  /**
+   * Those that name the payee, which don't count towards the totals. The active ones first, the nearest next date at the top,
+   * then the ended ones, the one that ended last at the top.
+   */
+  recurringTransactions: PayeeRecurringTransaction[];
 }

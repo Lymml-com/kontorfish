@@ -9,6 +9,7 @@ import { faker } from '@faker-js/faker';
 import { HttpResponse, http } from 'msw';
 import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
 
+import { IntervalUnit } from '../model';
 import type {
   GetPayeeOverviewResponse,
   GetPayeeResponse,
@@ -157,6 +158,27 @@ export const getGetPayeeOverviewResponseMock = (
     expenses: faker.number.int(),
     income: faker.number.int(),
   })),
+  recurringTransactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    amount: faker.number.int(),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    intervalCount: faker.number.int(),
+    intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
+    nextDate: faker.date.past().toISOString().slice(0, 10),
+    endDate: faker.helpers.arrayElement([
+      faker.date.past().toISOString().slice(0, 10),
+      null,
+    ]),
+    isEnded: faker.datatype.boolean(),
+  })),
   ...overrideResponse,
 });
 
@@ -172,6 +194,27 @@ export const getGetPayeeOverviewResponseMock200 = (
     currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
     expenses: faker.number.int(),
     income: faker.number.int(),
+  })),
+  recurringTransactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    amount: faker.number.int(),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    intervalCount: faker.number.int(),
+    intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
+    nextDate: faker.date.past().toISOString().slice(0, 10),
+    endDate: faker.helpers.arrayElement([
+      faker.date.past().toISOString().slice(0, 10),
+      null,
+    ]),
+    isEnded: faker.datatype.boolean(),
   })),
   ...overrideResponse,
 });

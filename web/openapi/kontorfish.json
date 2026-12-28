@@ -2410,7 +2410,8 @@
         "required": [
           "id",
           "name",
-          "totals"
+          "totals",
+          "recurringTransactions"
         ],
         "type": "object",
         "properties": {
@@ -2429,6 +2430,13 @@
               "$ref": "#/components/schemas/PayeeTotal"
             },
             "description": "What went to the payee and came from it, up to and including today and in all Accounts of the Workspace: one entry for\neach currency, sorted by its code. Empty if no transaction counts yet."
+          },
+          "recurringTransactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeRecurringTransaction"
+            },
+            "description": "Those that name the payee, which don't count towards the totals. The active ones first, the nearest next date at the top,\nthen the ended ones, the one that ended last at the top."
           }
         }
       },
@@ -3404,6 +3412,89 @@
           }
         },
         "description": "The Account that the money of a transfer goes to or comes from, seen from one of its sides."
+      },
+      "PayeeRecurringTransaction": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "title",
+          "intervalCount",
+          "intervalUnit",
+          "nextDate",
+          "endDate",
+          "isEnded"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it adds transactions to.",
+            "$ref": "#/components/schemas/PayeeRecurringTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it by."
+          },
+          "intervalCount": {
+            "type": "integer",
+            "description": "It repeats every this many units.",
+            "format": "int32"
+          },
+          "intervalUnit": {
+            "description": "What IntervalCount counts.",
+            "$ref": "#/components/schemas/IntervalUnit"
+          },
+          "nextDate": {
+            "type": "string",
+            "description": "The next day it is due. If it has ended, it isn't due on that day any more.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          },
+          "isEnded": {
+            "type": "boolean",
+            "description": "Whether its next date would be after its end date."
+          }
+        }
+      },
+      "PayeeRecurringTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
       },
       "PayeeTotal": {
         "required": [
