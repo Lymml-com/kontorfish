@@ -21,14 +21,20 @@ public static class RecurringTransactionChange
     /// <param name="db">Has to track the recurring transaction.</param>
     /// <param name="recurring">The recurring transaction as the User saw it: its version is the one in the request.</param>
     /// <param name="request">What the User entered.</param>
-    /// <param name="accountError">What is wrong with the Account, if anything.</param>
+    /// <param name="from">What decides which Accounts it can use, from the Account it belongs to.</param>
+    /// <param name="to">The same from the requested Account, or <c>null</c> if the User can't reach it or it doesn't exist.</param>
+    /// <param name="other">
+    /// The requested other Account, or <c>null</c> if there is none, the User can't reach it or it doesn't exist.
+    /// </param>
     /// <param name="now">The current moment.</param>
     /// <param name="cancellationToken">Cancels reading and saving.</param>
     public static async Task<IReadOnlyList<InputError>> CheckAndApplyEditAsync(
         this KontorfishDbContext db,
         RecurringTransaction recurring,
         EditRecurringTransactionRequest request,
-        InputError? accountError,
+        AccountScope from,
+        AccountScope? to,
+        Account? other,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -56,10 +62,10 @@ public static class RecurringTransactionChange
         var today = TimeZoneInfo.FindSystemTimeZoneById(recurring.TimeZone).DayAt(now);
         InputError?[] found =
         [
-            accountError,
+            AccountChange.Check(from, to),
             DatedInput.CheckAmount(request.Amount, recurring.Currency),
             .. textErrors,
-            .. CheckOtherAccount(recurring, request),
+            .. CheckOtherAccount(request, to ?? from, other),
             .. intervalErrors,
             CheckAndSetNextDate(recurring, request.NextDate, shownNextDate, shownOriginalDay, today),
         ];
@@ -76,9 +82,12 @@ public static class RecurringTransactionChange
             texts = texts with { Payee = payeeBefore?.Name };
         }
 
+        // With an Account before or after, the new other side is only for the future, so that no other Account's past changes.
+        var changesOtherAccount = recurring.OtherAccountId != other?.Id;
         var before = new PassedOn(
             recurring.Amount, new TransactionTexts(recurring.Title, payeeBefore?.Name, recurring.Description));
-        var after = new PassedOn(request.Amount!.Value, texts);
+        var after = new PassedOn(
+            request.Amount!.Value, changesOtherAccount ? texts with { Payee = payeeBefore?.Name } : texts);
         if (after != before)
         {
             var created = db.CreatedBy(recurring.Id);
@@ -105,9 +114,12 @@ public static class RecurringTransactionChange
         recurring.Amount = after.Amount;
         recurring.Title = texts.Title;
         recurring.Description = texts.Description;
-        if (after.Texts.Payee != before.Texts.Payee)
+        // Before the payee, which is saved at once and can't be there together with another Account.
+        recurring.ChangeOtherAccount(other);
+        if (texts.Payee != payeeBefore?.Name)
         {
-            await db.ChangePayeeAsync(recurring, after.Texts.Payee, request.ApplyTo is ApplyTo.All, cancellationToken);
+            await db.ChangePayeeAsync(
+                recurring, texts.Payee, request.ApplyTo is ApplyTo.All && !changesOtherAccount, cancellationToken);
         }
 
         await db.CreateDueAsync(recurring, now, cancellationToken);
@@ -176,21 +188,16 @@ public static class RecurringTransactionChange
     private static IQueryable<Transaction> WithoutTransfers(this IQueryable<Transaction> created) =>
         created.Where(transaction => transaction.OtherSideId == null);
 
-    /// <summary>
-    /// Whether the edit fits the other Account, if there is one. An edit can't change that one yet, and the database makes sure
-    /// that it has the Workspace and currency of the Account from before the edit.
-    /// </summary>
     private static IEnumerable<InputError> CheckOtherAccount(
-        RecurringTransaction recurring, EditRecurringTransactionRequest request)
-    {
-        if (recurring is not { OtherAccountId: { } otherId, OtherAccountWorkspaceId: { } workspaceId })
-        {
-            return [];
-        }
-
-        var scope = new AccountScope(workspaceId, recurring.Currency);
-        return OtherAccountInput.Check(request.AccountId, scope, otherId, scope, request.Payee);
-    }
+        EditRecurringTransactionRequest request, AccountScope own, Account? other) =>
+        request.OtherAccountId is { } otherId
+            ? OtherAccountInput.Check(
+                request.AccountId,
+                own,
+                otherId,
+                other is null ? null : new AccountScope(other.WorkspaceId, other.Currency),
+                request.Payee)
+            : [];
 
     private static InputError? CheckAndSetNextDate(
         RecurringTransaction recurring, DateOnly? next, DateOnly shown, int shownOriginalDay, DateOnly today)

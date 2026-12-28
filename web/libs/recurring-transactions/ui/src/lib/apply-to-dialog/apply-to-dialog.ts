@@ -7,8 +7,11 @@ import { recurringTransactionsTranslations } from '../translations/recurring-tra
 /** Which transactions a change to a recurring transaction applies to: those still to come, or the existing ones too. */
 export type ApplyToChoice = 'future' | 'all';
 
-interface ApplyToDialogData {
+export interface ApplyToQuestion {
+  /** How many existing transactions the change could apply to. */
   transactionCount: number;
+  /** Whether an Account as the other side is added, replaced or removed, which only ever applies to future transactions. */
+  changesOtherAccount: boolean;
 }
 
 const titleId = 'apply-to-title';
@@ -28,6 +31,9 @@ const descriptionId = 'apply-to-description';
         }}
       </p>
       <p>{{ t('applyTo.warning') }}</p>
+      @if (question.changesOtherAccount) {
+        <p>{{ t('applyTo.otherAccount') }}</p>
+      }
     </div>
     <div class="actions">
       <button type="button" (click)="dialog.close('future')">
@@ -49,8 +55,8 @@ export class ApplyToDialog {
   protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly dialog =
     inject<DialogRef<ApplyToChoice, ApplyToDialog>>(DialogRef);
-  protected readonly count =
-    inject<ApplyToDialogData>(DIALOG_DATA).transactionCount;
+  protected readonly question = inject<ApplyToQuestion>(DIALOG_DATA);
+  protected readonly count = this.question.transactionCount;
   protected readonly titleId = titleId;
   protected readonly descriptionId = descriptionId;
 }
@@ -61,15 +67,15 @@ export class ApplyToDialog {
  * button that is disabled while it saves.
  */
 export function injectAskApplyTo(): (
-  transactionCount: number,
+  question: ApplyToQuestion,
   focusAfterwards: () => void,
 ) => Promise<ApplyToChoice | undefined> {
   const dialog = inject(Dialog);
-  return (transactionCount, focusAfterwards) =>
+  return (question, focusAfterwards) =>
     firstValueFrom(
       dialog
-        .open<ApplyToChoice, ApplyToDialogData, ApplyToDialog>(ApplyToDialog, {
-          data: { transactionCount },
+        .open<ApplyToChoice, ApplyToQuestion, ApplyToDialog>(ApplyToDialog, {
+          data: question,
           ariaLabelledBy: titleId,
           ariaDescribedBy: descriptionId,
           ariaModal: true,

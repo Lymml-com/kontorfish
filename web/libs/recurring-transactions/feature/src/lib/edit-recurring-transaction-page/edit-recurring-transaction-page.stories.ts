@@ -47,11 +47,11 @@ const rent: OpenedRecurringTransaction = {
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 
 /** Stands in for RecurringTransactionsStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: LoadStatus) {
+function fakeStore(status: LoadStatus, opened = rent) {
   const isLoaded = status === 'loaded';
   return {
     openedStatus: signal(status).asReadonly(),
-    opened: signal(isLoaded ? rent : undefined).asReadonly(),
+    opened: signal(isLoaded ? opened : undefined).asReadonly(),
     openedAccounts: signal(isLoaded ? [visa, rent.account] : []).asReadonly(),
     payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
@@ -164,6 +164,71 @@ export const AsksWhichTransactions = meta.story({
       'r',
       expect.objectContaining({ title: 'Flat', applyTo: 'all', version: 7 }),
     );
+  },
+});
+
+const futureOnly = 'your change to “Payee” applies only to future transactions';
+
+const toAccountStore = fakeStore('loaded');
+const fromAccountStore = fakeStore('loaded', {
+  ...rent,
+  payee: null,
+  otherAccount: { id: '2', name: 'Visa' },
+});
+
+/** The question says so if the other side changes from or to an Account, too, and keeps what was entered. */
+export const AsksWithNewAccount = meta.story({
+  decorators: [withFakeStore(toAccountStore)],
+  play: async ({ canvas, userEvent }) => {
+    toAccountStore.edit.mockReset();
+    toAccountStore.edit.mockResolvedValue(false);
+    toAccountStore.edit.mockResolvedValueOnce({ transactionCount: 3 });
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'visa');
+    await userEvent.type(canvas.getByLabelText('Title'), ' plan');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      futureOnly,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await waitFor(() => expect(toAccountStore.edit).toHaveBeenCalledTimes(2));
+    await expect(toAccountStore.edit).toHaveBeenLastCalledWith(
+      'r',
+      expect.objectContaining({
+        title: 'Rent plan',
+        payee: '',
+        otherAccountId: '2',
+        applyTo: 'all',
+      }),
+    );
+  },
+});
+
+export const AsksWithRemovedAccount = meta.story({
+  decorators: [withFakeStore(fromAccountStore)],
+  play: async ({ canvas, userEvent }) => {
+    fromAccountStore.edit.mockReset();
+    fromAccountStore.edit.mockResolvedValue({ transactionCount: 3 });
+    const save = canvas.getByRole('button', { name: 'Save' });
+
+    // It keeps its Account.
+    await userEvent.type(canvas.getByLabelText('Title'), ' plan');
+    await userEvent.click(save);
+    await expect(await screen.findByRole('dialog')).not.toHaveTextContent(
+      futureOnly,
+    );
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.clear(canvas.getByLabelText('Payee'));
+    await userEvent.click(save);
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      futureOnly,
+    );
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   },
 });
 

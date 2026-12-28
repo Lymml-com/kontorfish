@@ -76,29 +76,35 @@ export class EditRecurringTransactionPage {
   }
 
   protected save(
-    { id, version }: OpenedRecurringTransaction,
+    opened: OpenedRecurringTransaction,
     { date, ...changes }: RecurringTransactionFormValue,
   ): Promise<void> {
+    const { id, version } = opened;
     return this.returnAfter(
       id,
-      this.edit(id, { ...changes, nextDate: date, version }),
+      this.edit(opened, { ...changes, nextDate: date, version }),
     );
   }
 
   /** Resolves to whether the changes were saved, which they aren't if the User closes the question. */
   private async edit(
-    id: string,
+    opened: OpenedRecurringTransaction,
     changes: RecurringTransactionChanges,
   ): Promise<boolean> {
+    const { id, otherAccount } = opened;
     const result = await this.store.edit(id, changes);
     if (typeof result === 'boolean') return result;
     if (!this.isStillOpen(id)) return false;
 
-    const applyTo = await this.askApplyTo(result.transactionCount, () =>
-      this.form()?.focusSave(),
+    const applyTo = await this.askApplyTo(
+      {
+        transactionCount: result.transactionCount,
+        changesOtherAccount: otherAccount?.id !== changes.otherAccountId,
+      },
+      () => this.form()?.focusSave(),
     );
     return applyTo && this.isStillOpen(id)
-      ? this.edit(id, { ...changes, applyTo })
+      ? this.edit(opened, { ...changes, applyTo })
       : false;
   }
 

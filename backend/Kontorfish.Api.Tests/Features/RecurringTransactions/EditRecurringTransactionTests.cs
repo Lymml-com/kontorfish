@@ -21,6 +21,9 @@ public sealed class EditRecurringTransactionTests : IDisposable
     /// <summary>15 January 2027 in UTC.</summary>
     private static readonly DateTimeOffset Now = new(2027, 1, 15, 10, 30, 0, TimeSpan.Zero);
 
+    /// <summary>What the Accounts of a recurring transaction have in common.</summary>
+    private static readonly AccountScope Euros = new(Guid.NewGuid(), "EUR");
+
     private readonly KontorfishDbContext _db = InMemoryDatabase.Create();
 
     public void Dispose() => _db.Dispose();
@@ -197,7 +200,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
                 unchanged => unchanged with { Description = "Flat 3" },
             ])
         {
-            var error = Assert.Single(await _db.CheckAndApplyEditAsync(rent, change(Unchanged(rent)), null, Now, TestContext.Current.CancellationToken));
+            var error = Assert.Single(await _db.CheckAndApplyEditAsync(rent, change(Unchanged(rent)), Euros, Euros, null, Now, TestContext.Current.CancellationToken));
             Assert.Equal(("#/applyTo", "applyTo.missing", 2), (error.Pointer, error.Code, error.Params["count"]));
         }
 
@@ -230,7 +233,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
 
         async Task<object> CountAsync(EditRecurringTransactionRequest request)
         {
-            var error = Assert.Single(await _db.CheckAndApplyEditAsync(rent, request, null, Now, ct));
+            var error = Assert.Single(await _db.CheckAndApplyEditAsync(rent, request, Euros, Euros, null, Now, ct));
             Assert.Equal("applyTo.missing", error.Code);
             return error.Params["count"];
         }
@@ -275,7 +278,9 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var errors = await _db.CheckAndApplyEditAsync(
             rent,
             new(Guid.NewGuid(), 0, null, " ", null, null, null, null, new string('p', 101), new string('d', 5_001)),
-            AccountChange.Check(new AccountScope(Guid.NewGuid(), "EUR"), null),
+            Euros,
+            null,
+            null,
             Now,
             TestContext.Current.CancellationToken);
 
@@ -288,23 +293,65 @@ public sealed class EditRecurringTransactionTests : IDisposable
     }
 
     [Fact]
-    public async Task One_that_creates_transfers_keeps_its_other_Account_which_can_be_neither_its_own_nor_get_a_payee()
+    public async Task The_other_Account_can_change_which_applies_only_to_the_future_and_needs_no_choice()
     {
-        var plan = await AddAsync("2027-01-31");
-        var savings = new Account { WorkspaceId = Guid.NewGuid(), Name = "Savings", Type = AccountType.Savings, Currency = "EUR" };
-        _db.Accounts.Add(savings);
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
+        var (savings, visa) = (NewAccount("Savings", Euros), NewAccount("Visa", Euros));
         plan.ChangeOtherAccount(savings);
 
-        await EditAsync(plan, Unchanged(plan) with { AccountId = Guid.NewGuid(), Title = "Plan" });
+        // The worker is late: both days that were due go to the Account from before the edit.
+        await EditAsync(plan, Unchanged(plan) with { OtherAccountId = visa.Id }, visa);
+        await _db.SaveChangesAsync(ct);
+        Assert.Equal(visa.Id, plan.OtherAccountId);
+        Assert.Equal([savings.Id, savings.Id], await OtherSidesAsync());
+
+        await EditAsync(plan, Unchanged(plan) with { OtherAccountId = null, NextDate = Day("2027-01-20") });
+        Assert.Null(plan.OtherAccountId);
+        await EditAsync(plan, Unchanged(plan) with { OtherAccountId = savings.Id }, savings);
+        await _db.SaveChangesAsync(ct);
+        Assert.Equal(savings.Id, plan.OtherAccountId);
+        Assert.Equal([savings.Id, savings.Id], await OtherSidesAsync());
+
+        Task<List<Guid>> OtherSidesAsync() => _db.OtherSidesOf(_db.CreatedBy(plan.Id)).Select(side => side.AccountId).ToListAsync(ct);
+    }
+
+    [Fact]
+    public async Task A_new_other_Account_does_not_hide_that_another_change_needs_a_choice()
+    {
+        var plan = await AddAsync("2027-01-08", unit: IntervalUnit.Weeks);
+        var savings = NewAccount("Savings", Euros);
+
+        var error = Assert.Single(await _db.CheckAndApplyEditAsync(
+            plan, Changed(), Euros, Euros, savings, Now, TestContext.Current.CancellationToken));
+        Assert.Equal(("applyTo.missing", 2), (error.Code, error.Params["count"]));
+        Assert.Equal(("Rent", null), (plan.Title, plan.OtherAccountId));
+        await EditAsync(plan, Changed() with { ApplyTo = ApplyTo.Future }, savings);
         Assert.Equal(("Plan", savings.Id), (plan.Title, plan.OtherAccountId));
 
-        var rejected = await _db.CheckAndApplyEditAsync(
-            plan,
-            Unchanged(plan) with { AccountId = savings.Id, Payee = "Bank" },
-            null,
-            Now,
-            TestContext.Current.CancellationToken);
-        Assert.Equal(["otherAccount.same", "payee.withOtherAccount"], rejected.Select(error => error.Code));
+        EditRecurringTransactionRequest Changed() => Unchanged(plan) with { Title = "Plan", OtherAccountId = savings.Id };
+    }
+
+    [Fact]
+    public async Task The_other_Account_is_checked_against_the_Account_after_the_edit()
+    {
+        var plan = await AddAsync("2027-01-31");
+        var savings = NewAccount("Savings", Euros);
+
+        Assert.Equal(["otherAccount.same", "payee.withOtherAccount"], await CheckAsync(savings.Id, savings, payee: "Bank"));
+        Assert.Equal(["otherAccount.unknown"], await CheckAsync(Guid.NewGuid(), null));
+        Assert.Equal(["otherAccount.otherWorkspace"], await CheckAsync(Guid.NewGuid(), NewAccount("Hall", Euros with { WorkspaceId = Guid.NewGuid() })));
+        Assert.Equal(["otherAccount.otherCurrency"], await CheckAsync(Guid.NewGuid(), NewAccount("Dollars", Euros with { Currency = "USD" })));
+
+        async Task<IEnumerable<string>> CheckAsync(Guid accountId, Account? other, string? payee = null) =>
+            (await _db.CheckAndApplyEditAsync(
+                plan,
+                Unchanged(plan) with { AccountId = accountId, OtherAccountId = other?.Id ?? Guid.NewGuid(), Payee = payee },
+                Euros,
+                Euros,
+                other,
+                Now,
+                TestContext.Current.CancellationToken)).Select(error => error.Code);
     }
 
     [Fact]
@@ -332,6 +379,13 @@ public sealed class EditRecurringTransactionTests : IDisposable
         }
     }
 
+    private Account NewAccount(string name, AccountScope scope)
+    {
+        var account = new Account { WorkspaceId = scope.WorkspaceId, Name = name, Type = AccountType.Savings, Currency = scope.Currency };
+        _db.Accounts.Add(account);
+        return account;
+    }
+
     private static DateOnly Day(string day) => DateOnly.Parse(day, CultureInfo.InvariantCulture);
 
     /// <summary>What the form sends if the User changes nothing.</summary>
@@ -345,15 +399,18 @@ public sealed class EditRecurringTransactionTests : IDisposable
         recurring.NextDate,
         recurring.EndDate,
         recurring.Payee?.Name,
-        recurring.Description);
+        recurring.Description,
+        OtherAccountId: recurring.OtherAccountId);
 
-    private async Task EditAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
-        Assert.Empty(await ErrorsAsync(recurring, request));
+    private async Task EditAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request, Account? other = null) =>
+        Assert.Empty(await ErrorsAsync(recurring, request, other));
 
     /// <summary>Each error's code and the day that its message names.</summary>
-    private async Task<string[]> ErrorsAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request) =>
+    private async Task<string[]> ErrorsAsync(
+        RecurringTransaction recurring, EditRecurringTransactionRequest request, Account? other = null) =>
     [
-        .. (await _db.CheckAndApplyEditAsync(recurring, request, null, Now, TestContext.Current.CancellationToken)).Select(error =>
+        .. (await _db.CheckAndApplyEditAsync(
+            recurring, request, Euros, Euros, other, Now, TestContext.Current.CancellationToken)).Select(error =>
             string.Create(CultureInfo.InvariantCulture, $"{error.Code} {error.Params.Values.Single():yyyy-MM-dd}")),
     ];
 

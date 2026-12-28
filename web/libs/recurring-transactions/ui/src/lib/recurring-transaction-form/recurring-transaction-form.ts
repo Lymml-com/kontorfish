@@ -139,9 +139,8 @@ export class RecurringTransactionForm {
       this.accounts().find(({ id }) => id === this.chosenId()) ??
       this.initialAccount(),
   );
-  /** To type or pick instead of a payee. None for an existing one, whose other side can't change to an Account yet. */
+  /** To type or pick instead of a payee. */
   protected readonly otherAccounts = computed((): OtherAccountView[] => {
-    if (this.recurringTransaction()) return [];
     const own = this.account();
     return this.accounts().filter(
       ({ id, currency }) => id !== own.id && currency === own.currency,
@@ -197,9 +196,6 @@ export class RecurringTransactionForm {
   private readonly accountSelect =
     viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
 
-  /** Not there if the other Account is shown instead. */
-  private readonly payeeField = viewChild(PayeeField);
-
   private readonly saveButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('save');
 
@@ -220,7 +216,7 @@ export class RecurringTransactionForm {
    * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything
    * else that is wrong. For the amount, `message` says what is wrong with it.
    */
-  protected submit(entered: Omit<Entered, 'payee' | 'otherAccountId'>): void {
+  protected submit(entered: Entered): void {
     const parsed = parseUnsigned(
       entered.amount,
       this.account().currency,
@@ -233,7 +229,8 @@ export class RecurringTransactionForm {
       accountId: this.account().id,
       amount: amount !== null && entered.isExpense ? -amount : amount,
       title: entered.title,
-      ...(this.payeeField()?.value() ?? { payee: '' }),
+      payee: entered.payee,
+      otherAccountId: entered.otherAccountId,
       description: entered.description,
       intervalCount: Number.isSafeInteger(count) ? count : null,
       intervalUnit: entered.intervalUnit as IntervalUnitView,
