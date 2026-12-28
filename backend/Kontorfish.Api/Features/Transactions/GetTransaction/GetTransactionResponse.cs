@@ -13,7 +13,9 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
 /// </param>
 /// <param name="Description">Anything else the User wanted to remember.</param>
-/// <param name="RecurringTransaction">The recurring transaction that created it, or <c>null</c> if there is none.</param>
+/// <param name="RecurringTransaction">
+/// The recurring transaction that created it or the other side of its transfer, or <c>null</c> if there is none.
+/// </param>
 /// <param name="Version">To send along when editing or deleting it, which fails if it has changed since.</param>
 /// <param name="OtherVersion">
 /// The version of the other side if it is part of a transfer, to send along as well. Otherwise <c>null</c>.

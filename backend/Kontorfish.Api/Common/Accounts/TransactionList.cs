@@ -77,6 +77,6 @@ public static class TransactionList
                 sides.Transaction.Title,
                 sides.Transaction.Payee == null ? null : sides.Transaction.Payee.Name,
                 sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
-                sides.Transaction.RecurringTransactionId,
+                sides.RecurringTransactionId,
                 sides.Transaction.CreatedAt));
 }

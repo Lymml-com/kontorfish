@@ -8,6 +8,8 @@ import {
   listAccountsResource,
   ListedAccount,
   ListedRecurringTransaction,
+  ListPayeesParams,
+  listPayeesResource,
   ListRecurringTransactionsParams,
   listRecurringTransactionsResource,
   RecurringTransactionsService,
@@ -75,9 +77,10 @@ export const RecurringTransactionsStore = signalStore(
     // A new object is a new request. Unlike `reload()`, that drops the old value and an answer still to come.
     _listParams: undefined as ListRecurringTransactionsParams | undefined,
     _accountsParams: undefined as ListAccountsParams | undefined,
+    _payeesParams: undefined as ListPayeesParams | undefined,
     _opened: undefined as Opened | undefined,
   }),
-  withProps(({ _listParams, _accountsParams, _opened }) => {
+  withProps(({ _listParams, _accountsParams, _payeesParams, _opened }) => {
     const atRenderedAddress = injectRenderedAddress();
     const options = {
       request: (request: Parameters<typeof atRenderedAddress>[0]) => ({
@@ -90,6 +93,7 @@ export const RecurringTransactionsStore = signalStore(
       _inTimeZone: injectInTimeZone(),
       _list: listRecurringTransactionsResource(_listParams, options),
       _accounts: listAccountsResource(_accountsParams, options),
+      _payees: listPayeesResource(_payeesParams, options),
       _recurringTransaction: getRecurringTransactionResource(
         computed(() => _opened()?.id),
         {
@@ -102,7 +106,7 @@ export const RecurringTransactionsStore = signalStore(
       ),
     };
   }),
-  withComputed(({ _list, _accounts }) => ({
+  withComputed(({ _list, _accounts, _payees }) => ({
     status: computed(() => withoutMissing(statusOf(_list))),
     recurringTransactions: computed(
       (): RecurringTransaction[] =>
@@ -112,6 +116,13 @@ export const RecurringTransactionsStore = signalStore(
     /** Every Account that can be chosen. */
     formAccounts: computed(
       (): AccountChoice[] => currentValueOf(_accounts)?.accounts ?? [],
+    ),
+    /**
+     * The names of the payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
+     * and if they couldn't be loaded, which doesn't keep a form from opening.
+     */
+    payees: computed(
+      (): readonly string[] | null => currentValueOf(_payees)?.names ?? null,
     ),
   })),
   withComputed(({ _recurringTransaction, formStatus, formAccounts }) => {
@@ -149,9 +160,9 @@ export const RecurringTransactionsStore = signalStore(
   }),
   withSaving(),
   withMethods((store) => {
-    /** Loads the Accounts for the form, which must not show why an earlier one failed. */
+    /** Loads the Accounts and payees for the form, which must not show why an earlier one failed. */
     const openForm = () => {
-      patchState(store, { _accountsParams: {} });
+      patchState(store, { _accountsParams: {}, _payeesParams: {} });
       store._clearErrors();
     };
     return {
@@ -171,7 +182,7 @@ export const RecurringTransactionsStore = signalStore(
           ),
           saveErrorsOf,
         ),
-      /** Loads a recurring transaction and the Accounts for its form. */
+      /** Loads a recurring transaction and the Accounts and payees for its form. */
       openRecurringTransaction: (id: string) => {
         patchState(store, { _opened: toOpened(id) });
         openForm();

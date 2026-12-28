@@ -20,7 +20,7 @@ public sealed class ListPayeesEndpoint : IEndpoint
                 return response is null ? TypedResults.NotFound() : TypedResults.Ok(response);
             })
             .WithName("ListPayees")
-            .WithTags("Transactions")
+            .WithTags("Transactions", "RecurringTransactions")
             .Produces(StatusCodes.Status401Unauthorized);
     }
 }

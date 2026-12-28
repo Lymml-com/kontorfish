@@ -21,6 +21,8 @@ export * from './listAccountsParams';
 export * from './listAccountsResponse';
 export * from './listedAccount';
 export * from './listedRecurringTransaction';
+export * from './listPayeesParams';
+export * from './listPayeesResponse';
 export * from './listRecurringTransactionsParams';
 export * from './listRecurringTransactionsResponse';
 export * from './recurringTransactionAccount';
