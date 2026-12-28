@@ -45,7 +45,7 @@ _German_: Umbuchung\
 _Avoid_: Internal payment, rebooking, Überweisung
 
 **Payee**:
-The other party of an expense or income: the person or organisation outside the Workspace that the money goes to or comes from, such as a shop or an employer. A payee exists only while a transaction names it. A transfer has another Account instead.
+The other party of an expense or income: the person or organisation outside the Workspace that the money goes to or comes from, such as a shop or an employer. A payee exists only while a transaction or a recurring transaction names it. A transfer has another Account instead.
 _German_: Zahlungspartner\
 _Avoid_: Counterparty, recipient, merchant, contact, Empfänger, Auftraggeber
 
@@ -60,9 +60,9 @@ _German_: anstehend\
 _Avoid_: Planned, scheduled, pending, future
 
 **Recurring transaction**:
-A rule that adds the same expense or income to an Account at regular intervals, such as rent or a salary. It is not itself a transaction and doesn't count towards any balance; each transaction it creates is an ordinary one, created on its day.
+A rule that adds the same expense, income or transfer at regular intervals, such as rent, a salary or a monthly amount to savings. It is not itself a transaction and doesn't count towards any balance; each transaction it creates is an ordinary one, created on its day.
 _German_: Wiederkehrende Transaktion\
-_Avoid_: Recurring payment, standing order, subscription, Dauerauftrag
+_Avoid_: Recurring payment, recurring transfer, standing order, subscription, Dauerauftrag
 
 **Balance**:
 What an Account holds or owes today: the sum of its transactions up to and including today. Amounts owed are negative.
