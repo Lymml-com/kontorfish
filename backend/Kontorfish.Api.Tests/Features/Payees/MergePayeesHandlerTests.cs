@@ -1,7 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
-using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.Features.Payees.MergePayees;
 using Kontorfish.Api.Tests.Testing;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -23,8 +22,8 @@ public sealed class MergePayeesHandlerTests : IDisposable
     [Fact]
     public async Task Rejects_the_payee_itself_and_one_of_the_Users_other_Workspaces()
     {
-        var payee = await AddPayeeAsync(Alice, "Rwe");
-        var elsewhere = await AddPayeeAsync(Alice, "Rewe");
+        var payee = await _db.AddPayeeAsync(Alice, "Rwe");
+        var elsewhere = await _db.AddPayeeAsync(Alice, "Rewe");
 
         Assert.Equal(["keptPayee.same"], CodesOf(await MergeAsync(payee, payee)));
         Assert.Equal(["keptPayee.otherWorkspace"], CodesOf(await MergeAsync(payee, elsewhere)));
@@ -33,8 +32,8 @@ public sealed class MergePayeesHandlerTests : IDisposable
     [Fact]
     public async Task Rejects_an_outdated_version_of_either_before_checking_the_input()
     {
-        var payee = await AddPayeeAsync(Alice, "Rwe");
-        var elsewhere = await AddPayeeAsync(Alice, "Rewe");
+        var payee = await _db.AddPayeeAsync(Alice, "Rwe");
+        var elsewhere = await _db.AddPayeeAsync(Alice, "Rewe");
 
         Assert.IsType<Conflict>((await MergeAsync(payee, elsewhere, versionsAhead: 1)).Result);
         Assert.IsType<Conflict>((await MergeAsync(payee, elsewhere, keptVersionsAhead: 1)).Result);
@@ -44,8 +43,8 @@ public sealed class MergePayeesHandlerTests : IDisposable
     [Fact]
     public async Task Finds_no_payee_in_another_Users_Workspace_whatever_the_versions()
     {
-        var own = await AddPayeeAsync(Alice, "Rewe");
-        var others = await AddPayeeAsync(Guid.NewGuid(), "Doctor");
+        var own = await _db.AddPayeeAsync(Alice, "Rewe");
+        var others = await _db.AddPayeeAsync(Guid.NewGuid(), "Doctor");
 
         foreach (var (payee, kept) in ((Payee, Payee)[])[(own, others), (others, own), (others, others)])
         {
@@ -64,15 +63,4 @@ public sealed class MergePayeesHandlerTests : IDisposable
 
     private static IEnumerable<string> CodesOf(Results<NoContent, InvalidInput, NotFound, Conflict> result) =>
         Assert.IsType<InvalidInput>(result.Result).Errors.Select(error => error.Code);
-
-    private async Task<Payee> AddPayeeAsync(Guid member, string name)
-    {
-        var workspace = new Workspace();
-        workspace.Members.Add(new WorkspaceMember { UserId = member });
-        _db.Workspaces.Add(workspace);
-        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var payee = _db.Payees.Add(new Payee { WorkspaceId = workspace.Id, Name = name }).Entity;
-        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        return payee;
-    }
 }

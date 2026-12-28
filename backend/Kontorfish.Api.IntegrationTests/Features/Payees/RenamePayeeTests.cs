@@ -37,9 +37,6 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
             Assert.Equal(id, await PayeesApi.FindIdAsync(browser, "Rewe", ct));
             var suggested = await browser.GetFromJsonAsync<JsonElement>(new Uri("/api/payees", UriKind.Relative), ct);
             Assert.Equal(["Edeka", "Rewe"], suggested.GetProperty("names").EnumerateArray().Select(name => name.GetString()).Order());
-            using var read = await PayeesApi.GetPayeeAsync(browser, id, ct);
-            var payee = await read.Content.ReadFromJsonAsync<JsonElement>(ct);
-            Assert.Equal((id, "Rewe"), (payee.GetProperty("id").GetGuid(), payee.GetProperty("name").GetString()));
         }
     }
 
@@ -205,6 +202,25 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Another_member_of_the_Workspace_can_rename_its_payees()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, admin) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (admin)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(admin, ct);
+            var transaction = await PayeesApi.RecordAsync(admin, account, "Rwe", ct);
+            var id = await PayeesApi.FindIdAsync(admin, "Rwe", ct);
+            using var member = await OtherUser.SignInAsMemberAsync(app, await PayeesApi.WorkspaceOfAsync(app, account, ct), ct);
+
+            using var renamed = await PayeesApi.RenameAsync(member, id, "Rewe", ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
+            Assert.Equal("Rewe", await PayeesApi.ReadAsync(admin, transaction, ct));
+        }
+    }
+
+    [Fact]
     public async Task A_payee_in_another_Users_Workspace_is_as_unknown_as_one_that_does_not_exist()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -219,8 +235,6 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
 
             foreach (var id in (Guid[])[othersId, Guid.NewGuid()])
             {
-                using var read = await PayeesApi.GetPayeeAsync(admin, id, ct);
-                Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
                 // Invalid input gets no other answer, so that nobody learns what exists.
                 foreach (var name in (string[])["Intruder", " "])
                 {

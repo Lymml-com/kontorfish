@@ -141,6 +141,22 @@ public sealed class MergePayeesTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Another_member_of_the_Workspace_can_merge_its_payees()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, admin, account, id, kept) = await SetUpAsync(ct);
+        using (admin)
+        {
+            using var member = await OtherUser.SignInAsMemberAsync(app, await PayeesApi.WorkspaceOfAsync(app, account, ct), ct);
+
+            using var merged = await PayeesApi.MergeAsync(member, id, kept, ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, merged.StatusCode);
+            Assert.Equal([("Rewe", 2, 0)], await PayeesApi.ListWithMentionsAsync(admin, ct));
+        }
+    }
+
+    [Fact]
     public async Task A_payee_cannot_be_merged_into_itself()
     {
         var ct = TestContext.Current.CancellationToken;
