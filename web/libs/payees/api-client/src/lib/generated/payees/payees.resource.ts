@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetPayeeResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
 } from '../model';
@@ -177,6 +178,29 @@ function filterParams(
   }
   return filteredParams;
 }
+export function getPayeeResource(
+  payeeId: Signal<string | undefined>,
+  options: OrvalHttpResourceOptions<GetPayeeResponse, unknown> & {
+    defaultValue: NoInfer<GetPayeeResponse>;
+  },
+): HttpResourceRef<GetPayeeResponse>;
+export function getPayeeResource(
+  payeeId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetPayeeResponse, unknown>,
+): HttpResourceRef<GetPayeeResponse | undefined>;
+export function getPayeeResource(
+  payeeId: Signal<string | undefined>,
+  options?: OrvalHttpResourceOptions<GetPayeeResponse, unknown>,
+): HttpResourceRef<GetPayeeResponse | undefined> {
+  return httpResource<GetPayeeResponse>(
+    () =>
+      payeeId() === undefined
+        ? undefined
+        : applyOrvalRequestExtension(`/api/payees/${payeeId()}`, options),
+    options,
+  );
+}
+
 export function listPayeesWithMentionsResource(
   params: Signal<ListPayeesWithMentionsParams | undefined> | undefined,
   options: OrvalHttpResourceOptions<ListPayeesWithMentionsResponse, unknown> & {
@@ -201,6 +225,7 @@ export function listPayeesWithMentionsResource(
   }, options);
 }
 
+export type GetPayeeResourceResult = NonNullable<GetPayeeResponse>;
 export type ListPayeesWithMentionsResourceResult =
   NonNullable<ListPayeesWithMentionsResponse>;
 

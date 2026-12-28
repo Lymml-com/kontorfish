@@ -53,9 +53,7 @@ public static class Payees
 
         // A statement of its own, so that the next one sees what was committed while this one waited.
         var workspaceId = await db.LockPayeesOfAccountAsync(accountId, cancellationToken);
-        if (await db.Payees.SingleOrDefaultAsync(
-            payee => payee.WorkspaceId == workspaceId && SameName.KeyOf(payee.Name) == SameName.KeyOf(name),
-            cancellationToken) is { } existing)
+        if (await db.FindPayeeAsync(workspaceId, name, cancellationToken) is { } existing)
         {
             return existing;
         }
@@ -65,6 +63,16 @@ public static class Payees
         await db.SaveChangesAsync(cancellationToken);
         return created;
     }
+
+    /// <summary>
+    /// The payee with this name in the Workspace, ignoring case and surrounding spaces. Hold the lock on its payees, or the
+    /// answer can be out of date at once.
+    /// </summary>
+    public static Task<Payee?> FindPayeeAsync(
+        this KontorfishDbContext db, Guid workspaceId, string name, CancellationToken cancellationToken) =>
+        db.Payees.SingleOrDefaultAsync(
+            payee => payee.WorkspaceId == workspaceId && SameName.KeyOf(payee.Name) == SameName.KeyOf(name),
+            cancellationToken);
 
     /// <summary>
     /// Whether the name means this payee, ignoring case, or there is neither. Only the database decides that, so that it is

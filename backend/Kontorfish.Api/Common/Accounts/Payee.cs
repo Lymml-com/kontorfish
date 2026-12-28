@@ -11,8 +11,14 @@ public sealed class Payee
     public required Guid WorkspaceId { get; init; }
 
     /// <summary>
-    /// As the User who first entered it spelled it, without surrounding spaces. Unique in the Workspace, as
-    /// <see cref="Database.SameName"/> compares it.
+    /// As the User who first entered it or last renamed it spelled it, without surrounding spaces. Unique in the Workspace,
+    /// as <see cref="Database.SameName"/> compares it.
     /// </summary>
     public required string Name { get; init; }
+
+    /// <summary>
+    /// Changes when the payee is renamed, but not with what names it, so that a request based on an older state can be
+    /// rejected (ADR 0016). PostgreSQL's <c>xmin</c>, so nothing has to set it.
+    /// </summary>
+    public uint Version { get; private set; }
 }

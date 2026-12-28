@@ -32,7 +32,9 @@ public sealed class DeleteRecurringTransactionHandler(KontorfishDbContext db)
             return TypedResults.Conflict();
         }
 
-        // The database removes the link from the transactions it has created. That locks them, so the payees come afterwards.
+        // The database removes the link from the transactions it has created, in any order. So lock them in the usual one before,
+        // and the payees afterwards.
+        await db.LockCreatedAndOtherSidesAsync(recurringTransactionId, cancellationToken);
         await db.RecurringTransactions
             .Where(deleted => deleted.Id == recurringTransactionId)
             .ExecuteDeleteAsync(cancellationToken);

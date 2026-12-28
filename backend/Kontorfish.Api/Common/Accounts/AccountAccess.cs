@@ -22,4 +22,11 @@ public static class AccountAccess
         return db.Transactions.Where(transaction =>
             transaction.Type == type && accounts.Any(account => account.Id == transaction.AccountId));
     }
+
+    /// <summary>The payees in every Workspace the User is a member of, to read or change one of them.</summary>
+    public static IQueryable<Payee> PayeesOf(this KontorfishDbContext db, Guid userId)
+    {
+        var workspaces = db.WorkspacesOf(userId);
+        return db.Payees.Where(payee => workspaces.Any(workspace => workspace.Id == payee.WorkspaceId));
+    }
 }

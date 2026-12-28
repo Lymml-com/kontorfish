@@ -16,8 +16,10 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  GetPayeeResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
+  RenamePayeeRequest,
 } from '../model';
 
 interface HttpClientOptions {
@@ -140,6 +142,25 @@ function paramsToObject(params: object | undefined): object {
 @Injectable({ providedIn: 'root' })
 export class PayeesService {
   private readonly http = inject(HttpClient);
+  renamePayee<TData = void>(
+    payeeId: string,
+    renamePayeeRequest: RenamePayeeRequest,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.put<TData>(`/api/payees/${payeeId}`, renamePayeeRequest, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  getPayee<TData = GetPayeeResponse>(
+    payeeId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    return this.http.get<TData>(`/api/payees/${payeeId}`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
   listPayeesWithMentions<TData = ListPayeesWithMentionsResponse>(
     params?: ListPayeesWithMentionsParams,
     options?: HttpClientBodyOptions,
@@ -157,5 +178,7 @@ export class PayeesService {
   }
 }
 
+export type RenamePayeeClientResult = NonNullable<void>;
+export type GetPayeeClientResult = NonNullable<GetPayeeResponse>;
 export type ListPayeesWithMentionsClientResult =
   NonNullable<ListPayeesWithMentionsResponse>;
