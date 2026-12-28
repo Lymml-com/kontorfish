@@ -125,10 +125,11 @@
 
   <kf-payee-field
     #payee
-    [initial]="initial().payee"
+    [initial]="transaction()?.payee ?? null"
     [accounts]="otherAccounts()"
     [payees]="payees()"
     [saved]="transfer()?.otherAccount ?? null"
+    [error]="payeeError()"
   >
     @let saved = transfer()?.otherAccount;
     @if (payee.account(); as account) {

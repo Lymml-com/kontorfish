@@ -98,7 +98,7 @@ public sealed class EditTransactionHandlerTests : IDisposable
         await AssertRejectedAsync(side, side.AccountId, others.Id, null, "#/otherAccountId otherAccount.unknown");
         await AssertRejectedAsync(
             side, inBusiness.Id, others.Id, null, "#/accountId account.otherWorkspace", "#/otherAccountId otherAccount.unknown");
-        await AssertRejectedAsync(other, other.AccountId, side.AccountId, "Bank", "#/payee payee.withOtherAccount");
+        await AssertRejectedAsync(other, other.AccountId, side.AccountId, "Bank", "#/payeeName payee.withOtherAccount");
 
         async Task AssertRejectedAsync(
             Transaction edited, Guid accountId, Guid? otherAccountId, string? payee, params string[] errors)
@@ -182,7 +182,7 @@ public sealed class EditTransactionHandlerTests : IDisposable
             var result = await HandleAsync(Alice, expense.Id, accountId, otherAccountId: picked, payee: "Bank");
 
             Assert.Equal(
-                [("#/otherAccountId", code), ("#/payee", "payee.withOtherAccount")],
+                [("#/otherAccountId", code), ("#/payeeName", "payee.withOtherAccount")],
                 Assert.IsType<InvalidInput>(result.Result).Errors.Select(error => (error.Pointer, error.Code)));
         }
     }
@@ -292,7 +292,7 @@ public sealed class EditTransactionHandlerTests : IDisposable
                 date ?? new DateOnly(2026, 12, 1),
                 "Coffee",
                 "UTC",
-                payee,
+                PayeeName: payee,
                 OtherVersion: otherVersion,
                 OtherAccountId: otherAccountId),
             TestContext.Current.CancellationToken);

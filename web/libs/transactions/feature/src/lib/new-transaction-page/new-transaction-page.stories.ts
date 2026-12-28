@@ -38,7 +38,10 @@ function fakeStore(
     formAccount: signal(
       isLoaded ? accounts.find(({ id }) => id === accountId) : undefined,
     ).asReadonly(),
-    payees: signal<string[] | null>(['Rewe', 'Visa']).asReadonly(),
+    payees: signal<{ id: string; name: string }[] | null>([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-visa', name: 'Visa' },
+    ]).asReadonly(),
     errors: signal<TransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openForm: fn(),
@@ -97,7 +100,6 @@ export const Record = meta.story({
       amount: -350,
       date: today,
       title: 'Coffee',
-      payee: '',
       description: '',
     });
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
@@ -124,7 +126,7 @@ export const RecordTransfer = meta.story({
 
     await expect(transferStore.record).toHaveBeenCalledExactlyOnceWith(
       '1',
-      expect.objectContaining({ payee: '', otherAccountId: '2' }),
+      expect.objectContaining({ otherAccountId: '2' }),
     );
   },
 });
@@ -148,7 +150,7 @@ export const RecordWithKnownPayee = meta.story({
       amount: null,
       date: expect.any(String),
       title: '',
-      payee: 'Visa',
+      payeeId: 'p-visa',
       description: '',
     });
   },
@@ -167,7 +169,7 @@ export const PayeesNotLoaded = meta.story({
 
     await expect(withoutPayeesStore.record).toHaveBeenCalledExactlyOnceWith(
       '1',
-      expect.objectContaining({ payee: 'Rewe' }),
+      expect.objectContaining({ payeeName: 'Rewe' }),
     );
   },
 });

@@ -363,7 +363,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
     /// <summary>The payees of the Account's transactions, in the order of the list.</summary>
     private static async Task<IEnumerable<string?>> PayeesOfAsync(HttpClient browser, Guid account, CancellationToken ct) =>
         (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions
-            .Select(transaction => transaction.GetProperty("payee").GetString())
+            .Select(PayeesApi.NameIn)
             .OrderBy(payee => payee is null)
             .ThenBy(payee => payee, StringComparer.Ordinal);
 }

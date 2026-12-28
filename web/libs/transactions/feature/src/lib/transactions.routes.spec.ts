@@ -81,7 +81,7 @@ describe('transactionsRoutes', () => {
     const answerAccounts = async () => {
       TestBed.tick();
       http.expectOne(`${origin}/api/accounts`).flush({ accounts });
-      http.expectOne(`${origin}/api/payees`).flush({ names: [] });
+      http.expectOne(`${origin}/api/payees`).flush({ payees: [] });
       await settle();
     };
     const answerList = async (account: { id: string }, balance: number) => {
@@ -293,7 +293,6 @@ describe('transactionsRoutes', () => {
     expect(save.request.body).toMatchObject({
       accountId: '1',
       otherAccountId: '2',
-      payee: '',
       amount: -350,
       version: 7,
       otherVersion: 8,

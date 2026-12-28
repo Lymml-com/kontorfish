@@ -8,7 +8,11 @@ internal static class PayeesApi
 {
     /// <summary>What a request for an expense of 1.00 on 2026-12-01 sends.</summary>
     public static object Expense(Guid accountId, string? payee) =>
-        new { accountId, amount = -100, date = "2026-12-01", title = "Shopping", payee, timeZone = "UTC" };
+        new { accountId, amount = -100, date = "2026-12-01", title = "Shopping", payeeName = payee, timeZone = "UTC" };
+
+    /// <summary>The same with an existing payee.</summary>
+    public static object Expense(Guid accountId, Guid payeeId) =>
+        new { accountId, amount = -100, date = "2026-12-01", title = "Shopping", payeeId, timeZone = "UTC" };
 
     /// <summary>Records an expense and returns its ID.</summary>
     public static async Task<Guid> RecordAsync(HttpClient browser, Guid account, string? payee, CancellationToken ct)
@@ -26,7 +30,17 @@ internal static class PayeesApi
 
     /// <summary>The name of a transaction's payee.</summary>
     public static async Task<string?> ReadAsync(HttpClient browser, Guid transaction, CancellationToken ct) =>
-        (await TransactionsApi.ReadTransactionAsync(browser, transaction, ct)).GetProperty("payee").GetString();
+        NameIn(await TransactionsApi.ReadTransactionAsync(browser, transaction, ct));
+
+    /// <summary>The name of the payee of a transaction that the API returned.</summary>
+    public static string? NameIn(JsonElement transaction) =>
+        transaction.GetProperty("payee") is { ValueKind: not JsonValueKind.Null } payee ? payee.GetProperty("name").GetString() : null;
+
+    /// <summary>The ID and name of the payee of a transaction that the API returned.</summary>
+    public static (Guid Id, string? Name) PayeeIn(JsonElement transaction) => IdAndNameOf(transaction.GetProperty("payee"));
+
+    public static (Guid Id, string? Name) IdAndNameOf(JsonElement payee) =>
+        (payee.GetProperty("id").GetGuid(), payee.GetProperty("name").GetString());
 
     /// <summary>The names of all payees in all Workspaces, in alphabetical order. The endpoint shows only one Workspace's.</summary>
     public static async Task<List<string>> ListAsync(DistributedApplication app, CancellationToken ct)

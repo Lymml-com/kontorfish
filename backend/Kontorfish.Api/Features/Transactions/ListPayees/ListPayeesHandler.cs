@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ public sealed class ListPayeesHandler(KontorfishDbContext db)
                 .Where(transaction => transaction.PayeeId == payee.Id)
                 .Max(transaction => (DateTimeOffset?)transaction.CreatedAt) ?? DateTimeOffset.UnixEpoch)
             .ThenBy(payee => payee.Id)
-            .Select(payee => payee.Name)
+            .Select(payee => new NamedPayee(payee.Id, payee.Name))
             .ToListAsync(cancellationToken));
     }
 }

@@ -10,7 +10,7 @@ async function createAccount(page: Page, name: string): Promise<string> {
 
 async function record(page: Page, address: string, title: string, payee: string): Promise<void> {
   const response = await page.request.post(`/api${address}/transactions`, {
-    data: { title, amount: -1000, date: '2026-12-01', payee, timeZone: 'UTC' },
+    data: { title, amount: -1000, date: '2026-12-01', payeeName: payee, timeZone: 'UTC' },
   });
   expect(response.status()).toBe(201);
 }

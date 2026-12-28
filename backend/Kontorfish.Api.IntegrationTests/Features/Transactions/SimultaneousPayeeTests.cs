@@ -174,6 +174,71 @@ public sealed class SimultaneousPayeeTests(SharedApp sharedApp)
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saving_by_ID_waits_for_whoever_deletes_the_payee_and_is_then_rejected(bool creates)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var last = await PayeesApi.RecordAsync(browser, account, "Rewe", ct);
+            var edited = await PayeesApi.RecordAsync(browser, account, "Edeka", ct);
+            var rewe = await PayeesApi.FindIdAsync(browser, "Rewe", ct);
+            var version = await TransactionsApi.ReadVersionAsync(browser, edited, ct);
+
+            // What a deletion does, held up before it is committed.
+            await using var db = await Database.OpenAsync(app, ct);
+            await using var deleting = await db.Database.BeginTransactionAsync(ct);
+            var deleted = (await db.LockSidesAsync(last, ct))!.Transaction;
+            await db.LockPayeesAsync([deleted.PayeeWorkspaceId!.Value], ct);
+            await db.Transactions.Where(t => t.Id == last).ExecuteDeleteAsync(ct);
+            await db.DeleteUnusedPayeesAsync([rewe], ct);
+            var saving = creates
+                ? TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, rewe), ct)
+                : TransactionsApi.PutAsync(browser, edited, PayeesApi.Expense(account, rewe), ct, version);
+            await db.UntilWaitingAsync(ct, saving);
+            await deleting.CommitAsync(ct);
+
+            using var rejected = await saving;
+            Assert.Equal(["#/payeeId payee.unknown {}"], await InputErrors.ReadAsync(rejected, ct));
+            Assert.Equal("Edeka", await PayeesApi.ReadAsync(browser, edited, ct));
+            Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions);
+            Assert.Equal(["Edeka"], await PayeesApi.ListAsync(app, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Saving_by_ID_while_the_last_mention_is_removed_leaves_no_payee_unused_or_missing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            for (var round = 0; round < 20; round++)
+            {
+                var last = await PayeesApi.RecordAsync(browser, account, $"P{round}", ct);
+                var edited = await PayeesApi.RecordAsync(browser, account, $"Q{round}", ct);
+                var payee = await PayeesApi.FindIdAsync(browser, $"P{round}", ct);
+
+                var responses = await Task.WhenAll(
+                    TransactionsApi.DeleteAsync(browser, last, ct),
+                    TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, payee), ct),
+                    TransactionsApi.PutAsync(browser, edited, PayeesApi.Expense(account, payee), ct));
+
+                Assert.Equal(HttpStatusCode.NoContent, responses[0].StatusCode);
+                Assert.True(responses[1].StatusCode is HttpStatusCode.Created or HttpStatusCode.BadRequest, $"{responses[1]}");
+                Assert.True(responses[2].StatusCode is HttpStatusCode.NoContent or HttpStatusCode.BadRequest, $"{responses[2]}");
+                Assert.DoesNotContain(0, await MentionsAsync(db, ct));
+                Assert.False(await db.Transactions.AnyAsync(t => t.PayeeId == null, ct));
+            }
+        }
+    }
+
     [Fact]
     public async Task Removing_the_last_mention_waits_for_whoever_names_the_payee_and_then_keeps_it()
     {

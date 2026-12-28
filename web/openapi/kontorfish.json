@@ -1738,11 +1738,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who was paid or who paid, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who was paid or who paid, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -1943,12 +1947,20 @@
             "type": "string",
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today."
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who was paid or who paid."
+            "description": "Who was paid or who paid, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2230,12 +2242,20 @@
             "type": "string",
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the transaction\nkeeps the time zone it was recorded with."
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who was paid or who paid."
+            "description": "Who was paid or who paid, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2643,11 +2663,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who was paid or who paid, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who was paid or who paid, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -3067,11 +3091,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who was paid or who paid, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who was paid or who paid, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -3119,16 +3147,16 @@
       },
       "ListPayeesResponse": {
         "required": [
-          "names"
+          "payees"
         ],
         "type": "object",
         "properties": {
-          "names": {
+          "payees": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/NamedPayee"
             },
-            "description": "The names of the Workspace's payees, most recently used first, then those that only recurring transactions name."
+            "description": "The Workspace's payees, most recently used first, then those that only recurring transactions name."
           }
         }
       },
@@ -3257,6 +3285,25 @@
             "format": "uint32"
           }
         }
+      },
+      "NamedPayee": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The payee's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The payee's name."
+          }
+        },
+        "description": "A payee as the API returns it with what names it."
       },
       "NumberFormatPreference": {
         "enum": [

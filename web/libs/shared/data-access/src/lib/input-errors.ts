@@ -8,6 +8,14 @@ export interface InputError {
   params?: Record<string, unknown>;
 }
 
+/** Whether the API rejected the payee's ID, because it doesn't exist any more. */
+export function isPayeeUnknown(error: unknown): boolean {
+  return (
+    readInputErrors(error)?.some(({ code }) => code === 'payee.unknown') ??
+    false
+  );
+}
+
 /** The errors that a 400 reports, at least one, or `null` if the request failed for another reason. */
 export function readInputErrors(error: unknown): InputError[] | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 400) {

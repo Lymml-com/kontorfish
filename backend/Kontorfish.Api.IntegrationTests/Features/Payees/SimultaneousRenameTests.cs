@@ -194,7 +194,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             var created = Assert.Single(
                 (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions,
                 transaction => transaction.GetProperty("title").GetString() == "Rent");
-            Assert.Equal("Rewe", created.GetProperty("payee").GetString());
+            Assert.Equal("Rewe", PayeesApi.NameIn(created));
             Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
         }
     }
@@ -276,7 +276,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
             Assert.All(
                 (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions,
-                transaction => Assert.Equal("Rewe", transaction.GetProperty("payee").GetString()));
+                transaction => Assert.Equal("Rewe", PayeesApi.NameIn(transaction)));
         }
     }
 

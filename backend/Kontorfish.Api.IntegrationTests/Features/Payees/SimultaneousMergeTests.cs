@@ -66,6 +66,57 @@ public sealed class SimultaneousMergeTests(SharedApp sharedApp)
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_is_saved_by_ID_before_a_merge_is_moved_too(bool creates)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser, account, payee, kept) = await SetUpAsync(ct);
+        using (browser)
+        {
+            var edited = await PayeesApi.RecordAsync(browser, account, "Edeka", ct);
+            await using var holder = await Database.OpenAsync(app, ct);
+            await using var holding = await HoldPayeesAsync(holder, app, account, ct);
+            var saving = SaveByIdAsync(browser, account, payee, creates ? null : edited, ct);
+            await holder.UntilWaitingAsync(ct, saving);
+            var merging = PayeesApi.MergeAsync(browser, payee, kept, ct);
+            await holder.UntilWaitingAsync(ct, saving, merging);
+            await holding.CommitAsync(ct);
+
+            Assert.Equal(
+                [creates ? HttpStatusCode.Created : HttpStatusCode.NoContent, HttpStatusCode.NoContent],
+                await StatusesAsync(saving, merging));
+            Assert.Equal(
+                creates ? [("Edeka", 1, 0), ("Rewe", 3, 0)] : [("Rewe", 3, 0)], await PayeesApi.ListWithMentionsAsync(browser, ct));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saving_by_ID_during_a_merge_is_rejected_because_the_payee_is_gone(bool creates)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser, account, payee, kept) = await SetUpAsync(ct);
+        using (browser)
+        {
+            var edited = await PayeesApi.RecordAsync(browser, account, "Edeka", ct);
+            await using var holder = await Database.OpenAsync(app, ct);
+            await using var holding = await HoldPayeeAsync(holder, payee, ct);
+            var merging = PayeesApi.MergeAsync(browser, payee, kept, ct);
+            await holder.UntilWaitingAsync(ct, merging);
+            var saving = SaveByIdAsync(browser, account, payee, creates ? null : edited, ct);
+            await holder.UntilWaitingAsync(ct, merging, saving);
+            await holding.CommitAsync(ct);
+
+            Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(merging));
+            using var rejected = await saving;
+            Assert.Equal(["#/payeeId payee.unknown {}"], await InputErrors.ReadAsync(rejected, ct));
+            Assert.Equal([("Edeka", 1, 0), ("Rewe", 2, 0)], await PayeesApi.ListWithMentionsAsync(browser, ct));
+        }
+    }
+
+    [Theory]
     [InlineData(null, "Rwe", false)]
     [InlineData(null, "Rwe", true)]
     [InlineData("Rwe", "Edeka", false)]
@@ -448,4 +499,10 @@ public sealed class SimultaneousMergeTests(SharedApp sharedApp)
             await PayeesApi.FindIdAsync(browser, "Rwe", ct),
             await PayeesApi.FindIdAsync(browser, "Rewe", ct));
     }
+
+    /// <summary>Enters a transaction with this payee, or gives it to an existing one.</summary>
+    private static Task<HttpResponseMessage> SaveByIdAsync(
+        HttpClient browser, Guid account, Guid payee, Guid? edited, CancellationToken ct) => edited is { } id
+        ? TransactionsApi.PutAsync(browser, id, PayeesApi.Expense(account, payee), ct)
+        : TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, payee), ct);
 }

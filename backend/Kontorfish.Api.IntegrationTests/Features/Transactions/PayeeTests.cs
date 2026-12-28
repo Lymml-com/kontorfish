@@ -113,7 +113,7 @@ public sealed class PayeeTests(SharedApp sharedApp)
                     amount = -100,
                     date = "2026-12-01",
                     title = "Shopping",
-                    payee = "Rewe",
+                    payeeName = "Rewe",
                     timeZone = "UTC",
                     acceptOtherSideDeletion = true,
                 },
@@ -140,7 +140,7 @@ public sealed class PayeeTests(SharedApp sharedApp)
             using var edited = await TransactionsApi.PutAsync(browser, id, PayeesApi.Expense(account, "Edeka"), ct, version + 1);
             using var deleted = await TransactionsApi.DeleteAsync(browser, id, ct, version + 1);
             using var invalid = await TransactionsApi.PostAsync(
-                browser, account, new { amount = 0, date = "2026-12-01", title = "Shopping", payee = "Aldi", timeZone = "UTC" }, ct);
+                browser, account, new { amount = 0, date = "2026-12-01", title = "Shopping", payeeName = "Aldi", timeZone = "UTC" }, ct);
 
             Assert.Equal(
                 [HttpStatusCode.Conflict, HttpStatusCode.Conflict, HttpStatusCode.BadRequest],

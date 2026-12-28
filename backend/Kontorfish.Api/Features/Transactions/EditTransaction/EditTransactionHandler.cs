@@ -83,8 +83,20 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
             return TypedResults.Conflict();
         }
 
-        // An Account that the User can't reach has been rejected above.
-        await SaveAsync(sides, request, details, change, to!.Scope.WorkspaceId, cancellationToken);
+        if (sides.Transaction.PayeeWorkspaceId is { } previousWorkspaceId)
+        {
+            // Both at once, because the payee is looked up in the Workspace of the new Account, which is known here: one that the
+            // User can't reach has been rejected above.
+            await db.LockPayeesAsync([previousWorkspaceId, to!.Scope.WorkspaceId], cancellationToken);
+        }
+
+        var payee = await db.ResolvePayeeAsync(request.AccountId, details.Payee, cancellationToken);
+        if (payee is null && details.Payee is not null)
+        {
+            return new InvalidInput(PayeeInput.Unknown);
+        }
+
+        await SaveAsync(sides, request, details, payee, change, cancellationToken);
         await dbTransaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
@@ -109,22 +121,15 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
                             sides.OtherAccount.Id, sides.OtherAccount.Name, sides.Other.Date, sides.Other.Version)))
             .SingleOrDefaultAsync(cancellationToken);
 
-    /// <summary>Saves both sides, which have to be locked. The caller commits.</summary>
+    /// <summary>Saves both sides. The caller has locked them and the payees, and commits.</summary>
     private async Task SaveAsync(
         TransactionSides sides,
         EditTransactionRequest request,
         TransactionDetails details,
+        Payee? payee,
         OtherSideChange change,
-        Guid workspaceId,
         CancellationToken cancellationToken)
     {
-        if (sides.Transaction.PayeeWorkspaceId is { } previousWorkspaceId)
-        {
-            // Both at once, because the payee is looked up in the Workspace of the new Account.
-            await db.LockPayeesAsync([previousWorkspaceId, workspaceId], cancellationToken);
-        }
-
-        var payee = await db.FindOrCreatePayeeAsync(request.AccountId, details.Payee, cancellationToken);
         var otherId = sides.Other?.Id;
         var linkedId = change is OtherSideChange.Kept ? otherId : null;
         // Also writes what stays the same, because every edit counts as a change (ADR 0016).
@@ -176,13 +181,8 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
             yield return error;
         }
 
-        if (request.OtherAccountId is not { } otherAccountId)
-        {
-            yield break;
-        }
-
-        foreach (var otherError in OtherAccountInput.Check(
-            request.AccountId, before.Scope, otherAccountId, otherTo?.Scope, request.Payee))
+        if (request.OtherAccountId is { } otherAccountId
+            && OtherAccountInput.Check(request.AccountId, before.Scope, otherAccountId, otherTo?.Scope) is { } otherError)
         {
             yield return otherError;
         }

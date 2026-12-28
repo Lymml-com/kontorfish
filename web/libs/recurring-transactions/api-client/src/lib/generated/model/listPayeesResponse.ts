@@ -4,8 +4,9 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { NamedPayee } from './namedPayee';
 
 export interface ListPayeesResponse {
-  /** The names of the Workspace's payees, most recently used first, then those that only recurring transactions name. */
-  names: string[];
+  /** The Workspace's payees, most recently used first, then those that only recurring transactions name. */
+  payees: NamedPayee[];
 }

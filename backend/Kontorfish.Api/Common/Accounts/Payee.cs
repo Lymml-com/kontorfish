@@ -1,5 +1,10 @@
 namespace Kontorfish.Api.Common.Accounts;
 
+/// <summary>A payee as the API returns it with what names it.</summary>
+/// <param name="Id">The payee's ID.</param>
+/// <param name="Name">The payee's name.</param>
+public sealed record NamedPayee(Guid Id, string Name);
+
 /// <summary>
 /// The other party of expenses and income, outside the Workspace. It exists only while a transaction or a
 /// recurring transaction names it (ADR 0019), so only <see cref="Payees"/> creates and deletes one.

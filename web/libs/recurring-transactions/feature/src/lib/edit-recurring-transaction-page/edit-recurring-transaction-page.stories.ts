@@ -54,7 +54,10 @@ function fakeStore(status: LoadStatus, opened = rent) {
     openedStatus: signal(status).asReadonly(),
     opened: signal(isLoaded ? opened : undefined).asReadonly(),
     openedAccounts: signal(isLoaded ? [visa, rent.account] : []).asReadonly(),
-    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
+    payees: signal<{ id: string; name: string }[] | null>([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ]).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
@@ -309,7 +312,12 @@ export const LoadedFromApi = meta.story({
           { ...rent.account, type: 'cash', balance: 0, projectedBalance: null },
         ],
       }),
-      getListPayeesMockHandler({ names: ['Rewe', 'Landlord'] }),
+      getListPayeesMockHandler({
+        payees: [
+          { id: 'p-rewe', name: 'Rewe' },
+          { id: 'p-landlord', name: 'Landlord' },
+        ],
+      }),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -333,7 +341,7 @@ export const MissingFromApi = meta.story({
     msw.use(
       getGetRecurringTransactionMockHandler404(),
       getListAccountsMockHandler({ accounts: [] }),
-      getListPayeesMockHandler({ names: [] }),
+      getListPayeesMockHandler({ payees: [] }),
     );
   },
   play: async ({ canvas }) => {
@@ -361,7 +369,7 @@ export const ChangedMeanwhile = meta.story({
     msw.use(
       getGetRecurringTransactionMockHandler(rent),
       getListAccountsMockHandler({ accounts: [] }),
-      getListPayeesMockHandler({ names: [] }),
+      getListPayeesMockHandler({ payees: [] }),
       http.put('*/api/recurring-transactions/:recurringTransactionId', reject),
       http.delete(
         '*/api/recurring-transactions/:recurringTransactionId',

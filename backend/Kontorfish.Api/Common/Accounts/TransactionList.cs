@@ -9,7 +9,7 @@ public sealed record LoadedTransaction(
     DateOnly Date,
     long Amount,
     string? Title,
-    string? Payee,
+    NamedPayee? Payee,
     OtherAccount? OtherAccount,
     Guid? RecurringTransactionId,
     DateTimeOffset CreatedAt)
@@ -75,7 +75,7 @@ public static class TransactionList
                 sides.Transaction.Date,
                 sides.Transaction.Amount,
                 sides.Transaction.Title,
-                sides.Transaction.Payee == null ? null : sides.Transaction.Payee.Name,
+                sides.Transaction.Payee == null ? null : new NamedPayee(sides.Transaction.Payee.Id, sides.Transaction.Payee.Name),
                 sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
                 sides.RecurringTransactionId,
                 sides.Transaction.CreatedAt));

@@ -37,7 +37,7 @@ const coffee: OpenedTransaction = {
   amount: -350,
   date: '2026-12-01',
   title: 'Coffee',
-  payee: 'Corner shop',
+  payee: { id: 'p-corner-shop', name: 'Corner shop' },
   otherAccount: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Morning coffee' },
@@ -55,7 +55,10 @@ function fakeStore(status: LoadStatus) {
     openedAccounts: signal(
       status === 'loaded' ? [coffee.account, visa] : [],
     ).asReadonly(),
-    payees: signal(['Rewe', 'Corner shop']).asReadonly(),
+    payees: signal([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-corner-shop', name: 'Corner shop' },
+    ]).asReadonly(),
     errors: signal<TransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openTransaction: fn(),
@@ -115,7 +118,7 @@ export const Edit = meta.story({
       amount: -350,
       date: '2026-12-01',
       title: 'Coffee to go',
-      payee: 'Corner shop',
+      payeeId: 'p-corner-shop',
       description: '',
       version: 7,
       otherVersion: null,
@@ -159,7 +162,6 @@ export const TurnIntoTransfer = meta.story({
       amount: -350,
       date: '2026-12-01',
       title: 'Coffee',
-      payee: '',
       otherAccountId: '2',
       description: '',
       version: 7,
@@ -179,7 +181,7 @@ export const PickAnotherPayee = meta.story({
 
     await expect(otherPayeeStore.edit).toHaveBeenCalledExactlyOnceWith(
       'a',
-      expect.objectContaining({ payee: 'Rewe' }),
+      expect.objectContaining({ payeeId: 'p-rewe' }),
     );
   },
 });
@@ -227,7 +229,6 @@ export const EditTransfer = meta.story({
       amount: 350,
       date: '2026-12-01',
       title: 'Coffee',
-      payee: '',
       otherAccountId: '2',
       description: '',
       version: 7,
@@ -262,7 +263,7 @@ export const ReplaceAccountWithPayee = meta.story({
         amount: -350,
         date: '2026-12-01',
         title: 'Coffee',
-        payee: 'Bank',
+        payeeName: 'Bank',
         description: '',
         acceptOtherSideDeletion: true,
         version: 7,
@@ -329,7 +330,12 @@ export const LoadedFromApi = meta.story({
           },
         ],
       }),
-      getListPayeesMockHandler({ names: ['Rewe', 'Corner shop'] }),
+      getListPayeesMockHandler({
+        payees: [
+          { id: 'p-rewe', name: 'Rewe' },
+          { id: 'p-corner-shop', name: 'Corner shop' },
+        ],
+      }),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -388,6 +394,66 @@ export const InAnotherAccountFromApi = meta.story({
   },
 });
 
+const sent = fn();
+
+/** The payee was merged since it was picked. Everything entered stays, and saving again adds the payee as a new one. */
+export const PayeeIsGoneFromApi = meta.story({
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    sent.mockClear();
+    let payees = [{ id: 'p-rewe', name: 'Rewe' }, coffee.payee];
+    msw.use(
+      getGetTransactionMockHandler(coffee),
+      getListAccountsMockHandler({ accounts: [] }),
+      http.get('*/api/payees', () => HttpResponse.json({ payees })),
+      http.put('*/api/transactions/:transactionId', async ({ request }) => {
+        sent(await request.json());
+        payees = [coffee.payee];
+        return HttpResponse.json(
+          {
+            errors: [
+              { pointer: '#/payeeId', code: 'payee.unknown', params: {} },
+            ],
+          },
+          { status: 400 },
+        );
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const title = await canvas.findByLabelText('Title');
+    await userEvent.type(title, ' to go');
+    await userEvent.click(
+      await canvas.findByRole('combobox', { name: 'Payee' }),
+    );
+    await userEvent.click(await canvas.findByRole('option', { name: 'Rewe' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "This payee doesn't exist any more.",
+    );
+    await expect(sent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payeeId: 'p-rewe' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent(
+        'This is a new payee.',
+      ),
+    );
+    await expect(title).toHaveValue('Coffee to go');
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('Rewe');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ payeeName: 'Rewe', title: 'Coffee to go' }),
+      ),
+    );
+  },
+});
+
 const requested = fn();
 
 /** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
@@ -406,7 +472,7 @@ export const ChangedMeanwhile = meta.story({
     msw.use(
       getGetTransactionMockHandler(coffee),
       getListAccountsMockHandler({ accounts: [] }),
-      getListPayeesMockHandler({ names: [] }),
+      getListPayeesMockHandler({ payees: [] }),
       http.put('*/api/transactions/:transactionId', reject),
       http.delete('*/api/transactions/:transactionId', reject),
     );

@@ -59,7 +59,7 @@ const coffee: NewTransaction = {
   amount: -350,
   date: '2026-12-02',
   title: 'Coffee',
-  payee: 'Corner shop',
+  payeeName: 'Corner shop',
   description: null,
 };
 
@@ -68,7 +68,7 @@ describe('TransactionsStore', () => {
   const stable = () => {
     TestBed.inject(HttpTestingController)
       .match(payeesUrl)
-      .forEach((request) => request.flush({ names: [] }));
+      .forEach((request) => request.flush({ payees: [] }));
     return TestBed.inject(ApplicationRef).whenStable();
   };
 
@@ -161,16 +161,24 @@ describe('TransactionsStore', () => {
     store.openForm('1');
     TestBed.tick();
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http.expectOne(payeesUrl).flush({ names: ['Rewe', 'Bakery'] });
+    http.expectOne(payeesUrl).flush({
+      payees: [
+        { id: 'p-rewe', name: 'Rewe' },
+        { id: 'p-bakery', name: 'Bakery' },
+      ],
+    });
     await stable();
-    expect(store.payees()).toEqual(['Rewe', 'Bakery']);
+    expect(store.payees()).toEqual([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-bakery', name: 'Bakery' },
+    ]);
 
     store.openTransaction('1', 'a');
     expect(store.payees()).toBeNull();
     TestBed.tick();
     http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http.expectOne(payeesUrl).flush({ names: [] });
+    http.expectOne(payeesUrl).flush({ payees: [] });
     await stable();
     expect(store.payees()).toEqual([]);
   });
@@ -273,6 +281,50 @@ describe('TransactionsStore', () => {
     expect(await failed).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'notSaved' }]);
   });
+
+  it.each(['new', 'edited'])(
+    "loads the payees again if the payee of the %s transaction doesn't exist any more",
+    async (kind) => {
+      const { store, http } = setup();
+      if (kind === 'new') store.openForm();
+      else store.openTransaction('1', 'a');
+      TestBed.tick();
+      http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+      if (kind === 'edited') {
+        http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
+      }
+      const rewe = { id: 'p-rewe', name: 'Rewe' };
+      http.expectOne(payeesUrl).flush({ payees: [rewe] });
+      await stable();
+      const sent = { ...coffee, payeeName: undefined, payeeId: rewe.id };
+
+      const saving =
+        kind === 'new'
+          ? store.record('1', sent)
+          : store.edit('a', { ...sent, accountId: '1', version: 7 });
+      const request = http.expectOne(
+        kind === 'new' ? '/api/accounts/1/transactions' : transactionUrl,
+      );
+      expect(request.request.body).toMatchObject({ payeeId: rewe.id });
+      request.flush(
+        {
+          errors: [{ pointer: '#/payeeId', code: 'payee.unknown', params: {} }],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(await saving).toBe(false);
+      expect(store.errors()).toEqual([
+        { reason: 'invalidInput', code: 'payee.unknown', params: {} },
+      ]);
+      TestBed.tick();
+      http.expectOne(payeesUrl).flush({ payees: [] });
+      await stable();
+      expect(store.payees()).toEqual([]);
+      if (kind === 'edited') expect(store.openedStatus()).toBe('loaded');
+      else expect(store.formStatus()).toBe('loaded');
+    },
+  );
 
   it('says that the transaction may have been saved if no answer comes, and loads an open list again', async () => {
     const { store, http } = await setupLoaded();

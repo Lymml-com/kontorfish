@@ -28,7 +28,7 @@ import {
   ParsedUnsigned,
   parseUnsigned,
   PayeeField,
-  PayeeValue,
+  PayeeView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { intervalUnits, IntervalUnitView } from '../interval-unit';
@@ -41,11 +41,14 @@ export interface FormAccountView {
   currency: string;
 }
 
-export interface RecurringTransactionFormValue extends PayeeValue {
+export interface RecurringTransactionFormValue {
   accountId: string;
   /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
   amount: number | null;
   title: string;
+  payee: string;
+  /** The Account that was entered instead of a payee. */
+  otherAccountId?: string;
   description: string;
   /** `null` if it is missing or not a whole number. */
   intervalCount: number | null;
@@ -79,10 +82,12 @@ export type RecurringTransactionFormError =
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold. */
-interface Entered extends PayeeValue {
+interface Entered {
   isExpense: boolean;
   amount: string;
   title: string;
+  payee: string;
+  otherAccountId?: string;
   description: string;
   intervalCount: string;
   intervalUnit: string;
@@ -104,8 +109,8 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 export class RecurringTransactionForm {
   /** To choose from, in this order. At least one. */
   readonly accounts = input.required<readonly FormAccountView[]>();
-  /** The names of the payees to suggest, most recently used first, or `null` if they aren't loaded. */
-  readonly payees = input<readonly string[] | null>(null);
+  /** The payees to suggest, most recently used first, or `null` if they aren't loaded. */
+  readonly payees = input<readonly PayeeView[] | null>(null);
   /** Its Account is chosen at first, otherwise the first one. */
   readonly recurringTransaction = input<EditedRecurringTransactionView>();
   /** What the first date of a new one starts as. If it changes, it never replaces a date that was entered. */

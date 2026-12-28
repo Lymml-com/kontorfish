@@ -25,7 +25,7 @@ public sealed class CreateTransferTests(SharedApp sharedApp)
                     amount = -20_000,
                     date = "2026-12-01",
                     title = " Savings plan ",
-                    payee = " ",
+                    payeeName = " ",
                     description = "For the holidays",
                     otherAccountId = savings,
                     timeZone = "UTC",
@@ -52,7 +52,7 @@ public sealed class CreateTransferTests(SharedApp sharedApp)
             var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
             var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
             using var created = await TransactionsApi.PostAsync(
-                browser, checking, new { amount = -350, date = "2026-12-01", title = "Coffee", payee = "Savings", timeZone = "UTC" }, ct);
+                browser, checking, new { amount = -350, date = "2026-12-01", title = "Coffee", payeeName = "Savings", timeZone = "UTC" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             var id = (await created.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
             await AssertPayeeAsync();
@@ -60,7 +60,7 @@ public sealed class CreateTransferTests(SharedApp sharedApp)
             using var edited = await TransactionsApi.PutAsync(
                 browser,
                 id,
-                new { accountId = checking, amount = -400, date = "2026-12-01", title = "Tea", payee = "Savings", timeZone = "UTC" },
+                new { accountId = checking, amount = -400, date = "2026-12-01", title = "Tea", payeeName = "Savings", timeZone = "UTC" },
                 ct);
             Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
             await AssertPayeeAsync();
@@ -68,7 +68,7 @@ public sealed class CreateTransferTests(SharedApp sharedApp)
             async Task AssertPayeeAsync()
             {
                 var read = await TransactionsApi.ReadTransactionAsync(browser, id, ct);
-                Assert.Equal("Savings", read.GetProperty("payee").GetString());
+                Assert.Equal("Savings", PayeesApi.NameIn(read));
                 Assert.Equal(JsonValueKind.Null, read.GetProperty("otherAccount").ValueKind);
                 Assert.Empty((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
             }
@@ -171,10 +171,10 @@ public sealed class CreateTransferTests(SharedApp sharedApp)
                 using var response = await TransactionsApi.PostAsync(
                     browser,
                     checking,
-                    new { amount = 0, date = "2026-12-01", title = "Savings plan", payee = "Bank", otherAccountId, timeZone = "UTC" },
+                    new { amount = 0, date = "2026-12-01", title = "Savings plan", payeeName = "Bank", otherAccountId, timeZone = "UTC" },
                     ct);
                 Assert.Equal(
-                    ["#/amount amount.zero {}", $"#/otherAccountId {code} {{}}", "#/payee payee.withOtherAccount {}"],
+                    ["#/amount amount.zero {}", "#/payeeName payee.withOtherAccount {}", $"#/otherAccountId {code} {{}}"],
                     await InputErrors.ReadAsync(response, ct));
             }
         }

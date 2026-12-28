@@ -82,7 +82,7 @@ const loaded = getListTransactionsMockHandler({
       date: '2026-12-31',
       amount: -350,
       title: 'Coffee',
-      payee: 'Corner shop',
+      payee: { id: 'p-corner-shop', name: 'Corner shop' },
       otherAccount: null,
       recurringTransactionId: null,
     },

@@ -28,7 +28,9 @@ public sealed class ListPayeesHandlerTests : IDisposable
         await AddTransactionAsync(account, rewe, enteredOn: 4, date: 2);
         await AddTransactionAsync(account, payee: null, enteredOn: 5, date: 5);
 
-        Assert.Equal(["Rewe", "Landlord", "Bakery"], (await HandleAsync(null))?.Names);
+        Assert.Equal(
+            [new NamedPayee(rewe.Id, "Rewe"), new NamedPayee(landlord.Id, "Landlord"), new NamedPayee(bakery.Id, "Bakery")],
+            (await HandleAsync(null))?.Payees);
     }
 
     [Fact]
@@ -52,7 +54,7 @@ public sealed class ListPayeesHandlerTests : IDisposable
         await AddTransactionAsync(account, AddPayee(account, "Rewe"), enteredOn: 1, date: 1);
         await AddTransactionAsync(account, AddPayee(account, "Bakery"), enteredOn: 2, date: 1);
 
-        Assert.Equal(["Bakery", "Rewe", "Gym"], (await HandleAsync(null))?.Names);
+        Assert.Equal(["Bakery", "Rewe", "Gym"], (await HandleAsync(null))?.Payees.Select(payee => payee.Name));
     }
 
     [Fact]
@@ -63,7 +65,7 @@ public sealed class ListPayeesHandlerTests : IDisposable
         await AddTransactionAsync(own, AddPayee(own, "Rewe"), enteredOn: 1, date: 1);
         await AddTransactionAsync(others, AddPayee(others, "Doctor"), enteredOn: 1, date: 1);
 
-        Assert.Equal(["Rewe"], (await HandleAsync(own.WorkspaceId))?.Names);
+        Assert.Equal(["Rewe"], (await HandleAsync(own.WorkspaceId))?.Payees.Select(payee => payee.Name));
         Assert.Null(await HandleAsync(others.WorkspaceId));
     }
 

@@ -26,7 +26,7 @@ public sealed record GetTransactionResponse(
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     DateOnly Date,
     string Title,
-    string? Payee,
+    NamedPayee? Payee,
     OtherAccount? OtherAccount,
     string? Description,
     GetTransactionRecurringTransaction? RecurringTransaction,

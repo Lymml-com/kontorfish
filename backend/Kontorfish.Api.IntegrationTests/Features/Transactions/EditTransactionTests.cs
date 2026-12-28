@@ -29,7 +29,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
                     amount = 300,
                     date = "2026-11-30",
                     title = " Refund ",
-                    payee = " Corner shop ",
+                    payeeName = " Corner shop ",
                     description = "Stale\nbread",
                     timeZone = "UTC",
                     acceptBeforeStart = true,
@@ -104,7 +104,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
                     amount = -1_000_000_000_001,
                     date = "0226-12-31",
                     title = new string('a', 101),
-                    payee = new string('a', 101),
+                    payeeName = new string('a', 101),
                     description = new string('a', 5_001),
                     timeZone = "UTC",
                 },
@@ -114,7 +114,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
                     """#/amount amount.tooLarge {"max":1000000000000,"currency":"EUR"}""",
                     """#/date date.tooEarly {"min":"1900-01-01"}""",
                     """#/title title.tooLong {"max":100}""",
-                    """#/payee payee.tooLong {"max":100}""",
+                    """#/payeeName payee.tooLong {"max":100}""",
                     """#/description description.tooLong {"max":5000}""",
                 ],
                 await InputErrors.ReadAsync(invalid, ct));
@@ -334,7 +334,7 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
         transaction.GetProperty("amount").GetInt64(),
         transaction.GetProperty("date").GetString(),
         transaction.GetProperty("title").GetString(),
-        transaction.GetProperty("payee").GetString(),
+        PayeesApi.NameIn(transaction),
         transaction.GetProperty("description").GetString());
 
     private static async Task<long> ReadBalanceAsync(HttpClient browser, Guid account, CancellationToken ct) =>

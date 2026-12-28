@@ -19,7 +19,7 @@ public sealed class TurnIntoTransferTests(SharedApp sharedApp)
             var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
             var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
             using var recorded = await TransactionsApi.PostAsync(
-                browser, checking, new { amount = -350, date = Recorded, title = "Coffee", payee = "Bank", timeZone = "UTC" }, ct);
+                browser, checking, new { amount = -350, date = Recorded, title = "Coffee", payeeName = "Bank", timeZone = "UTC" }, ct);
             var id = (await recorded.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
 
             using var edited = await TransactionsApi.PutAsync(
@@ -95,10 +95,10 @@ public sealed class TurnIntoTransferTests(SharedApp sharedApp)
                 using var rejected = await TransactionsApi.PutAsync(
                     browser,
                     id,
-                    new { accountId = checking, otherAccountId, payee = "Bank", amount = 0, date = Recorded, title = "Changed", timeZone = "UTC" },
+                    new { accountId = checking, otherAccountId, payeeName = "Bank", amount = 0, date = Recorded, title = "Changed", timeZone = "UTC" },
                     ct);
                 Assert.Equal(
-                    [error, "#/payee payee.withOtherAccount {}", "#/amount amount.zero {}"], await InputErrors.ReadAsync(rejected, ct));
+                    [error, "#/amount amount.zero {}", "#/payeeName payee.withOtherAccount {}"], await InputErrors.ReadAsync(rejected, ct));
             }
 
             Assert.True(JsonElement.DeepEquals(before, await TransactionsApi.ReadTransactionAsync(browser, id, ct)));

@@ -44,7 +44,7 @@
               />
             } @else if (transaction.type !== 'opening') {
               <span class="transactions__payee">{{
-                transaction.payee || t('unknownPayee')
+                transaction.payee?.name || t('unknownPayee')
               }}</span>
             }
           </div>

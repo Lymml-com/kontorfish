@@ -95,7 +95,10 @@ export const Expense = meta.story({
 
 /** Instead of a payee, one of the other Accounts with the same currency can be picked, and the form says what that does. */
 export const PickedAccount = meta.story({
-  args: { accounts: [wallet, savings, yen], payees: ['Rewe'] },
+  args: {
+    accounts: [wallet, savings, yen],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toHaveAccessibleDescription(
@@ -136,7 +139,10 @@ export const PickedAccount = meta.story({
 
 /** Typing the name of an Account is the same as picking it, also for income. */
 export const TypedAccount = meta.story({
-  args: { accounts: [wallet, savings], payees: ['Rewe'] },
+  args: {
+    accounts: [wallet, savings],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
@@ -165,7 +171,10 @@ export const TypedAccount = meta.story({
 
 /** A payee can have the name of an Account. Picking it means the payee. */
 export const PickedPayeeNamedLikeAnAccount = meta.story({
-  args: { accounts: [wallet, savings], payees: ['Savings'] },
+  args: {
+    accounts: [wallet, savings],
+    payees: [{ id: 'p-savings', name: 'Savings' }],
+  },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByLabelText('Payee'));
     await userEvent.click(
@@ -185,7 +194,12 @@ export const PickedPayeeNamedLikeAnAccount = meta.story({
 });
 
 export const PickedPayee = meta.story({
-  args: { payees: ['Rewe', 'Landlord'] },
+  args: {
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await userEvent.type(payee, 'land');
@@ -202,7 +216,12 @@ export const PickedPayee = meta.story({
 
 /** Typing an existing payee's name is the same as picking it, whatever the case. */
 export const TypedPayee = meta.story({
-  args: { payees: ['Rewe', 'Landlord'] },
+  args: {
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ],
+  },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
@@ -221,7 +240,12 @@ export const TypedPayee = meta.story({
 
 /** Enter picks the active suggestion, and submits the form only without one. */
 export const PayeeByKeyboard = meta.story({
-  args: { payees: ['Rewe', 'Landlord'] },
+  args: {
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     payee.focus();
@@ -301,7 +325,10 @@ const salary: EditedRecurringTransactionView = {
 export const Edit = meta.story({
   args: {
     accounts: [wallet, savings],
-    payees: ['Rewe', 'Employer'],
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-employer', name: 'Employer' },
+    ],
     recurringTransaction: salary,
   },
   play: async ({ args, canvas, userEvent }) => {
@@ -374,7 +401,10 @@ const plan: EditedRecurringTransactionView = {
 export const EditPayeeToAccount = meta.story({
   args: {
     accounts: [savings, wallet, yen],
-    payees: ['Employer', 'Wallet'],
+    payees: [
+      { id: 'p-employer', name: 'Employer' },
+      { id: 'p-wallet', name: 'Wallet' },
+    ],
     recurringTransaction: salary,
   },
   play: async ({ args, canvas, userEvent }) => {
@@ -411,7 +441,7 @@ export const EditPayeeToAccount = meta.story({
 export const EditTransfer = meta.story({
   args: {
     accounts: [savings, wallet, visa],
-    payees: ['Rewe'],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
     recurringTransaction: plan,
   },
   play: async ({ args, canvas, userEvent }) => {

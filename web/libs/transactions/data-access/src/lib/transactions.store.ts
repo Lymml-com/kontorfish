@@ -3,6 +3,7 @@ import {
   choicesInCurrencyOf,
   currentValueOf,
   injectRenderedAddress,
+  isPayeeUnknown,
   LoadStatus,
   loadTimeoutMs,
   Opened,
@@ -17,6 +18,7 @@ import {
   GetTransactionResponse,
   ListPayeesParams,
   listPayeesResource,
+  NamedPayee,
 } from '@kontorfish/transactions/api-client';
 import {
   patchState,
@@ -84,11 +86,12 @@ export const TransactionsStore = signalStore(
   }),
   withComputed(({ _payees }) => ({
     /**
-     * The names of the payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
+     * The payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
      * and if they couldn't be loaded, which doesn't keep a form from opening.
      */
     payees: computed(
-      (): readonly string[] | null => currentValueOf(_payees)?.names ?? null,
+      (): readonly NamedPayee[] | null =>
+        currentValueOf(_payees)?.payees ?? null,
     ),
   })),
   withComputed(({ _transaction, _openedIn, _accountsStatus, formAccounts }) => {
@@ -125,6 +128,15 @@ export const TransactionsStore = signalStore(
     };
   }),
   withMethods((store) => ({
+    /** Loads the payees again if the one that was sent doesn't exist any more, so that the form can tell. */
+    _refreshPayeesFor:
+      <E>(errorsOf: (error: unknown) => E[]) =>
+      (error: unknown): E[] => {
+        if (isPayeeUnknown(error)) patchState(store, { _payeesParams: {} });
+        return errorsOf(error);
+      },
+  })),
+  withMethods((store) => ({
     /**
      * Loads the Accounts and payees for the form for a new transaction, which must not show why an earlier one failed.
      * The form is `missing` if it is opened for an Account that isn't among them.
@@ -147,7 +159,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        saveErrorsOf,
+        store._refreshPayeesFor(saveErrorsOf),
       ),
     /**
      * Loads a transaction and the Accounts and payees for its form, which must not show why an earlier one failed. It is
@@ -172,7 +184,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        transactionEditErrorsOf,
+        store._refreshPayeesFor(transactionEditErrorsOf),
       ),
     /**
      * Resolves to whether the transaction is gone, also if it already was. The versions are those of the opened

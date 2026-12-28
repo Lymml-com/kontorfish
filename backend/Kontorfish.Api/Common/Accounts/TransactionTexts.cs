@@ -9,8 +9,17 @@ namespace Kontorfish.Api.Common.Accounts;
 public sealed record TransactionTexts(string Title, string? Payee, string? Description)
 {
     /// <summary>Reads the texts and says everything that is wrong with them. Use them only if there are no errors.</summary>
+    /// <param name="title">The title.</param>
+    /// <param name="payee">The name of the payee, if it is named by one.</param>
+    /// <param name="description">The description.</param>
+    /// <param name="errors">What is wrong.</param>
+    /// <param name="payeeField">Where errors about the payee's name point to.</param>
     public static TransactionTexts Read(
-        string? title, string? payee, string? description, out IReadOnlyList<InputError> errors)
+        string? title,
+        string? payee,
+        string? description,
+        out IReadOnlyList<InputError> errors,
+        string payeeField = PayeeInput.NameField)
     {
         title = title?.Trim();
         payee = payee?.Trim();
@@ -18,9 +27,9 @@ public sealed record TransactionTexts(string Title, string? Payee, string? Descr
         [
             string.IsNullOrEmpty(title)
                 ? new InputError("#/title", "title.missing", "The title is missing.")
-                : CheckLength(title, "title", TransactionInput.MaxTitleLength),
-            CheckLength(payee, "payee", TransactionInput.MaxPayeeLength),
-            CheckLength(description, "description", TransactionInput.MaxDescriptionLength),
+                : CheckLength(title, "#/title", "title", TransactionInput.MaxTitleLength),
+            CheckLength(payee, payeeField, "payee", TransactionInput.MaxPayeeLength),
+            CheckLength(description, "#/description", "description", TransactionInput.MaxDescriptionLength),
         ];
         errors = [.. found.OfType<InputError>()];
         return new TransactionTexts(
@@ -29,9 +38,9 @@ public sealed record TransactionTexts(string Title, string? Payee, string? Descr
             string.IsNullOrWhiteSpace(description) ? null : description);
     }
 
-    private static InputError? CheckLength(string? text, string field, int max) => text?.Length > max
+    private static InputError? CheckLength(string? text, string pointer, string field, int max) => text?.Length > max
         ? new InputError(
-            $"#/{field}",
+            pointer,
             $"{field}.tooLong",
             new Dictionary<string, object> { ["max"] = max },
             $"The {field} can have at most {max} characters.")

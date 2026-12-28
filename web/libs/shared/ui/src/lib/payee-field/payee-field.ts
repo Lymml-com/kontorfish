@@ -22,12 +22,18 @@ export interface OtherAccountView {
   name: string;
 }
 
+/** A payee that exists. */
+export interface PayeeView {
+  id: string;
+  name: string;
+}
+
 /** What a group of suggestions has in common. Its text is the group's name. */
 type GroupLabel = 'yourAccounts' | 'payees';
 
-/** An Account or, without an ID, a payee. */
 interface Suggestion {
-  id?: string;
+  accountId?: string;
+  payeeId?: string;
   name: string;
   /** Among all suggestions, whatever their group. */
   position: number;
@@ -38,10 +44,19 @@ type PayeeState = 'account' | 'existing' | 'new';
 /** The most payees to suggest at once. */
 const maxPayees = 8;
 
-/** The text that was entered or, if an Account was typed or picked instead, its ID and no text. */
+/** What was entered, as the API takes it: an existing payee, the name of a new one, an Account or nothing. */
 export interface PayeeValue {
-  payee: string;
+  payeeId?: string;
+  payeeName?: string;
   otherAccountId?: string;
+}
+
+/** Whether the API rejected the payee's ID, because it doesn't exist any more. The message belongs into the field's `error`. */
+export function isUnknownPayee(error: {
+  reason: string;
+  code?: string;
+}): boolean {
+  return error.reason === 'invalidInput' && error.code === 'payee.unknown';
 }
 
 /**
@@ -56,15 +71,17 @@ export interface PayeeValue {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayeeField {
-  /** The text it starts with. */
-  readonly initial = input('');
+  /** The saved payee that it starts with. Without an ID, only its name says which one it is. */
+  readonly initial = input<{ id?: string; name: string } | null>(null);
   /** What can be entered instead of a payee. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
   /**
-   * The names of the known payees, most recently used first, or `null` if they aren't loaded. Without any and without
-   * Accounts, it is an ordinary text field.
+   * The known payees, most recently used first, or `null` if they aren't loaded. Without any and without Accounts, it is
+   * an ordinary text field.
    */
-  readonly payees = input<readonly string[] | null>(null);
+  readonly payees = input<readonly PayeeView[] | null>(null);
+  /** Why the payee was rejected. Shown until the User enters another one. */
+  readonly error = input<string | null>(null);
 
   /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
@@ -72,9 +89,13 @@ export class PayeeField {
   protected readonly t = injectTranslate(sharedTranslations);
 
   /** What was typed or picked last, or `null` if it still has the text it started with. */
-  private readonly entry = signal<{ text: string; wasTyped: boolean } | null>(
-    null,
-  );
+  private readonly entry = signal<{
+    text: string;
+    wasTyped: boolean;
+    /** Of the payee that was picked, or the saved one if it was typed again. */
+    payeeId?: string;
+  } | null>(null);
+  protected readonly shownError = linkedSignal(() => this.error());
   private readonly accountId = linkedSignal<string | undefined>(
     () => this.saved()?.id,
   );
@@ -84,15 +105,32 @@ export class PayeeField {
   );
 
   protected readonly initialText = computed(
-    () => this.saved()?.name ?? this.initial(),
+    () => this.saved()?.name ?? this.initial()?.name ?? '',
   );
+  /**
+   * The ID of the existing payee that was entered. Its name can have changed since, but once the payees are loaded and it
+   * isn't among them, only the text counts.
+   */
+  private readonly payeeId = computed((): string | undefined => {
+    if (this.account()) return undefined;
+    const { text, payeeId } = this.entry() ?? {
+      text: this.initialText(),
+      payeeId: this.initial()?.id,
+    };
+    const payees = this.payees();
+    if (payees === null) return payeeId;
+    const key = nameKey(text);
+    return (
+      payees.find(({ id }) => id === payeeId) ??
+      payees.find(({ name }) => nameKey(name) === key)
+    )?.id;
+  });
   /** What the text connects to, or `null` if it is empty or can't be told, because the payees aren't loaded. */
   protected readonly state = computed((): PayeeState | null => {
     if (this.account()) return 'account';
     const key = nameKey(this.entry()?.text ?? this.initialText());
-    const payees = this.payees();
-    if (key === '' || payees === null) return null;
-    return payees.some((name) => nameKey(name) === key) ? 'existing' : 'new';
+    if (key === '' || this.payees() === null) return null;
+    return this.payeeId() === undefined ? 'new' : 'existing';
   });
 
   protected readonly suggests = computed(
@@ -111,14 +149,15 @@ export class PayeeField {
       {
         label: 'yourAccounts',
         suggestions: accounts.map(({ id, name }, position) => ({
-          id,
+          accountId: id,
           name,
           position,
         })),
       },
       {
         label: 'payees',
-        suggestions: payees.map((name, index) => ({
+        suggestions: payees.map(({ id, name }, index) => ({
+          payeeId: id,
           name,
           position: accounts.length + index,
         })),
@@ -166,9 +205,16 @@ export class PayeeField {
 
   value(): PayeeValue {
     const account = this.account();
-    return account
-      ? { payee: '', otherAccountId: account.id }
-      : { payee: this.field().nativeElement.value };
+    if (account) return { otherAccountId: account.id };
+    const payeeId = this.payeeId();
+    if (payeeId !== undefined) return { payeeId };
+    const payeeName = this.text();
+    return nameKey(payeeName) === '' ? {} : { payeeName };
+  }
+
+  /** The name of the payee as it was entered, or no text if an Account was entered instead. */
+  text(): string {
+    return this.account() ? '' : this.field().nativeElement.value;
   }
 
   protected onInput(text: string): void {
@@ -187,9 +233,9 @@ export class PayeeField {
     this.active.set(-1);
   }
 
-  protected pick({ id, name }: Suggestion): void {
-    this.replaceText(name);
-    this.accountId.set(id);
+  protected pick({ accountId, payeeId, name }: Suggestion): void {
+    this.replaceText(name, payeeId);
+    this.accountId.set(accountId);
   }
 
   protected press(event: KeyboardEvent): void {
@@ -222,8 +268,18 @@ export class PayeeField {
   }
 
   private useTyped(text: string): void {
-    this.entry.set({ text, wasTyped: true });
+    const saved = this.initial();
+    this.setEntry({
+      text,
+      wasTyped: true,
+      payeeId: text === saved?.name ? saved.id : undefined,
+    });
     this.accountId.set(this.accountNamed(text)?.id);
+  }
+
+  private setEntry(entry: NonNullable<ReturnType<typeof this.entry>>): void {
+    this.entry.set(entry);
+    this.shownError.set(null);
   }
 
   private accountNamed(text: string): OtherAccountView | undefined {
@@ -232,9 +288,9 @@ export class PayeeField {
   }
 
   /** Replaces the text with one that the User didn't type. */
-  private replaceText(text: string): void {
+  private replaceText(text: string, payeeId?: string): void {
     this.field().nativeElement.value = text;
-    this.entry.set({ text, wasTyped: false });
+    this.setEntry({ text, wasTyped: false, payeeId });
     this.accountId.set(undefined);
     this.close();
   }
@@ -251,11 +307,12 @@ export class PayeeField {
 }
 
 /** Those that start with the text come before those that only contain it. Otherwise, they keep their order. */
-function payeesFor(search: string, payees: readonly string[]): string[] {
-  const found = payees.filter((name) => nameKey(name).includes(search));
-  const startsWithIt = (name: string) => nameKey(name).startsWith(search);
+function payeesFor(search: string, payees: readonly PayeeView[]): PayeeView[] {
+  const found = payees.filter(({ name }) => nameKey(name).includes(search));
+  const startsWithIt = ({ name }: PayeeView) =>
+    nameKey(name).startsWith(search);
   return [
     ...found.filter(startsWithIt),
-    ...found.filter((name) => !startsWithIt(name)),
+    ...found.filter((payee) => !startsWithIt(payee)),
   ].slice(0, maxPayees);
 }

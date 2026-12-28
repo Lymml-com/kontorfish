@@ -35,6 +35,28 @@ public static class Payees
     }
 
     /// <summary>
+    /// The payee that a request names, in the Workspace of an Account. Like <see cref="FindOrCreatePayeeAsync"/>, takes the lock
+    /// on the Workspace's payees and may save a new one. One that is found can't disappear until the database transaction ends.
+    /// </summary>
+    /// <returns>
+    /// <c>null</c> without a reference, but also if there is no payee with its ID in the Workspace. Then reject the request with
+    /// <see cref="PayeeInput.Unknown"/>.
+    /// </returns>
+    public static async Task<Payee?> ResolvePayeeAsync(
+        this KontorfishDbContext db, Guid accountId, PayeeReference? reference, CancellationToken cancellationToken)
+    {
+        if (reference?.Id is not { } id)
+        {
+            return await db.FindOrCreatePayeeAsync(accountId, reference?.Name, cancellationToken);
+        }
+
+        // A statement of its own, so that the next one sees what was committed while this one waited.
+        var workspaceId = await db.LockPayeesOfAccountAsync(accountId, cancellationToken);
+        return await db.Payees.SingleOrDefaultAsync(
+            payee => payee.Id == id && payee.WorkspaceId == workspaceId, cancellationToken);
+    }
+
+    /// <summary>
     /// The payee with this name, ignoring case, in the Workspace of an Account, or a new one, which is saved at once. Takes the
     /// lock on the Workspace's payees. Commit it together with what names it. Without a name, there is no payee,
     /// and it does nothing.

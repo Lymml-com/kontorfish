@@ -422,8 +422,10 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
     private static Side SideOf(JsonElement shown)
     {
         var other = shown.GetProperty("otherAccount");
+        var payee = shown.GetProperty("payee");
         return new(
-            shown.GetProperty("payee").GetString(),
+            // Recurring transactions still have only its name.
+            payee.ValueKind == JsonValueKind.Object ? PayeesApi.NameIn(shown) : payee.GetString(),
             other.ValueKind == JsonValueKind.Null ? null : other.GetProperty("id").GetGuid());
     }
 

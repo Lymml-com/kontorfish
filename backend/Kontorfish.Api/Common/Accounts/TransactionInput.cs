@@ -14,7 +14,16 @@ public interface ITransactionInput
 
     string? Title { get; }
 
-    string? Payee { get; }
+    /// <summary>
+    /// An existing payee. At most one of this, <see cref="PayeeName"/> and <see cref="OtherAccountId"/> can be given.
+    /// </summary>
+    Guid? PayeeId { get; }
+
+    /// <summary>A payee that may be new.</summary>
+    string? PayeeName { get; }
+
+    /// <summary>Another Account instead of a payee, whose own rules are in <see cref="OtherAccountInput"/>.</summary>
+    Guid? OtherAccountId { get; }
 
     string? Description { get; }
 
@@ -22,8 +31,8 @@ public interface ITransactionInput
     string TimeZone { get; }
 }
 
-/// <summary>Input that follows the rules, with the title and payee trimmed and <c>null</c> for what was left blank.</summary>
-public sealed record TransactionDetails(long Amount, DateOnly Date, string Title, string? Payee, string? Description);
+/// <summary>Input that follows the rules, with the title and the payee's name trimmed and <c>null</c> for what was left blank.</summary>
+public sealed record TransactionDetails(long Amount, DateOnly Date, string Title, PayeeReference? Payee, string? Description);
 
 /// <summary>The rules for an expense or income.</summary>
 public static class TransactionInput
@@ -43,7 +52,7 @@ public static class TransactionInput
         [NotNullWhen(true)] out TransactionDetails? details,
         out IReadOnlyList<InputError> errors)
     {
-        var texts = TransactionTexts.Read(input.Title, input.Payee, input.Description, out var textErrors);
+        var texts = TransactionTexts.Read(input.Title, input.PayeeName, input.Description, out var textErrors);
         return DatedInput.TryRead(
             input.Amount,
             input.Date,
@@ -51,8 +60,9 @@ public static class TransactionInput
             currency,
             now,
             latestDay: today => today.AddYears(MaxYearsAhead),
-            textErrors,
-            (amount, date) => new TransactionDetails(amount, date, texts.Title, texts.Payee, texts.Description),
+            [.. textErrors, .. PayeeInput.CheckOnlyOne(input.PayeeId, input.PayeeName, input.OtherAccountId)],
+            (amount, date) => new TransactionDetails(
+                amount, date, texts.Title, PayeeReference.From(input.PayeeId, texts.Payee), texts.Description),
             out details,
             out errors);
     }

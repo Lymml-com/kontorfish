@@ -160,7 +160,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             using var moved = await TransactionsApi.PutAsync(
                 browser,
                 corrected,
-                new { accountId = other, amount = -1, date = today.AddDays(-3), title = "Corrected", payee = "By hand", timeZone = "UTC" },
+                new { accountId = other, amount = -1, date = today.AddDays(-3), title = "Corrected", payeeName = "By hand", timeZone = "UTC" },
                 ct);
             Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
             await SetUpRentAsync(browser, account, today, ct);
@@ -180,7 +180,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal($"{today.AddDays(-3):yyyy-MM-dd}", onOther.GetProperty("date").GetString());
             var read = await TransactionsApi.ReadTransactionAsync(browser, corrected, ct);
             Assert.Equal("Corrected", read.GetProperty("title").GetString());
-            Assert.Equal("By hand", read.GetProperty("payee").GetString());
+            Assert.Equal("By hand", PayeesApi.NameIn(read));
             Assert.Equal("Flat 3", read.GetProperty("description").GetString());
 
             // The other rule's transaction and the one entered by hand stay as they are.
@@ -213,7 +213,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             await SaveAsync(browser, id, edit, ct);
             var transaction = await TransactionsApi.ReadTransactionAsync(browser, created, ct);
             Assert.Equal("Flat", transaction.GetProperty("title").GetString());
-            Assert.Equal("Landlord", transaction.GetProperty("payee").GetString());
+            Assert.Equal("Landlord", PayeesApi.NameIn(transaction));
 
             // The database refuses the last step, saving the recurring transaction.
             await using var db = await Database.OpenAsync(app, ct);

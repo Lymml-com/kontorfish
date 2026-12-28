@@ -242,7 +242,7 @@ public sealed class EditTransferTests(SharedApp sharedApp)
             await AssertRejectedAsync(savings, savings, null, "#/otherAccountId otherAccount.same {}");
             await AssertRejectedAsync(checking, unknown, null, "#/otherAccountId otherAccount.unknown {}");
             await AssertRejectedAsync(unknown, savings, null, "#/accountId account.unknown {}");
-            await AssertRejectedAsync(checking, savings, "Bank", "#/payee payee.withOtherAccount {}");
+            await AssertRejectedAsync(checking, savings, "Bank");
 
             AssertSame(before, await ReadBothAsync(browser, side, other, ct));
 
@@ -251,10 +251,11 @@ public sealed class EditTransferTests(SharedApp sharedApp)
                 using var response = await TransfersApi.PutAsync(
                     browser,
                     side,
-                    new { accountId, otherAccountId, payee, amount = 0, date = "2026-12-02", title = "Changed", timeZone = "UTC" },
+                    new { accountId, otherAccountId, payeeName = payee, amount = 0, date = "2026-12-02", title = "Changed", timeZone = "UTC" },
                     await TransfersApi.ReadVersionsAsync(browser, side, ct),
                     ct);
-                Assert.Equal([.. errors, "#/amount amount.zero {}"], await InputErrors.ReadAsync(response, ct));
+                string[] payeeErrors = payee is null ? [] : ["#/payeeName payee.withOtherAccount {}"];
+                Assert.Equal([.. errors, "#/amount amount.zero {}", .. payeeErrors], await InputErrors.ReadAsync(response, ct));
             }
         }
     }
@@ -281,7 +282,7 @@ public sealed class EditTransferTests(SharedApp sharedApp)
             Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
             await AssertBalancesAsync(browser, ct, (checking, -250, [side]), (savings, 0, []));
             var left = await TransactionsApi.ReadTransactionAsync(browser, side, ct);
-            Assert.Equal(payee, left.GetProperty("payee").GetString());
+            Assert.Equal(payee, PayeesApi.NameIn(left));
             Assert.Equal(JsonValueKind.Null, left.GetProperty("otherAccount").ValueKind);
             Assert.Equal(JsonValueKind.Null, left.GetProperty("otherVersion").ValueKind);
 
@@ -471,7 +472,7 @@ public sealed class EditTransferTests(SharedApp sharedApp)
         new
         {
             accountId,
-            payee,
+            payeeName = payee,
             amount = -250,
             date = "2026-12-02",
             title = "Changed",

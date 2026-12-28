@@ -25,12 +25,14 @@ import {
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
+  isUnknownPayee,
   MoneyFormat,
   OtherAccountView,
   ParsedUnsigned,
   parseUnsigned,
   PayeeField,
   PayeeValue,
+  PayeeView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
@@ -61,7 +63,7 @@ export interface EditedTransactionView {
   amount: number;
   date: string;
   title: string;
-  payee: string | null;
+  payee: PayeeView | null;
   /** The other side's Account if it is one side of a transfer. */
   otherAccount?: OtherAccountView | null;
   description: string | null;
@@ -101,7 +103,8 @@ export interface DeletesOtherSideView {
 /** What the User has to accept before it is saved. */
 type WarningView = BeforeStartView | DeletesOtherSideView;
 
-interface Entered extends PayeeValue {
+/** What the fields hold, except the one for the payee. */
+interface Entered {
   isExpense: boolean;
   amount: string;
   date: string;
@@ -128,8 +131,8 @@ export class TransactionForm {
   readonly accounts = input.required<readonly FormAccountView[]>();
   /** The Account chosen at first, such as the transaction's own. Without it, or if it isn't among them, the first. */
   readonly accountId = input<string>();
-  /** The names of the payees to suggest, most recently used first, or `null` if they aren't loaded. */
-  readonly payees = input<readonly string[] | null>(null);
+  /** The payees to suggest, most recently used first, or `null` if they aren't loaded. */
+  readonly payees = input<readonly PayeeView[] | null>(null);
   readonly transaction = input<EditedTransactionView>();
   /** What created the `transaction`, unless a User entered it. */
   readonly recurringTransaction = input<TransactionOriginView | null>(null);
@@ -195,11 +198,10 @@ export class TransactionForm {
         amount: '',
         date: this.today() ?? '',
         title: '',
-        payee: '',
         description: '',
       };
     }
-    const { amount, date, title, payee, description } = transaction;
+    const { amount, date, title, description } = transaction;
     // Not the chosen one, which would turn what was entered into another text.
     const { currency } = this.initialAccount();
     return {
@@ -207,7 +209,6 @@ export class TransactionForm {
       amount: formatUnsigned({ amount, currency }, this.format().numbers),
       date,
       title,
-      payee: payee ?? '',
       description: description ?? '',
     };
   });
@@ -215,9 +216,17 @@ export class TransactionForm {
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(
-      this.errors().filter((error) => !isWarning(error)),
+      this.errors()
+        .filter((error) => !isWarning(error))
+        .filter((error) => !isUnknownPayee(error)),
       (error) => this.message(error),
     ),
+  );
+  /** Shown at its field, because the User only has to look there. */
+  protected readonly payeeError = computed(() =>
+    this.errors().some(isUnknownPayee)
+      ? this.inputErrorMessage({ code: 'payee.unknown' })
+      : null,
   );
 
   private readonly lastSubmitted = signal<TransactionFormValue | undefined>(
@@ -276,7 +285,12 @@ export class TransactionForm {
    * Also emits an amount that can't be read, as `null`: the API then rejects it as missing, together with everything
    * else that is wrong, and `message` says what is wrong with the amount.
    */
-  protected submit({ isExpense, amount, date, ...texts }: Entered): void {
+  protected submit({
+    isExpense,
+    amount,
+    date,
+    ...others
+  }: Entered & PayeeValue): void {
     if (this.saving()) return;
     const parsed = parseUnsigned(
       amount,
@@ -289,7 +303,7 @@ export class TransactionForm {
       accountId: this.account().id,
       amount: entered !== null && isExpense ? -entered : entered,
       date: date || null,
-      ...texts,
+      ...others,
     };
     this.accepted = {};
     this.lastSubmitted.set(value);

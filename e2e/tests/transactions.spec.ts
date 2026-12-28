@@ -220,7 +220,7 @@ test("a User is told that a transaction does not exist in another Account's addr
   const address = await createAccount(page, 'Owner of the transaction');
   const other = await createAccount(page, 'Not its Account');
   const recorded = await page.request.post(`/api${address}/transactions`, {
-    data: { amount: -100, date: '2026-12-01', title: 'Elsewhere', payee: null, description: null, timeZone: 'UTC' },
+    data: { amount: -100, date: '2026-12-01', title: 'Elsewhere', description: null, timeZone: 'UTC' },
   });
   const { id } = await recorded.json();
   const rendered = await openWithoutJavaScript(browser, page);

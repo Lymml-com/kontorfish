@@ -36,7 +36,7 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
             Assert.Equal("Edeka", await PayeesApi.ReadAsync(browser, other, ct));
             Assert.Equal(id, await PayeesApi.FindIdAsync(browser, "Rewe", ct));
             var suggested = await browser.GetFromJsonAsync<JsonElement>(new Uri("/api/payees", UriKind.Relative), ct);
-            Assert.Equal(["Edeka", "Rewe"], suggested.GetProperty("names").EnumerateArray().Select(name => name.GetString()).Order());
+            Assert.Equal(["Edeka", "Rewe"], suggested.GetProperty("payees").EnumerateArray().Select(payee => PayeesApi.IdAndNameOf(payee).Name).Order());
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
 
             Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
             var read = await TransactionsApi.ReadTransactionAsync(browser, transaction, ct);
-            Assert.Equal("Savings", read.GetProperty("payee").GetString());
+            Assert.Equal("Savings", PayeesApi.NameIn(read));
             Assert.Equal(JsonValueKind.Null, read.GetProperty("otherAccount").ValueKind);
             Assert.Equal(-100, (await TransactionsApi.ReadAsync(browser, wallet, ct)).Account.GetProperty("balance").GetInt64());
             var (account, transactions) = await TransactionsApi.ReadAsync(browser, savings, ct);

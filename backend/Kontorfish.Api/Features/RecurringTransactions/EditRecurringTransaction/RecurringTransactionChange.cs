@@ -13,6 +13,9 @@ public static class RecurringTransactionChange
 {
     private const string NextDateField = "#/nextDate";
 
+    // Its requests still name the payee only by its name (#147).
+    private const string PayeeField = "#/payee";
+
     /// <summary>
     /// Changes the recurring transaction, if chosen also the transactions it has created, and creates what is due. Or says
     /// everything that is wrong with the input. Part of it is already saved then, so the caller holds the lock in a database
@@ -50,7 +53,7 @@ public static class RecurringTransactionChange
         // Now, so that they count as created below.
         await db.SaveChangesAsync(cancellationToken);
 
-        var texts = TransactionTexts.Read(request.Title, request.Payee, request.Description, out var textErrors);
+        var texts = TransactionTexts.Read(request.Title, request.Payee, request.Description, out var textErrors, PayeeField);
         InputError[] intervalErrors = [.. IntervalInput.Check(request.IntervalCount, request.IntervalUnit)];
         if (intervalErrors.Length == 0)
         {
@@ -65,7 +68,8 @@ public static class RecurringTransactionChange
             AccountChange.Check(from, to),
             DatedInput.CheckAmount(request.Amount, recurring.Currency),
             .. textErrors,
-            .. CheckOtherAccount(request, to ?? from, other),
+            CheckOtherAccount(request, to ?? from, other),
+            .. PayeeInput.CheckOnlyOne(null, request.Payee, request.OtherAccountId, PayeeField),
             .. intervalErrors,
             CheckAndSetNextDate(recurring, request.NextDate, shownNextDate, shownOriginalDay, today),
         ];
@@ -188,16 +192,15 @@ public static class RecurringTransactionChange
     private static IQueryable<Transaction> WithoutTransfers(this IQueryable<Transaction> created) =>
         created.Where(transaction => transaction.OtherSideId == null);
 
-    private static IEnumerable<InputError> CheckOtherAccount(
+    private static InputError? CheckOtherAccount(
         EditRecurringTransactionRequest request, AccountScope own, Account? other) =>
         request.OtherAccountId is { } otherId
             ? OtherAccountInput.Check(
                 request.AccountId,
                 own,
                 otherId,
-                other is null ? null : new AccountScope(other.WorkspaceId, other.Currency),
-                request.Payee)
-            : [];
+                other is null ? null : new AccountScope(other.WorkspaceId, other.Currency))
+            : null;
 
     private static InputError? CheckAndSetNextDate(
         RecurringTransaction recurring, DateOnly? next, DateOnly shown, int shownOriginalDay, DateOnly today)

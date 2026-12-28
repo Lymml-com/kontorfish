@@ -10,6 +10,7 @@ import {
   ListedRecurringTransaction,
   ListPayeesParams,
   listPayeesResource,
+  NamedPayee,
   ListRecurringTransactionsParams,
   listRecurringTransactionsResource,
   RecurringTransactionsService,
@@ -118,11 +119,12 @@ export const RecurringTransactionsStore = signalStore(
       (): AccountChoice[] => currentValueOf(_accounts)?.accounts ?? [],
     ),
     /**
-     * The names of the payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
+     * The payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
      * and if they couldn't be loaded, which doesn't keep a form from opening.
      */
     payees: computed(
-      (): readonly string[] | null => currentValueOf(_payees)?.names ?? null,
+      (): readonly NamedPayee[] | null =>
+        currentValueOf(_payees)?.payees ?? null,
     ),
   })),
   withComputed(({ _recurringTransaction, formStatus, formAccounts }) => {

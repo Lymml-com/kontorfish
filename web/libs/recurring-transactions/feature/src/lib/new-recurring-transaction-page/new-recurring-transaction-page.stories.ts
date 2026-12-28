@@ -24,7 +24,10 @@ function fakeStore(formStatus: LoadStatus, accounts = [visa, wallet]) {
   return {
     formStatus: signal(formStatus).asReadonly(),
     formAccounts: signal(accounts).asReadonly(),
-    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
+    payees: signal<{ id: string; name: string }[] | null>([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ]).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openForm: fn(),

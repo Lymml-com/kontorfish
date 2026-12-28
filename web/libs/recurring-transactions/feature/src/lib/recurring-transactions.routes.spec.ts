@@ -62,7 +62,7 @@ describe('recurringTransactionsRoutes', () => {
     http
       .expectOne(`${origin}/api/accounts`)
       .flush({ accounts: [rent.account] });
-    http.expectOne(`${origin}/api/payees`).flush({ names: [] });
+    http.expectOne(`${origin}/api/payees`).flush({ payees: [] });
     await settle();
 
     const input = page().querySelector<HTMLInputElement>('input[name=title]');
@@ -144,7 +144,7 @@ describe('recurringTransactionsRoutes', () => {
     http
       .expectOne(`${origin}/api/accounts`)
       .flush({ accounts: [rent.account] });
-    http.expectOne(`${origin}/api/payees`).flush({ names: [] });
+    http.expectOne(`${origin}/api/payees`).flush({ payees: [] });
     await settle();
     const input = page().querySelector<HTMLInputElement>('input[name=title]');
     if (input) input.value = title;
@@ -186,7 +186,7 @@ describe('recurringTransactionsRoutes', () => {
     http
       .expectOne(`${origin}/api/accounts`)
       .flush({ accounts: [rent.account] });
-    http.expectOne(`${origin}/api/payees`).flush({ names: [] });
+    http.expectOne(`${origin}/api/payees`).flush({ payees: [] });
     await settle();
     save.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
