@@ -63,7 +63,7 @@ export const NameTaken = meta.story({
   },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'There is already a payee called “Rewe”. Choose a different name.',
+      'There is already a payee called “Rewe”. Choose a different name or merge the two payees.',
     );
 
     await userEvent.type(canvas.getByLabelText('Name'), ' Markt');
@@ -136,7 +136,7 @@ export const InGerman = meta.story({
       canvas.getByRole('form', { name: 'Zahlungspartner bearbeiten' }),
     ).toBeVisible();
     await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'Es gibt schon einen Zahlungspartner namens „Rewe“. Wähle einen anderen Namen.',
+      'Es gibt schon einen Zahlungspartner namens „Rewe“. Wähle einen anderen Namen oder führe die beiden Zahlungspartner zusammen.',
     );
   },
 });

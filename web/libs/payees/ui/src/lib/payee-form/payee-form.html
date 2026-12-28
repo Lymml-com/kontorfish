@@ -28,7 +28,7 @@
   />
   <p id="payee-name-hint" class="payee__hint">{{ t('nameHint') }}</p>
 
-  <button type="submit" [disabled]="saving() || !interactive()">
+  <button #save type="submit" [disabled]="saving() || !interactive()">
     {{ shared('save') }}
   </button>
   <a routerLink="/payees">{{ shared('cancel') }}</a>

@@ -18,7 +18,7 @@
   "error.outdated": "This payee has been changed in the meantime, so nothing was saved. Go back to your payees and open it again to see its current state.",
   "inputError.name.missing": "Enter a name.",
   "inputError.name.tooLong": "The name can have at most {{ max }} characters.",
-  "inputError.name.takenByPayee": "There is already a payee called “{{ name }}”. Choose a different name.",
+  "inputError.name.takenByPayee": "There is already a payee called “{{ name }}”. Choose a different name or merge the two payees.",
   "mergeTitle": "Merge into another payee",
   "mergeInto": "Merge into…",
   "keptPayee": "Payee to keep",

@@ -18,7 +18,7 @@
   "error.outdated": "Dieser Zahlungspartner wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Geh zurück zu deinen Zahlungspartnern und öffne ihn noch einmal, um den aktuellen Stand zu sehen.",
   "inputError.name.missing": "Gib einen Namen ein.",
   "inputError.name.tooLong": "Der Name darf höchstens {{ max }} Zeichen haben.",
-  "inputError.name.takenByPayee": "Es gibt schon einen Zahlungspartner namens „{{ name }}“. Wähle einen anderen Namen.",
+  "inputError.name.takenByPayee": "Es gibt schon einen Zahlungspartner namens „{{ name }}“. Wähle einen anderen Namen oder führe die beiden Zahlungspartner zusammen.",
   "mergeTitle": "Mit einem anderen Zahlungspartner zusammenführen",
   "mergeInto": "Zusammenführen mit …",
   "keptPayee": "Zahlungspartner, der bleibt",

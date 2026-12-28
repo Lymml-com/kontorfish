@@ -161,6 +161,56 @@ describe('payeesRoutes', () => {
     expect(choice()?.value).toBe('r');
   });
 
+  /** Renames the payee to "rewe", which "Rewe" already is, and answers with the list as it is by then. */
+  async function renameToTaken(payees: unknown[]) {
+    const opened = await rename('rewe');
+    const params = { id: 'r', name: 'Rewe' };
+    opened.save.flush(
+      { errors: [{ pointer: '#/name', code: 'name.takenByPayee', params }] },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await vi.waitFor(() => answerList(opened, payees));
+    return opened;
+  }
+
+  it('leads from a taken name over the confirmed merge to the list', async () => {
+    const opened = await renameToTaken([
+      { ...listed('p', 'Rwe', 7), transactionCount: 4 },
+      listed('r', 'Rewe', 9),
+    ]);
+    const { http, page, router } = opened;
+    const dialog = page().querySelector('dialog');
+    expect(dialog?.textContent).toContain('Merge “Rwe” into “Rewe”?');
+    expect(dialog?.textContent).toContain('4 transactions');
+    http.expectNone({ method: 'POST' });
+
+    [...(dialog?.querySelectorAll('button') ?? [])]
+      .find((button) => button.textContent?.trim() === 'Merge')
+      ?.click();
+    const request = http.expectOne({
+      method: 'POST',
+      url: '/api/payees/p/merge',
+    });
+    expect(request.request.body).toEqual({
+      keptPayeeId: 'r',
+      version: 7,
+      keptVersion: 9,
+    });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => expect(router.url).toBe('/payees'));
+    await answerList(opened, [listed('r', 'Rewe', 9)]);
+  });
+
+  it('says so and keeps the name if the payee that has it is gone', async () => {
+    const { page, input } = await renameToTaken([listed('p', 'Rwe', 7)]);
+
+    expect(page().querySelector('dialog')).toBeNull();
+    expect(page().querySelector('[role=alert]')?.textContent).toContain(
+      "one of the two payees doesn't exist any more",
+    );
+    expect(input()?.value).toBe('rewe');
+  });
+
   it.each([
     [404, "one of the two payees doesn't exist any more"],
     [409, 'One of the two payees has been changed in the meantime'],

@@ -236,5 +236,104 @@ describe('PayeesStore', () => {
       await open(context);
       expect(store.editErrors()).toEqual([]);
     });
+
+    describe('if another payee has the new name', () => {
+      const listed = { ...payee('Rwe'), id: 'p', version: 7 };
+      const taken = { ...payee('Rewe'), id: 'q', version: 8 };
+      const code = 'name.takenByPayee';
+      const takenError = {
+        reason: 'invalidInput',
+        code,
+        params: { id: 'q', name: 'Rewe' },
+      };
+
+      /** Tries to rename the payee while the list is open, and leaves the request for the current list unanswered. */
+      async function rename(params: unknown = takenError.params) {
+        const context = setup();
+        const { store, http, answerList } = context;
+        store.load();
+        await answerList([listed]);
+        const renamed = store.rename('p', changes);
+        http
+          .expectOne(renameUrl)
+          .flush(
+            { errors: [{ pointer: '#/name', code, params }] },
+            { status: 400, statusText: 'Bad Request' },
+          );
+        expect(await renamed).toBe(false);
+        return context;
+      }
+
+      it('offers to merge the two as they are in the current list, until the User declines', async () => {
+        const { store, answerList } = await rename();
+        expect(store.offeredMerge()).toBeUndefined();
+        const current = { ...listed, transactionCount: 5 };
+        await answerList([taken, current]);
+
+        expect(store.offeredMerge()).toEqual({ payee: current, kept: taken });
+        expect(store.editErrors()).toEqual([takenError]);
+
+        store.declineMerge();
+        expect(store.offeredMerge()).toBeUndefined();
+        expect(store.editErrors()).toEqual([takenError]);
+        expect(store.mergeErrors()).toEqual([]);
+      });
+
+      it.each([
+        ['this payee is gone', [taken], 'missing'],
+        ['the other one is gone', [listed], 'missing'],
+        [
+          'this payee has changed',
+          [{ ...listed, version: 9 }, taken],
+          'outdated',
+        ],
+        [
+          'the other one has a new name',
+          [listed, { ...taken, name: 'Edeka' }],
+          'outdated',
+        ],
+      ])('says so instead if %s by then', async (_, payees, reason) => {
+        const { store, answerList } = await rename();
+        await answerList(payees);
+
+        expect(store.offeredMerge()).toBeUndefined();
+        expect(store.mergeErrors()).toEqual([{ reason }]);
+        expect(store.editErrors()).toEqual([]);
+      });
+
+      it('withdraws the offer when the User saves another name or opens a payee', async () => {
+        const { store, http, answerList } = await rename();
+        await answerList([listed, taken]);
+        void store.rename('p', { ...changes, name: 'Edeka' });
+        expect(store.offeredMerge()).toBeUndefined();
+        http
+          .expectOne(renameUrl)
+          .flush(null, { status: 500, statusText: 'Error' });
+        await stable();
+        expect(store.offeredMerge()).toBeUndefined();
+
+        const again = store.rename('p', changes);
+        http.expectOne(renameUrl).flush(
+          {
+            errors: [{ pointer: '#/name', code, params: takenError.params }],
+          },
+          { status: 400, statusText: 'Bad Request' },
+        );
+        await again;
+        await answerList([listed, taken]);
+        expect(store.offeredMerge()).toBeDefined();
+        store.open('p');
+        expect(store.offeredMerge()).toBeUndefined();
+        TestBed.tick();
+        http.expectOne(openedUrl);
+      });
+
+      it('offers nothing if the answer does not say which payee it is', async () => {
+        const { store } = await rename({});
+        TestBed.tick();
+        expect(store.offeredMerge()).toBeUndefined();
+        expect(store.editErrors()).toHaveLength(1);
+      });
+    });
   });
 });

@@ -5,11 +5,12 @@ import {
   DestroyRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   OpenedPayee,
-  Payee,
+  PayeeMergeOffer,
   PayeesStore,
 } from '@kontorfish/payees/data-access';
 import {
@@ -23,12 +24,6 @@ import {
   injectReturnAfter,
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
-
-/** Both payees as the User sees them when asked. */
-interface Merge {
-  payee: Payee;
-  kept: Payee;
-}
 
 @Component({
   selector: 'kf-edit-payee-page',
@@ -50,7 +45,7 @@ interface Merge {
         (chosen)="askToMerge(payee, $event)"
         (retry)="store.load()"
       />
-      @if (asked(); as merge) {
+      @if (asked() ?? store.offeredMerge(); as merge) {
         <kf-merge-confirmation
           [payee]="merge.payee"
           [kept]="merge.kept.name"
@@ -71,8 +66,9 @@ export class EditPayeePage {
   protected readonly others = computed(() =>
     this.store.payees().filter(({ id }) => id !== this.store.opened()?.id),
   );
-  /** The merge that the User is asked to confirm. */
-  protected readonly asked = signal<Merge | null>(null);
+  /** The merge that the User has chosen and is asked to confirm. */
+  protected readonly asked = signal<PayeeMergeOffer | null>(null);
+  private readonly form = viewChild(PayeeForm);
 
   constructor() {
     openForEachAddress(() => this.open());
@@ -100,12 +96,16 @@ export class EditPayeePage {
   }
 
   protected async answerMerge(
-    { payee, kept }: Merge,
+    { payee, kept }: PayeeMergeOffer,
     confirmed: boolean,
   ): Promise<void> {
+    const wasOffered = !this.asked();
     this.asked.set(null);
     if (confirmed) {
       await this.returnToList(payee.id, this.store.merge(payee, kept));
+    } else if (wasOffered) {
+      this.store.declineMerge();
+      this.form()?.focusSave();
     }
   }
 

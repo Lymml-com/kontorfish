@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -52,7 +53,11 @@ export class PayeeMerge {
 
   /** Kept here, too, because the field is a new one after the list was loaded again. */
   protected readonly chosenId = signal('');
-  private readonly nothingChosen = signal(false);
+  /** Until there are other errors, which it must not hide. */
+  private readonly nothingChosen = linkedSignal({
+    source: this.errors,
+    computation: () => false,
+  });
   private readonly choice = viewChild<ElementRef<HTMLSelectElement>>('choice');
 
   protected readonly messages = computed(() =>

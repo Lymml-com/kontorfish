@@ -3,9 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -58,7 +60,15 @@ export class PayeeForm {
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
 
+  private readonly saveButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('save');
+
   constructor() {
     afterNextRender(() => this.interactive.set(true));
+  }
+
+  /** For after a question that saving led to: the browser takes the focus from a button that is disabled while it saves. */
+  focusSave(): void {
+    this.saveButton().nativeElement.focus();
   }
 }

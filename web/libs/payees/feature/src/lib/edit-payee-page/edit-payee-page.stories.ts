@@ -9,6 +9,7 @@ import {
   getGetPayeeMockHandler404,
   getListPayeesWithMentionsMockHandler,
   getMergePayeesMockHandler409,
+  getRenamePayeeMockHandler400,
   getRenamePayeeMockHandler409,
 } from '@kontorfish/payees/api-client/mocks';
 import { PayeesStore } from '@kontorfish/payees/data-access';
@@ -61,6 +62,12 @@ const listHandler = () =>
     ],
   });
 
+/** The dialog is hidden a moment before the page hears of the answer and removes it. */
+const dialogRemoved = (canvas: ReturnType<typeof within>) =>
+  waitFor(() =>
+    expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
+  );
+
 /** The page says so and keeps what was entered. */
 export const ChangedMeanwhile = meta.story({
   beforeEach: ({ msw }) => {
@@ -110,7 +117,7 @@ export const Merge = meta.story({
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Cancel' }),
     );
-    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await dialogRemoved(canvas);
     await expect(merge).toHaveFocus();
     await expect(choice).toHaveValue('2');
     await expect(canvas.queryByRole('alert')).toBeNull();
@@ -124,6 +131,75 @@ export const Merge = meta.story({
     );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(choice).toHaveValue('2');
+  },
+});
+
+/** With the keyboard alone: cancelled first, then confirmed. Someone else has changed one of the payees. */
+export const NameTaken = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      listHandler(),
+      getGetPayeeMockHandler(payee),
+      getRenamePayeeMockHandler400({
+        errors: [
+          {
+            pointer: '#/name',
+            code: 'name.takenByPayee',
+            params: { id: '2', name: 'Rewe' },
+            detail: 'There is already a payee called Rewe.',
+          },
+        ],
+      }),
+      getMergePayeesMockHandler409(),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    // What was wrong with the other way to merge must not hide what happens here.
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Merge into…' }),
+    );
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Choose the payee to keep.',
+    );
+
+    const name = canvas.getByLabelText('Name');
+    await userEvent.clear(name);
+    await userEvent.type(name, ' rewe');
+    await userEvent.tab();
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const question = { name: 'Merge “Rwe” into “Rewe”?' };
+    const dialog = await canvas.findByRole('dialog', question);
+    await expect(dialog).toHaveAccessibleDescription(
+      /3 transactions\s*1 recurring transaction\s*This can't be undone/,
+    );
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      ).toHaveFocus(),
+    );
+
+    await userEvent.keyboard('{Enter}');
+    await dialogRemoved(canvas);
+    await expect(save).toHaveFocus();
+    await expect(name).toHaveValue(' rewe');
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'There is already a payee called “Rewe”. Choose a different name or merge the two payees.',
+    );
+
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('dialog', question);
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(canvas.getByRole('alert')).toHaveTextContent(
+        'One of the two payees has been changed in the meantime, so nothing was merged.',
+      ),
+    );
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(name).toHaveValue(' rewe');
   },
 });
 
