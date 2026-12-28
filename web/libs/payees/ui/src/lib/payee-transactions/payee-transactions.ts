@@ -12,7 +12,9 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  MoreView,
   sharedTranslations,
+  ShowMore,
 } from '@kontorfish/shared/ui';
 
 export interface PayeeTransactionView {
@@ -27,14 +29,10 @@ export interface PayeeTransactionView {
   recurringTransactionId: string | null;
 }
 
-/** Whether a section has more to load: `none` once everything is shown. */
-export type MorePayeeTransactionsView =
-  'none' | 'available' | 'loading' | 'failed';
-
 /** A payee's transactions from all Accounts, which each section shows in parts. Each leads to its form. */
 @Component({
   selector: 'kf-payee-transactions',
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet, RouterLink, ShowMore],
   templateUrl: './payee-transactions.html',
   styleUrl: './payee-transactions.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,8 +42,8 @@ export class PayeeTransactions {
   readonly upcoming = input.required<readonly PayeeTransactionView[]>();
   /** Those up to today, the newest first. */
   readonly transactions = input.required<readonly PayeeTransactionView[]>();
-  readonly moreUpcoming = input<MorePayeeTransactionsView>('none');
-  readonly moreTransactions = input<MorePayeeTransactionsView>('none');
+  readonly moreUpcoming = input<MoreView>('none');
+  readonly moreTransactions = input<MoreView>('none');
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
   /** The User asks for the next part of a section, also after loading it failed. */

@@ -6,6 +6,7 @@ export * from './lib/money/money';
 export * from './lib/name-key/name-key';
 export * from './lib/other-account/other-account';
 export * from './lib/payee-field/payee-field';
+export * from './lib/show-more/show-more';
 export * from './lib/time-zone/time-zone';
 export * from './lib/translations/input-errors';
 export * from './lib/translations/shared.translations';

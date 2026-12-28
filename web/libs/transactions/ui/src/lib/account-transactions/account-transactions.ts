@@ -12,7 +12,9 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  MoreView,
   sharedTranslations,
+  ShowMore,
 } from '@kontorfish/shared/ui';
 import {
   TransactionList,
@@ -32,13 +34,10 @@ export interface AccountView {
   hasStartingBalance: boolean;
 }
 
-/** Whether a section has more to load: `none` once everything is shown. */
-export type MoreView = 'none' | 'available' | 'loading' | 'failed';
-
 /** An Account with its balances and its transactions, which each section shows in parts. */
 @Component({
   selector: 'kf-account-transactions',
-  imports: [NgTemplateOutlet, RouterLink, TransactionList],
+  imports: [NgTemplateOutlet, RouterLink, ShowMore, TransactionList],
   templateUrl: './account-transactions.html',
   styleUrl: './account-transactions.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
