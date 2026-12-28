@@ -27,3 +27,7 @@
   margin: 0;
   font-size: 0.875rem;
 }
+
+.preferences button[aria-disabled='true'] {
+  color: GrayText;
+}

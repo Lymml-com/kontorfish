@@ -6,7 +6,8 @@ import { healthTranslations } from '@kontorfish/health/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
 import { provideTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
-import { expect, fn } from 'storybook/test';
+import { delay, http, HttpResponse } from 'msw';
+import { expect, fn, waitFor } from 'storybook/test';
 import { HealthPage } from './health-page';
 
 const healthy: HealthReport = {
@@ -108,5 +109,39 @@ export const UnhealthyFromApi = meta.story({
     await expect(canvas.getByTestId('migrations-applied')).toHaveTextContent(
       'Pending',
     );
+  },
+});
+
+const requested = fn();
+
+export const FocusAfterCheckingAgain = meta.story({
+  decorators: [
+    applicationConfig({ providers: [provideApi()] }),
+    moduleMetadata({ providers: [HealthStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    requested.mockClear();
+    msw.use(
+      http.get('*/api/health', async () => {
+        requested();
+        // Long enough for the browser to take the focus from a disabled button.
+        await delay(100);
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const checkAgain = canvas.getByRole('button', { name: 'Check again' });
+    const answered = () =>
+      waitFor(() => expect(checkAgain).not.toHaveAttribute('aria-disabled'));
+    await answered();
+
+    checkAgain.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    await expect(checkAgain).toHaveAttribute('aria-disabled', 'true');
+    await answered();
+
+    await expect(checkAgain).toHaveFocus();
+    await expect(requested).toHaveBeenCalledTimes(2);
   },
 });

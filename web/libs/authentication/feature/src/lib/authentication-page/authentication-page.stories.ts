@@ -14,7 +14,12 @@ import {
 import { authenticationTranslations } from '@kontorfish/authentication/ui';
 import { provideApi } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
-import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import {
+  applicationConfig,
+  moduleMetadata,
+  StoryContext,
+} from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { expect, fn } from 'storybook/test';
 import { AuthenticationPage } from './authentication-page';
 
@@ -152,4 +157,60 @@ export const RejectedByApi = meta.story({
       'The password needs at least 15 characters.',
     );
   },
+});
+
+const requested = fn();
+
+const failingToSubmit = (userExists: boolean) => {
+  requested.mockClear();
+  const fail = async () => {
+    requested();
+    // Long enough for the browser to take the focus from a disabled button.
+    await delay(100);
+    return new HttpResponse(null, { status: 500 });
+  };
+  return [
+    getGetUserExistsMockHandler({ userExists }),
+    http.get(
+      '*/api/manage/info',
+      () => new HttpResponse(null, { status: 401 }),
+    ),
+    http.post('*/api/register', fail),
+    http.post('*/api/login', fail),
+  ];
+};
+
+/** With the keyboard. What is submitted again before the API has answered isn't sent. */
+async function expectFocusAfterFailure(
+  { canvas, userEvent }: Pick<StoryContext, 'canvas' | 'userEvent'>,
+  name: string,
+) {
+  const submit = await canvas.findByRole('button', { name });
+  submit.focus();
+  await userEvent.keyboard('{Enter}{Enter}');
+
+  await expect(await canvas.findByRole('alert')).toBeVisible();
+  await expect(submit).toHaveFocus();
+  await expect(requested).toHaveBeenCalledOnce();
+}
+
+const withApi = [
+  applicationConfig({ providers: [provideApi()] }),
+  moduleMetadata({ providers: [AuthenticationStore] }),
+];
+
+export const FocusAfterFailedSignUp = meta.story({
+  decorators: withApi,
+  beforeEach: ({ msw }) => {
+    msw.use(...failingToSubmit(false));
+  },
+  play: (context) => expectFocusAfterFailure(context, 'Sign up'),
+});
+
+export const FocusAfterFailedSignIn = meta.story({
+  decorators: withApi,
+  beforeEach: ({ msw }) => {
+    msw.use(...failingToSubmit(true));
+  },
+  play: (context) => expectFocusAfterFailure(context, 'Sign in'),
 });

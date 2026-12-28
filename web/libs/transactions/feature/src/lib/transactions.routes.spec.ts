@@ -314,8 +314,6 @@ describe('transactionsRoutes', () => {
   ])(
     'names both Accounts before it deletes a transfer of $amount',
     async ({ amount, from, to }) => {
-      // jsdom doesn't have it.
-      HTMLDialogElement.prototype.showModal = vi.fn();
       const { router, page, settle, answerTransaction } = await openForm();
       await router.navigateByUrl('/accounts/1/transactions/a/edit');
       await answerTransaction({
@@ -329,7 +327,7 @@ describe('transactionsRoutes', () => {
         ?.click();
       await settle();
 
-      expect(page().querySelector('kf-confirmation')?.textContent).toContain(
+      expect(document.querySelector('[role=dialog]')?.textContent).toContain(
         `the transaction in “${from}” and the one in “${to}”`,
       );
     },

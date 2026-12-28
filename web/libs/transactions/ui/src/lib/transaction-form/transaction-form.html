@@ -161,56 +161,23 @@
     {{ shared('optional') }}
   </p>
 
-  <button type="submit" [disabled]="saving() || !interactive()">
+  <!-- Not disabled while saving, which would take the focus from it. -->
+  <button
+    type="submit"
+    [disabled]="!interactive()"
+    [attr.aria-disabled]="saving() || null"
+  >
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
   @if (transaction()) {
     <button
       type="button"
-      [disabled]="saving() || !interactive()"
-      (click)="confirmsDeletion.set(true)"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="saving() || null"
+      (click)="askToDelete()"
     >
       {{ t(transfer() ? 'deleteTransfer' : 'deleteTransaction') }}
     </button>
   }
 </form>
-
-@if (confirmsDeletion()) {
-  <kf-confirmation
-    [question]="t('deleteQuestion', { title: initial().title })"
-    [confirmLabel]="t('delete')"
-    (answered)="answerDeletion($event)"
-  >
-    <p>
-      @if (transfer(); as transfer) {
-        {{
-          t('deleteTransferExplanation', {
-            from: transfer.from,
-            to: transfer.to,
-          })
-        }}
-      } @else {
-        {{ t('deleteExplanation') }}
-      }
-    </p>
-  </kf-confirmation>
-}
-
-@if (warnings().length > 0) {
-  @let account = deletedIn();
-  <kf-confirmation
-    [question]="
-      account === undefined
-        ? t('beforeStartQuestion')
-        : t('deletesOtherSideQuestion', { account })
-    "
-    [confirmLabel]="t(account === undefined ? 'saveAnyway' : 'saveAndDelete')"
-    [cancelLabel]="t('goBack')"
-    (answered)="answerWarning($event)"
-  >
-    @for (warning of warnings(); track $index) {
-      <p>{{ explanation(warning) }}</p>
-    }
-  </kf-confirmation>
-}

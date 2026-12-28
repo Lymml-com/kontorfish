@@ -50,42 +50,23 @@
     [attr.value]="initial().date"
   />
 
-  <button type="submit" [disabled]="saving() || !interactive()">
+  <!-- Not disabled while saving, which would take the focus from it. -->
+  <button
+    type="submit"
+    [disabled]="!interactive()"
+    [attr.aria-disabled]="saving() || null"
+  >
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
   @if (startingBalance()) {
     <button
       type="button"
-      [disabled]="saving() || !interactive()"
-      (click)="confirmsDeletion.set(true)"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="saving() || null"
+      (click)="askToDelete()"
     >
       {{ t('deleteStartingBalance') }}
     </button>
   }
 </form>
-
-@if (confirmsDeletion()) {
-  <kf-confirmation
-    [question]="t('deleteStartingBalanceQuestion')"
-    [confirmLabel]="t('delete')"
-    (answered)="answerDeletion($event)"
-  >
-    <p>{{ t('deleteStartingBalanceExplanation') }}</p>
-  </kf-confirmation>
-}
-
-@if (warning()) {
-  <kf-confirmation
-    [question]="t('startingBalanceBeforeStartQuestion')"
-    [confirmLabel]="t('saveAnyway')"
-    [cancelLabel]="t('goBack')"
-    (answered)="answerWarning($event)"
-  >
-    <p>
-      {{
-        t('startingBalanceBeforeStartExplanation', { start: warningStart() })
-      }}
-    </p>
-  </kf-confirmation>
-}

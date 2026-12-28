@@ -26,8 +26,9 @@ import {
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { EditTransactionPage } from './edit-transaction-page';
 
 const coffee: OpenedTransaction = {
@@ -193,7 +194,7 @@ export const Delete = meta.story({
     );
     await expect(deletedStore.delete).not.toHaveBeenCalled();
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() =>
@@ -252,7 +253,7 @@ export const ReplaceAccountWithPayee = meta.story({
     await userEvent.type(payee, 'Bank');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Save and delete' }),
+      await screen.findByRole('button', { name: 'Save and delete' }),
     );
 
     await waitFor(() =>
@@ -278,7 +279,7 @@ export const DeleteTransfer = meta.story({
       canvas.getByRole('button', { name: 'Delete transfer' }),
     );
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() =>
@@ -384,5 +385,53 @@ export const InAnotherAccountFromApi = meta.story({
     await expect(
       await canvas.findByRole('heading', { name: 'Transaction not found' }),
     ).toBeVisible();
+  },
+});
+
+const requested = fn();
+
+/** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
+export const ChangedMeanwhile = meta.story({
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    requested.mockClear();
+    const reject = async ({ request }: { request: Request }) => {
+      requested(request.method);
+      // Long enough for the browser to take the focus from a disabled button.
+      await delay(100);
+      return new HttpResponse(null, { status: 409 });
+    };
+    msw.use(
+      getGetTransactionMockHandler(coffee),
+      getListAccountsMockHandler({ accounts: [] }),
+      getListPayeesMockHandler({ names: [] }),
+      http.put('*/api/transactions/:transactionId', reject),
+      http.delete('*/api/transactions/:transactionId', reject),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const save = await canvas.findByRole('button', { name: 'Save' });
+    save.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'changed in the meantime',
+    );
+    await expect(save).toHaveFocus();
+    await expect(requested).toHaveBeenCalledExactlyOnceWith('PUT');
+
+    const open = canvas.getByRole('button', { name: 'Delete transaction' });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete' }),
+    );
+    await waitFor(() => expect(requested).toHaveBeenLastCalledWith('DELETE'));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'changed in the meantime',
+    );
+    await expect(open).toHaveFocus();
+    await expect(requested).toHaveBeenCalledTimes(2);
   },
 });

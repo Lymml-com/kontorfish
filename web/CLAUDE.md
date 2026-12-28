@@ -53,7 +53,13 @@ The API rejects invalid input with codes and the values for their messages ([ADR
 
 ## Dialogs
 
-Dialogs use `Dialog` from `@angular/cdk/dialog`, which traps the focus and closes on Escape and a click outside; `ApplyToDialog` in `libs/recurring-transactions/ui` is the reference. Its component comes with a function that opens it, so that the IDs for its name and description stay next to its template. In stories, Escape needs `fireEvent.keyDown` with a `keyCode` (see `apply-to-dialog.stories.ts`). Plain confirmations still use the browser's own dialog.
+Every dialog is a component that a function opens with the CDK's `Dialog`, which traps the focus, closes on Escape and a click outside, and returns the focus to the button.
+
+- **Before deleting something or saving it anyway,** use `injectConfirm()` from `@kontorfish/shared/ui`. It resolves to whether the User confirmed.
+- **For anything else,** write a component with a `kf-dialog-layout`, which has the look, the name and the description, and next to it a function that opens it with `injectOpenDialog()`. `ApplyToDialog` in `libs/recurring-transactions/ui` is the reference. Put the harmless choice first, because it gets the focus. Closing without an answer resolves to `undefined` and must change nothing.
+- **If the question follows from state,** such as a warning after saving, open it with `askWhile`, like `TransactionForm`. It closes the dialog if its reason goes away.
+- **A button whose request is running** has `aria-disabled` instead of `disabled`, and its handler ignores further clicks. A disabled button loses the focus, and a dialog couldn't return it.
+- **In stories,** find a dialog with `screen`, because it is outside the `canvas`. Escape needs `fireEvent.keyDown` with a `keyCode` (see `confirmation.stories.ts`).
 
 ## Adding a Preference
 
@@ -66,7 +72,7 @@ Dialogs use `Dialog` from `@angular/cdk/dialog`, which traps the focus and close
 
 ## Stories
 
-One Storybook for the workspace lives in `storybook/` and picks up every `libs/**/*.stories.ts`. Stories use CSF Next: `import preview from '#storybook/preview'`, then `preview.meta({...})` and `meta.story({...})`. Every story with a `play` function is a Vitest interaction test (`npm run test:storybook`, headless Chromium), so give each story a `play` that asserts what the user sees.
+One Storybook for the workspace lives in `storybook/` and picks up every `libs/**/*.stories.ts`. Stories use CSF Next: `import preview from '#storybook/preview'`, then `preview.meta({...})` and `meta.story({...})`. Every story with a `play` function is a Vitest interaction test (`npm run test:storybook`, headless Chromium), so give each story a `play` that asserts what the user sees. Export each one as a literal `meta.story({...})`: one that a helper function returns is skipped without a warning.
 
 - **ui component:** one story per state, driven by `args` (`health-status.stories.ts`). Outputs become `fn()` spies in `args`, so a `play` can assert them.
 - **Feature component with a fake store** (the default): provide a fake through `moduleMetadata({ providers: [{ provide: XStore, useValue: fake }] })`. The fake has the store's signals and `fn()` methods (`health-page.stories.ts`, `Healthy`, `Unhealthy`, `CheckAgain`).

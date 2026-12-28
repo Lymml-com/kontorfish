@@ -19,3 +19,7 @@
 .health__checks dd {
   margin: 0;
 }
+
+button[aria-disabled='true'] {
+  color: GrayText;
+}

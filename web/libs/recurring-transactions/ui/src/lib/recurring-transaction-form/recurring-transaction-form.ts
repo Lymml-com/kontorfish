@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  Confirmation,
   DateFormat,
   decimalPlaces,
   distinctMessages,
@@ -20,6 +19,7 @@ import {
   formatDay,
   formatMoney,
   formatUnsigned,
+  injectConfirm,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -96,7 +96,7 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 /** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
-  imports: [Confirmation, PayeeField, RouterLink],
+  imports: [PayeeField, RouterLink],
   templateUrl: './recurring-transaction-form.html',
   styleUrl: './recurring-transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -122,6 +122,7 @@ export class RecurringTransactionForm {
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly confirm = injectConfirm();
   private readonly inputErrorMessage = injectInputErrorMessage(
     recurringTransactionsTranslations,
   );
@@ -183,8 +184,6 @@ export class RecurringTransactionForm {
     };
   });
 
-  protected readonly confirmsDeletion = signal(false);
-
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(this.errors(), (error) => this.message(error)),
@@ -196,9 +195,6 @@ export class RecurringTransactionForm {
   private readonly accountSelect =
     viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
 
-  private readonly saveButton =
-    viewChild.required<ElementRef<HTMLButtonElement>>('save');
-
   constructor() {
     afterNextRender(() => {
       // The User may have chosen another Account before the app ran in the browser.
@@ -207,16 +203,12 @@ export class RecurringTransactionForm {
     });
   }
 
-  /** For after a question that saving led to: the browser takes the focus from a button that is disabled while it saves. */
-  focusSave(): void {
-    this.saveButton().nativeElement.focus();
-  }
-
   /**
    * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything
    * else that is wrong. For the amount, `message` says what is wrong with it.
    */
   protected submit(entered: Entered): void {
+    if (this.saving()) return;
     const parsed = parseUnsigned(
       entered.amount,
       this.account().currency,
@@ -239,8 +231,13 @@ export class RecurringTransactionForm {
     });
   }
 
-  protected answerDeletion(confirmed: boolean): void {
-    this.confirmsDeletion.set(false);
+  protected async askToDelete(): Promise<void> {
+    if (this.saving()) return;
+    const confirmed = await this.confirm({
+      question: this.t('deleteQuestion', { title: this.initial().title }),
+      explanation: [this.t('deleteExplanation')],
+      confirmLabel: this.t('delete'),
+    });
     if (confirmed) this.deleted.emit();
   }
 

@@ -59,6 +59,10 @@ export class CredentialsForm {
     afterNextRender(() => this.interactive.set(true));
   }
 
+  protected submit(email: string, password: string): void {
+    if (!this.submitting()) this.submitted.emit({ email, password });
+  }
+
   private message(error: CredentialsError): string {
     return error.reason === 'invalidInput'
       ? this.inputErrorMessage(error)

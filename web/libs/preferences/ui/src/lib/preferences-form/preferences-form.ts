@@ -168,7 +168,7 @@ export class PreferencesForm {
   }
 
   protected submit(): void {
-    this.submitted.emit(this.readChoices());
+    if (!this.saving()) this.submitted.emit(this.readChoices());
   }
 
   /** Each field has the name of its Preference. */

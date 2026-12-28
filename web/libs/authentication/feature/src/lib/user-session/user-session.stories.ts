@@ -14,13 +14,18 @@ import { UserSession } from './user-session';
 
 /** Stands in for AuthenticationStore; `signsOut` is whether signing out works. */
 function setup(status: AuthenticationStatus, { signsOut = true } = {}) {
+  const signingOut = signal(false);
   const signOutFailed = signal(false);
   const store = {
     status: signal(status).asReadonly(),
     email: signal('first@example.com').asReadonly(),
-    signingOut: signal(false).asReadonly(),
+    signingOut: signingOut.asReadonly(),
     signOutFailed: signOutFailed.asReadonly(),
     signOut: fn(async () => {
+      signingOut.set(true);
+      // Long enough for the browser to take the focus from a disabled button.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      signingOut.set(false);
       signOutFailed.set(!signsOut);
       return signsOut;
     }),
@@ -75,11 +80,15 @@ const failing = setup('signedIn', { signsOut: false });
 export const SignOutFails = meta.story({
   decorators: [failing.decorator],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Sign out' }));
+    const signOut = canvas.getByRole('button', { name: 'Sign out' });
+    await userEvent.click(signOut);
+    await userEvent.click(signOut);
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       "you're still signed in",
     );
+    await expect(signOut).toHaveFocus();
+    await expect(failing.store.signOut).toHaveBeenCalledOnce();
     await expect(failing.loadPage).not.toHaveBeenCalled();
   },
 });

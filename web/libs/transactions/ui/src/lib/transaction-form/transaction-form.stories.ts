@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
@@ -516,7 +516,7 @@ export const TurnIntoTransfer = meta.story({
     );
 
     await expect(payee).toHaveValue('Savings');
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'Kontorfish also adds a transaction with the opposite amount to “Savings”.',
     );
@@ -756,7 +756,7 @@ export const ReplaceAccountWithPayee = meta.story({
     };
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
     await expect(
-      await canvas.findByRole('dialog', {
+      await screen.findByRole('dialog', {
         name: 'Delete the transaction in “Savings”?',
       }),
     ).toHaveAccessibleDescription(
@@ -764,17 +764,14 @@ export const ReplaceAccountWithPayee = meta.story({
     );
     await expect(canvas.queryByRole('alert')).toBeNull();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
-    // Gone, not only closed: the form answers only once the dialog's close event has fired.
-    await waitFor(() =>
-      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await expect(payee).toHaveValue('Bank');
     await expect(args.submitted).toHaveBeenCalledOnce();
 
     await userEvent.click(save);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Save and delete' }),
+      await screen.findByRole('button', { name: 'Save and delete' }),
     );
     await waitFor(() =>
       expect(args.submitted).toHaveBeenLastCalledWith({
@@ -799,12 +796,12 @@ export const RemoveAccountBeforeStart = meta.story({
     await userEvent.clear(canvas.getByLabelText('Payee'));
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
-    const dialog = await canvas.findByRole('dialog', {
+    const dialog = await screen.findByRole('dialog', {
       name: 'Delete the transaction in “Savings”?',
     });
     await expect(dialog).toHaveTextContent('“Wallet” starts on 05.12.2026.');
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Save and delete' }),
+      screen.getByRole('button', { name: 'Save and delete' }),
     );
 
     await waitFor(() =>
@@ -828,11 +825,11 @@ export const EditedTransferBeforeStart = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(
-      await canvas.findByRole('dialog', {
+      await screen.findByRole('dialog', {
         name: 'Save it before the Account starts?',
       }),
     ).toHaveTextContent('“Wallet” starts on 01.12.2026.');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save anyway' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
 
     await waitFor(() =>
       expect(args.submitted).toHaveBeenLastCalledWith(
@@ -869,11 +866,11 @@ export const DeleteTransfer = meta.story({
       canvas.getByRole('button', { name: 'Delete transfer' }),
     );
     await expect(
-      await canvas.findByRole('dialog', { name: 'Delete “Savings plan”?' }),
+      await screen.findByRole('dialog', { name: 'Delete “Savings plan”?' }),
     ).toHaveAccessibleDescription(
       "This deletes the transaction in “Savings” and the one in “Wallet”. This can't be undone.",
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
   },
@@ -926,23 +923,20 @@ export const Delete = meta.story({
     const open = canvas.getByRole('button', { name: 'Delete transaction' });
     await userEvent.click(open);
     await expect(
-      await canvas.findByRole('dialog', { name: 'Delete “Groceries”?' }),
+      await screen.findByRole('dialog', { name: 'Delete “Groceries”?' }),
     ).toHaveAccessibleDescription("This can't be undone.");
-    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
-    // Gone, not only closed: the form answers only once the dialog's close event has fired.
-    await waitFor(() =>
-      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await expect(args.deleted).not.toHaveBeenCalled();
     await expect(open).toHaveFocus();
 
     await userEvent.click(open);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
@@ -991,18 +985,26 @@ export const MaybeSaved = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true, transaction: groceries },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await expect(
-      canvas.getByRole('button', { name: 'Delete transaction' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(save);
+
+    const open = canvas.getByRole('button', { name: 'Delete transaction' });
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(open);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
+    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 
 export const BeforeStart = meta.story({
   args: { errors: [{ reason: 'beforeStart', start: '2026-12-01' }] },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     const date = canvas.getByLabelText('Date');
     await userEvent.clear(date);
     await userEvent.type(date, '2026-11-30');
@@ -1021,7 +1023,7 @@ export const BeforeStart = meta.story({
     };
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
     await expect(
-      await canvas.findByRole('dialog', {
+      await screen.findByRole('dialog', {
         name: 'Save it before the Account starts?',
       }),
     ).toHaveAccessibleDescription(
@@ -1029,18 +1031,15 @@ export const BeforeStart = meta.story({
     );
     await expect(canvas.queryByRole('alert')).toBeNull();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
-    // Gone, not only closed: the form answers only once the dialog's close event has fired.
-    await waitFor(() =>
-      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await expect(canvas.getByLabelText('Title')).toHaveValue('Coffee');
     await expect(date).toHaveValue('2026-11-30');
     await expect(args.submitted).toHaveBeenCalledOnce();
 
     await userEvent.click(save);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Save anyway' }),
+      await screen.findByRole('button', { name: 'Save anyway' }),
     );
 
     await waitFor(() =>
@@ -1050,7 +1049,7 @@ export const BeforeStart = meta.story({
       }),
     );
     await expect(args.submitted).toHaveBeenCalledTimes(3);
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 
@@ -1069,12 +1068,12 @@ export const TransferBeforeStart = meta.story({
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
-    const dialog = await canvas.findByRole('dialog', {
+    const dialog = await screen.findByRole('dialog', {
       name: 'Save it before the Account starts?',
     });
     await expect(dialog).toHaveTextContent('“Wallet” starts on 01.12.2026.');
     await expect(dialog).toHaveTextContent('“Visa” starts on 05.12.2026.');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save anyway' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
 
     await waitFor(() =>
       expect(args.submitted).toHaveBeenLastCalledWith(

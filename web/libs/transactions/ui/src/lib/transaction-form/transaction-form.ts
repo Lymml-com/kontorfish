@@ -12,7 +12,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  Confirmation,
+  askWhile,
+  ConfirmationQuestion,
   DateFormat,
   decimalPlaces,
   distinctMessages,
@@ -20,6 +21,7 @@ import {
   formatDay,
   formatMoney,
   formatUnsigned,
+  injectConfirm,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -116,7 +118,7 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
  */
 @Component({
   selector: 'kf-transaction-form',
-  imports: [Confirmation, PayeeField, RouterLink],
+  imports: [PayeeField, RouterLink],
   templateUrl: './transaction-form.html',
   styleUrl: './transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,6 +147,7 @@ export class TransactionForm {
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly confirm = injectConfirm();
   private readonly inputErrorMessage = injectInputErrorMessage(
     transactionsTranslations,
   );
@@ -209,8 +212,6 @@ export class TransactionForm {
     };
   });
 
-  protected readonly confirmsDeletion = signal(false);
-
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(
@@ -228,14 +229,26 @@ export class TransactionForm {
     'acceptBeforeStart' | 'acceptOtherSideDeletion'
   > = {};
   /** The warnings about what was submitted last, until the User answers them. */
-  protected readonly warnings = linkedSignal({
+  private readonly warnings = linkedSignal({
     source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
     computation: ({ errors, submitted }): WarningView[] =>
       submitted ? errors.filter(isWarning) : [],
   });
-  /** The name of the Account whose side would be deleted. */
-  protected readonly deletedIn = computed(
-    () => this.warnings().find(isOtherSideDeletion)?.account,
+  /** One for all of them. */
+  private readonly warningQuestion = computed(
+    (): ConfirmationQuestion | undefined => {
+      const warnings = this.warnings();
+      if (warnings.length === 0) return undefined;
+      const deletion = warnings.find(isOtherSideDeletion);
+      return {
+        question: deletion
+          ? this.t('deletesOtherSideQuestion', { account: deletion.account })
+          : this.t('beforeStartQuestion'),
+        explanation: warnings.map((warning) => this.explanation(warning)),
+        confirmLabel: this.t(deletion ? 'saveAndDelete' : 'saveAnyway'),
+        cancelLabel: this.t('goBack'),
+      };
+    },
   );
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
@@ -250,6 +263,9 @@ export class TransactionForm {
       this.chosenId.set(this.accountSelect().nativeElement.value);
       this.interactive.set(true);
     });
+    askWhile(this.warningQuestion, this.confirm, (saveAnyway) =>
+      this.answerWarning(saveAnyway),
+    );
   }
 
   protected choose(accountId: string): void {
@@ -261,6 +277,7 @@ export class TransactionForm {
    * else that is wrong, and `message` says what is wrong with the amount.
    */
   protected submit({ isExpense, amount, date, ...texts }: Entered): void {
+    if (this.saving()) return;
     const parsed = parseUnsigned(
       amount,
       this.account().currency,
@@ -280,7 +297,7 @@ export class TransactionForm {
   }
 
   /** "Go back" leaves everything as it was entered. */
-  protected answerWarning(saveAnyway: boolean): void {
+  private answerWarning(saveAnyway: boolean): void {
     const warnings = this.warnings();
     this.warnings.set([]);
     const value = this.lastSubmitted();
@@ -292,7 +309,7 @@ export class TransactionForm {
     this.submitted.emit({ ...value, ...this.accepted });
   }
 
-  protected explanation(warning: WarningView): string {
+  private explanation(warning: WarningView): string {
     if (isOtherSideDeletion(warning)) {
       return this.t('deletesOtherSideExplanation', {
         account: warning.account,
@@ -305,8 +322,21 @@ export class TransactionForm {
       : this.t('beforeStartOf', { account, start: day });
   }
 
-  protected answerDeletion(confirmed: boolean): void {
-    this.confirmsDeletion.set(false);
+  protected async askToDelete(): Promise<void> {
+    if (this.saving()) return;
+    const transfer = this.transfer();
+    const confirmed = await this.confirm({
+      question: this.t('deleteQuestion', { title: this.initial().title }),
+      explanation: [
+        transfer
+          ? this.t('deleteTransferExplanation', {
+              from: transfer.from,
+              to: transfer.to,
+            })
+          : this.t('deleteExplanation'),
+      ],
+      confirmLabel: this.t('delete'),
+    });
     if (confirmed) this.deleted.emit();
   }
 

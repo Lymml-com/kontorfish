@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { StartingBalanceForm } from './starting-balance-form';
 
@@ -182,27 +182,24 @@ export const Delete = meta.story({
     });
     await userEvent.click(open);
     await expect(
-      await canvas.findByRole('dialog', {
+      await screen.findByRole('dialog', {
         name: 'Delete the starting balance?',
       }),
     ).toHaveAccessibleDescription(
       "The Account then starts at zero. This can't be undone.",
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
-    // Gone, not only closed: the form answers only once the dialog's close event has fired.
-    await waitFor(() =>
-      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await expect(args.deleted).not.toHaveBeenCalled();
     await expect(open).toHaveFocus();
 
     await userEvent.click(open);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
@@ -235,11 +232,21 @@ export const Failed = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true, startingBalance },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await expect(
-      canvas.getByRole('button', { name: 'Delete starting balance' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(save);
+
+    const open = canvas.getByRole('button', {
+      name: 'Delete starting balance',
+    });
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(open);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
+    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 
@@ -249,7 +256,7 @@ export const BeforeStart = meta.story({
     errors: [{ reason: 'beforeStart', start: '2026-12-01' }],
   },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     const date = canvas.getByLabelText('Date');
     await userEvent.clear(date);
     await userEvent.type(date, '2026-12-01');
@@ -259,7 +266,7 @@ export const BeforeStart = meta.story({
     const entered = { amount: 10000, date: '2026-12-01' };
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
     await expect(
-      await canvas.findByRole('dialog', {
+      await screen.findByRole('dialog', {
         name: 'Start the Account after some of its transactions?',
       }),
     ).toHaveAccessibleDescription(
@@ -267,16 +274,13 @@ export const BeforeStart = meta.story({
     );
     await expect(canvas.queryByRole('alert')).toBeNull();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
-    // Gone, not only closed: the form answers only once the dialog's close event has fired.
-    await waitFor(() =>
-      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await expect(date).toHaveValue('2026-12-01');
 
     await userEvent.click(save);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Save anyway' }),
+      await screen.findByRole('button', { name: 'Save anyway' }),
     );
 
     await waitFor(() =>

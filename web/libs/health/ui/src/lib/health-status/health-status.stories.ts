@@ -83,11 +83,14 @@ export const ApiUnreachable = meta.story({
 
 export const Loading = meta.story({
   args: { health: null, loading: true },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent('Checking');
-    await expect(
-      canvas.getByRole('button', { name: 'Check again' }),
-    ).toBeDisabled();
+    const checkAgain = canvas.getByRole('button', { name: 'Check again' });
+    await expect(checkAgain).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(checkAgain);
+
+    await expect(args.refresh).not.toHaveBeenCalled();
   },
 });
 

@@ -85,7 +85,7 @@ describe('HealthStatus', () => {
     const { status, button } = await render(null, true);
 
     expect(status()).toBe('Checking…');
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('asks for a refresh when "Check again" is clicked', async () => {

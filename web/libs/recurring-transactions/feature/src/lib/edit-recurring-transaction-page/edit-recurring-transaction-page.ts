@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   inject,
-  viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -62,7 +61,6 @@ export class EditRecurringTransactionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly return = injectReturnAfter();
   private readonly destroyRef = inject(DestroyRef);
-  private readonly form = viewChild(RecurringTransactionForm);
 
   constructor() {
     openForEachAddress(() => this.open());
@@ -96,13 +94,10 @@ export class EditRecurringTransactionPage {
     if (typeof result === 'boolean') return result;
     if (!this.isStillOpen(id)) return false;
 
-    const applyTo = await this.askApplyTo(
-      {
-        transactionCount: result.transactionCount,
-        changesOtherAccount: otherAccount?.id !== changes.otherAccountId,
-      },
-      () => this.form()?.focusSave(),
-    );
+    const applyTo = await this.askApplyTo({
+      transactionCount: result.transactionCount,
+      changesOtherAccount: otherAccount?.id !== changes.otherAccountId,
+    });
     return applyTo && this.isStillOpen(id)
       ? this.edit(opened, { ...changes, applyTo })
       : false;

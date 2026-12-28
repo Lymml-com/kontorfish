@@ -26,6 +26,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
 import { expect, fireEvent, fn, screen, spyOn, waitFor } from 'storybook/test';
 import { EditRecurringTransactionPage } from './edit-recurring-transaction-page';
@@ -262,7 +263,7 @@ export const Delete = meta.story({
         canvas.getByRole('button', { name: 'Delete recurring transaction' }),
       );
       await userEvent.click(
-        await canvas.findByRole('button', { name: 'Delete' }),
+        await screen.findByRole('button', { name: 'Delete' }),
       );
     };
 
@@ -341,5 +342,56 @@ export const MissingFromApi = meta.story({
         name: 'Recurring transaction not found',
       }),
     ).toBeVisible();
+  },
+});
+
+const requested = fn();
+
+/** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
+export const ChangedMeanwhile = meta.story({
+  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    requested.mockClear();
+    const reject = async ({ request }: { request: Request }) => {
+      requested(request.method);
+      // Long enough for the browser to take the focus from a disabled button.
+      await delay(100);
+      return new HttpResponse(null, { status: 409 });
+    };
+    msw.use(
+      getGetRecurringTransactionMockHandler(rent),
+      getListAccountsMockHandler({ accounts: [] }),
+      getListPayeesMockHandler({ names: [] }),
+      http.put('*/api/recurring-transactions/:recurringTransactionId', reject),
+      http.delete(
+        '*/api/recurring-transactions/:recurringTransactionId',
+        reject,
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const save = await canvas.findByRole('button', { name: 'Save' });
+    save.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'changed in the meantime',
+    );
+    await expect(save).toHaveFocus();
+    await expect(requested).toHaveBeenCalledExactlyOnceWith('PUT');
+
+    const open = canvas.getByRole('button', {
+      name: 'Delete recurring transaction',
+    });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete' }),
+    );
+    await waitFor(() => expect(requested).toHaveBeenLastCalledWith('DELETE'));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'changed in the meantime',
+    );
+    await expect(open).toHaveFocus();
+    await expect(requested).toHaveBeenCalledTimes(2);
   },
 });
