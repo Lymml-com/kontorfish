@@ -16,3 +16,4 @@ export * from './lib/resources';
 export * from './lib/saving';
 export * from './lib/time-zone';
 export * from './lib/today';
+export * from './lib/transaction-sections';

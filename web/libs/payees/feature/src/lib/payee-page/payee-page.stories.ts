@@ -7,10 +7,15 @@ import {
 import {
   getGetPayeeOverviewMockHandler,
   getGetPayeeOverviewMockHandler404,
+  getListMorePayeeTransactionsMockHandler,
 } from '@kontorfish/payees/api-client/mocks';
 import { PayeePageStore } from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
-import { MONEY_FORMAT, provideApi } from '@kontorfish/shared/data-access';
+import {
+  DATE_FORMAT,
+  MONEY_FORMAT,
+  provideApi,
+} from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { HttpResponse } from 'msw';
@@ -38,6 +43,7 @@ const meta = preview.meta({
             currencyDisplay: 'code',
           },
         },
+        { provide: DATE_FORMAT, useValue: 'dayMonthYearPoint' },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -51,10 +57,23 @@ const meta = preview.meta({
   ],
 });
 
+const groceries = {
+  id: 'g',
+  date: '2026-12-01',
+  amount: -123456,
+  title: 'Groceries',
+  account: { id: '1', name: 'Wallet', currency: 'EUR' },
+  recurringTransactionId: null,
+};
+
 const loaded = getGetPayeeOverviewMockHandler({
   id: '1',
   name: 'Rewe',
   totals: [{ currency: 'EUR', expenses: 123456, income: 2000 }],
+  upcoming: [{ ...groceries, id: 'd', date: '2027-01-01', title: 'Delivery' }],
+  moreUpcoming: null,
+  transactions: [groceries],
+  moreTransactions: 't1',
 });
 
 /** In the formats of the User's Preferences. */
@@ -67,6 +86,35 @@ export const Loaded = meta.story({
       await canvas.findByRole('heading', { name: 'Rewe' }),
     ).toBeVisible();
     await expect(canvas.getByText(/^-1\.214,56\sEUR$/)).toBeVisible();
+    await expect(
+      canvas.getByRole('row', {
+        name: /^01\.12\.2026 Groceries ?Wallet -1\.234,56\sEUR$/,
+      }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Delivery' })).toBeVisible();
+  },
+});
+
+export const ShowsMore = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      loaded,
+      getListMorePayeeTransactionsMockHandler({
+        transactions: [{ ...groceries, id: 'r', title: 'Refund' }],
+        more: null,
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Show more' }),
+    );
+
+    await expect(
+      await canvas.findByRole('link', { name: 'Refund' }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Groceries' })).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 });
 

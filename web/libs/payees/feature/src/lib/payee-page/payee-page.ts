@@ -6,19 +6,34 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PayeePageStore } from '@kontorfish/payees/data-access';
-import { PayeeOverview, PayeeUnavailable } from '@kontorfish/payees/ui';
+import {
+  PayeeOverview,
+  PayeeTransactions,
+  PayeeUnavailable,
+} from '@kontorfish/payees/ui';
 import {
   answerNotFoundWhen,
+  DATE_FORMAT,
   MONEY_FORMAT,
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
 
 @Component({
   selector: 'kf-payee-page',
-  imports: [PayeeOverview, PayeeUnavailable],
+  imports: [PayeeOverview, PayeeTransactions, PayeeUnavailable],
   template: `
     @if (store.payee(); as payee) {
-      <kf-payee-overview [payee]="payee" [format]="format" />
+      <kf-payee-overview [payee]="payee" [format]="format">
+        <kf-payee-transactions
+          [upcoming]="store.upcoming()"
+          [moreUpcoming]="store.moreUpcoming()"
+          [transactions]="store.transactions()"
+          [moreTransactions]="store.moreTransactions()"
+          [format]="format"
+          [dateFormat]="dateFormat"
+          (showMore)="store.loadMore($event)"
+        />
+      </kf-payee-overview>
     } @else {
       <kf-payee-unavailable
         page="payee"
@@ -32,6 +47,7 @@ import {
 export class PayeePage {
   protected readonly store = inject(PayeePageStore);
   protected readonly format = inject(MONEY_FORMAT);
+  protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);
 
   constructor() {

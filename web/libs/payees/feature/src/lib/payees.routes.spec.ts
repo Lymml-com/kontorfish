@@ -90,6 +90,10 @@ describe('payeesRoutes', () => {
           id,
           name,
           totals: [{ currency: 'EUR', expenses, income: 0 }],
+          upcoming: [],
+          moreUpcoming: null,
+          transactions: [],
+          moreTransactions: null,
         });
       await harness.fixture.whenStable();
       harness.detectChanges();

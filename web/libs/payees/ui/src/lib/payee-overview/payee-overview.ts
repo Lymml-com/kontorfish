@@ -26,7 +26,7 @@ export interface PayeeOverviewView {
   totals: readonly PayeeTotalView[];
 }
 
-/** A payee with its expenses and income. */
+/** A payee with its expenses and income, followed by what is put into it. */
 @Component({
   selector: 'kf-payee-overview',
   imports: [RouterLink],

@@ -14,7 +14,19 @@ const rewe = {
   id: 'p',
   name: 'Rewe',
   totals: [{ currency: 'EUR', expenses: 1290, income: 300 }],
+  upcoming: [] as object[],
+  moreUpcoming: null as string | null,
+  transactions: [] as object[],
+  moreTransactions: null as string | null,
 };
+const transaction = (id: string) => ({
+  id,
+  date: '2026-12-01',
+  amount: -1290,
+  title: 'Groceries',
+  account: { id: 'a', name: 'Wallet', currency: 'EUR' },
+  recurringTransactionId: null,
+});
 
 describe('PayeePageStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
@@ -86,6 +98,98 @@ describe('PayeePageStore', () => {
 
     expect(store.status()).toBe(expected);
     expect(store.payee()).toBeUndefined();
+  });
+
+  describe("the payee's transactions", () => {
+    const moreUrl = (after: string) =>
+      `/api/payees/p/transactions/more?after=${after}`;
+    const [first, second, third, upcoming, later] = [
+      'first',
+      'second',
+      'third',
+      'upcoming',
+      'later',
+    ].map(transaction);
+    const withMore = {
+      ...rewe,
+      upcoming: [upcoming],
+      moreUpcoming: 'u1',
+      transactions: [first],
+      moreTransactions: 't1',
+    };
+
+    async function setupWithMore() {
+      const context = setup();
+      context.store.load('p');
+      await context.answer(withMore);
+      return context;
+    }
+
+    it('are in two sections, each of which loads its parts until there are no more', async () => {
+      const { store, http } = await setupWithMore();
+      expect(store.upcoming()).toEqual([upcoming]);
+      expect(store.transactions()).toEqual([first]);
+      expect(store.moreUpcoming()).toBe('available');
+
+      store.loadMore('transactions');
+      expect(store.moreTransactions()).toBe('loading');
+      http
+        .expectOne(moreUrl('t1'))
+        .flush({ transactions: [second], more: 't2' });
+      await stable();
+      expect(store.moreTransactions()).toBe('available');
+      store.loadMore('transactions');
+      http
+        .expectOne(moreUrl('t2'))
+        .flush({ transactions: [third], more: null });
+      await stable();
+      expect(store.transactions()).toEqual([first, second, third]);
+      expect(store.moreTransactions()).toBe('none');
+      expect(store.upcoming()).toEqual([upcoming]);
+
+      store.loadMore('upcoming');
+      http
+        .expectOne(moreUrl('u1'))
+        .flush({ transactions: [later], more: null });
+      await stable();
+      expect(store.upcoming()).toEqual([upcoming, later]);
+      expect(store.moreUpcoming()).toBe('none');
+    });
+
+    it('stay if a further part fails, which can be loaded again', async () => {
+      const { store, http } = await setupWithMore();
+
+      store.loadMore('transactions');
+      http.expectOne(moreUrl('t1')).error(new ProgressEvent('error'));
+      await stable();
+      expect(store.status()).toBe('loaded');
+      expect(store.transactions()).toEqual([first]);
+      expect(store.moreTransactions()).toBe('failed');
+
+      store.loadMore('transactions');
+      http
+        .expectOne(moreUrl('t1'))
+        .flush({ transactions: [second], more: null });
+      await stable();
+      expect(store.transactions()).toEqual([first, second]);
+    });
+
+    it('are forgotten with the page, and so is a part that arrives later', async () => {
+      const { store, http, answer } = await setupWithMore();
+      store.loadMore('transactions');
+      const late = http.expectOne(moreUrl('t1'));
+
+      store.unload();
+      expect(store.upcoming()).toEqual([]);
+      expect(store.transactions()).toEqual([]);
+      store.load('p');
+      await answer({ ...withMore });
+      late.flush({ transactions: [second], more: null });
+      await stable();
+
+      expect(store.transactions()).toEqual([first]);
+      expect(store.moreTransactions()).toBe('available');
+    });
   });
 
   it('never lets the ID lead to another endpoint', () => {
