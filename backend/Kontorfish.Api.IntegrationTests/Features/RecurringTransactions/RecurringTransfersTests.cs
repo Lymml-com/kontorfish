@@ -31,7 +31,7 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task All_changes_the_amount_of_both_sides_but_the_texts_only_of_the_created_one()
+    public async Task All_changes_the_amount_and_texts_of_both_sides()
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -40,7 +40,6 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
             var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
             // Another transfer into the same Account, which has nothing to do with the rule.
             var unrelated = await TransfersApi.RecordAsync(browser, checking, savings, -100, ct);
-            var opened = await TransfersApi.ReadVersionsAsync(browser, other, ct);
 
             await SaveAsync(browser, rule, Rule(checking, -6_000, "Holidays", "Bank", "Every week"), ct);
 
@@ -48,12 +47,53 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
             Assert.Equal((-6_000, "Holidays", "Every week"), ReadFields(created));
             Assert.Equal(JsonValueKind.Null, created.GetProperty("payee").ValueKind);
             Assert.Equal("Savings", OtherAccountOf(created));
-            Assert.Equal((6_000, "Plan", null), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
-            Assert.Equal(-100, (await TransactionsApi.ReadTransactionAsync(browser, unrelated, ct)).GetProperty("amount").GetInt64());
+            Assert.Equal((6_000, "Holidays", "Every week"), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
+            Assert.Equal(
+                (-100, "Savings plan", null), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, unrelated, ct)));
             Assert.Equal((-6_100, 6_100), await ReadBalancesAsync(browser, checking, savings, ct));
+        }
+    }
 
-            using var outdated = await TransfersApi.PutAsync(browser, other, Transfer(savings, checking, 1), opened, ct);
-            Assert.Equal(HttpStatusCode.Conflict, outdated.StatusCode);
+    [Theory]
+    [InlineData("Holidays", null, "Holidays", "Theirs")]
+    [InlineData("Plan", "Every week", "From checking", "Every week")]
+    public async Task All_overwrites_only_the_text_that_changes_in_what_was_corrected_on_the_other_side(
+        string title, string? description, string expectedTitle, string expectedDescription)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
+            await CorrectAsync(browser, side, checking, savings, -5_000, "To savings", "Mine", ct);
+            await CorrectAsync(browser, other, savings, checking, 5_000, "From checking", "Theirs", ct);
+
+            await SaveAsync(browser, rule, Rule(checking, -5_000, title, description: description), ct);
+
+            Assert.Equal(
+                (-5_000, title == "Plan" ? "To savings" : title, description ?? "Mine"),
+                ReadFields(await TransactionsApi.ReadTransactionAsync(browser, side, ct)));
+            Assert.Equal(
+                (5_000, expectedTitle, expectedDescription),
+                ReadFields(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
+        }
+    }
+
+    [Fact]
+    public async Task Only_future_ones_changes_neither_side()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (checking, _, rule, side, other) = await SetUpTransferAsync(browser, ct);
+            var before = await TransfersApi.ReadVersionsAsync(browser, side, ct);
+
+            await SaveAsync(
+                browser, rule, Rule(checking, -6_000, "Holidays", description: "Every week", applyTo: "future"), ct);
+
+            Assert.Equal(before, await TransfersApi.ReadVersionsAsync(browser, side, ct));
+            Assert.Equal((5_000, "Plan", null), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
         }
     }
 
@@ -74,19 +114,30 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
         }
     }
 
-    [Fact]
-    public async Task A_new_title_for_all_makes_a_form_that_was_opened_on_the_other_side_outdated()
+    [Theory]
+    [InlineData("Holidays", null, true)]
+    [InlineData("Holidays", null, false)]
+    [InlineData("Plan", "Every week", true)]
+    [InlineData("Plan", "Every week", false)]
+    public async Task New_texts_for_all_make_a_form_that_was_opened_on_either_side_outdated(
+        string title, string? description, bool openedOnOther)
     {
         var ct = TestContext.Current.CancellationToken;
         var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
         using (browser)
         {
-            var (checking, savings, rule, _, other) = await SetUpTransferAsync(browser, ct);
-            var opened = await TransfersApi.ReadVersionsAsync(browser, other, ct);
+            var (checking, savings, rule, side, other) = await SetUpTransferAsync(browser, ct);
+            var opened = await TransfersApi.ReadVersionsAsync(browser, side, ct);
 
-            await SaveAsync(browser, rule, Rule(checking, -5_000, "Holidays"), ct);
+            await SaveAsync(browser, rule, Rule(checking, -5_000, title, description: description), ct);
 
-            using var outdated = await TransfersApi.PutAsync(browser, other, Transfer(savings, checking, 1), opened, ct);
+            var current = await TransfersApi.ReadVersionsAsync(browser, side, ct);
+            Assert.NotEqual(opened.Version, current.Version);
+            Assert.NotEqual(opened.OtherVersion, current.OtherVersion);
+            using var outdated = openedOnOther
+                ? await TransfersApi.PutAsync(
+                    browser, other, Transfer(savings, checking, 1), (opened.OtherVersion!.Value, opened.Version), ct)
+                : await TransfersApi.PutAsync(browser, side, Transfer(checking, savings, -1), opened, ct);
             Assert.Equal(HttpStatusCode.Conflict, outdated.StatusCode);
         }
     }
@@ -134,7 +185,7 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
                 var deleted = await TransfersApi.ReadVersionsAsync(browser, others[1], ct);
                 var expense = await TransactionsApi.ReadVersionAsync(browser, ids[i + 2], ct);
                 var responses = await Task.WhenAll(
-                    RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000 - i, "Plan"), ct),
+                    RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000 - i, $"Plan {i}", description: $"From {i}"), ct),
                     TransfersApi.PutAsync(browser, others[0], Transfer(savings, checking, 7_000 + i), versions, ct),
                     TransfersApi.DeleteAsync(browser, others[1], deleted, ct),
                     TransactionsApi.PutAsync(browser, ids[i + 2], Transfer(checking, savings, -8_000 - i), ct, expense));
@@ -181,7 +232,7 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
 
                 var other = await ReadOtherSideAsync(app, ids[i + 2], ct);
                 var responses = await Task.WhenAll(
-                    RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000 - i, "Plan"), ct),
+                    RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000 - i, $"Plan {i}", description: $"From {i}"), ct),
                     TransfersApi.PutAsync(browser, ids[i], Transfer(checking, visa, -7_000 - i), versions[0], ct),
                     TransfersApi.PutAsync(browser, ids[i + 1], Ended(checking, -8_000 - i), versions[1], ct),
                     TransfersApi.PutAsync(
@@ -314,7 +365,7 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
             await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Transactions" WHERE "Id" = {side} FOR UPDATE""", ct);
             var turning = TurnIntoTransferAsync(browser, side, checking, savings, ct);
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
-            var changing = RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000, "Plan"), ct, version);
+            var changing = RecurringTransactionsApi.PutAsync(browser, rule, Rule(checking, -6_000, "Holidays"), ct, version);
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
             Assert.False(turning.IsCompleted);
             Assert.False(changing.IsCompleted);
@@ -324,6 +375,8 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
             using var changed = await changing;
             Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
             Assert.Equal((-6_000, 6_000), await ReadBalancesAsync(browser, checking, savings, ct));
+            var other = Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
+            Assert.Equal((6_000, "Holidays", null), ReadFields(await TransactionsApi.ReadTransactionAsync(browser, other, ct)));
         }
     }
 
@@ -387,6 +440,26 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
         Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
     }
 
+    /// <summary>Changes the texts of one side of a transfer.</summary>
+    private static async Task CorrectAsync(
+        HttpClient browser,
+        Guid id,
+        Guid accountId,
+        Guid otherAccountId,
+        long amount,
+        string title,
+        string description,
+        CancellationToken ct)
+    {
+        using var corrected = await TransfersApi.PutAsync(
+            browser,
+            id,
+            new { accountId, otherAccountId, amount, date = TransactionsApi.Today, title, description, timeZone = "UTC" },
+            await TransfersApi.ReadVersionsAsync(browser, id, ct),
+            ct);
+        Assert.Equal(HttpStatusCode.NoContent, corrected.StatusCode);
+    }
+
     private static async Task SaveAsync(HttpClient browser, Guid rule, object edit, CancellationToken ct)
     {
         using var saved = await RecurringTransactionsApi.PutAsync(browser, rule, edit, ct);
@@ -407,18 +480,19 @@ public sealed class RecurringTransfersTests(SharedApp sharedApp)
         acceptOtherSideDeletion = true,
     };
 
-    private static object Rule(Guid accountId, long amount, string title, string? payee = null, string? description = null) => new
-    {
-        accountId,
-        amount,
-        title,
-        payee,
-        description,
-        intervalCount = 1,
-        intervalUnit = "weeks",
-        nextDate = TransactionsApi.Today.AddDays(7),
-        applyTo = "all",
-    };
+    private static object Rule(
+        Guid accountId, long amount, string title, string? payee = null, string? description = null, string applyTo = "all") => new
+        {
+            accountId,
+            amount,
+            title,
+            payee,
+            description,
+            intervalCount = 1,
+            intervalUnit = "weeks",
+            nextDate = TransactionsApi.Today.AddDays(7),
+            applyTo,
+        };
 
     private static (long Amount, string? Title, string? Description) ReadFields(JsonElement transaction) => (
         transaction.GetProperty("amount").GetInt64(),
