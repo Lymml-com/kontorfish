@@ -76,7 +76,7 @@ export const Choices = meta.story({
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute('aria-modal', 'true');
       await expect(dialog).toHaveAccessibleDescription(
-        '3 transactions that already exist can change, too. “All” also overwrites transactions that you corrected by hand, and a new amount changes past balances. For transfers, a new amount also changes the transaction in the other Account, and a new payee changes nothing.',
+        '3 transactions that already exist can change, too. “All” also overwrites transactions that you corrected by hand, and a new amount changes past balances. For transfers, a new amount, title or description also changes the transaction in the other Account and overwrites what you corrected by hand there. A new payee changes no transfers.',
       );
 
       await userEvent.click(screen.getByRole('button', { name }));
@@ -151,7 +151,7 @@ export const OneTransactionInGerman = meta.story({
       name: 'Welche Transaktionen sollen sich ändern?',
     });
     await expect(dialog).toHaveAccessibleDescription(
-      '1 Transaktion, die es schon gibt, kann sich auch ändern. „Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag auch die Transaktion im anderen Konto, und ein neuer Zahlungspartner ändert nichts.',
+      '1 Transaktion, die es schon gibt, kann sich auch ändern. „Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag, ein neuer Titel oder eine neue Beschreibung auch die Transaktion im anderen Konto und überschreibt, was du dort von Hand korrigiert hast. Ein neuer Zahlungspartner ändert Umbuchungen nicht.',
     );
     for (const name of ['Nur zukünftige', 'Alle', 'Abbrechen']) {
       await expect(screen.getByRole('button', { name })).toBeVisible();

@@ -47,7 +47,7 @@
   "applyTo.title": "Welche Transaktionen sollen sich ändern?",
   "applyTo.existing.one": "1 Transaktion, die es schon gibt, kann sich auch ändern.",
   "applyTo.existing.many": "{{ count }} Transaktionen, die es schon gibt, können sich auch ändern.",
-  "applyTo.warning": "„Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag auch die Transaktion im anderen Konto, und ein neuer Zahlungspartner ändert nichts.",
+  "applyTo.warning": "„Alle“ überschreibt auch Transaktionen, die du von Hand korrigiert hast, und ein neuer Betrag ändert vergangene Kontostände. Bei Umbuchungen ändert ein neuer Betrag, ein neuer Titel oder eine neue Beschreibung auch die Transaktion im anderen Konto und überschreibt, was du dort von Hand korrigiert hast. Ein neuer Zahlungspartner ändert Umbuchungen nicht.",
   "applyTo.future": "Nur zukünftige",
   "applyTo.all": "Alle",
   "error.notSaved": "Deine wiederkehrende Transaktion konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
