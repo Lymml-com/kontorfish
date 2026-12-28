@@ -24,7 +24,7 @@ import {
 } from '@ngrx/signals';
 
 /** A payee with its totals up to today, the recurring transactions that name it, and the first of its transactions. */
-export type PayeeOverview = GetPayeeOverviewResponse;
+export type ShownPayee = GetPayeeOverviewResponse;
 
 /** A payee's page: the payee with its totals, and its transactions in two sections that load in parts. */
 export const PayeePageStore = signalStore(
@@ -50,7 +50,7 @@ export const PayeePageStore = signalStore(
   withComputed(({ _overview }) => ({
     status: computed(() => statusOf(_overview)),
     /** The payee whose page is open, and never an earlier state of it. */
-    payee: computed((): PayeeOverview | undefined => currentValueOf(_overview)),
+    payee: computed((): ShownPayee | undefined => currentValueOf(_overview)),
   })),
   withProps(({ _shown, payee }) => {
     const api = inject(PayeesService);
