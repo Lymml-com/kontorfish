@@ -1,28 +1,39 @@
 import preview from '#storybook/preview';
-import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, within } from 'storybook/test';
-import { transactionsTranslations } from '../translations/transactions.translations';
+import { sharedTranslations } from '../translations/shared.translations';
+import { provideTranslations } from '../translations/translations';
 import { PayeeField } from './payee-field';
 
 const savings = { id: '2', name: 'Savings' };
 const visa = { id: '3', name: 'Visa' };
 
 const meta = preview.meta({
-  title: 'Transactions/PayeeField',
+  title: 'Shared/PayeeField',
   component: PayeeField,
   decorators: [
     applicationConfig({
-      providers: [
-        provideTranslations(
-          () => 'en',
-          sharedTranslations,
-          transactionsTranslations,
-        ),
-      ],
+      providers: [provideTranslations(() => 'en', sharedTranslations)],
     }),
   ],
   args: { initial: '', accounts: [savings, visa], payees: [], saved: null },
+  // Like a form, which knows what saving does with an Account.
+  render: (args) => ({
+    props: args,
+    template: `
+      <kf-payee-field
+        #payee
+        [initial]="initial"
+        [accounts]="accounts"
+        [payees]="payees"
+        [saved]="saved"
+      >
+        @if (payee.account(); as account) {
+          Goes to “{{ account.name }}”.
+        }
+      </kf-payee-field>
+    `,
+  }),
 });
 
 /** The names of the suggestions in each group, by what a screen reader calls it. */
@@ -107,7 +118,7 @@ export const EachState = meta.story({
     const status = canvas.getByRole('status');
     const icons = new Set<string | undefined>();
     const states = [
-      ['visa', 'This is a transfer'],
+      ['visa', 'Goes to “Visa”.'],
       [' rEWE ', existing],
       ['Bakery', isNew],
     ];
@@ -126,13 +137,7 @@ export const InGerman = meta.story({
   args: { payees: ['Rewe'] },
   decorators: [
     applicationConfig({
-      providers: [
-        provideTranslations(
-          () => 'de',
-          sharedTranslations,
-          transactionsTranslations,
-        ),
-      ],
+      providers: [provideTranslations(() => 'de', sharedTranslations)],
     }),
   ],
   play: async ({ canvas, userEvent }) => {
@@ -218,7 +223,9 @@ export const PayeesNotLoaded = meta.story({
 
     await userEvent.clear(payee);
     await userEvent.type(payee, 'Visa');
-    await expect(canvas.getByRole('status')).toHaveTextContent('to “Visa”');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Goes to “Visa”.',
+    );
     await expect(icon(canvasElement)).toBeVisible();
   },
 });
@@ -234,7 +241,7 @@ export const PayeeNamedLikeAnAccount = meta.story({
       ['Your Accounts', 'Savings'],
       ['Payees', 'Savings'],
     ]);
-    await expect(status).toHaveTextContent('to “Savings”');
+    await expect(status).toHaveTextContent('Goes to “Savings”.');
 
     await userEvent.click(
       within(canvas.getByRole('group', { name: 'Payees' })).getByRole(
@@ -244,7 +251,7 @@ export const PayeeNamedLikeAnAccount = meta.story({
     );
     await expect(payee).toHaveValue('Savings');
     await expect(status).toHaveTextContent(existing);
-    await expect(status).not.toHaveTextContent('transfer');
+    await expect(status).not.toHaveTextContent('Goes to');
   },
 });
 
@@ -272,7 +279,9 @@ export const PickedAccount = meta.story({
 
     await expect(canvas.getByLabelText('Payee')).toHaveValue('Visa');
     await expect(canvas.queryByRole('listbox')).toBeNull();
-    await expect(canvas.getByRole('status')).toHaveTextContent('“Visa”');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Goes to “Visa”.',
+    );
   },
 });
 
@@ -283,7 +292,7 @@ export const TypedAccount = meta.story({
     const status = canvas.getByRole('status');
     await userEvent.type(payee, 'savings');
 
-    await expect(status).toHaveTextContent('to “Savings”');
+    await expect(status).toHaveTextContent('Goes to “Savings”.');
     const suggestions = canvas.getByRole('listbox').getBoundingClientRect();
     await expect(suggestions.top).toBeGreaterThanOrEqual(
       status.getBoundingClientRect().bottom,
@@ -291,60 +300,23 @@ export const TypedAccount = meta.story({
 
     await userEvent.type(payee, ' bank');
     await expect(status).toHaveTextContent(isNew);
-    await expect(status).not.toHaveTextContent('transfer');
+    await expect(status).not.toHaveTextContent('Goes to');
   },
 });
 
-export const SavedTransfer = meta.story({
-  args: { saved: savings },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByLabelText('Payee')).toHaveValue('Savings');
-    await expect(canvas.getByRole('status')).toHaveTextContent(
-      'also changes the transaction in “Savings”',
-    );
-  },
-});
-
-export const MovedTransfer = meta.story({
-  args: { saved: savings },
+/** The form's hint is announced like the field's own texts, and describes the field. */
+export const SavedAccount = meta.story({
+  args: { saved: savings, payees: ['Rewe'] },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByLabelText('Payee'));
-    await userEvent.click(await canvas.findByRole('option', { name: 'Visa' }));
-
-    await expect(canvas.getByRole('status')).toHaveTextContent(
-      'the transaction in “Savings” moves to “Visa”',
-    );
-  },
-});
-
-export const MovedTransferByTyping = meta.story({
-  args: { saved: savings },
-  play: async ({ canvas, userEvent }) => {
-    const payee = canvas.getByLabelText('Payee');
-    await userEvent.clear(payee);
-    await userEvent.type(payee, 'visa');
-
-    await expect(canvas.getByRole('status')).toHaveTextContent(
-      'the transaction in “Savings” moves to “Visa”',
-    );
-  },
-});
-
-export const EndedTransfer = meta.story({
-  args: { saved: savings },
-  play: async ({ canvas, canvasElement, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
-    await userEvent.clear(payee);
-    await expect(status).toHaveTextContent(
-      /deletes the transaction in “Savings”\.$/,
+    await expect(payee).toHaveValue('Savings');
+    await expect(status).toHaveTextContent(/^Goes to “Savings”\.$/);
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining('Goes to “Savings”.'),
     );
-    await expect(icon(canvasElement)).toBeNull();
 
-    await userEvent.type(payee, 'Bank');
-    await expect(status).toHaveTextContent(
-      'deletes the transaction in “Savings”',
-    );
-    await expect(status).toHaveTextContent(isNew);
+    await userEvent.clear(payee);
+    await expect(status).toBeEmptyDOMElement();
   },
 });

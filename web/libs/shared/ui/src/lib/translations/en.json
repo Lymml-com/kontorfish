@@ -12,5 +12,13 @@
   "balance": "Balance",
   "projectedBalance": "Projected balance",
   "startingBalance": "Starting balance",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "optional": "Optional.",
+  "payee": "Payee",
+  "payeeHint": "Optional. Type or pick one of your Accounts to record a transfer.",
+  "suggestions": "Suggestions",
+  "yourAccounts": "Your Accounts",
+  "payees": "Payees",
+  "existingPayee": "This payee already exists.",
+  "newPayee": "This is a new payee."
 }

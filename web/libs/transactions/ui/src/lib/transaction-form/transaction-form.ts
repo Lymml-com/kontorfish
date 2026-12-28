@@ -24,15 +24,13 @@ import {
   injectTranslate,
   InputErrorView,
   MoneyFormat,
+  OtherAccountView,
   ParsedUnsigned,
   parseUnsigned,
-  sharedTranslations,
-} from '@kontorfish/shared/ui';
-import {
-  OtherAccountView,
   PayeeField,
   PayeeValue,
-} from '../payee-field/payee-field';
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 /** An Account that the transaction can belong to. */
