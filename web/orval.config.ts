@@ -27,6 +27,7 @@ export default defineConfig({
   accounts: domain('Accounts', 'libs/accounts/api-client'),
   authentication: domain('Authentication', 'libs/authentication/api-client'),
   health: domain('Health', 'libs/health/api-client'),
+  payees: domain('Payees', 'libs/payees/api-client'),
   preferences: domain('Preferences', 'libs/preferences/api-client'),
   recurringTransactions: domain(
     'RecurringTransactions',

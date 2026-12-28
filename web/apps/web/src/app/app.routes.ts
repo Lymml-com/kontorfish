@@ -33,6 +33,11 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'payees',
+        loadChildren: () =>
+          import('@kontorfish/payees/feature').then((m) => m.payeesRoutes),
+      },
+      {
         // The overview at / and the forms for an Account.
         path: '',
         loadChildren: () =>

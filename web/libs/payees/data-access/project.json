@@ -1,0 +1,19 @@
+{
+  "name": "payees-data-access",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/payees/data-access/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:data-access", "scope:payees"],
+  "// targets": "to see all targets run: nx show project payees-data-access --web",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p libs/payees/data-access/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "payees-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/payees/ui/src",
+  "prefix": "kf",
+  "projectType": "library",
+  "tags": ["type:ui", "scope:payees"],
+  "// targets": "to see all targets run: nx show project payees-ui --web",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "command": "tsc -p libs/payees/ui/tsconfig.spec.json --noEmit"
+      }
+    }
+  }
+}

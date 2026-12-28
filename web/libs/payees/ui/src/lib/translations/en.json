@@ -1,0 +1,9 @@
+{
+  "loadFailed": "Your payees couldn't be loaded.",
+  "empty": "You don't have any payees yet. A payee appears here once a transaction or a recurring transaction names it.",
+  "name": "Name",
+  "filter": "Filter by name",
+  "noMatch": "No payee matches “{{ filter }}”.",
+  "transactions": "Transactions",
+  "recurringTransactions": "Recurring transactions"
+}

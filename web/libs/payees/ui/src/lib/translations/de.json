@@ -1,0 +1,9 @@
+{
+  "loadFailed": "Deine Zahlungspartner konnten nicht geladen werden.",
+  "empty": "Du hast noch keine Zahlungspartner. Ein Zahlungspartner erscheint hier, sobald eine Transaktion oder eine wiederkehrende Transaktion ihn nennt.",
+  "name": "Name",
+  "filter": "Nach Namen filtern",
+  "noMatch": "Kein Zahlungspartner passt zu „{{ filter }}“.",
+  "transactions": "Transaktionen",
+  "recurringTransactions": "Wiederkehrende Transaktionen"
+}

@@ -12,6 +12,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { nameKey } from '../name-key/name-key';
 import { sharedTranslations } from '../translations/shared.translations';
 import { injectTranslate } from '../translations/translations';
 
@@ -247,14 +248,6 @@ export class PayeeField {
     const from = active === -1 && step === -1 ? 0 : active;
     this.active.set((from + step + count) % count);
   }
-}
-
-/** What two names have in common if they are the same, as the API decides it (ADR 0018). */
-function nameKey(name: string): string {
-  // Exactly what .NET's Trim() removes. JavaScript's trim() also removes U+FEFF, but not U+0085.
-  return name
-    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
-    .toLowerCase();
 }
 
 /** Those that start with the text come before those that only contain it. Otherwise, they keep their order. */
