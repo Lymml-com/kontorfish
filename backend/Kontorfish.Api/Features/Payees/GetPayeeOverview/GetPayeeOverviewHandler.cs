@@ -42,12 +42,15 @@ public sealed class GetPayeeOverviewHandler(KontorfishDbContext db, TimeProvider
             return null;
         }
 
+        // A query of its own, because joining them to the totals would multiply the rows.
+        var recurringTransactions = await db.ReadRecurringTransactionsOfAsync(payeeId, cancellationToken);
         var (upcoming, moreUpcoming) = TransactionPosition.Split(found.Upcoming, loaded => loaded.PositionIn(upcoming: true));
         var (listed, moreTransactions) = TransactionPosition.Split(found.Transactions, loaded => loaded.PositionIn(upcoming: false));
         return new GetPayeeOverviewResponse(
             found.Id,
             found.Name,
             found.Totals,
+            recurringTransactions,
             [.. upcoming.Select(Listed)],
             moreUpcoming,
             [.. listed.Select(Listed)],

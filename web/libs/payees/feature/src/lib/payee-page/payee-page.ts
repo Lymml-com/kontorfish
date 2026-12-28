@@ -8,6 +8,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PayeePageStore } from '@kontorfish/payees/data-access';
 import {
   PayeeOverview,
+  PayeeRecurringTransactions,
   PayeeTransactions,
   PayeeUnavailable,
 } from '@kontorfish/payees/ui';
@@ -20,10 +21,20 @@ import {
 
 @Component({
   selector: 'kf-payee-page',
-  imports: [PayeeOverview, PayeeTransactions, PayeeUnavailable],
+  imports: [
+    PayeeOverview,
+    PayeeRecurringTransactions,
+    PayeeTransactions,
+    PayeeUnavailable,
+  ],
   template: `
     @if (store.payee(); as payee) {
       <kf-payee-overview [payee]="payee" [format]="format">
+        <kf-payee-recurring-transactions
+          [recurringTransactions]="payee.recurringTransactions"
+          [format]="format"
+          [dateFormat]="dateFormat"
+        />
         <kf-payee-transactions
           [upcoming]="store.upcoming()"
           [moreUpcoming]="store.moreUpcoming()"

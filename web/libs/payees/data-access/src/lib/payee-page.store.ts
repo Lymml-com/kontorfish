@@ -23,7 +23,7 @@ import {
   withState,
 } from '@ngrx/signals';
 
-/** A payee with what went to it and came from it up to today, for each currency, and the first of its transactions. */
+/** A payee with its totals up to today, the recurring transactions that name it, and the first of its transactions. */
 export type PayeeOverview = GetPayeeOverviewResponse;
 
 /** A payee's page: the payee with its totals, and its transactions in two sections that load in parts. */

@@ -43,7 +43,7 @@ const meta = preview.meta({
             currencyDisplay: 'code',
           },
         },
-        { provide: DATE_FORMAT, useValue: 'dayMonthYearPoint' },
+        { provide: DATE_FORMAT, useValue: 'yearMonthDay' },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -70,6 +70,19 @@ const loaded = getGetPayeeOverviewMockHandler({
   id: '1',
   name: 'Rewe',
   totals: [{ currency: 'EUR', expenses: 123456, income: 2000 }],
+  recurringTransactions: [
+    {
+      id: '5',
+      account: { id: '7', name: 'Checking', currency: 'EUR' },
+      amount: -3000,
+      title: 'Delivery pass',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      nextDate: '2027-01-31',
+      endDate: null,
+      isEnded: false,
+    },
+  ],
   upcoming: [{ ...groceries, id: 'd', date: '2027-01-01', title: 'Delivery' }],
   moreUpcoming: null,
   transactions: [groceries],
@@ -86,9 +99,17 @@ export const Loaded = meta.story({
       await canvas.findByRole('heading', { name: 'Rewe' }),
     ).toBeVisible();
     await expect(canvas.getByText(/^-1\.214,56\sEUR$/)).toBeVisible();
+
+    const link = canvas.getByRole('link', { name: 'Delivery pass' });
+    await expect(link.closest('tr')).toHaveTextContent(
+      /-30,00\sEUR.*2027-01-31/,
+    );
+    await expect(
+      canvas.getByText('Difference').compareDocumentPosition(link),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await expect(
       canvas.getByRole('row', {
-        name: /^01\.12\.2026 Groceries ?Wallet -1\.234,56\sEUR$/,
+        name: /^2026-12-01 Groceries ?Wallet -1\.234,56\sEUR$/,
       }),
     ).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Delivery' })).toBeVisible();

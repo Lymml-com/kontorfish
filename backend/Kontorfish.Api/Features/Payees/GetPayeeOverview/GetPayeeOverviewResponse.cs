@@ -9,6 +9,10 @@ namespace Kontorfish.Api.Features.Payees.GetPayeeOverview;
 /// What went to the payee and came from it, up to and including today and in all Accounts of the Workspace: one entry for
 /// each currency, sorted by its code. Empty if no transaction counts yet.
 /// </param>
+/// <param name="RecurringTransactions">
+/// Those that name the payee, which don't count towards the totals. The active ones first, the nearest next date at the top,
+/// then the ended ones, the one that ended last at the top.
+/// </param>
 /// <param name="Upcoming">
 /// The first 50 transactions after today that name the payee, from all Accounts of the Workspace, the nearest day first.
 /// Within a day, the one entered last comes first.
@@ -26,6 +30,7 @@ public sealed record GetPayeeOverviewResponse(
     Guid Id,
     string Name,
     IReadOnlyList<PayeeTotal> Totals,
+    IReadOnlyList<PayeeRecurringTransaction> RecurringTransactions,
     IReadOnlyList<PayeeTransaction> Upcoming,
     string? MoreUpcoming,
     IReadOnlyList<PayeeTransaction> Transactions,

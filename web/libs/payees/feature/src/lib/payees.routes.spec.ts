@@ -90,6 +90,7 @@ describe('payeesRoutes', () => {
           id,
           name,
           totals: [{ currency: 'EUR', expenses, income: 0 }],
+          recurringTransactions: [],
           upcoming: [],
           moreUpcoming: null,
           transactions: [],
