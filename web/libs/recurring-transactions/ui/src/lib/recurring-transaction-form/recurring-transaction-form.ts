@@ -217,6 +217,7 @@ export class RecurringTransactionForm {
    * else that is wrong. For the amount, `message` says what is wrong with it.
    */
   protected submit(entered: Entered): void {
+    if (this.saving()) return;
     const parsed = parseUnsigned(
       entered.amount,
       this.account().currency,
@@ -237,6 +238,10 @@ export class RecurringTransactionForm {
       date: entered.date || null,
       endDate: entered.endDate || null,
     });
+  }
+
+  protected askToDelete(): void {
+    if (!this.saving()) this.confirmsDeletion.set(true);
   }
 
   protected answerDeletion(confirmed: boolean): void {

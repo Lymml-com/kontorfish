@@ -44,14 +44,14 @@ describe('healthRoutes', () => {
   it("shows the API's answer once it arrives", async () => {
     const { harness, http, button, status } = await openHealthPage();
     expect(status()).toBe('Checking…');
-    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
 
     http.expectOne(url).flush(healthy);
     await harness.fixture.whenStable();
     harness.detectChanges();
 
     expect(status()).toBe('Healthy');
-    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('asks the API again on "Check again" and shows the new answer', async () => {

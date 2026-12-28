@@ -47,10 +47,13 @@ export const SignedIn = meta.story({
 
 export const SigningOut = meta.story({
   args: { signingOut: true },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Sign out' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const signOut = canvas.getByRole('button', { name: 'Sign out' });
+    await expect(signOut).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(signOut);
+
+    await expect(args.signOut).not.toHaveBeenCalled();
   },
 });
 

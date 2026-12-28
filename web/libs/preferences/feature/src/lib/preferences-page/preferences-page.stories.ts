@@ -23,6 +23,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { expect, fn, waitFor } from 'storybook/test';
 import { PreferencesPage } from './preferences-page';
 
@@ -180,5 +181,40 @@ export const Rejected = meta.story({
     await expect(language).toHaveDisplayValue('Deutsch');
     await expect(timeZone).toHaveValue('Rome');
     await expect(loadPage).not.toHaveBeenCalled();
+  },
+});
+
+const requested = fn();
+
+/** With the keyboard. What is submitted again before the API has answered isn't sent. */
+export const FocusAfterFailure = meta.story({
+  decorators: [moduleMetadata({ providers: [PreferencesStore] })],
+  beforeEach: ({ msw }) => {
+    requested.mockClear();
+    msw.use(
+      getGetPreferencesMockHandler({
+        language: 'automatic',
+        numberFormat: 'automatic',
+        currencyPosition: 'automatic',
+        currencyDisplay: 'automatic',
+        dateFormat: 'automatic',
+        timeZone: 'automatic',
+      }),
+      http.put('*/api/preferences', async () => {
+        requested();
+        // Long enough for the browser to take the focus from a disabled button.
+        await delay(100);
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const save = await canvas.findByRole('button', { name: 'Save' });
+    save.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+
+    await expect(await canvas.findByRole('alert')).toBeVisible();
+    await expect(save).toHaveFocus();
+    await expect(requested).toHaveBeenCalledOnce();
   },
 });

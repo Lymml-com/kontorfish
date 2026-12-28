@@ -28,4 +28,8 @@ export class HealthStatus {
   readonly refresh = output();
 
   protected readonly t = injectTranslate(healthTranslations);
+
+  protected checkAgain(): void {
+    if (!this.loading()) this.refresh.emit();
+  }
 }

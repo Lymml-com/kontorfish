@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionForm } from './transaction-form';
 
@@ -991,11 +991,19 @@ export const MaybeSaved = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true, transaction: groceries },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await expect(
-      canvas.getByRole('button', { name: 'Delete transaction' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(save);
+
+    const open = canvas.getByRole('button', { name: 'Delete transaction' });
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(open);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
+    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 

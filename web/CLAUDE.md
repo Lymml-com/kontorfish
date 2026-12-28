@@ -66,7 +66,7 @@ Dialogs use `Dialog` from `@angular/cdk/dialog`, which traps the focus and close
 
 ## Stories
 
-One Storybook for the workspace lives in `storybook/` and picks up every `libs/**/*.stories.ts`. Stories use CSF Next: `import preview from '#storybook/preview'`, then `preview.meta({...})` and `meta.story({...})`. Every story with a `play` function is a Vitest interaction test (`npm run test:storybook`, headless Chromium), so give each story a `play` that asserts what the user sees.
+One Storybook for the workspace lives in `storybook/` and picks up every `libs/**/*.stories.ts`. Stories use CSF Next: `import preview from '#storybook/preview'`, then `preview.meta({...})` and `meta.story({...})`. Every story with a `play` function is a Vitest interaction test (`npm run test:storybook`, headless Chromium), so give each story a `play` that asserts what the user sees. Export each one as a literal `meta.story({...})`: one that a helper function returns is skipped without a warning.
 
 - **ui component:** one story per state, driven by `args` (`health-status.stories.ts`). Outputs become `fn()` spies in `args`, so a `play` can assert them.
 - **Feature component with a fake store** (the default): provide a fake through `moduleMetadata({ providers: [{ provide: XStore, useValue: fake }] })`. The fake has the store's signals and `fn()` methods (`health-page.stories.ts`, `Healthy`, `Unhealthy`, `CheckAgain`).

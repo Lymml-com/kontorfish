@@ -11,6 +11,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { expect, fn } from 'storybook/test';
 import { CreateAccountPage } from './create-account-page';
 
@@ -83,6 +84,8 @@ export const OnOtherDayThanDevice = meta.story({
   },
 });
 
+const requested = fn();
+
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const RejectedByApi = meta.story({
   decorators: [
@@ -111,5 +114,33 @@ export const RejectedByApi = meta.story({
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       'The name can have at most 100 characters.',
     );
+  },
+});
+
+/** With the keyboard. What is submitted again before the API has answered isn't sent. */
+export const FocusAfterFailure = meta.story({
+  decorators: [
+    applicationConfig({ providers: [provideRouter([]), provideApi()] }),
+    moduleMetadata({ providers: [AccountsStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    requested.mockClear();
+    msw.use(
+      http.post('*/api/accounts', async () => {
+        requested();
+        // Long enough for the browser to take the focus from a disabled button.
+        await delay(100);
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const create = canvas.getByRole('button', { name: 'Create Account' });
+    create.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+
+    await expect(await canvas.findByRole('alert')).toBeVisible();
+    await expect(create).toHaveFocus();
+    await expect(requested).toHaveBeenCalledOnce();
   },
 });

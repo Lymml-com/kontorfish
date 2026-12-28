@@ -106,6 +106,7 @@ export class AccountForm {
   }
 
   protected submit(name: string, type: string, currency: string): void {
+    if (this.saving()) return;
     const startingBalance = this.startingBalance()?.nativeElement.value ?? '';
     const parsed = parseMoney(startingBalance, currency, this.format().numbers);
     if ('error' in parsed) {

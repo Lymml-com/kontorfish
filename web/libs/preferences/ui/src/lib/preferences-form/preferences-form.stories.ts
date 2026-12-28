@@ -264,8 +264,13 @@ export const TimeZoneRejected = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(save);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
 

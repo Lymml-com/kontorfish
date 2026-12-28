@@ -261,6 +261,7 @@ export class TransactionForm {
    * else that is wrong, and `message` says what is wrong with the amount.
    */
   protected submit({ isExpense, amount, date, ...texts }: Entered): void {
+    if (this.saving()) return;
     const parsed = parseUnsigned(
       amount,
       this.account().currency,
@@ -303,6 +304,10 @@ export class TransactionForm {
     return account === undefined
       ? this.t('beforeStartExplanation', { start: day })
       : this.t('beforeStartOf', { account, start: day });
+  }
+
+  protected askToDelete(): void {
+    if (!this.saving()) this.confirmsDeletion.set(true);
   }
 
   protected answerDeletion(confirmed: boolean): void {

@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { StartingBalanceForm } from './starting-balance-form';
 
@@ -235,11 +235,21 @@ export const Failed = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true, startingBalance },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await expect(
-      canvas.getByRole('button', { name: 'Delete starting balance' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(save);
+
+    const open = canvas.getByRole('button', {
+      name: 'Delete starting balance',
+    });
+    await expect(open).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(open);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
+    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 

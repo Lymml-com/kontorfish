@@ -139,6 +139,7 @@ export class StartingBalanceForm {
 
   /** Also emits an amount that can't be read, as `null`, so that the API reports it with everything else. */
   protected submit(amount: string, date: string): void {
+    if (this.saving()) return;
     const parsed = parseMoney(
       amount,
       this.account().currency,
@@ -160,6 +161,10 @@ export class StartingBalanceForm {
     if (saveAnyway && value) {
       this.submitted.emit({ ...value, acceptBeforeStart: true });
     }
+  }
+
+  protected askToDelete(): void {
+    if (!this.saving()) this.confirmsDeletion.set(true);
   }
 
   protected answerDeletion(confirmed: boolean): void {

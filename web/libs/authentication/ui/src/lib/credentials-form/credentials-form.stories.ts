@@ -66,10 +66,13 @@ export const SignUp = meta.story({
 
 export const Submitting = meta.story({
   args: { submitting: true },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Sign in' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const signIn = canvas.getByRole('button', { name: 'Sign in' });
+    await expect(signIn).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(signIn);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
 

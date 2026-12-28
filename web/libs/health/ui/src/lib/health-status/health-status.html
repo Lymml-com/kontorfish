@@ -41,7 +41,12 @@
     </dl>
   }
 
-  <button type="button" [disabled]="loading()" (click)="refresh.emit()">
+  <!-- Not disabled while loading, which would take the focus from it. -->
+  <button
+    type="button"
+    [attr.aria-disabled]="loading() || null"
+    (click)="checkAgain()"
+  >
     {{ t('checkAgain') }}
   </button>
 </section>

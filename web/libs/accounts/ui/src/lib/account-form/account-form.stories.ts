@@ -220,10 +220,13 @@ export const Outdated = meta.story({
 
 export const Saving = meta.story({
   args: { saving: true },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('button', { name: 'Create Account' }),
-    ).toBeDisabled();
+  play: async ({ args, canvas, userEvent }) => {
+    const create = canvas.getByRole('button', { name: 'Create Account' });
+    await expect(create).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(create);
+
+    await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
 

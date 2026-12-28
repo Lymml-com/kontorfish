@@ -12,3 +12,7 @@ p {
 [role='alert'] {
   color: #cf222e;
 }
+
+button[aria-disabled='true'] {
+  color: GrayText;
+}

@@ -17,7 +17,12 @@ import { authenticationTranslations } from '../translations/authentication.trans
       {{ t('signedInAs', { email: email() ?? '' }) }}
     </p>
     <a routerLink="/user/preferences">{{ shared('preferences') }}</a>
-    <button type="button" [disabled]="signingOut()" (click)="signOut.emit()">
+    <!-- Not disabled while the request runs, which would take the focus from it. -->
+    <button
+      type="button"
+      [attr.aria-disabled]="signingOut() || null"
+      (click)="endSession()"
+    >
       {{ t('signOut') }}
     </button>
     @if (signOutFailed()) {
@@ -37,4 +42,8 @@ export class SessionBar {
 
   protected readonly t = injectTranslate(authenticationTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+
+  protected endSession(): void {
+    if (!this.signingOut()) this.signOut.emit();
+  }
 }

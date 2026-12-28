@@ -23,8 +23,9 @@ import {
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import { EditStartingBalancePage } from './edit-starting-balance-page';
 
 const startingBalance: OpenedStartingBalance = {
@@ -170,5 +171,53 @@ export const MissingFromApi = meta.story({
         name: 'Starting balance not found',
       }),
     ).toBeVisible();
+  },
+});
+
+const requested = fn();
+
+/** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
+export const ChangedMeanwhile = meta.story({
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, StartingBalanceStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    requested.mockClear();
+    const reject = async ({ request }: { request: Request }) => {
+      requested(request.method);
+      // Long enough for the browser to take the focus from a disabled button.
+      await delay(100);
+      return new HttpResponse(null, { status: 409 });
+    };
+    msw.use(
+      getGetStartingBalanceMockHandler(startingBalance),
+      http.put('*/api/accounts/:accountId/starting-balance', reject),
+      http.delete('*/api/accounts/:accountId/starting-balance', reject),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const save = await canvas.findByRole('button', { name: 'Save' });
+    save.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'changed in the meantime',
+    );
+    await expect(save).toHaveFocus();
+    await expect(requested).toHaveBeenCalledExactlyOnceWith('PUT');
+
+    const open = canvas.getByRole('button', {
+      name: 'Delete starting balance',
+    });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete' }),
+    );
+    await waitFor(() => expect(requested).toHaveBeenLastCalledWith('DELETE'));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      'changed in the meantime',
+    );
+    await expect(open).toHaveFocus();
+    await expect(requested).toHaveBeenCalledTimes(2);
   },
 });

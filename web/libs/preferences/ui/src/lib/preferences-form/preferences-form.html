@@ -65,7 +65,12 @@
     {{ t('timeZoneOfDevice', { timeZone: deviceTimeZone() }) }}
   </p>
 
-  <button type="submit" [disabled]="saving() || !interactive()">
+  <!-- Not disabled while saving, which would take the focus from it. -->
+  <button
+    type="submit"
+    [disabled]="!interactive()"
+    [attr.aria-disabled]="saving() || null"
+  >
     {{ shared('save') }}
   </button>
 </form>

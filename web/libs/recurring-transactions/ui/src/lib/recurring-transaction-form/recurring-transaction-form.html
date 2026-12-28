@@ -190,15 +190,22 @@
     {{ t(recurringTransaction() ? 'endDateChangeHint' : 'endDateHint') }}
   </p>
 
-  <button #save type="submit" [disabled]="saving() || !interactive()">
+  <!-- Not disabled while saving, which would take the focus from it. -->
+  <button
+    #save
+    type="submit"
+    [disabled]="!interactive()"
+    [attr.aria-disabled]="saving() || null"
+  >
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
   @if (recurringTransaction()) {
     <button
       type="button"
-      [disabled]="saving() || !interactive()"
-      (click)="confirmsDeletion.set(true)"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="saving() || null"
+      (click)="askToDelete()"
     >
       {{ t('deleteRecurringTransaction') }}
     </button>

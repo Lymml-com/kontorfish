@@ -1,7 +1,7 @@
 import preview from '#storybook/preview';
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
-import { applicationConfig } from '@storybook/angular-vite';
+import { applicationConfig, StoryContext } from '@storybook/angular-vite';
 import { expect, fireEvent, fn, screen, waitFor } from 'storybook/test';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 import { ApplyToChoice, injectAskApplyTo } from './apply-to-dialog';
@@ -109,30 +109,32 @@ const accountChanges = {
   ],
 };
 
-const accountChangesIn = (language: 'en' | 'de') =>
-  meta.story({
-    decorators: [providers(language)],
-    play: async ({ canvas, userEvent }) => {
-      const [name, description] = accountChanges[language];
-      await userEvent.click(
-        canvas.getByRole('button', { name: 'Ask with an Account' }),
-      );
-      const dialog = await screen.findByRole('dialog', { name });
-      await expect(dialog).toHaveAccessibleDescription(
-        expect.stringMatching(/^3 .+/),
-      );
-      await expect(dialog).toHaveAccessibleDescription(
-        expect.stringContaining(description),
-      );
-      await pressEscape();
-      await closed();
-    },
-  });
+const accountChangesIn = (language: 'en' | 'de') => ({
+  decorators: [providers(language)],
+  play: async ({
+    canvas,
+    userEvent,
+  }: Pick<StoryContext, 'canvas' | 'userEvent'>) => {
+    const [name, description] = accountChanges[language];
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Ask with an Account' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name });
+    await expect(dialog).toHaveAccessibleDescription(
+      expect.stringMatching(/^3 .+/),
+    );
+    await expect(dialog).toHaveAccessibleDescription(
+      expect.stringContaining(description),
+    );
+    await pressEscape();
+    await closed();
+  },
+});
 
 /** The change adds, replaces or removes an Account, which never affects existing transactions. */
-export const AccountChanges = accountChangesIn('en');
+export const AccountChanges = meta.story(accountChangesIn('en'));
 
-export const AccountChangesInGerman = accountChangesIn('de');
+export const AccountChangesInGerman = meta.story(accountChangesIn('de'));
 
 /** The focus starts on the harmless choice, stays in the dialog and returns afterwards. */
 export const Keyboard = meta.story({
