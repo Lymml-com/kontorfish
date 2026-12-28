@@ -34,6 +34,7 @@ import {
   PayeeValue,
   PayeeView,
   sharedTranslations,
+  UnknownPayeeView,
 } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
@@ -84,6 +85,7 @@ export type TransactionFormError =
   /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
   | BeforeStartView
   | DeletesOtherSideView
+  | UnknownPayeeView
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 export interface BeforeStartView {
@@ -222,12 +224,6 @@ export class TransactionForm {
       (error) => this.message(error),
     ),
   );
-  /** Shown at its field, because the User only has to look there. */
-  protected readonly payeeError = computed(() =>
-    this.errors().some(isUnknownPayee)
-      ? this.inputErrorMessage({ code: 'payee.unknown' })
-      : null,
-  );
 
   private readonly lastSubmitted = signal<TransactionFormValue | undefined>(
     undefined,
@@ -354,7 +350,9 @@ export class TransactionForm {
     if (confirmed) this.deleted.emit();
   }
 
-  private message(error: Exclude<TransactionFormError, WarningView>): string {
+  private message(
+    error: Exclude<TransactionFormError, WarningView | UnknownPayeeView>,
+  ): string {
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();

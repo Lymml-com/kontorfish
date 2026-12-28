@@ -374,9 +374,7 @@ const missingPayee = {
   // Loaded again after the payee was rejected.
   payees: [{ id: 'p-rewe', name: 'Rewe' }],
   recurringTransaction: salary,
-  errors: [
-    { reason: 'invalidInput' as const, code: 'payee.unknown', params: {} },
-  ],
+  errors: [{ reason: 'unknownPayee' as const, payeeId: 'p-employer' }],
 };
 
 /** The message is at the field, and saving again adds the payee as a new one. */

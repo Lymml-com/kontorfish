@@ -8,7 +8,12 @@ import {
   withSaving,
 } from '@kontorfish/shared/data-access';
 import { TransactionsService } from '@kontorfish/transactions/api-client';
-import { signalStoreFeature, withMethods, withProps } from '@ngrx/signals';
+import {
+  signalStoreFeature,
+  type,
+  withMethods,
+  withProps,
+} from '@ngrx/signals';
 import { AccountPageStore } from './account-page.store';
 
 /**
@@ -50,7 +55,7 @@ export function withTransactionSaving<OwnError = never>() {
     withMethods((_store, page = inject(AccountPageStore)) => ({
       _loadIfShown: () => page.loadIfShown(),
     })),
-    withSaving<BeforeStartError | OwnError>(),
+    withSaving({ ownError: type<BeforeStartError | OwnError>() }),
   );
 }
 

@@ -34,6 +34,7 @@ import {
   PayeeValue,
   PayeeView,
   sharedTranslations,
+  UnknownPayeeView,
 } from '@kontorfish/shared/ui';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
@@ -79,6 +80,7 @@ export type RecurringTransactionFormError =
   | { reason: 'notDeleted' | 'maybeDeleted' }
   /** It has changed since it was opened, so it was neither saved nor deleted. */
   | { reason: 'outdated' }
+  | UnknownPayeeView
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold, except the one for the payee. */
@@ -192,12 +194,6 @@ export class RecurringTransactionForm {
       (error) => this.message(error),
     ),
   );
-  /** Shown at its field, because the User only has to look there. */
-  protected readonly payeeError = computed(() =>
-    this.errors().some(isUnknownPayee)
-      ? this.inputErrorMessage({ code: 'payee.unknown' })
-      : null,
-  );
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
@@ -256,7 +252,9 @@ export class RecurringTransactionForm {
     if (confirmed) this.deleted.emit();
   }
 
-  private message(error: RecurringTransactionFormError): string {
+  private message(
+    error: Exclude<RecurringTransactionFormError, UnknownPayeeView>,
+  ): string {
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();

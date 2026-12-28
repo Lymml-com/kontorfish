@@ -21,6 +21,7 @@
   "payees": "Zahlungspartner",
   "existingPayee": "Diesen Zahlungspartner gibt es schon.",
   "newPayee": "Das ist ein neuer Zahlungspartner.",
+  "payeeIsGone": "Diesen Zahlungspartner gibt es nicht mehr. Wähle einen anderen aus, oder speichere noch einmal, um ihn neu anzulegen.",
   "transferFrom": "Von",
   "transferTo": "An",
   "name": "Name",

@@ -454,6 +454,57 @@ export const PayeeIsGoneFromApi = meta.story({
   },
 });
 
+/** Without the payees, the field can't tell by itself that the saved payee is gone. */
+export const PayeeIsGoneAndPayeesFailFromApi = meta.story({
+  decorators: [
+    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
+  ],
+  beforeEach: ({ msw }) => {
+    sent.mockClear();
+    let isRejected = false;
+    msw.use(
+      getGetTransactionMockHandler(coffee),
+      getListAccountsMockHandler({ accounts: [] }),
+      http.get('*/api/payees', () =>
+        isRejected
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ payees: [coffee.payee] }),
+      ),
+      http.put('*/api/transactions/:transactionId', async ({ request }) => {
+        sent(await request.json());
+        isRejected = true;
+        return HttpResponse.json(
+          {
+            errors: [
+              { pointer: '#/payeeId', code: 'payee.unknown', params: {} },
+            ],
+          },
+          { status: 400 },
+        );
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const save = await canvas.findByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "This payee doesn't exist any more.",
+    );
+    await expect(sent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payeeId: 'p-corner-shop' }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This is a new payee.',
+    );
+
+    await userEvent.click(save);
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(2));
+    await expect(sent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payeeName: 'Corner shop' }),
+    );
+  },
+});
+
 const requested = fn();
 
 /** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */

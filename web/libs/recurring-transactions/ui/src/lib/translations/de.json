@@ -59,7 +59,6 @@
   "inputError.otherAccount.unknown": "Das gewählte Konto gibt es nicht mehr. Wähle ein anderes.",
   "inputError.otherAccount.otherWorkspace": "Das gewählte Konto ist in einem anderen Bereich. Wähle ein anderes.",
   "inputError.otherAccount.otherCurrency": "Das gewählte Konto hat eine andere Währung. Wähle ein anderes.",
-  "inputError.payee.unknown": "Diesen Zahlungspartner gibt es nicht mehr. Wähle einen anderen aus, oder speichere noch einmal, um ihn neu anzulegen.",
   "inputError.payee.idAndName": "Gib den Zahlungspartner nur einmal an.",
   "inputError.payee.withOtherAccount": "Gib einen Zahlungspartner ein oder wähle ein Konto, nicht beides.",
   "inputError.description.tooLong": "Die Beschreibung darf höchstens {{ max }} Zeichen haben.",

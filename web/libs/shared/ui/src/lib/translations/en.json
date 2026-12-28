@@ -21,6 +21,7 @@
   "payees": "Payees",
   "existingPayee": "This payee already exists.",
   "newPayee": "This is a new payee.",
+  "payeeIsGone": "This payee doesn't exist any more. Pick another one, or save again to add it as a new one.",
   "transferFrom": "From",
   "transferTo": "To",
   "name": "Name",

@@ -18,9 +18,9 @@
       [attr.aria-activedescendant]="
         active() >= 0 ? 'payee-suggestion-' + active() : null
       "
-      [attr.aria-invalid]="shownError() ? true : null"
+      [attr.aria-invalid]="showsError() ? true : null"
       [attr.aria-describedby]="
-        (shownError() ? 'payee-error ' : '') + 'payee-hint payee-state'
+        (showsError() ? 'payee-error ' : '') + 'payee-hint payee-state'
       "
       (input)="onInput(field.value)"
       (click)="open()"
@@ -93,8 +93,10 @@
     </div>
   }
 </div>
-@if (shownError(); as error) {
-  <p id="payee-error" class="payee__error" role="alert">{{ error }}</p>
+@if (showsError()) {
+  <p id="payee-error" class="payee__error" role="alert">
+    {{ t('payeeIsGone') }}
+  </p>
 }
 <p id="payee-hint" class="payee__hint">
   {{ t(accounts().length > 0 ? 'payeeHint' : 'optional') }}

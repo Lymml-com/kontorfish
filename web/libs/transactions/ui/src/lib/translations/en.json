@@ -1,10 +1,7 @@
 {
-  "account": "Account",
   "empty": "This Account doesn't have any transactions yet.",
   "recordFirst": "Record the first transaction",
   "recordAnother": "Record a transaction",
-  "title": "Title",
-  "amount": "Amount",
   "unknownPayee": "Unknown payee",
   "transferHint": "This is a transfer: Kontorfish also adds a transaction with the opposite amount to “{{ account }}”.",
   "savedTransferHint": "This is a transfer: a new amount, or switching between expense and income, also changes the transaction in “{{ account }}”.",
@@ -56,7 +53,6 @@
   "inputError.otherAccount.unknown": "The Account you picked doesn't exist any more. Pick another one.",
   "inputError.otherAccount.otherWorkspace": "The Account you picked is in another Workspace. Pick another one.",
   "inputError.otherAccount.otherCurrency": "The Account you picked has another currency. Pick another one.",
-  "inputError.payee.unknown": "This payee doesn't exist any more. Pick another one, or save again to add it as a new one.",
   "inputError.payee.idAndName": "Enter the payee only once.",
   "inputError.payee.withOtherAccount": "Enter a payee or pick an Account, not both.",
   "inputError.amount.missing": "Enter an amount.",

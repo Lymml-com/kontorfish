@@ -49,7 +49,7 @@
   }
 
   <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
-  <label for="transaction-account">{{ t('account') }}</label>
+  <label for="transaction-account">{{ shared('account') }}</label>
   <select
     #accountChoice
     id="transaction-account"
@@ -89,7 +89,7 @@
   </fieldset>
 
   <!-- Not type="number", which would make an invalid amount look like an empty one. -->
-  <label for="transaction-amount">{{ t('amount') }}</label>
+  <label for="transaction-amount">{{ shared('amount') }}</label>
   <input
     #amount
     id="transaction-amount"
@@ -114,7 +114,7 @@
     [attr.value]="initial().date"
   />
 
-  <label for="transaction-title-input">{{ t('title') }}</label>
+  <label for="transaction-title-input">{{ shared('title') }}</label>
   <input
     #title
     id="transaction-title-input"
@@ -129,7 +129,7 @@
     [accounts]="otherAccounts()"
     [payees]="payees()"
     [saved]="transfer()?.otherAccount ?? null"
-    [error]="payeeError()"
+    [errors]="errors()"
   >
     @let saved = transfer()?.otherAccount;
     @if (payee.account(); as account) {

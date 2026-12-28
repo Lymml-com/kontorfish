@@ -315,7 +315,7 @@ describe('TransactionsStore', () => {
 
       expect(await saving).toBe(false);
       expect(store.errors()).toEqual([
-        { reason: 'invalidInput', code: 'payee.unknown', params: {} },
+        { reason: 'unknownPayee', payeeId: rewe.id },
       ]);
       TestBed.tick();
       http.expectOne(payeesUrl).flush({ payees: [] });

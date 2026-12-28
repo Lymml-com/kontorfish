@@ -110,7 +110,7 @@
     [accounts]="otherAccounts()"
     [payees]="payees()"
     [saved]="recurringTransaction()?.otherAccount ?? null"
-    [error]="payeeError()"
+    [errors]="errors()"
   >
     @let saved = recurringTransaction()?.otherAccount;
     @if (payee.account(); as account) {

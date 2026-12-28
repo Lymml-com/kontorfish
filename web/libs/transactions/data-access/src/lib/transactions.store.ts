@@ -10,6 +10,7 @@ import {
   saveTimeoutMs,
   statusOf,
   toOpened,
+  UnknownPayeeError,
 } from '@kontorfish/shared/data-access';
 import {
   CreateTransactionRequest,
@@ -62,7 +63,7 @@ export const TransactionsStore = signalStore(
     _payeesParams: undefined as ListPayeesParams | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving<DeletesOtherSideError>(),
+  withTransactionSaving<DeletesOtherSideError | UnknownPayeeError>(),
   withProps(({ _opened, _payeesParams }) => {
     const atRenderedAddress = injectRenderedAddress();
     return {
@@ -128,8 +129,12 @@ export const TransactionsStore = signalStore(
     };
   }),
   withMethods((store) => ({
-    _refreshPayeesFor: <E>(errorsOf: (error: unknown) => E[]) =>
+    _refreshPayeesFor: <E extends { reason: string }>(
+      { payeeId }: { payeeId?: string | null },
+      errorsOf: (error: unknown) => E[],
+    ) =>
       refreshingPayees(
+        payeeId,
         () => patchState(store, { _payeesParams: {} }),
         errorsOf,
       ),
@@ -157,7 +162,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        store._refreshPayeesFor(saveErrorsOf),
+        store._refreshPayeesFor(transaction, saveErrorsOf),
       ),
     /**
      * Loads a transaction and the Accounts and payees for its form, which must not show why an earlier one failed. It is
@@ -182,7 +187,7 @@ export const TransactionsStore = signalStore(
             { timeout: saveTimeoutMs },
           ),
         ),
-        store._refreshPayeesFor(transactionEditErrorsOf),
+        store._refreshPayeesFor(changes, transactionEditErrorsOf),
       ),
     /**
      * Resolves to whether the transaction is gone, also if it already was. The versions are those of the opened

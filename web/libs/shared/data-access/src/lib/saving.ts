@@ -31,9 +31,10 @@ export type SavingError =
 /**
  * Saving and deleting for a form: `saving` while a request runs, and `errors` for why the last attempt failed. A
  * success, or a request without an answer, calls the store's `_loadIfShown`, for a page that was opened before it was
- * finished. `OwnError` is what the store's own `errorsOf` can say in addition.
+ * finished. `ownError` is what the store's own `errorsOf` can say in addition, given as a value like in `withEntities`:
+ * with an explicit type argument, `signalStore` can't infer the store's type.
  */
-export function withSaving<OwnError = never>() {
+export function withSaving<OwnError = never>(_own?: { ownError: OwnError }) {
   type Failure = SavingError | OwnError;
   return signalStoreFeature(
     { methods: type<{ _loadIfShown: () => void }>() },

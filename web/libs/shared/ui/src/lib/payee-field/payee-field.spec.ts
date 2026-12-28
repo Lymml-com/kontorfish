@@ -491,6 +491,44 @@ describe('PayeeField', () => {
     },
   );
 
+  it.each(['saved', 'picked', 'typed'])(
+    'never uses the ID of a %s payee again once it was rejected, whether or not the payees are loaded',
+    async (how) => {
+      const rewe = { id: 'payee Rewe', name: 'Rewe' };
+      const { fixture, know, press, type, value, status } = await render(
+        [],
+        null,
+        undefined,
+        how === 'saved' ? rewe : null,
+      );
+      await know(['Rewe']);
+      if (how === 'picked') {
+        await press('ArrowDown');
+        await press('Enter');
+      }
+      if (how === 'typed') await type('Rewe');
+      expect(value()).toEqual({ payeeId: 'payee Rewe' });
+
+      fixture.componentRef.setInput('errors', [
+        { reason: 'unknownPayee', payeeId: 'payee Rewe' },
+      ]);
+      fixture.componentRef.setInput('payees', null);
+      await fixture.whenStable();
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+      expect(status()).toBe('This is a new payee.');
+
+      // Saved again, but rejected for another reason.
+      fixture.componentRef.setInput('errors', [{ reason: 'notSaved' }]);
+      await type('Rewe 2');
+      await type('Rewe');
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+
+      await know(['Rewe']);
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+      expect(status()).toBe('This is a new payee.');
+    },
+  );
+
   it('shows why the payee was rejected until another one is entered', async () => {
     const { fixture, input, type } = await render([], null, undefined, {
       id: 'saved',
@@ -498,9 +536,11 @@ describe('PayeeField', () => {
     });
     const alert = () =>
       fixture.nativeElement.querySelector('[role=alert]')?.textContent;
-    fixture.componentRef.setInput('error', 'It is gone.');
+    fixture.componentRef.setInput('errors', [
+      { reason: 'unknownPayee', payeeId: 'saved' },
+    ]);
     await fixture.whenStable();
-    expect(alert()).toBe('It is gone.');
+    expect(alert()).toContain("This payee doesn't exist any more.");
     expect(input.getAttribute('aria-invalid')).toBe('true');
 
     await type('Bakery');

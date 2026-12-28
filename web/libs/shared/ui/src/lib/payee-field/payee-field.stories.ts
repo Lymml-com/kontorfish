@@ -24,7 +24,7 @@ const meta = preview.meta({
     accounts: [savings, visa],
     payees: [],
     saved: null,
-    error: null,
+    errors: [],
   },
   // Like a form, which knows what saving does with an Account.
   render: (args) => ({
@@ -36,7 +36,7 @@ const meta = preview.meta({
         [accounts]="accounts"
         [payees]="payees"
         [saved]="saved"
-        [error]="error"
+        [errors]="errors"
       >
         @if (payee.account(); as account) {
           Goes to “{{ account.name }}”.
@@ -154,7 +154,7 @@ export const Rejected = meta.story({
   args: {
     initial: { id: 'payee Corner shop', name: 'Corner shop' },
     payees: payeesNamed('Rewe'),
-    error: "This payee doesn't exist any more.",
+    errors: [{ reason: 'unknownPayee', payeeId: 'payee Corner shop' }],
   },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');

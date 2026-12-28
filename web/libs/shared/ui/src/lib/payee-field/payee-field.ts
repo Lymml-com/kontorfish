@@ -51,12 +51,17 @@ export interface PayeeValue {
   otherAccountId?: string;
 }
 
-/** Whether the API rejected the payee's ID, because it doesn't exist any more. The message belongs into the field's `error`. */
+/** The payee that was sent by its ID doesn't exist any more. */
+export interface UnknownPayeeView {
+  reason: 'unknownPayee';
+  payeeId: string;
+}
+
+/** Whether a form leaves an error to its payee field. */
 export function isUnknownPayee(error: {
   reason: string;
-  code?: string;
-}): boolean {
-  return error.reason === 'invalidInput' && error.code === 'payee.unknown';
+}): error is UnknownPayeeView {
+  return error.reason === 'unknownPayee';
 }
 
 /**
@@ -80,8 +85,10 @@ export class PayeeField {
    * an ordinary text field.
    */
   readonly payees = input<readonly PayeeView[] | null>(null);
-  /** Why the payee was rejected. Shown until the User enters another one. */
-  readonly error = input<string | null>(null);
+  /** The form's errors. The field shows only that its payee is gone, until the User enters another one. */
+  readonly errors = input<readonly (UnknownPayeeView | { reason: string })[]>(
+    [],
+  );
 
   /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
@@ -95,7 +102,14 @@ export class PayeeField {
     /** Of the payee that was picked, or the saved one if it was typed again. */
     payeeId?: string;
   } | null>(null);
-  protected readonly shownError = linkedSignal(() => this.error());
+  protected readonly showsError = linkedSignal(() =>
+    this.errors().some(isUnknownPayee),
+  );
+  /** The IDs that the API has rejected, which are never used again. */
+  private readonly goneIds = signal<ReadonlySet<string>>(new Set());
+  private readonly knownPayees = computed(
+    () => this.payees()?.filter(({ id }) => !this.goneIds().has(id)) ?? null,
+  );
   private readonly accountId = linkedSignal<string | undefined>(
     () => this.saved()?.id,
   );
@@ -107,34 +121,50 @@ export class PayeeField {
   protected readonly initialText = computed(
     () => this.saved()?.name ?? this.initial()?.name ?? '',
   );
+  /** The text, with the ID of the payee that it was picked or saved for. */
+  private readonly entered = computed(
+    (): { text: string; payeeId?: string } =>
+      this.entry() ?? { text: this.initialText(), payeeId: this.initial()?.id },
+  );
   /**
-   * The ID of the existing payee that was entered. Its name can have changed since, but once the payees are loaded and it
-   * isn't among them, only the text counts.
+   * The ID of the payee that was entered, which may be gone. Its name can have changed since, but once the payees are
+   * loaded and it isn't among them, only the text counts. While they load again, the text keeps its payee.
    */
-  private readonly payeeId = computed((): string | undefined => {
-    if (this.account()) return undefined;
-    const { text, payeeId } = this.entry() ?? {
-      text: this.initialText(),
-      payeeId: this.initial()?.id,
-    };
-    const payees = this.payees();
-    if (payees === null) return payeeId;
-    const key = nameKey(text);
-    return (
-      payees.find(({ id }) => id === payeeId) ??
-      payees.find(({ name }) => nameKey(name) === key)
-    )?.id;
+  private readonly matchedId = linkedSignal<
+    { entered: { text: string; payeeId?: string }; payees: PayeeView[] | null },
+    string | undefined
+  >({
+    source: () => ({ entered: this.entered(), payees: this.knownPayees() }),
+    computation: ({ entered, payees }, previous) => {
+      const { text, payeeId } = entered;
+      if (payees === null) {
+        return previous?.source.entered === entered ? previous.value : payeeId;
+      }
+      const key = nameKey(text);
+      return (
+        payees.find(({ id }) => id === payeeId) ??
+        payees.find(({ name }) => nameKey(name) === key)
+      )?.id;
+    },
   });
+  private readonly isGone = computed(() => {
+    const id = this.matchedId();
+    return id !== undefined && this.goneIds().has(id);
+  });
+  /** The ID of the existing payee that was entered. */
+  private readonly payeeId = computed((): string | undefined =>
+    this.account() || this.isGone() ? undefined : this.matchedId(),
+  );
   /** What the text connects to, or `null` if it is empty or can't be told, because the payees aren't loaded. */
   protected readonly state = computed((): PayeeState | null => {
     if (this.account()) return 'account';
-    const key = nameKey(this.entry()?.text ?? this.initialText());
-    if (key === '' || this.payees() === null) return null;
+    if (nameKey(this.entered().text) === '') return null;
+    if (this.knownPayees() === null && !this.isGone()) return null;
     return this.payeeId() === undefined ? 'new' : 'existing';
   });
 
   protected readonly suggests = computed(
-    () => this.accounts().length > 0 || (this.payees() ?? []).length > 0,
+    () => this.accounts().length > 0 || (this.knownPayees() ?? []).length > 0,
   );
   /** Those that have suggestions. */
   protected readonly groups = computed(() => {
@@ -144,7 +174,7 @@ export class PayeeField {
     const accounts = this.accounts().filter(({ name }) =>
       nameKey(name).includes(search),
     );
-    const payees = payeesFor(search, this.payees() ?? []);
+    const payees = payeesFor(search, this.knownPayees() ?? []);
     const groups: { label: GroupLabel; suggestions: Suggestion[] }[] = [
       {
         label: 'yourAccounts',
@@ -185,6 +215,15 @@ export class PayeeField {
       const entered = this.field().nativeElement.value;
       if (entered !== this.initialText()) {
         this.useTyped(entered);
+      }
+    });
+    // The errors are cleared before the form is saved again.
+    effect(() => {
+      const ids = this.errors()
+        .filter(isUnknownPayee)
+        .map(({ payeeId }) => payeeId);
+      if (ids.length > 0) {
+        this.goneIds.update((gone) => new Set([...gone, ...ids]));
       }
     });
     // What the form is for can be moved to another Account, which changes the ones that are offered.
@@ -274,7 +313,7 @@ export class PayeeField {
 
   private setEntry(entry: NonNullable<ReturnType<typeof this.entry>>): void {
     this.entry.set(entry);
-    this.shownError.set(null);
+    this.showsError.set(false);
   }
 
   private accountNamed(text: string): OtherAccountView | undefined {

@@ -31,11 +31,13 @@ import {
   SavingError,
   statusOf,
   toOpened,
+  UnknownPayeeError,
   withSaving,
 } from '@kontorfish/shared/data-access';
 import {
   patchState,
   signalStore,
+  type,
   withComputed,
   withMethods,
   withProps,
@@ -71,7 +73,7 @@ export interface ApplyToNeeded {
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
 /** Why a recurring transaction wasn't saved or deleted. */
-export type RecurringTransactionsError = SavingError;
+export type RecurringTransactionsError = SavingError | UnknownPayeeError;
 
 /** The recurring transactions of the User's Workspace, and the forms to set one up and to edit or delete it. */
 export const RecurringTransactionsStore = signalStore(
@@ -169,7 +171,7 @@ export const RecurringTransactionsStore = signalStore(
       },
     };
   }),
-  withSaving(),
+  withSaving({ ownError: type<UnknownPayeeError>() }),
   withMethods((store) => {
     /** Loads the Accounts and payees for the form, which must not show why an earlier one failed. */
     const openForm = () => {
@@ -192,7 +194,11 @@ export const RecurringTransactionsStore = signalStore(
               { timeout: saveTimeoutMs },
             ),
           ),
-          refreshingPayees(loadPayees, saveErrorsOf),
+          refreshingPayees(
+            recurringTransaction.payeeId,
+            loadPayees,
+            saveErrorsOf,
+          ),
         ),
       /** Loads a recurring transaction and the Accounts and payees for its form. */
       openRecurringTransaction: (id: string) => {
@@ -209,7 +215,7 @@ export const RecurringTransactionsStore = signalStore(
           store._api.editRecurringTransaction(id, changes, {
             timeout: saveTimeoutMs,
           }),
-          refreshingPayees(loadPayees, (error) => {
+          refreshingPayees(changes.payeeId, loadPayees, (error) => {
             needed = applyToNeededBy(error);
             return needed ? [] : editErrorsOf(error);
           }),

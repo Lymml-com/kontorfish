@@ -8,20 +8,33 @@ export interface InputError {
   params?: Record<string, unknown>;
 }
 
+/** The payee that was sent by its ID doesn't exist any more. */
+export interface UnknownPayeeError {
+  reason: 'unknownPayee';
+  payeeId: string;
+}
+
 /**
- * Reads errors like `errorsOf`, but first loads the payees again if the one that was sent doesn't exist any more, so that
- * the form can tell.
+ * Reads errors like `errorsOf`, but if the payee that was sent doesn't exist any more, says which one it was and loads the
+ * payees again.
  */
-export function refreshingPayees<E>(
+export function refreshingPayees<E extends { reason: string; code?: string }>(
+  payeeId: string | null | undefined,
   loadPayees: () => void,
   errorsOf: (error: unknown) => E[],
-): (error: unknown) => E[] {
+): (error: unknown) => (E | UnknownPayeeError)[] {
   return (error) => {
-    if (readInputErrors(error)?.some(({ code }) => code === 'payee.unknown')) {
-      loadPayees();
-    }
-    return errorsOf(error);
+    const errors = errorsOf(error);
+    if (!payeeId || !errors.some(isPayeeUnknown)) return errors;
+    loadPayees();
+    return errors.map((each) =>
+      isPayeeUnknown(each) ? { reason: 'unknownPayee', payeeId } : each,
+    );
   };
+}
+
+function isPayeeUnknown({ code }: { code?: string }): boolean {
+  return code === 'payee.unknown';
 }
 
 /** The errors that a 400 reports, at least one, or `null` if the request failed for another reason. */
