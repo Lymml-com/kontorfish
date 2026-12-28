@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetPayeeOverviewParams,
+  GetPayeeOverviewResponse,
   GetPayeeResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
@@ -225,9 +227,39 @@ export function listPayeesWithMentionsResource(
   }, options);
 }
 
+export function getPayeeOverviewResource(
+  payeeId: Signal<string | undefined>,
+  params: Signal<GetPayeeOverviewParams | undefined> | undefined,
+  options: OrvalHttpResourceOptions<GetPayeeOverviewResponse, unknown> & {
+    defaultValue: NoInfer<GetPayeeOverviewResponse>;
+  },
+): HttpResourceRef<GetPayeeOverviewResponse>;
+export function getPayeeOverviewResource(
+  payeeId: Signal<string | undefined>,
+  params?: Signal<GetPayeeOverviewParams | undefined>,
+  options?: OrvalHttpResourceOptions<GetPayeeOverviewResponse, unknown>,
+): HttpResourceRef<GetPayeeOverviewResponse | undefined>;
+export function getPayeeOverviewResource(
+  payeeId: Signal<string | undefined>,
+  params?: Signal<GetPayeeOverviewParams | undefined>,
+  options?: OrvalHttpResourceOptions<GetPayeeOverviewResponse, unknown>,
+): HttpResourceRef<GetPayeeOverviewResponse | undefined> {
+  return httpResource<GetPayeeOverviewResponse>(() => {
+    if (payeeId() === undefined) return undefined;
+    if (params && params() === undefined) return undefined;
+    const request = {
+      url: `/api/payees/${payeeId()}/overview`,
+      params: filterParams(params?.() ?? {}, new Set<string>([])),
+    };
+    return applyOrvalRequestExtension(request, options);
+  }, options);
+}
+
 export type GetPayeeResourceResult = NonNullable<GetPayeeResponse>;
 export type ListPayeesWithMentionsResourceResult =
   NonNullable<ListPayeesWithMentionsResponse>;
+export type GetPayeeOverviewResourceResult =
+  NonNullable<GetPayeeOverviewResponse>;
 
 /**
  * Utility type for httpResource results with status tracking.

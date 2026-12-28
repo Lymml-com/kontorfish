@@ -15,9 +15,10 @@ async function record(page: Page, address: string, title: string, payee: string)
   expect(response.status()).toBe(201);
 }
 
-/** Opens a payee from the list and saves another name for it. */
+/** Opens a payee's page from the list, goes on to its form and saves another name for it. */
 async function rename(page: Page, from: string, to: string): Promise<void> {
   await page.getByRole('link', { name: from, exact: true }).click();
+  await page.getByRole('link', { name: 'Edit payee' }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue(from);
   await page.getByLabel('Name', { exact: true }).fill(to);
   await page.getByRole('button', { name: 'Save' }).click();

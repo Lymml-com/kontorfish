@@ -45,7 +45,11 @@ import { askWhile } from '@kontorfish/shared/ui';
         (retry)="store.load()"
       />
     } @else {
-      <kf-payee-unavailable [status]="store.openedStatus()" (retry)="open()" />
+      <kf-payee-unavailable
+        page="edit"
+        [status]="store.openedStatus()"
+        (retry)="open()"
+      />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,0 +1,14 @@
+h2 {
+  overflow-wrap: anywhere;
+}
+
+.totals > div {
+  display: flex;
+  gap: 1rem;
+}
+
+.totals dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

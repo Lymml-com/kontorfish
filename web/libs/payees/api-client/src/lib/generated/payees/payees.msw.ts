@@ -10,6 +10,7 @@ import { HttpResponse, http } from 'msw';
 import type { HttpResponseResolver, RequestHandlerOptions } from 'msw';
 
 import type {
+  GetPayeeOverviewResponse,
   GetPayeeResponse,
   InvalidInputProblem,
   ListPayeesWithMentionsResponse,
@@ -139,6 +140,38 @@ export const getListPayeesWithMentionsResponseMock200 = (
     transactionCount: faker.number.int(),
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
+
+export const getGetPayeeOverviewResponseMock = (
+  overrideResponse: Partial<Extract<GetPayeeOverviewResponse, object>> = {},
+): GetPayeeOverviewResponse => ({
+  id: faker.string.uuid(),
+  name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  totals: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    expenses: faker.number.int(),
+    income: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
+
+export const getGetPayeeOverviewResponseMock200 = (
+  overrideResponse: Partial<Extract<GetPayeeOverviewResponse, object>> = {},
+): GetPayeeOverviewResponse => ({
+  id: faker.string.uuid(),
+  name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  totals: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    expenses: faker.number.int(),
+    income: faker.number.int(),
   })),
   ...overrideResponse,
 });
@@ -658,9 +691,100 @@ export const getListPayeesWithMentionsMockHandler404 = (
     options,
   );
 };
+
+export const getGetPayeeOverviewMockHandler = (
+  overrideResponse?:
+    | GetPayeeOverviewResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0],
+      ) => Promise<GetPayeeOverviewResponse> | GetPayeeOverviewResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ payeeId: string }>(
+    '*/api/payees/:payeeId/overview',
+    async (info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetPayeeOverviewResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetPayeeOverviewMockHandler200 = (
+  overrideResponse?:
+    | GetPayeeOverviewResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0],
+      ) => Promise<GetPayeeOverviewResponse> | GetPayeeOverviewResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ payeeId: string }>(
+    '*/api/payees/:payeeId/overview',
+    async (info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetPayeeOverviewResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetPayeeOverviewMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ payeeId: string }>(
+    '*/api/payees/:payeeId/overview',
+    async (info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getGetPayeeOverviewMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ payeeId: string }>(
+    '*/api/payees/:payeeId/overview',
+    async (info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
 export const getPayeesMock = () => [
   getRenamePayeeMockHandler(),
   getGetPayeeMockHandler(),
   getMergePayeesMockHandler(),
   getListPayeesWithMentionsMockHandler(),
+  getGetPayeeOverviewMockHandler(),
 ];
