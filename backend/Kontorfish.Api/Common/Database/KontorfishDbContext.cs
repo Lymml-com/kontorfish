@@ -121,9 +121,20 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             recurring.Property(r => r.Currency).HasMaxLength(3);
             recurring.Property(r => r.Version).IsRowVersion();
             recurring.Property(r => r.Title).HasMaxLength(TransactionInput.MaxTitleLength);
-            recurring.Property(r => r.Payee).HasMaxLength(TransactionInput.MaxPayeeLength);
             recurring.Property(r => r.Description).HasMaxLength(TransactionInput.MaxDescriptionLength);
             recurring.Property(r => r.IntervalUnit).HasConversion<string>();
+            // As for transactions, so that the payee is in the Account's Workspace.
+            recurring.HasOne(r => r.Payee).WithMany()
+                .HasForeignKey(r => new { r.PayeeId, r.PayeeWorkspaceId })
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            recurring.HasOne<Account>().WithMany()
+                .HasForeignKey(r => new { r.AccountId, r.PayeeWorkspaceId })
+                .HasPrincipalKey(a => new { a.Id, a.WorkspaceId })
+                .OnDelete(DeleteBehavior.Restrict);
+            recurring.ToTable(table => table.HasCheckConstraint(
+                "CK_RecurringTransactions_Payee",
+                $"(\"{nameof(RecurringTransaction.PayeeId)}\" IS NULL) = (\"{nameof(RecurringTransaction.PayeeWorkspaceId)}\" IS NULL)"));
         });
     }
 }

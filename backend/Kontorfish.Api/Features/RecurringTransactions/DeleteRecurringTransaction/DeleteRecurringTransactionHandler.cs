@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,18 +19,30 @@ public sealed class DeleteRecurringTransactionHandler(KontorfishDbContext db)
         }
 
         // Waits for whoever holds its lock. If they change it, the version no longer matches. Access has been checked above;
-        // another condition on the Account wouldn't match either if that change moved it. The database removes the link from
-        // the transactions it has created.
-        var deleted = await db.RecurringTransactions
-            .Where(recurring => recurring.Id == recurringTransactionId && recurring.Version == version)
-            .ExecuteDeleteAsync(cancellationToken);
-        if (deleted > 0)
+        // checking it again could fail if that change moved it to another Account.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await db.LockRecurringTransactionAsync(recurringTransactionId, cancellationToken) is not { } recurring)
         {
-            return TypedResults.NoContent();
+            // It has been deleted since.
+            return TypedResults.NotFound();
         }
 
-        return await db.RecurringTransactions.AnyAsync(recurring => recurring.Id == recurringTransactionId, cancellationToken)
-            ? TypedResults.Conflict()
-            : TypedResults.NotFound();
+        if (recurring.Version != version)
+        {
+            return TypedResults.Conflict();
+        }
+
+        // The database removes the link from the transactions it has created. That locks them, so the payees come afterwards.
+        await db.RecurringTransactions
+            .Where(deleted => deleted.Id == recurringTransactionId)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (recurring is { PayeeId: { } payeeId, PayeeWorkspaceId: { } payeeWorkspaceId })
+        {
+            await db.LockPayeesAsync([payeeWorkspaceId], cancellationToken);
+            await db.DeleteUnusedPayeesAsync([payeeId], cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 }

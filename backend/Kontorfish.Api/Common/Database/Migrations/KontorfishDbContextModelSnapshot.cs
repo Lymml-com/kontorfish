@@ -16,7 +16,7 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227162028_Payees";
+    public override string LastMigrationId => "20261228113158_RecurringPayees";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -333,9 +333,11 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("OriginalDay")
                     .HasColumnType("integer");
 
-                b.Property<string>("Payee")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
+                b.Property<Guid?>("PayeeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("PayeeWorkspaceId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("TimeZone")
                     .IsRequired()
@@ -356,7 +358,14 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AccountId", "Currency");
 
-                b.ToTable("RecurringTransactions");
+                b.HasIndex("AccountId", "PayeeWorkspaceId");
+
+                b.HasIndex("PayeeId", "PayeeWorkspaceId");
+
+                b.ToTable("RecurringTransactions", t =>
+                    {
+                        t.HasCheckConstraint("CK_RecurringTransactions_Payee", "(\"PayeeId\" IS NULL) = (\"PayeeWorkspaceId\" IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.Workspace", b =>
@@ -535,6 +544,20 @@ partial class KontorfishDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("Id", "Currency")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("Kontorfish.Api.Common.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId", "PayeeWorkspaceId")
+                    .HasPrincipalKey("Id", "WorkspaceId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Kontorfish.Api.Common.Accounts.Payee", "Payee")
+                    .WithMany()
+                    .HasForeignKey("PayeeId", "PayeeWorkspaceId")
+                    .HasPrincipalKey("Id", "WorkspaceId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Payee");
             });
 
         modelBuilder.Entity("Kontorfish.Api.Common.Workspaces.WorkspaceMember", b =>

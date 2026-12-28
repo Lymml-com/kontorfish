@@ -63,7 +63,7 @@ public sealed class GetRecurringTransactionHandlerTests : IDisposable
             Amount = -120_000,
             Currency = "EUR",
             Title = "Rent",
-            Payee = "Landlord",
+            Payee = new Payee { WorkspaceId = workspace.Id, Name = "Landlord" },
             Description = "Flat 3",
             IntervalCount = 3,
             IntervalUnit = IntervalUnit.Months,

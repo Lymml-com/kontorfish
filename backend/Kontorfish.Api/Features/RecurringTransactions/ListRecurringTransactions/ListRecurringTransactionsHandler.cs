@@ -21,7 +21,12 @@ public sealed class ListRecurringTransactionsHandler(KontorfishDbContext db)
                 db.Accounts.Where(account => account.WorkspaceId == foundWorkspaceId),
                 recurring => recurring.AccountId,
                 account => account.Id,
-                (recurring, account) => new { Recurring = recurring, account.Name })
+                (recurring, account) => new
+                {
+                    Recurring = recurring,
+                    account.Name,
+                    Payee = recurring.Payee == null ? null : recurring.Payee.Name,
+                })
             .ToListAsync(cancellationToken);
         // Not in SQL, where the order of the titles would depend on the collation of the self-hoster's database.
         var active = found.Where(item => !item.Recurring.IsEnded).OrderBy(item => item.Recurring.NextDate);
@@ -37,7 +42,7 @@ public sealed class ListRecurringTransactionsHandler(KontorfishDbContext db)
                     new RecurringTransactionAccount(item.Recurring.AccountId, item.Name, item.Recurring.Currency),
                     item.Recurring.Amount,
                     item.Recurring.Title,
-                    item.Recurring.Payee,
+                    item.Payee,
                     item.Recurring.IntervalCount,
                     item.Recurring.IntervalUnit,
                     item.Recurring.NextDate,
