@@ -57,11 +57,12 @@ public sealed class RecurringPayeeIdTests(SharedApp sharedApp)
             var rule = await RecurringTransactionsApi.SetUpAsync(
                 browser, account, RecurringTransactionsApi.Weekly("Landlord", TransactionsApi.Today), ct);
             var landlord = await PayeesApi.FindIdAsync(browser, "Landlord", ct);
+            var version = await RecurringTransactionsApi.ReadVersionAsync(browser, rule, ct);
             using var renamed = await PayeesApi.RenameAsync(browser, landlord, "Agency", ct);
             Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
 
             using var saved = await RecurringTransactionsApi.PutAsync(
-                browser, rule, RecurringTransactionsApi.Edit(account, landlord, NextWeek, applyTo: null), ct);
+                browser, rule, RecurringTransactionsApi.Edit(account, landlord, NextWeek, applyTo: null), ct, version);
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
             Assert.Equal((landlord, "Agency"), PayeesApi.PayeeIn(await RecurringTransactionsApi.ReadAsync(browser, rule, ct)));

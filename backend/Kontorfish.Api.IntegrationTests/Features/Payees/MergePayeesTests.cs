@@ -96,10 +96,10 @@ public sealed class MergePayeesTests(SharedApp sharedApp)
 
             HttpResponseMessage[] rejected =
             [
-                await TransactionsApi.PutAsync(browser, transaction, PayeesApi.Expense(account, "Rwe"), ct, transactionVersion),
+                await TransactionsApi.PutAsync(browser, transaction, PayeesApi.Expense(account, id), ct, transactionVersion),
                 await TransactionsApi.DeleteAsync(browser, transaction, ct, transactionVersion),
                 await RecurringTransactionsApi.PutAsync(
-                    browser, rule, RecurringTransactionsApi.Edit(account, "Rwe", next), ct, ruleVersion),
+                    browser, rule, RecurringTransactionsApi.Edit(account, id, next), ct, ruleVersion),
                 await RecurringTransactionsApi.DeleteAsync(browser, rule, ct, ruleVersion),
             ];
 

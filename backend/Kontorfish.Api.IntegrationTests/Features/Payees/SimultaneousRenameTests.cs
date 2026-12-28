@@ -64,7 +64,6 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
         }
     }
 
-    /// <summary>The edit has locked its transaction or recurring transaction when the rename needs that, too.</summary>
     [Theory]
     [InlineData(null, "Rwe", false)]
     [InlineData(null, "Rwe", true)]
@@ -80,10 +79,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
         {
             var edited = await IdOfAsync(NameAsync(browser, account, before, recurring, ct), ct);
             await using var holder = await Database.OpenAsync(app, ct);
-            // Keeping the payee of a recurring transaction needs no lock on the payees, so hold the row itself for that.
-            await using var holding = recurring && before == after
-                ? await HoldRecurringTransactionAsync(holder, edited, ct)
-                : await HoldPayeesAsync(holder, app, account, ct);
+            await using var holding = await HoldPayeesAsync(holder, app, account, ct);
             var editing = EditAsync(browser, account, edited, after, recurring, ct);
             await holder.UntilWaitingAsync(ct, editing);
             var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
@@ -101,7 +97,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task An_edit_or_deletion_during_a_rename_is_outdated(bool deletes, bool recurring)
+    public async Task An_edit_or_deletion_during_a_rename_is_saved_and_the_old_name_does_not_come_back(bool deletes, bool recurring)
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser, account, payee) = await SetUpAsync(ct);
@@ -114,11 +110,39 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             await holder.UntilWaitingAsync(ct, renaming);
             var changing = deletes
                 ? DeleteAsync(browser, mention, recurring, ct)
-                : EditAsync(browser, account, mention, "Rwe", recurring, ct);
+                : SaveByIdAsync(browser, account, payee, mention, recurring, ct);
             await holder.UntilWaitingAsync(ct, renaming, changing);
             await holding.CommitAsync(ct);
 
-            Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], await StatusesAsync(renaming, changing));
+            Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent], await StatusesAsync(renaming, changing));
+            Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
+            await AssertMentionsAsync(app, payee, deletes ? 1 : 2, ct);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Saving_by_ID_during_a_rename_uses_the_renamed_payee(bool creates, bool recurring)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser, account, payee) = await SetUpAsync(ct);
+        using (browser)
+        {
+            var edited = creates ? (Guid?)null : await IdOfAsync(NameAsync(browser, account, "Edeka", recurring, ct), ct);
+            await using var holder = await Database.OpenAsync(app, ct);
+            await using var holding = await HoldPayeeAsync(holder, payee, ct);
+            var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
+            await holder.UntilWaitingAsync(ct, renaming);
+            var saving = SaveByIdAsync(browser, account, payee, edited, recurring, ct);
+            await holder.UntilWaitingAsync(ct, renaming, saving);
+            await holding.CommitAsync(ct);
+
+            Assert.Equal(
+                [HttpStatusCode.NoContent, creates ? HttpStatusCode.Created : HttpStatusCode.NoContent],
+                await StatusesAsync(renaming, saving));
             Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
             await AssertMentionsAsync(app, payee, 2, ct);
         }
@@ -150,7 +174,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task What_the_worker_creates_first_gets_the_new_name_too()
+    public async Task A_rename_does_not_wait_for_the_worker_and_what_it_creates_gets_the_new_name_too()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser, account, payee) = await SetUpAsync(ct);
@@ -160,18 +184,17 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             await using var worker = await Database.OpenAsync(app, ct);
             await using var creating = await worker.Database.BeginTransactionAsync(ct);
             await CreateDueTodayAsync(worker, rule, ct);
-            var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
-            await worker.UntilWaitingAsync(ct, renaming);
+
+            Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(PayeesApi.RenameAsync(browser, payee, "Rewe", ct)));
             await creating.CommitAsync(ct);
 
-            Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(renaming));
             Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
             await AssertMentionsAsync(app, payee, 3, ct);
         }
     }
 
     [Fact]
-    public async Task What_the_worker_creates_during_a_rename_is_created_once_with_the_new_name()
+    public async Task The_worker_does_not_wait_for_a_rename_and_what_it_creates_gets_the_new_name_too()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser, account, payee) = await SetUpAsync(ct);
@@ -183,100 +206,37 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
             await holder.UntilWaitingAsync(ct, renaming);
             await using var worker = await Database.OpenAsync(app, ct);
-            await using var creating = await worker.Database.BeginTransactionAsync(ct);
-            var due = CreateDueTodayAsync(worker, rule, ct);
-            await holder.UntilWaitingAsync(ct, renaming, due);
-            await holding.CommitAsync(ct);
-            await due;
-            await creating.CommitAsync(ct);
+            await using (var creating = await worker.Database.BeginTransactionAsync(ct))
+            {
+                await CreateDueTodayAsync(worker, rule, ct);
+                await creating.CommitAsync(ct);
+            }
 
-            Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(renaming));
-            var created = Assert.Single(
-                (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions,
-                transaction => transaction.GetProperty("title").GetString() == "Rent");
-            Assert.Equal("Rewe", PayeesApi.NameIn(created));
-            Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
-        }
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_mention_that_is_added_and_in_use_again_while_the_rename_waits_does_not_block_it(bool recurring)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (app, browser, account, payee) = await SetUpAsync(ct);
-        using (browser)
-        {
-            // The rename has already looked for mentions when it waits for this one.
-            var known = await PayeesApi.RecordAsync(browser, account, "Rwe", ct);
-            await using var holder = await Database.OpenAsync(app, ct);
-            await using var holding = await holder.Database.BeginTransactionAsync(ct);
-            await holder.LockSidesAsync(known, ct);
-            var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
             await holder.UntilWaitingAsync(ct, renaming);
-            var late = await IdOfAsync(NameAsync(browser, account, "Rwe", recurring, ct), ct);
-
-            // What an edit or the worker does: it locks what it changes, and an edit then needs the payees.
-            await using var user = await Database.OpenAsync(app, ct);
-            await using var changing = await user.Database.BeginTransactionAsync(ct);
-            if (recurring)
-            {
-                await CreateDueTodayAsync(user, late, ct);
-            }
-            else
-            {
-                await user.LockSidesAsync(late, ct);
-            }
-
             await holding.CommitAsync(ct);
-            await user.UntilWaitingAsync(ct, renaming);
-            await user.LockPayeesOfAccountAsync(account, ct);
-            await changing.CommitAsync(ct);
 
             Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(renaming));
             Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
-            await AssertMentionsAsync(app, payee, recurring ? 4 : 3, ct);
+            await AssertMentionsAsync(app, payee, 3, ct);
         }
     }
 
     [Fact]
-    public async Task Deleting_a_recurring_transaction_whose_transactions_name_the_payee_does_not_block_the_rename()
+    public async Task A_rename_does_not_wait_for_what_names_the_payee()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser, account, payee) = await SetUpAsync(ct);
         using (browser)
         {
-            var rule = await IdOfAsync(NameAsync(browser, account, "Landlord", true, ct), ct);
+            var transaction = await PayeesApi.RecordAsync(browser, account, "Rwe", ct);
+            var rule = await IdOfAsync(NameAsync(browser, account, "Rwe", true, ct), ct);
             await using var holder = await Database.OpenAsync(app, ct);
-            await using (var creating = await holder.Database.BeginTransactionAsync(ct))
-            {
-                await CreateDueAsync(holder, rule, TransactionsApi.Today.AddDays(-14), ct);
-                await creating.CommitAsync(ct);
-            }
+            await using var holding = await HoldRecurringTransactionAsync(holder, rule, ct);
+            await holder.LockSidesAsync(transaction, ct);
 
-            holder.ChangeTracker.Clear();
-            Guid[] created = [.. (await holder.CreatedBy(rule).Select(t => t.Id).ToListAsync(ct)).Order()];
-            Assert.Equal(3, created.Length);
-            // The rename locks them by ID. The database would unlink them in the order in which they were last saved.
-            foreach (var id in created.Reverse())
-            {
-                await PayeesApi.SetAsync(browser, id, account, "Rwe", ct);
-            }
+            Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(PayeesApi.RenameAsync(browser, payee, "Rewe", ct)));
 
-            await using var holding = await holder.Database.BeginTransactionAsync(ct);
-            await holder.LockSidesAsync(created[1], ct);
-            var renaming = PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
-            await holder.UntilWaitingAsync(ct, renaming);
-            var deleting = RecurringTransactionsApi.DeleteAsync(browser, rule, ct);
-            await holder.UntilWaitingAsync(ct, renaming, deleting);
-            await holding.CommitAsync(ct);
-
-            Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent], await StatusesAsync(renaming, deleting));
             Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
-            Assert.All(
-                (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions,
-                transaction => Assert.Equal("Rewe", PayeesApi.NameIn(transaction)));
         }
     }
 
@@ -347,10 +307,12 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             {
                 var (now, first, second) = ((await ReadNameAsync(browser, payee, ct))!, $"A{round}", $"B{round}");
                 var edited = await PayeesApi.RecordAsync(browser, account, now, ct);
+                var kept = await PayeesApi.RecordAsync(browser, account, now, ct);
                 var deleted = await PayeesApi.RecordAsync(browser, account, now, ct);
                 var weekly = RecurringTransactionsApi.Weekly(now, next);
                 var due = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
                 var editedRule = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
+                var keptRule = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
                 var deletedRule = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
                 await db.RecurringTransactions.Where(r => r.Id == due)
                     .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);
@@ -364,6 +326,9 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
                     PayeesApi.RenameAsync(browser, payee, first, ct),
                     PayeesApi.RenameAsync(browser, payee, second, ct),
                     PayeesApi.RenameAsync(browser, other, second, ct));
+                var keeping = Task.WhenAll(
+                    SaveByIdAsync(browser, account, payee, kept, false, ct),
+                    SaveByIdAsync(browser, account, payee, keptRule, true, ct));
                 var naming = Task.WhenAll(
                     NameAsync(browser, account, now, false, ct),
                     NameAsync(browser, account, first, false, ct),
@@ -375,6 +340,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
                 Assert.All(await changing, response => Assert.True(
                     response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.Conflict or HttpStatusCode.BadRequest,
                     $"{response}"));
+                Assert.All(await keeping, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
                 await working;
                 Assert.Equal(1, await db.CreatedBy(due).CountAsync(ct));
                 Assert.False(await db.Transactions.AnyAsync(t => t.PayeeId == null, ct));
@@ -400,8 +366,8 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
     }
 
     /// <summary>
-    /// Checks how many mentions the payee has and that its rename counted as a change to every one: PostgreSQL gives all rows
-    /// that one database transaction has changed the same version.
+    /// Checks how many mentions the payee has and that its rename changed none of them: PostgreSQL gives all rows that one
+    /// database transaction has changed the same version.
     /// </summary>
     private static async Task AssertMentionsAsync(DistributedApplication app, Guid payee, int count, CancellationToken ct)
     {
@@ -412,6 +378,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             .. await db.Transactions.Where(t => t.PayeeId == payee).Select(t => t.Version).ToListAsync(ct),
             .. await db.RecurringTransactions.Where(r => r.PayeeId == payee).Select(r => r.Version).ToListAsync(ct),
         ];
-        Assert.Equal(Enumerable.Repeat(version, count), versions);
+        Assert.Equal(count, versions.Length);
+        Assert.DoesNotContain(version, versions);
     }
 }

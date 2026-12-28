@@ -27,8 +27,10 @@ public sealed class RenamePayeeHandler(KontorfishDbContext db)
             return new InvalidInput(nameError);
         }
 
-        // Waits for overlapping changes, after which the version or the name's owner can be another one.
-        await using var transaction = await db.BeginWithLockedMentionsAsync(before.WorkspaceId, [payeeId], cancellationToken);
+        // Waits for overlapping changes, after which the version or the name's owner can be another one. What names the payee
+        // stays as it is and needs no lock (ADR 0021).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockPayeesAsync([before.WorkspaceId], cancellationToken);
         if (await FindAsync(db.Payees, payeeId, cancellationToken) is not { } current)
         {
             // Its last mention has been removed since.
@@ -49,7 +51,6 @@ public sealed class RenamePayeeHandler(KontorfishDbContext db)
         await db.Payees
             .Where(payee => payee.Id == payeeId)
             .ExecuteUpdateAsync(update => update.SetProperty(payee => payee.Name, name), cancellationToken);
-        await db.MarkMentionsAsChangedAsync(payeeId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }

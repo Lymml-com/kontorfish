@@ -24,11 +24,14 @@ internal static class OverlappingRequests
         return holding;
     }
 
-    /// <summary>Stops a rename or merge of the payee when it has taken all its locks and saves the name or deletes the payee.</summary>
+    /// <summary>
+    /// Stops a rename or merge of the payee when it has taken all its locks and saves the name or deletes the payee. Like a
+    /// rename, it doesn't stop the worker from creating what names the payee.
+    /// </summary>
     public static async Task<IDbContextTransaction> HoldPayeeAsync(KontorfishDbContext holder, Guid payee, CancellationToken ct)
     {
         var holding = await holder.Database.BeginTransactionAsync(ct);
-        await holder.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Payees" WHERE "Id" = {payee} FOR UPDATE""", ct);
+        await holder.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Payees" WHERE "Id" = {payee} FOR NO KEY UPDATE""", ct);
         return holding;
     }
 
