@@ -21,7 +21,7 @@ import {
   withState,
 } from '@ngrx/signals';
 
-/** A payee with what went to it and came from it up to today, for each currency. */
+/** A payee with what went to it and came from it up to today, for each currency, and the recurring transactions that name it. */
 export type PayeeOverview = GetPayeeOverviewResponse;
 
 /** A payee's page. */

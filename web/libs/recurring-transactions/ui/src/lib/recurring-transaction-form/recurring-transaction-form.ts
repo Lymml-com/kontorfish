@@ -22,6 +22,8 @@ import {
   injectConfirm,
   injectInputErrorMessage,
   injectTranslate,
+  IntervalUnit,
+  intervalUnits,
   InputErrorView,
   MoneyFormat,
   OtherAccountView,
@@ -31,7 +33,6 @@ import {
   PayeeValue,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { intervalUnits, IntervalUnitView } from '../interval-unit';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
 /** An Account that the recurring transaction can belong to. */
@@ -49,7 +50,7 @@ export interface RecurringTransactionFormValue extends PayeeValue {
   description: string;
   /** `null` if it is missing or not a whole number. */
   intervalCount: number | null;
-  intervalUnit: IntervalUnitView;
+  intervalUnit: IntervalUnit;
   /** The first date of a new one, otherwise the next date. A calendar day, such as `2026-12-31`. */
   date: string | null;
   endDate: string | null;
@@ -65,7 +66,7 @@ export interface EditedRecurringTransactionView {
   otherAccount?: OtherAccountView | null;
   description: string | null;
   intervalCount: number;
-  intervalUnit: IntervalUnitView;
+  intervalUnit: IntervalUnit;
   nextDate: string;
   endDate: string | null;
 }
@@ -225,7 +226,7 @@ export class RecurringTransactionForm {
       otherAccountId: entered.otherAccountId,
       description: entered.description,
       intervalCount: Number.isSafeInteger(count) ? count : null,
-      intervalUnit: entered.intervalUnit as IntervalUnitView,
+      intervalUnit: entered.intervalUnit as IntervalUnit,
       date: entered.date || null,
       endDate: entered.endDate || null,
     });

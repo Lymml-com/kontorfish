@@ -14,6 +14,7 @@ const rewe = {
   id: 'p',
   name: 'Rewe',
   totals: [{ currency: 'EUR', expenses: 1290, income: 300 }],
+  recurringTransactions: [],
 };
 
 describe('PayeePageStore', () => {
