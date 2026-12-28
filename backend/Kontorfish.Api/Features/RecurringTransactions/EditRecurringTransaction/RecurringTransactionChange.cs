@@ -96,6 +96,7 @@ public static class RecurringTransactionChange
                 }
 
                 await OverwriteTextsAsync(created, before.Texts, after.Texts, cancellationToken);
+                await OverwriteTextsAsync(db.OtherSidesOf(created), before.Texts, after.Texts, cancellationToken);
             }
         }
 
@@ -127,20 +128,20 @@ public static class RecurringTransactionChange
     }
 
     /// <summary>
-    /// Sets only what the edit changes, so that other corrections stay. The other side of a transfer keeps its own texts.
+    /// Sets only what the edit changes, so that other corrections stay. The caller has locked the transactions.
     /// </summary>
     private static async Task OverwriteTextsAsync(
-        IQueryable<Transaction> created, TransactionTexts before, TransactionTexts after, CancellationToken cancellationToken)
+        IQueryable<Transaction> transactions, TransactionTexts before, TransactionTexts after, CancellationToken cancellationToken)
     {
         if (after.Title != before.Title)
         {
-            await created.ExecuteUpdateAsync(
+            await transactions.ExecuteUpdateAsync(
                 update => update.SetProperty(transaction => transaction.Title, after.Title), cancellationToken);
         }
 
         if (after.Description != before.Description)
         {
-            await created.ExecuteUpdateAsync(
+            await transactions.ExecuteUpdateAsync(
                 update => update.SetProperty(transaction => transaction.Description, after.Description), cancellationToken);
         }
     }
