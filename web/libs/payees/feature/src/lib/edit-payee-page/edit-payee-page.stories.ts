@@ -1,4 +1,5 @@
 import preview from '#storybook/preview';
+import { signal } from '@angular/core';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -8,22 +9,24 @@ import {
   getGetPayeeMockHandler,
   getGetPayeeMockHandler404,
   getListPayeesWithMentionsMockHandler,
-  getMergePayeesMockHandler409,
-  getRenamePayeeMockHandler400,
 } from '@kontorfish/payees/api-client/mocks';
-import { PayeesStore } from '@kontorfish/payees/data-access';
+import {
+  OpenedPayee,
+  Payee,
+  PayeeMergeOffer,
+  PayeesStore,
+} from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
-import { provideApi } from '@kontorfish/shared/data-access';
+import { EditError, provideApi } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { EditPayeePage } from './edit-payee-page';
 
 const params = { payeeId: '1' };
 
-/** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 const meta = preview.meta({
   title: 'Payees/EditPayeePage',
   component: EditPayeePage,
@@ -31,7 +34,6 @@ const meta = preview.meta({
     applicationConfig({
       providers: [
         provideRouter([]),
-        provideApi(),
         provideTranslations(() => 'en', sharedTranslations, payeesTranslations),
         {
           provide: ActivatedRoute,
@@ -42,25 +44,79 @@ const meta = preview.meta({
         },
       ],
     }),
-    moduleMetadata({ providers: [PayeesStore] }),
   ],
 });
 
-const payee = { id: '1', name: 'Rwe', version: 7 };
+const payee: OpenedPayee = { id: '1', name: 'Rwe', version: 7 };
+const listed: Payee = {
+  ...payee,
+  transactionCount: 3,
+  recurringTransactionCount: 1,
+};
+const rewe: Payee = {
+  id: '2',
+  name: 'Rewe',
+  transactionCount: 5,
+  recurringTransactionCount: 0,
+  version: 8,
+};
+
+/** Stands in for PayeesStore: another payee has every new name, and someone else has changed one before each merge. */
+function fakePayeesStore() {
+  const offeredMerge = signal<PayeeMergeOffer | undefined>(undefined);
+  const editErrors = signal<EditError[]>([]);
+  const mergeErrors = signal<EditError[]>([]);
+  const reset = () => {
+    offeredMerge.set(undefined);
+    editErrors.set([]);
+    mergeErrors.set([]);
+  };
+  return {
+    status: signal('loaded' as const).asReadonly(),
+    payees: signal([rewe, listed]).asReadonly(),
+    openedStatus: signal('loaded' as const).asReadonly(),
+    opened: signal(payee).asReadonly(),
+    saving: signal(false).asReadonly(),
+    offeredMerge,
+    editErrors,
+    mergeErrors,
+    load: fn(),
+    unload: fn(),
+    open: fn(reset),
+    rename: fn(async () => {
+      reset();
+      editErrors.set([
+        {
+          reason: 'invalidInput',
+          code: 'name.takenByPayee',
+          params: { id: rewe.id, name: rewe.name },
+        },
+      ]);
+      offeredMerge.set({ payee: listed, kept: rewe });
+      return false;
+    }),
+    askToMerge: fn(() => offeredMerge.set({ payee: listed, kept: rewe })),
+    declineMerge: fn(() => offeredMerge.set(undefined)),
+    merge: fn(async () => {
+      reset();
+      mergeErrors.set([{ reason: 'outdated' }]);
+      return false;
+    }),
+  };
+}
+
+const withFakeStore = (store: ReturnType<typeof fakePayeesStore>) =>
+  moduleMetadata({ providers: [{ provide: PayeesStore, useValue: store }] });
+
+/** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
+const withApi = [
+  applicationConfig({ providers: [provideApi()] }),
+  moduleMetadata({ providers: [PayeesStore] }),
+];
+
 /** Has to come before the handler for one payee, whose address also matches the list's. */
 const listHandler = () =>
-  getListPayeesWithMentionsMockHandler({
-    payees: [
-      { ...payee, transactionCount: 3, recurringTransactionCount: 1 },
-      {
-        id: '2',
-        name: 'Rewe',
-        transactionCount: 5,
-        recurringTransactionCount: 0,
-        version: 8,
-      },
-    ],
-  });
+  getListPayeesWithMentionsMockHandler({ payees: [listed, rewe] });
 
 /** The dialog is hidden a moment before the page hears of the answer and removes it. */
 const dialogRemoved = (canvas: ReturnType<typeof within>) =>
@@ -70,6 +126,7 @@ const dialogRemoved = (canvas: ReturnType<typeof within>) =>
 
 /** The page says so and keeps what was entered, and the focus. */
 export const ChangedMeanwhile = meta.story({
+  decorators: withApi,
   beforeEach: ({ msw }) => {
     msw.use(
       listHandler(),
@@ -97,15 +154,11 @@ export const ChangedMeanwhile = meta.story({
   },
 });
 
+const mergingStore = fakePayeesStore();
+
 /** Cancelled first, then confirmed. Someone else has changed one of the payees. */
 export const Merge = meta.story({
-  beforeEach: ({ msw }) => {
-    msw.use(
-      listHandler(),
-      getGetPayeeMockHandler(payee),
-      getMergePayeesMockHandler409(),
-    );
-  },
+  decorators: [withFakeStore(mergingStore)],
   play: async ({ canvas, userEvent }) => {
     const choice = await canvas.findByLabelText('Payee to keep');
     await expect(
@@ -124,6 +177,7 @@ export const Merge = meta.story({
       within(dialog).getByRole('button', { name: 'Cancel' }),
     );
     await dialogRemoved(canvas);
+    await expect(mergingStore.merge).not.toHaveBeenCalled();
     await expect(merge).toHaveFocus();
     await expect(choice).toHaveValue('2');
     await expect(canvas.queryByRole('alert')).toBeNull();
@@ -135,6 +189,10 @@ export const Merge = meta.story({
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       'One of the two payees has been changed in the meantime, so nothing was merged.',
     );
+    await expect(mergingStore.merge).toHaveBeenCalledExactlyOnceWith(
+      listed,
+      rewe,
+    );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(choice).toHaveValue('2');
     await expect(merge).toHaveFocus();
@@ -143,6 +201,7 @@ export const Merge = meta.story({
 
 /** The list is loaded again, because the payees may have been merged. */
 export const MergeWithoutAnswer = meta.story({
+  decorators: withApi,
   beforeEach: ({ msw }) => {
     msw.use(
       listHandler(),
@@ -171,25 +230,11 @@ export const MergeWithoutAnswer = meta.story({
   },
 });
 
+const renamingStore = fakePayeesStore();
+
 /** With the keyboard alone: cancelled first, then confirmed. Someone else has changed one of the payees. */
 export const NameTaken = meta.story({
-  beforeEach: ({ msw }) => {
-    msw.use(
-      listHandler(),
-      getGetPayeeMockHandler(payee),
-      getRenamePayeeMockHandler400({
-        errors: [
-          {
-            pointer: '#/name',
-            code: 'name.takenByPayee',
-            params: { id: '2', name: 'Rewe' },
-            detail: 'There is already a payee called Rewe.',
-          },
-        ],
-      }),
-      getMergePayeesMockHandler409(),
-    );
-  },
+  decorators: [withFakeStore(renamingStore)],
   play: async ({ canvas, userEvent }) => {
     // What was wrong with the other way to merge must not hide what happens here.
     await userEvent.click(
@@ -206,6 +251,10 @@ export const NameTaken = meta.story({
     const save = canvas.getByRole('button', { name: 'Save' });
     await expect(save).toHaveFocus();
     await userEvent.keyboard('{Enter}');
+    await expect(renamingStore.rename).toHaveBeenCalledExactlyOnceWith('1', {
+      name: ' rewe',
+      version: 7,
+    });
     const question = { name: 'Merge “Rwe” into “Rewe”?' };
     const dialog = await canvas.findByRole('dialog', question);
     await expect(dialog).toHaveAccessibleDescription(
@@ -219,6 +268,7 @@ export const NameTaken = meta.story({
 
     await userEvent.keyboard('{Enter}');
     await dialogRemoved(canvas);
+    await expect(renamingStore.merge).not.toHaveBeenCalled();
     await expect(save).toHaveFocus();
     await expect(name).toHaveValue(' rewe');
     await expect(canvas.getByRole('alert')).toHaveTextContent(
@@ -235,6 +285,10 @@ export const NameTaken = meta.story({
         'One of the two payees has been changed in the meantime, so nothing was merged.',
       ),
     );
+    await expect(renamingStore.merge).toHaveBeenCalledExactlyOnceWith(
+      listed,
+      rewe,
+    );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(name).toHaveValue(' rewe');
     await expect(save).toHaveFocus();
@@ -242,6 +296,7 @@ export const NameTaken = meta.story({
 });
 
 export const MissingFromApi = meta.story({
+  decorators: withApi,
   beforeEach: ({ msw }) => {
     msw.use(listHandler(), getGetPayeeMockHandler404());
   },
