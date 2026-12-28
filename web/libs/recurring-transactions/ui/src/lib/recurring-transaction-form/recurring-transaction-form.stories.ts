@@ -11,6 +11,15 @@ import {
 
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const yen = { id: '2', name: 'Yen', currency: 'JPY' };
+const savings = { id: '3', name: 'Savings', currency: 'EUR' };
+const visa = { id: '4', name: 'Visa', currency: 'EUR' };
+
+const withoutOtherAccount = expect.not.objectContaining({
+  otherAccountId: expect.anything(),
+});
+
+const existing = 'This payee already exists.';
+const isNew = 'This is a new payee.';
 
 const meta = preview.meta({
   title: 'RecurringTransactions/RecurringTransactionForm',
@@ -84,18 +93,162 @@ export const Expense = meta.story({
   },
 });
 
-/** A recurring transaction can't be a transfer, so another Account's name is only text. */
-export const PayeeWithoutAccounts = meta.story({
-  args: { accounts: [wallet, { ...wallet, id: '3', name: 'Savings' }] },
+/** Instead of a payee, one of the other Accounts with the same currency can be picked, and the form says what that does. */
+export const PickedAccount = meta.story({
+  args: { accounts: [wallet, savings, yen], payees: ['Rewe'] },
   play: async ({ args, canvas, userEvent }) => {
-    const payee = canvas.getByRole('textbox', { name: 'Payee' });
-    await userEvent.type(payee, 'Sav');
-    await expect(canvas.queryByRole('listbox')).toBeNull();
-    await userEvent.type(payee, 'ings');
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await expect(payee).toHaveAccessibleDescription(
+      /^Optional\. For a transfer, type or pick one of your Accounts\.\s*$/,
+    );
+    await userEvent.type(canvas.getByLabelText('Amount'), '50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Savings plan');
+    await userEvent.click(payee);
+    await expect(
+      within(canvas.getByRole('listbox'))
+        .getAllByRole('option')
+        .map((option) => option.textContent?.trim()),
+    ).toEqual(['Savings', 'Rewe']);
+    await userEvent.click(
+      within(canvas.getByRole('listbox')).getByRole('option', {
+        name: 'Savings',
+      }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This makes transfers: each day it is due, Kontorfish also adds a transaction with the opposite amount to “Savings”.',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      accountId: '1',
+      amount: -5000,
+      title: 'Savings plan',
+      payee: '',
+      otherAccountId: '3',
+      description: '',
+      intervalCount: 1,
+      intervalUnit: 'months',
+      date: '2026-12-31',
+      endDate: null,
+    });
+  },
+});
+
+/** Typing the name of an Account is the same as picking it, also for income. */
+export const TypedAccount = meta.story({
+  args: { accounts: [wallet, savings], payees: ['Rewe'] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.click(canvas.getByLabelText('Income'));
+    await userEvent.type(canvas.getByLabelText('Amount'), '50');
+    await userEvent.type(payee, 'savings');
+    await expect(status).toHaveTextContent('to “Savings”.');
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        amount: 5000,
+        payee: '',
+        otherAccountId: '3',
+      }),
+    );
+
+    await userEvent.type(payee, ' bank');
+    await expect(status).toHaveTextContent(isNew);
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: 'savings bank' }),
+    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
+  },
+});
+
+/** A payee can have the name of an Account. Picking it means the payee. */
+export const PickedPayeeNamedLikeAnAccount = meta.story({
+  args: { accounts: [wallet, savings], payees: ['Savings'] },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'Payees' })).getByRole(
+        'option',
+        { name: 'Savings' },
+      ),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ payee: 'Savings' }),
+    );
+    await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
+  },
+});
+
+export const PickedPayee = meta.story({
+  args: { payees: ['Rewe', 'Landlord'] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    await userEvent.type(payee, 'land');
+    await userEvent.click(canvas.getByRole('option', { name: 'Landlord' }));
+    await expect(payee).toHaveValue('Landlord');
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Landlord' }),
+    );
+  },
+});
+
+/** Typing an existing payee's name is the same as picking it, whatever the case. */
+export const TypedPayee = meta.story({
+  args: { payees: ['Rewe', 'Landlord'] },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.type(payee, 'rewe');
+    await expect(status).toHaveTextContent(existing);
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(existing),
+    );
+    await expect(canvasElement.querySelector('svg')).toBeVisible();
+
+    await userEvent.type(payee, 'e');
+    await expect(status).toHaveTextContent(isNew);
+    await expect(canvasElement.querySelector('svg')).toBeVisible();
+  },
+});
+
+/** Enter picks the active suggestion, and submits the form only without one. */
+export const PayeeByKeyboard = meta.story({
+  args: { payees: ['Rewe', 'Landlord'] },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    payee.focus();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    await expect(payee).toHaveValue('Landlord');
+    await expect(args.submitted).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Enter}');
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Landlord' }),
+    );
+  },
+});
+
+/** Any text is accepted, and none is called new. */
+export const PayeesNotLoaded = meta.story({
+  args: { payees: null },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: 'Payee' }),
+      'Landlord',
+    );
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payee: 'Landlord' }),
     );
   },
 });
@@ -132,8 +285,6 @@ export const IncomeInAnotherCurrency = meta.story({
   },
 });
 
-const savings = { id: '3', name: 'Savings', currency: 'EUR' };
-
 const salary: EditedRecurringTransactionView = {
   account: savings,
   amount: 250000,
@@ -148,11 +299,17 @@ const salary: EditedRecurringTransactionView = {
 
 /** It starts with everything that was saved. */
 export const Edit = meta.story({
-  args: { accounts: [wallet, savings], recurringTransaction: salary },
+  args: {
+    accounts: [wallet, savings],
+    payees: ['Rewe', 'Employer'],
+    recurringTransaction: salary,
+  },
   play: async ({ args, canvas, userEvent }) => {
     await expect(
       canvas.getByRole('heading', { name: 'Edit recurring transaction' }),
     ).toBeVisible();
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('Employer');
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
     await expect(canvas.queryByLabelText('First date')).toBeNull();
     await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-02-28');
     await expect(canvas.getByLabelText('End date')).toHaveAccessibleDescription(
@@ -201,6 +358,134 @@ export const EditWithoutOptionalFields = meta.story({
     for (const label of ['Payee', 'Description', 'End date']) {
       await expect(canvas.getByLabelText(label)).toHaveValue('');
     }
+  },
+});
+
+const createdStay =
+  'Transactions that it has already created stay as they are.';
+
+const plan: EditedRecurringTransactionView = {
+  ...salary,
+  payee: null,
+  otherAccount: { id: '1', name: 'Wallet' },
+};
+
+/** An existing one can start to make transfers. */
+export const EditPayeeToAccount = meta.story({
+  args: {
+    accounts: [savings, wallet, yen],
+    payees: ['Employer', 'Wallet'],
+    recurringTransaction: salary,
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    const status = canvas.getByRole('status');
+    await expect(status).not.toHaveTextContent(createdStay);
+    await userEvent.click(payee);
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'Your Accounts' })).getByRole(
+        'option',
+        { name: 'Wallet' },
+      ),
+    );
+    await expect(status).toHaveTextContent(
+      `This makes transfers: each day it is due, Kontorfish also adds a transaction with the opposite amount to “Wallet”. ${createdStay}`,
+    );
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(createdStay),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        accountId: '3',
+        payee: '',
+        otherAccountId: '1',
+      }),
+    );
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+  },
+});
+
+/** It starts with its other Account, which can become a different one, a payee or nothing. */
+export const EditTransfer = meta.story({
+  args: {
+    accounts: [savings, wallet, visa],
+    payees: ['Rewe'],
+    recurringTransaction: plan,
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    const status = canvas.getByRole('status');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(payee).toHaveValue('Wallet');
+    await expect(status).toHaveTextContent('to “Wallet”.');
+    await expect(status).not.toHaveTextContent(createdStay);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '', otherAccountId: '1' }),
+    );
+
+    await userEvent.clear(payee);
+    await expect(status).toHaveTextContent(
+      `Without one of your Accounts, this makes no more transfers. ${createdStay}`,
+    );
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '' }),
+    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
+
+    await userEvent.type(payee, 'visa');
+    await expect(status).toHaveTextContent(`to “Visa”. ${createdStay}`);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+    );
+
+    await userEvent.type(payee, ' bank');
+    await expect(status).toHaveTextContent(createdStay);
+    await expect(status).toHaveTextContent(isNew);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: 'visa bank' }),
+    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
+
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'wallet');
+    await expect(status).toHaveTextContent('to “Wallet”.');
+    await expect(status).not.toHaveTextContent(createdStay);
+  },
+});
+
+export const EditTransferInGerman = meta.story({
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideTranslations(
+          () => 'de',
+          sharedTranslations,
+          recurringTransactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    accounts: [savings, wallet, visa],
+    recurringTransaction: plan,
+  },
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Zahlungspartner');
+    const status = canvas.getByRole('status');
+    await userEvent.clear(payee);
+    await expect(status).toHaveTextContent(
+      'Ohne eines deiner Konten entstehen damit keine Umbuchungen mehr. Transaktionen, die sie schon erstellt hat, bleiben, wie sie sind.',
+    );
+    await userEvent.type(payee, 'Visa');
+    await expect(status).toHaveTextContent(
+      'Damit entstehen Umbuchungen: An jedem Tag, an dem sie fällig ist, erfasst Kontorfish auch in „Visa“ eine Transaktion, mit umgekehrtem Betrag. Transaktionen, die sie schon erstellt hat, bleiben, wie sie sind.',
+    );
   },
 });
 
@@ -315,6 +600,19 @@ export const Rejected = meta.story({
       { reason: 'invalidInput', code: 'title.missing', params: {} },
       { reason: 'invalidInput', code: 'title.tooLong', params: { max: 100 } },
       { reason: 'invalidInput', code: 'payee.tooLong', params: { max: 100 } },
+      { reason: 'invalidInput', code: 'otherAccount.same', params: {} },
+      { reason: 'invalidInput', code: 'otherAccount.unknown', params: {} },
+      {
+        reason: 'invalidInput',
+        code: 'otherAccount.otherWorkspace',
+        params: {},
+      },
+      {
+        reason: 'invalidInput',
+        code: 'otherAccount.otherCurrency',
+        params: {},
+      },
+      { reason: 'invalidInput', code: 'payee.withOtherAccount', params: {} },
       {
         reason: 'invalidInput',
         code: 'description.tooLong',
@@ -373,6 +671,11 @@ export const Rejected = meta.story({
       'Enter a title.',
       'The title can have at most 100 characters.',
       'The payee can have at most 100 characters.',
+      'A transfer needs two different Accounts. Pick another one.',
+      "The Account you picked doesn't exist any more. Pick another one.",
+      'The Account you picked is in another Workspace. Pick another one.',
+      'The Account you picked has another currency. Pick another one.',
+      'Enter a payee or pick an Account, not both.',
       'The description can have at most 5000 characters.',
       'Enter the interval as a whole number.',
       'The number in the interval has to be from 1 to 100.',

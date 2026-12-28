@@ -16,6 +16,7 @@
     "build-storybook": {
       "executor": "@storybook/angular-vite:build-storybook",
       "cache": true,
+      "inputs": ["default", "^default", "{workspaceRoot}/libs/**/*"],
       "outputs": ["{options.outputDir}"],
       "options": {
         "configDir": "storybook/.storybook",
@@ -32,7 +33,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^default"],
+      "inputs": ["default", "^default", "{workspaceRoot}/libs/**/*"],
       "options": {
         "command": "tsc -p storybook/tsconfig.json --noEmit"
       }

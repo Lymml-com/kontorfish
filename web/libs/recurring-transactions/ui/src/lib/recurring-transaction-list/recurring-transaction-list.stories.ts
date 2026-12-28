@@ -15,6 +15,7 @@ const rent: RecurringTransactionView = {
   amount: -120000,
   title: 'Rent',
   payee: 'Landlord',
+  otherAccount: null,
   intervalCount: 1,
   intervalUnit: 'months',
   nextDate: '2027-01-31',
@@ -114,6 +115,45 @@ export const ActiveAndEnded = meta.story({
     ).toHaveAttribute(
       'href',
       expect.stringMatching(/\/recurring-transactions\/new$/),
+    );
+  },
+});
+
+/** Instead of a payee, a transfer shows where the money goes or comes from, which leads to that Account. */
+export const Transfers = meta.story({
+  args: {
+    recurringTransactions: [
+      {
+        ...rent,
+        title: 'Savings plan',
+        payee: null,
+        otherAccount: { id: '7', name: 'Savings' },
+      },
+      {
+        ...rent,
+        id: '2',
+        amount: 5000,
+        title: 'Pocket money',
+        payee: null,
+        otherAccount: { id: '8', name: 'Wallet' },
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      cells(canvas.getByRole('table')).map(([what, , account]) => [
+        what,
+        account,
+      ]),
+    ).toEqual([
+      ['Savings plan → Savings', 'Checking'],
+      ['Pocket money ← Wallet', 'Checking'],
+    ]);
+    await expect(canvas.getByRole('img', { name: 'To' })).toBeVisible();
+    await expect(canvas.getByRole('img', { name: 'From' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Savings' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/accounts\/7$/),
     );
   },
 });

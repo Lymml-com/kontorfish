@@ -1,19 +1,21 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.RecurringTransactions;
+using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
 using Kontorfish.Api.IntegrationTests.Features.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 
 /// <summary>
-/// The payees of transactions that a recurring one creates. It keeps its own payee as text (ADR 0018). For the worker, see
-/// <see cref="WorkerTests"/>.
+/// The payees that recurring transactions name (ADR 0019), and those of the transactions they create. For the worker, see
+/// <see cref="WorkerTests"/>, for overlapping requests <see cref="SimultaneousPayeeTests"/>.
 /// </summary>
 public sealed class RecurringPayeeTests(SharedApp sharedApp)
 {
     [Fact]
-    public async Task What_it_creates_when_saved_uses_the_existing_payee_and_never_makes_a_transfer()
+    public async Task Setting_one_up_finds_its_payee_or_creates_it_at_once_and_never_makes_a_transfer()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -23,16 +25,22 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
             await PayeesApi.RecordAsync(browser, savings, "Landlord", ct);
 
-            await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("LANDLORD", TransactionsApi.Today), ct);
-            await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("savings", TransactionsApi.Today), ct);
-            // Until it creates something, its payee is only text.
-            await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("Later", TransactionsApi.Today.AddDays(1)), ct);
+            foreach (var (payee, firstDate) in new[]
+            {
+                ("LANDLORD", TransactionsApi.Today),
+                ("savings", TransactionsApi.Today),
+                (" Later ", TransactionsApi.Today.AddDays(1)),
+                ("LATER", TransactionsApi.Today.AddDays(1)),
+            })
+            {
+                await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly(payee, firstDate), ct);
+            }
 
             Assert.Equal(["Landlord", "savings"], await PayeesOfAsync(browser, account, ct));
             Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);
-            Assert.Equal(["Landlord", "savings"], await PayeesApi.ListAsync(app, ct));
+            Assert.Equal(["Landlord", "Later", "savings"], await PayeesApi.ListAsync(app, ct));
             Assert.Equal(
-                ["LANDLORD", "Later", "savings"],
+                ["Landlord", "Later", "Later", "savings"],
                 (await RecurringTransactionsApi.ListAsync(browser, ct)).Select(r => r.GetProperty("payee").GetString()).Order(StringComparer.Ordinal));
         }
     }
@@ -62,8 +70,148 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
         }
     }
 
+    [Theory]
+    [InlineData(" LANDLORD ", "Landlord", "Landlord", "Bank")]
+    [InlineData("BANK", "Bank", "Bank")]
+    [InlineData("Agency", "Agency", "Agency", "Bank")]
+    [InlineData(null, null, "Bank")]
+    public async Task Changing_the_payee_before_the_first_due_day_also_finds_or_creates_it_and_deletes_the_old_one(
+        string? payee, string? shown, params string[] left)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            await PayeesApi.RecordAsync(browser, account, "Bank", ct);
+            var next = TransactionsApi.Today.AddDays(7);
+            var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("Landlord", next), ct);
+
+            using var saved = await RecurringTransactionsApi.PutAsync(browser, rule, EditWithoutChoice(account, payee, next), ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+            Assert.Equal(shown, (await RecurringTransactionsApi.ReadAsync(browser, rule, ct)).GetProperty("payee").GetString());
+            Assert.Equal(left.Order(StringComparer.Ordinal), await PayeesApi.ListAsync(app, ct));
+        }
+    }
+
     [Fact]
-    public async Task A_new_payee_for_all_creates_none_if_there_are_only_transfers()
+    public async Task Another_spelling_of_the_same_payee_is_no_change_that_needs_a_choice()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var rule = await RecurringTransactionsApi.SetUpAsync(
+                browser, account, RecurringTransactionsApi.Weekly("Ökoladen", TransactionsApi.Today), ct);
+
+            using var saved = await RecurringTransactionsApi.PutAsync(
+                browser, rule, EditWithoutChoice(account, "ÖKOLADEN", TransactionsApi.Today.AddDays(7)), ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+            Assert.Equal(["Ökoladen"], await PayeesApi.ListAsync(app, ct));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_payee_stays_until_neither_a_transaction_nor_a_recurring_one_names_it(bool ended)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var rule = await RecurringTransactionsApi.SetUpAsync(
+                browser, account, RecurringTransactionsApi.Weekly("Landlord", TransactionsApi.Today.AddDays(7)), ct);
+            if (ended)
+            {
+                await using var db = await Database.OpenAsync(app, ct);
+                await db.RecurringTransactions.ExecuteUpdateAsync(update => update.SetProperty(r => r.EndDate, TransactionsApi.Today), ct);
+            }
+
+            // Editing and deleting are the two ways to remove a transaction's mention.
+            var edited = await PayeesApi.RecordAsync(browser, account, "Landlord", ct);
+            await PayeesApi.SetAsync(browser, edited, account, null, ct);
+            await DeleteTransactionAsync(await PayeesApi.RecordAsync(browser, account, "Landlord", ct));
+            Assert.Equal(["Landlord"], await PayeesApi.ListAsync(app, ct));
+
+            var last = await PayeesApi.RecordAsync(browser, account, "Landlord", ct);
+            using var deleted = await RecurringTransactionsApi.DeleteAsync(browser, rule, ct);
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            Assert.Equal("Landlord", await PayeesApi.ReadAsync(browser, last, ct));
+
+            await DeleteTransactionAsync(last);
+            Assert.Empty(await PayeesApi.ListAsync(app, ct));
+        }
+
+        async Task DeleteTransactionAsync(Guid id)
+        {
+            using var response = await TransactionsApi.DeleteAsync(browser, id, ct);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_one_that_names_a_payee_deletes_it_unless_the_deletion_is_rejected()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var weekly = RecurringTransactionsApi.Weekly("Landlord", TransactionsApi.Today.AddDays(7));
+            var first = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
+            var last = await RecurringTransactionsApi.SetUpAsync(browser, account, weekly, ct);
+
+            using var deleted = await RecurringTransactionsApi.DeleteAsync(browser, first, ct);
+            var version = await RecurringTransactionsApi.ReadVersionAsync(browser, last, ct);
+            using var rejected = await RecurringTransactionsApi.DeleteAsync(browser, last, ct, version + 1);
+            Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], [deleted.StatusCode, rejected.StatusCode]);
+            Assert.Equal(["Landlord"], await PayeesApi.ListAsync(app, ct));
+
+            using var deletedLast = await RecurringTransactionsApi.DeleteAsync(browser, last, ct);
+            Assert.Equal(HttpStatusCode.NoContent, deletedLast.StatusCode);
+            Assert.Empty(await PayeesApi.ListAsync(app, ct));
+        }
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_payee_of_another_Workspace()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            await RecurringTransactionsApi.SetUpAsync(
+                browser, account, RecurringTransactionsApi.Weekly("Landlord", TransactionsApi.Today.AddDays(7)), ct);
+            var workspace = await PayeesApi.WorkspaceOfAsync(app, account, ct);
+            await using var db = await Database.OpenAsync(app, ct);
+            var business = new Workspace();
+            db.Add(business);
+            await db.SaveChangesAsync(ct);
+            var othersPayee = new Payee { WorkspaceId = business.Id, Name = "Landlord" };
+            db.Add(othersPayee);
+            await db.SaveChangesAsync(ct);
+
+            await AssertRefusedAsync("FK_RecurringTransactions_Accounts_AccountId_PayeeWorkspaceId", business.Id);
+            await AssertRefusedAsync("FK_RecurringTransactions_Payees_PayeeId_PayeeWorkspaceId", workspace);
+            await AssertRefusedAsync("CK_RecurringTransactions_Payee", null);
+
+            async Task AssertRefusedAsync(string constraint, Guid? payeeWorkspaceId)
+            {
+                var refused = await Assert.ThrowsAsync<PostgresException>(() => db.RecurringTransactions.ExecuteUpdateAsync(
+                    update => update.SetProperty(r => r.PayeeId, othersPayee.Id).SetProperty(r => r.PayeeWorkspaceId, payeeWorkspaceId), ct));
+                Assert.Equal(constraint, refused.ConstraintName);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_new_payee_needs_no_choice_if_there_are_only_transfers()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -77,10 +225,11 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             }
 
             using var saved = await RecurringTransactionsApi.PutAsync(
-                browser, rule, RecurringTransactionsApi.Edit(account, "Bank", TransactionsApi.Today.AddDays(7)), ct);
+                browser, rule, EditWithoutChoice(account, "Bank", TransactionsApi.Today.AddDays(7)), ct);
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
-            Assert.Empty(await PayeesApi.ListAsync(app, ct));
+            Assert.Equal([null], await PayeesOfAsync(browser, account, ct));
+            Assert.Equal(["Bank"], await PayeesApi.ListAsync(app, ct));
         }
     }
 
@@ -98,12 +247,12 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
             Assert.Equal(["Landlord", "Landlord", null], await PayeesOfAsync(browser, account, ct));
-            Assert.Equal(["Landlord"], await PayeesApi.ListAsync(app, ct));
+            Assert.Equal(["Bank", "Landlord"], await PayeesApi.ListAsync(app, ct));
         }
     }
 
     [Fact]
-    public async Task An_edit_that_is_rejected_after_creating_what_was_due_leaves_no_payee()
+    public async Task An_edit_that_is_rejected_after_creating_what_was_due_leaves_the_payees_as_they_were()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -117,8 +266,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
 
             // The worker may have come first.
             Assert.True(rejected.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict, $"{rejected}");
-            Assert.Equal(
-                (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions.Count, (await PayeesApi.ListAsync(app, ct)).Count);
+            Assert.Equal(["Landlord"], await PayeesApi.ListAsync(app, ct));
         }
     }
 
@@ -199,6 +347,18 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             .ExecuteUpdateAsync(update => update.SetProperty(r => r.NextDate, TransactionsApi.Today), ct);
         return (rule, await RecurringTransactionsApi.ReadVersionAsync(browser, rule, ct));
     }
+
+    /// <summary>An edit by a User who hasn't been asked which transactions a change applies to.</summary>
+    private static object EditWithoutChoice(Guid account, string? payee, DateOnly nextDate) => new
+    {
+        accountId = account,
+        amount = -5_000,
+        title = "Rent",
+        payee,
+        intervalCount = 1,
+        intervalUnit = "weeks",
+        nextDate,
+    };
 
     /// <summary>The payees of the Account's transactions, in the order of the list.</summary>
     private static async Task<IEnumerable<string?>> PayeesOfAsync(HttpClient browser, Guid account, CancellationToken ct) =>

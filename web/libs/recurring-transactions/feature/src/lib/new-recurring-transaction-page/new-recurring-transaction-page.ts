@@ -23,6 +23,7 @@ const listAddress = '/recurring-transactions';
       @if (store.formAccounts().length > 0) {
         <kf-recurring-transaction-form
           [accounts]="store.formAccounts()"
+          [payees]="store.payees()"
           [today]="today()"
           [errors]="store.errors()"
           [format]="format"

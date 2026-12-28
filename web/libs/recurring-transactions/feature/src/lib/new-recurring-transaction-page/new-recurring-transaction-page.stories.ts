@@ -24,6 +24,7 @@ function fakeStore(formStatus: LoadStatus, accounts = [visa, wallet]) {
   return {
     formStatus: signal(formStatus).asReadonly(),
     formAccounts: signal(accounts).asReadonly(),
+    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openForm: fn(),
@@ -68,18 +69,41 @@ export const SetUp = meta.story({
     await userEvent.selectOptions(canvas.getByLabelText('Account'), 'Wallet');
     await userEvent.type(canvas.getByLabelText('Amount'), '1,200');
     await userEvent.type(canvas.getByLabelText('Title'), 'Rent');
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(canvas.getByRole('option', { name: 'Landlord' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(loadedStore.create).toHaveBeenCalledExactlyOnceWith('1', {
       amount: -120000,
       title: 'Rent',
-      payee: '',
+      payee: 'Landlord',
       description: '',
       intervalCount: 1,
       intervalUnit: 'months',
       firstDate: today,
       endDate: null,
     });
+  },
+});
+
+const transferStore = fakeStore('loaded');
+
+export const SetUpTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Amount'), '50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Plan');
+    await userEvent.type(canvas.getByLabelText('Payee'), 'wallet');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(transferStore.create).toHaveBeenCalledExactlyOnceWith(
+      '2',
+      expect.objectContaining({
+        amount: -5000,
+        payee: '',
+        otherAccountId: '1',
+      }),
+    );
   },
 });
 

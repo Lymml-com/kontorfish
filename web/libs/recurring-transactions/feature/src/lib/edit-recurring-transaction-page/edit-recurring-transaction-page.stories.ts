@@ -10,6 +10,7 @@ import {
   getGetRecurringTransactionMockHandler,
   getGetRecurringTransactionMockHandler404,
   getListAccountsMockHandler,
+  getListPayeesMockHandler,
 } from '@kontorfish/recurring-transactions/api-client/mocks';
 import {
   ApplyToNeeded,
@@ -35,6 +36,7 @@ const rent: OpenedRecurringTransaction = {
   amount: -120000,
   title: 'Rent',
   payee: 'Landlord',
+  otherAccount: null,
   description: null,
   intervalCount: 1,
   intervalUnit: 'months',
@@ -45,12 +47,13 @@ const rent: OpenedRecurringTransaction = {
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 
 /** Stands in for RecurringTransactionsStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: LoadStatus) {
+function fakeStore(status: LoadStatus, opened = rent) {
   const isLoaded = status === 'loaded';
   return {
     openedStatus: signal(status).asReadonly(),
-    opened: signal(isLoaded ? rent : undefined).asReadonly(),
+    opened: signal(isLoaded ? opened : undefined).asReadonly(),
     openedAccounts: signal(isLoaded ? [visa, rent.account] : []).asReadonly(),
+    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
@@ -164,6 +167,87 @@ export const AsksWhichTransactions = meta.story({
   },
 });
 
+const futureOnly = 'your change to “Payee” applies only to future transactions';
+
+const toAccountStore = fakeStore('loaded');
+const fromAccountStore = fakeStore('loaded', {
+  ...rent,
+  payee: null,
+  otherAccount: { id: '2', name: 'Visa' },
+});
+
+/** The question says so if the other side changes from or to an Account, too, and keeps what was entered. */
+export const AsksWithNewAccount = meta.story({
+  decorators: [withFakeStore(toAccountStore)],
+  play: async ({ canvas, userEvent }) => {
+    toAccountStore.edit.mockReset();
+    toAccountStore.edit.mockResolvedValue(false);
+    toAccountStore.edit.mockResolvedValueOnce({ transactionCount: 3 });
+    const payee = canvas.getByLabelText('Payee');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'visa');
+    await userEvent.type(canvas.getByLabelText('Title'), ' plan');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      futureOnly,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await waitFor(() => expect(toAccountStore.edit).toHaveBeenCalledTimes(2));
+    await expect(toAccountStore.edit).toHaveBeenLastCalledWith(
+      'r',
+      expect.objectContaining({
+        title: 'Rent plan',
+        payee: '',
+        otherAccountId: '2',
+        applyTo: 'all',
+      }),
+    );
+  },
+});
+
+export const AsksWithRemovedAccount = meta.story({
+  decorators: [withFakeStore(fromAccountStore)],
+  play: async ({ canvas, userEvent }) => {
+    fromAccountStore.edit.mockReset();
+    fromAccountStore.edit.mockResolvedValue({ transactionCount: 3 });
+    const save = canvas.getByRole('button', { name: 'Save' });
+
+    // It keeps its Account.
+    await userEvent.type(canvas.getByLabelText('Title'), ' plan');
+    await userEvent.click(save);
+    await expect(await screen.findByRole('dialog')).not.toHaveTextContent(
+      futureOnly,
+    );
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.clear(canvas.getByLabelText('Payee'));
+    await userEvent.click(save);
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      futureOnly,
+    );
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  },
+});
+
+const otherPayeeStore = fakeStore('loaded');
+
+export const PickAnotherPayee = meta.story({
+  decorators: [withFakeStore(otherPayeeStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(canvas.getByRole('option', { name: 'Rewe' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(otherPayeeStore.edit).toHaveBeenCalledExactlyOnceWith(
+      'r',
+      expect.objectContaining({ payee: 'Rewe' }),
+    );
+  },
+});
+
 const deletedStore = fakeStore('loaded');
 
 /** It stays on the form if that fails, and goes to the list once it has worked. */
@@ -224,13 +308,21 @@ export const LoadedFromApi = meta.story({
           { ...rent.account, type: 'cash', balance: 0, projectedBalance: null },
         ],
       }),
+      getListPayeesMockHandler({ names: ['Rewe', 'Landlord'] }),
     );
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByLabelText('Title')).toHaveValue('Rent');
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('1,200.00');
     await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-01-31');
+    const payee = await canvas.findByRole('combobox', { name: 'Payee' });
+    await expect(payee).toHaveValue('Landlord');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This payee already exists.',
+    );
+    await userEvent.click(payee);
+    await expect(canvas.getByRole('option', { name: 'Rewe' })).toBeVisible();
   },
 });
 
@@ -240,6 +332,7 @@ export const MissingFromApi = meta.story({
     msw.use(
       getGetRecurringTransactionMockHandler404(),
       getListAccountsMockHandler({ accounts: [] }),
+      getListPayeesMockHandler({ names: [] }),
     );
   },
   play: async ({ canvas }) => {

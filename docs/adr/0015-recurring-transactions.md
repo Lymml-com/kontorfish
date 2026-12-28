@@ -1,6 +1,6 @@
 # 15. Recurring transactions create ordinary ones on their day
 
-- Status: accepted
+- Status: accepted, amended by [ADR 0019](0019-recurring-transactions-can-make-transfers.md)
 - Date: 2026-12-24
 - Amends: [ADR 0005](0005-code-structure.md) (the worker is a backend project of its own), [ADR 0006](0006-aspire-for-development-and-integration-tests.md) (the AppHost and the integration tests also run the worker)
 

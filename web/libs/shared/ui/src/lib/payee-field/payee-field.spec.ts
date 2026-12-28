@@ -1,7 +1,7 @@
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
-import { transactionsTranslations } from '../translations/transactions.translations';
+import { sharedTranslations } from '../translations/shared.translations';
+import { provideTranslations } from '../translations/translations';
 import { OtherAccountView, PayeeField } from './payee-field';
 
 const savings = { id: '2', name: 'Savings' };
@@ -20,13 +20,7 @@ describe('PayeeField', () => {
     initial = '',
   ) {
     TestBed.configureTestingModule({
-      providers: [
-        provideTranslations(
-          () => 'en',
-          sharedTranslations,
-          transactionsTranslations,
-        ),
-      ],
+      providers: [provideTranslations(() => 'en', sharedTranslations)],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(PayeeField);
@@ -44,6 +38,8 @@ describe('PayeeField', () => {
       fixture,
       input,
       value: () => fixture.componentInstance.value(),
+      /** The name of the entered Account, for which the form has a hint. */
+      account: () => fixture.componentInstance.account()?.name,
       suggested: () => options().map(({ textContent }) => textContent?.trim()),
       active: () =>
         options()
@@ -112,11 +108,11 @@ describe('PayeeField', () => {
   it.each(['Savings', 'sAVINGS', '  savings '])(
     'takes the typed name "%s" for the Account, until the User types on',
     async (name) => {
-      const { type, value, status } = await render();
+      const { type, value, status, account } = await render();
 
       await type(name);
       expect(value()).toEqual({ payee: '', otherAccountId: '2' });
-      expect(status()).toContain('to “Savings”');
+      expect(account()).toBe('Savings');
 
       await type(`${name} bank`);
       expect(value()).toEqual({ payee: `${name} bank` });
@@ -178,24 +174,25 @@ describe('PayeeField', () => {
   });
 
   it('takes a typed name for an Account that is offered only later', async () => {
-    const { type, offer, value, status } = await render([visa]);
+    const { type, offer, value, account } = await render([visa]);
     await type('Savings');
     expect(value()).toEqual({ payee: 'Savings' });
 
     await offer([savings, visa]);
 
     expect(value()).toEqual({ payee: '', otherAccountId: '2' });
-    expect(status()).toContain('to “Savings”');
+    expect(account()).toBe('Savings');
   });
 
   it('has the picked Account instead of a payee, until something is typed', async () => {
-    const { input, type, click, value, status, suggested } = await render();
+    const { input, type, click, value, status, account, suggested } =
+      await render();
     await type('sav');
 
     await click(0);
     expect(input.value).toBe('Savings');
     expect(value()).toEqual({ payee: '', otherAccountId: '2' });
-    expect(status()).toContain('“Savings”');
+    expect(account()).toBe('Savings');
     expect(suggested()).toEqual([]);
 
     await type('Savings bank');
@@ -253,39 +250,39 @@ describe('PayeeField', () => {
     },
   );
 
-  it('starts with the Account that was saved and says what replacing it does', async () => {
-    const { input, click, press, type, value, status } = await render(
+  it('starts with the Account that was saved and follows what replaces it', async () => {
+    const { input, click, press, type, value, account } = await render(
       [savings, visa],
       savings,
     );
 
     expect(input.value).toBe('Savings');
     expect(value()).toEqual({ payee: '', otherAccountId: '2' });
-    expect(status()).toContain('also changes the transaction in “Savings”');
+    expect(account()).toBe('Savings');
 
     await press('ArrowDown');
     await click(1);
     expect(value()).toEqual({ payee: '', otherAccountId: '3' });
-    expect(status()).toContain('the transaction in “Savings” moves to “Visa”');
+    expect(account()).toBe('Visa');
 
     await type('Bank');
     expect(value()).toEqual({ payee: 'Bank' });
-    expect(status()).toContain('deletes the transaction in “Savings”');
+    expect(account()).toBeUndefined();
     await type('');
     expect(value()).toEqual({ payee: '' });
-    expect(status()).toContain('deletes the transaction in “Savings”');
+    expect(account()).toBeUndefined();
 
     await type('visa');
     expect(value()).toEqual({ payee: '', otherAccountId: '3' });
-    expect(status()).toContain('the transaction in “Savings” moves to “Visa”');
+    expect(account()).toBe('Visa');
     await type('savings');
     expect(value()).toEqual({ payee: '', otherAccountId: '2' });
-    expect(status()).toContain('also changes the transaction in “Savings”');
+    expect(account()).toBe('Savings');
     await type('');
 
     await press('ArrowDown');
     await press('Enter');
-    expect(status()).toContain('also changes the transaction in “Savings”');
+    expect(account()).toBe('Savings');
   });
 
   it('takes what was entered over the saved Account before the app ran in the browser', async () => {
@@ -297,12 +294,12 @@ describe('PayeeField', () => {
   it("takes an Account's name that was entered before the app ran in the browser for the Account", async () => {
     const added = await render([savings, visa], null, 'savings');
     expect(added.value()).toEqual({ payee: '', otherAccountId: '2' });
-    expect(added.status()).toContain('to “Savings”');
+    expect(added.account()).toBe('Savings');
 
     TestBed.resetTestingModule();
     const moved = await render([savings, visa], savings, 'Visa');
     expect(moved.value()).toEqual({ payee: '', otherAccountId: '3' });
-    expect(moved.status()).toContain('moves to “Visa”');
+    expect(moved.account()).toBe('Visa');
   });
 
   it('is an ordinary text field without Accounts and payees', async () => {
@@ -398,7 +395,7 @@ describe('PayeeField', () => {
   });
 
   it('says whether the payee exists only once the payees are loaded', async () => {
-    const { know, offer, type, status } = await render(
+    const { know, offer, type, status, account } = await render(
       [savings],
       null,
       undefined,
@@ -414,7 +411,7 @@ describe('PayeeField', () => {
     expect(status()).toBe('');
     await know([]);
     await offer([savings, visa]);
-    expect(status()).toContain('to “Visa”');
+    expect(account()).toBe('Visa');
     // The Account is no longer offered, which empties the field.
     await offer([savings]);
     expect(status()).toBe('');

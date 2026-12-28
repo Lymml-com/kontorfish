@@ -108,7 +108,8 @@
     "/api/payees": {
       "get": {
         "tags": [
-          "Transactions"
+          "Transactions",
+          "RecurringTransactions"
         ],
         "operationId": "ListPayees",
         "parameters": [
@@ -1582,7 +1583,7 @@
               "null",
               "string"
             ],
-            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
             "format": "uuid"
           }
         }
@@ -1706,6 +1707,14 @@
               "string"
             ],
             "description": "Anything else the User wants to remember."
+          },
+          "otherAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a\ntransfer: a transaction in its own Account and one with the opposite amount in the other Account.",
+            "format": "uuid"
           }
         }
       },
@@ -1939,10 +1948,18 @@
                 "type": "null"
               },
               {
-                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist and that the change could apply to, otherwise ignored. A new payee can't apply to\ntransfers.",
+                "description": "Which transactions a new amount, title, payee or description applies to. Needed only if one of them changes and it has\ncreated transactions that still exist and that the change could apply to, otherwise ignored. A new payee can't apply to\ntransfers, and to nothing already created if OtherAccountId changes, too.",
                 "$ref": "#/components/schemas/ApplyTo"
               }
             ]
+          },
+          "otherAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a\ntransfer: a transaction in its own Account and one with the opposite amount in the other Account. Adding, changing or\nremoving it applies only to transactions that it creates from now on, whatever ApplyTo says.",
+            "format": "uuid"
           }
         },
         "description": "Replaces everything that a User can change, so what is left out is removed. Its time zone stays the one it was created\nwith and decides which day is today."
@@ -2209,6 +2226,7 @@
           "amount",
           "title",
           "payee",
+          "otherAccount",
           "description",
           "intervalCount",
           "intervalUnit",
@@ -2242,6 +2260,17 @@
               "string"
             ],
             "description": "Who is paid or who pays, if the User has entered it."
+          },
+          "otherAccount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "If it creates transfers, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
+                "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
           },
           "description": {
             "type": [
@@ -2443,7 +2472,7 @@
                 "type": "null"
               },
               {
-                "description": "The recurring transaction that created it, or `null` if there is none.",
+                "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
                 "$ref": "#/components/schemas/GetTransactionRecurringTransaction"
               }
             ]
@@ -2724,6 +2753,7 @@
           "amount",
           "title",
           "payee",
+          "otherAccount",
           "intervalCount",
           "intervalUnit",
           "nextDate",
@@ -2756,6 +2786,17 @@
               "string"
             ],
             "description": "Who is paid or who pays, if the User has entered it."
+          },
+          "otherAccount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "If it creates transfers, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
+                "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
           },
           "intervalCount": {
             "type": "integer",
@@ -2847,7 +2888,7 @@
               "null",
               "string"
             ],
-            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
             "format": "uuid"
           }
         }
@@ -2886,7 +2927,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The names of the Workspace's payees, most recently used first."
+            "description": "The names of the Workspace's payees, most recently used first, then those that only recurring transactions name."
           }
         }
       },

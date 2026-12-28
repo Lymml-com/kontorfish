@@ -32,6 +32,26 @@ public sealed class DueTransactionsTests : IDisposable
         Assert.Equal(new DateOnly(2027, 1, 31), rent.LastHandledDate);
     }
 
+    [Fact]
+    public async Task With_another_Account_each_missed_date_gets_both_sides_and_only_the_own_one_is_linked_to_the_rule()
+    {
+        var plan = await AddAsync("2027-01-31");
+        var savings = new Account { WorkspaceId = Guid.NewGuid(), Name = "Savings", Type = AccountType.Savings, Currency = "EUR" };
+        _db.Accounts.Add(savings);
+        plan.ChangeOtherAccount(savings);
+
+        await _db.CreateDueAsync(plan, StartOf(Day("2027-02-28")), TestContext.Current.CancellationToken);
+
+        Assert.Equal("2027-01-31 2027-01-31 2027-02-28 2027-02-28", await CreatedAsync());
+        foreach (var side in _db.CreatedBy(plan.Id).ToList())
+        {
+            var other = _db.Transactions.Single(transaction => transaction.Id == side.OtherSideId);
+            Assert.Equal((plan.AccountId, -120_000), (side.AccountId, side.Amount));
+            Assert.Equal((savings.Id, 120_000, side.Id, null), (other.AccountId, other.Amount, other.OtherSideId, other.RecurringTransactionId));
+            Assert.Equal((side.Date, "Rent", "Flat 3"), (other.Date, other.Title, other.Description));
+        }
+    }
+
     [Theory]
     [InlineData(1, IntervalUnit.Weeks, "2027-01-01", "2027-01-08 2027-01-15 2027-01-22")]
     [InlineData(2, IntervalUnit.Weeks, "2027-12-20", "2028-01-03 2028-01-17 2028-01-31")]

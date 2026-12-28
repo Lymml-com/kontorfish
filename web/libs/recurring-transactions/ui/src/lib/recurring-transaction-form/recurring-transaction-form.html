@@ -13,12 +13,12 @@
       isExpense: expense.checked,
       amount: amount.value,
       title: title.value,
-      payee: payee.value,
       description: description.value,
       intervalCount: intervalCount.value,
       intervalUnit: intervalUnit.value,
       date: date.value,
       endDate: endDate.value,
+      ...payee.value(),
     })
   "
 >
@@ -104,16 +104,23 @@
     [attr.value]="initial().title"
   />
 
-  <label for="recurring-payee">{{ t('payee') }}</label>
-  <input
+  <kf-payee-field
     #payee
-    id="recurring-payee"
-    name="payee"
-    type="text"
-    [attr.value]="initial().payee"
-    aria-describedby="recurring-payee-hint"
-  />
-  <p id="recurring-payee-hint" class="recurring__hint">{{ t('optional') }}</p>
+    [initial]="initial().payee"
+    [accounts]="otherAccounts()"
+    [payees]="payees()"
+    [saved]="recurringTransaction()?.otherAccount ?? null"
+  >
+    @let saved = recurringTransaction()?.otherAccount;
+    @if (payee.account(); as account) {
+      {{ t('transferHint', { account: account.name }) }}
+      @if (recurringTransaction() && account.id !== saved?.id) {
+        {{ t('createdStayHint') }}
+      }
+    } @else if (saved) {
+      {{ t('endedTransfersHint') }} {{ t('createdStayHint') }}
+    }
+  </kf-payee-field>
 
   <label for="recurring-description">{{ t('description') }}</label>
   <!-- Its content is its starting value, like the attribute of the other fields. -->
@@ -126,7 +133,7 @@
     aria-describedby="recurring-description-hint"
   ></textarea>
   <p id="recurring-description-hint" class="recurring__hint">
-    {{ t('optional') }}
+    {{ shared('optional') }}
   </p>
 
   <fieldset class="recurring__interval">

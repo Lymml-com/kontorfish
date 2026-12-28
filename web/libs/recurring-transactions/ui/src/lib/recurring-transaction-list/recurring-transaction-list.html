@@ -47,7 +47,13 @@
                         'edit',
                       ]"
                       >{{ recurring.title }}</a>&ngsp;
-                    @if (recurring.payee) {
+                    @if (recurring.otherAccount; as other) {
+                      <kf-other-account
+                        class="recurring__payee"
+                        [account]="other"
+                        [amount]="recurring.amount"
+                      />
+                    } @else if (recurring.payee) {
                       <span class="recurring__payee">{{
                         recurring.payee
                       }}</span>

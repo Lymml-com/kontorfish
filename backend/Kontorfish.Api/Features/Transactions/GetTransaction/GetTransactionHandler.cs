@@ -29,7 +29,7 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
                     sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
                     sides.Transaction.Description,
                     recurringTransactions
-                        .Where(recurring => recurring.Id == sides.Transaction.RecurringTransactionId)
+                        .Where(recurring => recurring.Id == sides.RecurringTransactionId)
                         .Select(recurring => new GetTransactionRecurringTransaction(recurring.Id, recurring.Title))
                         .SingleOrDefault(),
                     sides.Transaction.Version,

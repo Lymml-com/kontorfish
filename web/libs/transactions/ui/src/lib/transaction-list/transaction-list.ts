@@ -6,9 +6,10 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  OtherAccount,
+  OtherAccountView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { OtherAccountView } from '../payee-field/payee-field';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 export interface TransactionView {
@@ -24,14 +25,14 @@ export interface TransactionView {
   payee: string | null;
   /** If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. */
   otherAccount: OtherAccountView | null;
-  /** The recurring transaction that created it, if any. */
+  /** The recurring transaction that created it or the other side of its transfer, if any. */
   recurringTransactionId: string | null;
 }
 
 /** Transactions of one Account, in the order given. Each leads to its form. Those of a recurring one are marked. */
 @Component({
   selector: 'kf-transaction-list',
-  imports: [RouterLink],
+  imports: [OtherAccount, RouterLink],
   templateUrl: './transaction-list.html',
   styleUrl: './transaction-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

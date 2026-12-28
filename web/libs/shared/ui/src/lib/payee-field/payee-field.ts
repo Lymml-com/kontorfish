@@ -12,8 +12,8 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { injectTranslate } from '@kontorfish/shared/ui';
-import { transactionsTranslations } from '../translations/transactions.translations';
+import { sharedTranslations } from '../translations/shared.translations';
+import { injectTranslate } from '../translations/translations';
 
 /** An Account to enter instead of a payee. */
 export interface OtherAccountView {
@@ -44,9 +44,9 @@ export interface PayeeValue {
 }
 
 /**
- * A text field for the payee that suggests the `accounts` and, below them, the `payees`. Typing the name of an Account or
- * picking it makes the transaction a transfer. A saved or picked payee with such a name stays a payee until the User
- * changes the text. An icon and a text say what is entered: an Account, an existing payee or a new one.
+ * A field for a payee or, by typing its name or picking it, one of the `accounts`. A saved or picked payee with an
+ * Account's name stays a payee until the User changes the text. What an `account` means for saving is up to the form,
+ * which puts its hint into this element.
  */
 @Component({
   selector: 'kf-payee-field',
@@ -68,7 +68,7 @@ export class PayeeField {
   /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
 
-  protected readonly t = injectTranslate(transactionsTranslations);
+  protected readonly t = injectTranslate(sharedTranslations);
 
   /** What was typed or picked last, or `null` if it still has the text it started with. */
   private readonly entry = signal<{ text: string; wasTyped: boolean } | null>(
@@ -78,7 +78,7 @@ export class PayeeField {
     () => this.saved()?.id,
   );
   /** The Account that was typed or picked. */
-  protected readonly account = computed(() =>
+  readonly account = computed(() =>
     this.accounts().find(({ id }) => id === this.accountId()),
   );
 
@@ -147,7 +147,7 @@ export class PayeeField {
         this.useTyped(entered);
       }
     });
-    // The transaction can be moved to another Account, which changes the ones that are offered.
+    // What the form is for can be moved to another Account, which changes the ones that are offered.
     effect(() => {
       const entry = this.entry();
       const named = entry?.wasTyped ? this.accountNamed(entry.text) : undefined;

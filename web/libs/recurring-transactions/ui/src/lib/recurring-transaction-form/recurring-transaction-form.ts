@@ -24,8 +24,11 @@ import {
   injectTranslate,
   InputErrorView,
   MoneyFormat,
+  OtherAccountView,
   ParsedUnsigned,
   parseUnsigned,
+  PayeeField,
+  PayeeValue,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { intervalUnits, IntervalUnitView } from '../interval-unit';
@@ -38,12 +41,11 @@ export interface FormAccountView {
   currency: string;
 }
 
-export interface RecurringTransactionFormValue {
+export interface RecurringTransactionFormValue extends PayeeValue {
   accountId: string;
   /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
   amount: number | null;
   title: string;
-  payee: string;
   description: string;
   /** `null` if it is missing or not a whole number. */
   intervalCount: number | null;
@@ -59,6 +61,8 @@ export interface EditedRecurringTransactionView {
   amount: number;
   title: string;
   payee: string | null;
+  /** Where the other sides are if it creates transfers. */
+  otherAccount?: OtherAccountView | null;
   description: string | null;
   intervalCount: number;
   intervalUnit: IntervalUnitView;
@@ -75,11 +79,10 @@ export type RecurringTransactionFormError =
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold. */
-interface Entered {
+interface Entered extends PayeeValue {
   isExpense: boolean;
   amount: string;
   title: string;
-  payee: string;
   description: string;
   intervalCount: string;
   intervalUnit: string;
@@ -93,7 +96,7 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 /** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
-  imports: [Confirmation, RouterLink],
+  imports: [Confirmation, PayeeField, RouterLink],
   templateUrl: './recurring-transaction-form.html',
   styleUrl: './recurring-transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,6 +104,8 @@ type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 export class RecurringTransactionForm {
   /** To choose from, in this order. At least one. */
   readonly accounts = input.required<readonly FormAccountView[]>();
+  /** The names of the payees to suggest, most recently used first, or `null` if they aren't loaded. */
+  readonly payees = input<readonly string[] | null>(null);
   /** Its Account is chosen at first, otherwise the first one. */
   readonly recurringTransaction = input<EditedRecurringTransactionView>();
   /** What the first date of a new one starts as. If it changes, it never replaces a date that was entered. */
@@ -134,6 +139,13 @@ export class RecurringTransactionForm {
       this.accounts().find(({ id }) => id === this.chosenId()) ??
       this.initialAccount(),
   );
+  /** To type or pick instead of a payee. */
+  protected readonly otherAccounts = computed((): OtherAccountView[] => {
+    const own = this.account();
+    return this.accounts().filter(
+      ({ id, currency }) => id !== own.id && currency === own.currency,
+    );
+  });
   protected readonly example = computed(() =>
     exampleAmount(this.account().currency, this.format().numbers),
   );
@@ -218,6 +230,7 @@ export class RecurringTransactionForm {
       amount: amount !== null && entered.isExpense ? -amount : amount,
       title: entered.title,
       payee: entered.payee,
+      otherAccountId: entered.otherAccountId,
       description: entered.description,
       intervalCount: Number.isSafeInteger(count) ? count : null,
       intervalUnit: entered.intervalUnit as IntervalUnitView,

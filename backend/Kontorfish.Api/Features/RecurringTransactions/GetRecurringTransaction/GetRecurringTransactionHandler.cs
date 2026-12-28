@@ -1,3 +1,4 @@
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,11 @@ public sealed class GetRecurringTransactionHandler(KontorfishDbContext db)
                     new GetRecurringTransactionAccount(account.Id, account.Name, account.Currency),
                     recurring.Amount,
                     recurring.Title,
-                    recurring.Payee,
+                    recurring.Payee == null ? null : recurring.Payee.Name,
+                    db.Accounts
+                        .Where(other => other.Id == recurring.OtherAccountId)
+                        .Select(other => new OtherAccount(other.Id, other.Name))
+                        .SingleOrDefault(),
                     recurring.Description,
                     recurring.IntervalCount,
                     recurring.IntervalUnit,

@@ -15,11 +15,12 @@ public sealed class ListPayeesHandler(KontorfishDbContext db)
         }
 
         // A payee was last used when its latest transaction was entered, whatever the date of that transaction.
+        // Those that only recurring transactions name have none and come last.
         return new ListPayeesResponse(await db.Payees
             .Where(payee => payee.WorkspaceId == foundWorkspaceId)
             .OrderByDescending(payee => db.Transactions
                 .Where(transaction => transaction.PayeeId == payee.Id)
-                .Max(transaction => transaction.CreatedAt))
+                .Max(transaction => (DateTimeOffset?)transaction.CreatedAt) ?? DateTimeOffset.UnixEpoch)
             .ThenBy(payee => payee.Id)
             .Select(payee => payee.Name)
             .ToListAsync(cancellationToken));

@@ -88,7 +88,7 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
             rent!.NextDate = today.AddDays(-14);
             rent.Amount = -130_000;
             await editor.SaveChangesAsync(ct);
-            var creating = Task.WhenAll(Enumerable.Range(0, 5).Select(_ => CreateDueAsync(app, id, ct)));
+            var creating = Task.WhenAll(Enumerable.Range(0, 5).Select(_ => RecurringTransactionsApi.CreateDueAsync(app, id, ct)));
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
             Assert.False(creating.IsCompleted);
             await edit.CommitAsync(ct);
@@ -183,12 +183,6 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
 
     private static async Task<JsonElement> ReadOnlyUpcomingAsync(HttpClient browser, Guid account, CancellationToken ct) =>
         Assert.Single((await TransactionsApi.ReadPageAsync(browser, account, "UTC", ct)).GetProperty("upcoming").EnumerateArray());
-
-    private static async Task CreateDueAsync(DistributedApplication app, Guid id, CancellationToken ct)
-    {
-        await using var db = await Database.OpenAsync(app, ct);
-        await db.CreateDueAsync(id, TimeProvider.System, ct);
-    }
 
     private static Task<Guid> SetUpWeeklyRentAsync(HttpClient browser, Guid account, DateOnly firstDate, CancellationToken ct) =>
         RecurringTransactionsApi.SetUpAsync(

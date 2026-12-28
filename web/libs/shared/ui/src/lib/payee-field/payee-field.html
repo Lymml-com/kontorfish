@@ -1,4 +1,4 @@
-<label for="transaction-payee">{{ t('payee') }}</label>
+<label for="payee">{{ t('payee') }}</label>
 <div class="payee__suggesting">
   <div class="payee__entry">
     <!--
@@ -7,18 +7,18 @@
     -->
     <input
       #field
-      id="transaction-payee"
+      id="payee"
       name="payee"
       type="text"
       [attr.value]="initialText()"
       [attr.role]="suggests() ? 'combobox' : null"
       [attr.aria-autocomplete]="suggests() ? 'list' : null"
       [attr.aria-expanded]="suggests() ? isOpen() : null"
-      [attr.aria-controls]="isOpen() ? 'transaction-payee-suggestions' : null"
+      [attr.aria-controls]="isOpen() ? 'payee-suggestions' : null"
       [attr.aria-activedescendant]="
-        active() >= 0 ? 'transaction-payee-suggestion-' + active() : null
+        active() >= 0 ? 'payee-suggestion-' + active() : null
       "
-      aria-describedby="transaction-payee-hint transaction-payee-state"
+      aria-describedby="payee-hint payee-state"
       (input)="onInput(field.value)"
       (click)="open()"
       (keydown)="press($event)"
@@ -52,24 +52,9 @@
     }
   </div>
   <!-- Always there, so that a screen reader announces what changes in it. Above the suggestions, which would cover it. -->
-  <p id="transaction-payee-state" class="payee__state" role="status">
-    @if (account(); as account) {
-      @if (saved(); as saved) {
-        {{
-          t(
-            saved.id === account.id ? 'savedTransferHint' : 'movedTransferHint',
-            {
-              account: account.name,
-              from: saved.name,
-            }
-          )
-        }}
-      } @else {
-        {{ t('transferHint', { account: account.name }) }}
-      }
-    } @else if (saved(); as saved) {
-      <span>{{ t('endedTransferHint', { account: saved.name }) }}</span>
-    }
+  <p id="payee-state" class="payee__state" role="status">
+    <!-- The form's hint about what saving does. -->
+    <ng-content />
     @if (state() === 'existing') {
       <span>{{ t('existingPayee') }}</span>
     } @else if (state() === 'new') {
@@ -78,7 +63,7 @@
   </p>
   @if (isOpen()) {
     <div
-      id="transaction-payee-suggestions"
+      id="payee-suggestions"
       class="payee__suggestions"
       role="listbox"
       [attr.aria-label]="t('suggestions')"
@@ -92,7 +77,7 @@
             <li
               #option
               role="option"
-              [id]="'transaction-payee-suggestion-' + suggestion.position"
+              [id]="'payee-suggestion-' + suggestion.position"
               [attr.aria-selected]="suggestion.position === active()"
               (mousedown)="$event.preventDefault()"
               (click)="pick(suggestion)"
@@ -105,6 +90,6 @@
     </div>
   }
 </div>
-<p id="transaction-payee-hint" class="payee__hint">
+<p id="payee-hint" class="payee__hint">
   {{ t(accounts().length > 0 ? 'payeeHint' : 'optional') }}
 </p>

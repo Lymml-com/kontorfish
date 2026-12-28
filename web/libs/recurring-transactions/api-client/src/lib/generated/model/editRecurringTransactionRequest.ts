@@ -60,4 +60,11 @@ export interface EditRecurringTransactionRequest {
    */
   description?: string | null;
   applyTo?: null | ApplyTo;
+  /**
+   * Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a
+   * transfer: a transaction in its own Account and one with the opposite amount in the other Account. Adding, changing or
+   * removing it applies only to transactions that it creates from now on, whatever ApplyTo says.
+   * @nullable
+   */
+  otherAccountId?: string | null;
 }

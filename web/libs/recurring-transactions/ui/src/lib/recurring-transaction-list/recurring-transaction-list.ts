@@ -11,6 +11,8 @@ import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  OtherAccount,
+  OtherAccountView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { IntervalUnitView } from '../interval-unit';
@@ -23,6 +25,8 @@ export interface RecurringTransactionView {
   amount: number;
   title: string;
   payee: string | null;
+  /** If it creates transfers, where the money goes to or, if the amount is positive, comes from. */
+  otherAccount: OtherAccountView | null;
   intervalCount: number;
   intervalUnit: IntervalUnitView;
   /** A calendar day, such as `2026-12-31`. Not shown if it has ended. */
@@ -34,7 +38,7 @@ export interface RecurringTransactionView {
 /** The User's recurring transactions in the order given, or why there are none to see. */
 @Component({
   selector: 'kf-recurring-transaction-list',
-  imports: [RouterLink],
+  imports: [OtherAccount, RouterLink],
   templateUrl: './recurring-transaction-list.html',
   styleUrl: './recurring-transaction-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

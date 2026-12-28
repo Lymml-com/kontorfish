@@ -267,7 +267,46 @@ public sealed class WorkerTests(SharedApp sharedApp)
         }
     }
 
-    private static Task<Guid> SetUpWeeklyAsync(HttpClient browser, Guid account, string title, CancellationToken ct) =>
+    [Fact]
+    public async Task Two_workers_create_both_sides_of_every_missed_transfer_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
+            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
+            var today = TransactionsApi.Today;
+            await using var db = await Database.OpenAsync(app, ct);
+            await RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StopCommand, ct);
+            for (var i = 0; i < 10; i++)
+            {
+                // In both directions, so that the workers also add to the same Accounts in the opposite order.
+                var (own, other) = i % 2 == 0 ? (checking, savings) : (savings, checking);
+                await MakeDueAsync(db, await SetUpWeeklyAsync(browser, own, $"Plan {i}", ct, other), today.AddDays(-7), ct);
+            }
+
+            await Task.WhenAll(
+                RunAsync(app, KontorfishResources.Worker, KnownResourceCommands.StartCommand, ct),
+                RunAsync(app, OtherWorker.Name, KnownResourceCommands.StartCommand, ct));
+
+            string[] expected =
+                [.. Enumerable.Range(0, 10).SelectMany(i => new[] { today.AddDays(-7), today }.Select(day => $"Plan {i} {day:yyyy-MM-dd}"))];
+            var inChecking = await WaitForTransactionsAsync(browser, checking, expected.Length, ct);
+            var inSavings = await WaitForTransactionsAsync(browser, savings, expected.Length, ct);
+            await RunAsync(app, OtherWorker.Name, KnownResourceCommands.StopCommand, ct);
+            foreach (var (listed, sign) in new[] { (inChecking, -1), (inSavings, 1) })
+            {
+                Assert.Equal(expected, listed.Select(Describe).Order());
+                Assert.All(listed, side => Assert.Equal(
+                    side.GetProperty("title").GetString()![^1] % 2 == 0 ? sign * 1_000 : sign * -1_000,
+                    side.GetProperty("amount").GetInt64()));
+            }
+        }
+    }
+
+    private static Task<Guid> SetUpWeeklyAsync(
+        HttpClient browser, Guid account, string title, CancellationToken ct, Guid? otherAccountId = null) =>
         RecurringTransactionsApi.SetUpAsync(
             browser,
             account,
@@ -275,6 +314,7 @@ public sealed class WorkerTests(SharedApp sharedApp)
             {
                 amount = -1_000,
                 title,
+                otherAccountId,
                 intervalCount = 1,
                 intervalUnit = "weeks",
                 firstDate = TransactionsApi.Today.AddDays(7),

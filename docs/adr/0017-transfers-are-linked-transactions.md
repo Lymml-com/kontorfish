@@ -1,6 +1,6 @@
 # 17. A transfer is two linked transactions
 
-- Status: accepted, amended by [ADR 0018](0018-payees-exist-through-transactions.md)
+- Status: accepted, amended by [ADR 0018](0018-payees-exist-through-transactions.md) and [ADR 0019](0019-recurring-transactions-can-make-transfers.md)
 - Date: 2026-12-27
 
 ## Context
