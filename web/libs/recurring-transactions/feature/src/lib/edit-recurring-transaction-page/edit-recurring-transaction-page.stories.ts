@@ -36,6 +36,7 @@ const rent: OpenedRecurringTransaction = {
   amount: -120000,
   title: 'Rent',
   payee: 'Landlord',
+  otherAccount: null,
   description: null,
   intervalCount: 1,
   intervalUnit: 'months',

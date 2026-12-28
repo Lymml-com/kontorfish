@@ -13,7 +13,6 @@
       isExpense: expense.checked,
       amount: amount.value,
       title: title.value,
-      payee: payee.value().payee,
       description: description.value,
       intervalCount: intervalCount.value,
       intervalUnit: intervalUnit.value,
@@ -104,7 +103,30 @@
     [attr.value]="initial().title"
   />
 
-  <kf-payee-field #payee [initial]="initial().payee" [payees]="payees()" />
+  @if (recurringTransaction()?.otherAccount; as other) {
+    <label for="recurring-other-account">{{ shared('payee') }}</label>
+    <input
+      id="recurring-other-account"
+      type="text"
+      readonly
+      [value]="other.name"
+      aria-describedby="recurring-other-account-hint"
+    />
+    <p id="recurring-other-account-hint" class="recurring__hint">
+      {{ t('transferHint', { account: other.name }) }}
+    </p>
+  } @else {
+    <kf-payee-field
+      #payee
+      [initial]="initial().payee"
+      [accounts]="otherAccounts()"
+      [payees]="payees()"
+    >
+      @if (payee.account(); as account) {
+        {{ t('transferHint', { account: account.name }) }}
+      }
+    </kf-payee-field>
+  }
 
   <label for="recurring-description">{{ t('description') }}</label>
   <!-- Its content is its starting value, like the attribute of the other fields. -->

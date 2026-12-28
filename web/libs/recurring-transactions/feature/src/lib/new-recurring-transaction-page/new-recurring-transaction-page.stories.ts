@@ -86,6 +86,27 @@ export const SetUp = meta.story({
   },
 });
 
+const transferStore = fakeStore('loaded');
+
+export const SetUpTransfer = meta.story({
+  decorators: [withFakeStore(transferStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('Amount'), '50');
+    await userEvent.type(canvas.getByLabelText('Title'), 'Plan');
+    await userEvent.type(canvas.getByLabelText('Payee'), 'wallet');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(transferStore.create).toHaveBeenCalledExactlyOnceWith(
+      '2',
+      expect.objectContaining({
+        amount: -5000,
+        payee: '',
+        otherAccountId: '1',
+      }),
+    );
+  },
+});
+
 export const WithoutAccounts = meta.story({
   decorators: [withFakeStore(fakeStore('loaded', []))],
   play: async ({ canvas }) => {

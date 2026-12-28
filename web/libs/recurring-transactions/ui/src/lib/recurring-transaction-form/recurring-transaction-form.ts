@@ -24,9 +24,11 @@ import {
   injectTranslate,
   InputErrorView,
   MoneyFormat,
+  OtherAccountView,
   ParsedUnsigned,
   parseUnsigned,
   PayeeField,
+  PayeeValue,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { intervalUnits, IntervalUnitView } from '../interval-unit';
@@ -39,12 +41,11 @@ export interface FormAccountView {
   currency: string;
 }
 
-export interface RecurringTransactionFormValue {
+export interface RecurringTransactionFormValue extends PayeeValue {
   accountId: string;
   /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
   amount: number | null;
   title: string;
-  payee: string;
   description: string;
   /** `null` if it is missing or not a whole number. */
   intervalCount: number | null;
@@ -60,6 +61,8 @@ export interface EditedRecurringTransactionView {
   amount: number;
   title: string;
   payee: string | null;
+  /** Where the other sides are if it creates transfers. */
+  otherAccount?: OtherAccountView | null;
   description: string | null;
   intervalCount: number;
   intervalUnit: IntervalUnitView;
@@ -76,11 +79,10 @@ export type RecurringTransactionFormError =
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold. */
-interface Entered {
+interface Entered extends PayeeValue {
   isExpense: boolean;
   amount: string;
   title: string;
-  payee: string;
   description: string;
   intervalCount: string;
   intervalUnit: string;
@@ -137,6 +139,14 @@ export class RecurringTransactionForm {
       this.accounts().find(({ id }) => id === this.chosenId()) ??
       this.initialAccount(),
   );
+  /** To type or pick instead of a payee. None for an existing one, whose other side can't change to an Account yet. */
+  protected readonly otherAccounts = computed((): OtherAccountView[] => {
+    if (this.recurringTransaction()) return [];
+    const own = this.account();
+    return this.accounts().filter(
+      ({ id, currency }) => id !== own.id && currency === own.currency,
+    );
+  });
   protected readonly example = computed(() =>
     exampleAmount(this.account().currency, this.format().numbers),
   );
@@ -187,6 +197,9 @@ export class RecurringTransactionForm {
   private readonly accountSelect =
     viewChild.required<ElementRef<HTMLSelectElement>>('accountChoice');
 
+  /** Not there if the other Account is shown instead. */
+  private readonly payeeField = viewChild(PayeeField);
+
   private readonly saveButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('save');
 
@@ -207,7 +220,7 @@ export class RecurringTransactionForm {
    * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything
    * else that is wrong. For the amount, `message` says what is wrong with it.
    */
-  protected submit(entered: Entered): void {
+  protected submit(entered: Omit<Entered, 'payee' | 'otherAccountId'>): void {
     const parsed = parseUnsigned(
       entered.amount,
       this.account().currency,
@@ -220,7 +233,7 @@ export class RecurringTransactionForm {
       accountId: this.account().id,
       amount: amount !== null && entered.isExpense ? -amount : amount,
       title: entered.title,
-      payee: entered.payee,
+      ...(this.payeeField()?.value() ?? { payee: '' }),
       description: entered.description,
       intervalCount: Number.isSafeInteger(count) ? count : null,
       intervalUnit: entered.intervalUnit as IntervalUnitView,

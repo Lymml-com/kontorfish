@@ -25,4 +25,5 @@ export * from './listPayeesParams';
 export * from './listPayeesResponse';
 export * from './listRecurringTransactionsParams';
 export * from './listRecurringTransactionsResponse';
+export * from './otherAccount';
 export * from './recurringTransactionAccount';

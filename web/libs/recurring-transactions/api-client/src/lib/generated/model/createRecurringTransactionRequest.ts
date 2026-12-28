@@ -48,4 +48,10 @@ export interface CreateRecurringTransactionRequest {
    * @nullable
    */
   description?: string | null;
+  /**
+   * Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a
+   * transfer: a transaction in its own Account and one with the opposite amount in the other Account.
+   * @nullable
+   */
+  otherAccountId?: string | null;
 }

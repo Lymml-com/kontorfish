@@ -24,8 +24,6 @@
   "deleteQuestion": "Delete “{{ title }}”?",
   "deleteExplanation": "This can't be undone.",
   "delete": "Delete",
-  "transferFrom": "From",
-  "transferTo": "To",
   "deleteTransfer": "Delete transfer",
   "deleteTransferExplanation": "This deletes the transaction in “{{ from }}” and the one in “{{ to }}”. This can't be undone.",
   "transactionNotFound": "Transaction not found",

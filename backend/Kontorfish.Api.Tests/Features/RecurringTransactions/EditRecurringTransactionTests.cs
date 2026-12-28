@@ -288,6 +288,26 @@ public sealed class EditRecurringTransactionTests : IDisposable
     }
 
     [Fact]
+    public async Task One_that_creates_transfers_keeps_its_other_Account_which_can_be_neither_its_own_nor_get_a_payee()
+    {
+        var plan = await AddAsync("2027-01-31");
+        var savings = new Account { WorkspaceId = Guid.NewGuid(), Name = "Savings", Type = AccountType.Savings, Currency = "EUR" };
+        _db.Accounts.Add(savings);
+        plan.ChangeOtherAccount(savings);
+
+        await EditAsync(plan, Unchanged(plan) with { AccountId = Guid.NewGuid(), Title = "Plan" });
+        Assert.Equal(("Plan", savings.Id), (plan.Title, plan.OtherAccountId));
+
+        var rejected = await _db.CheckAndApplyEditAsync(
+            plan,
+            Unchanged(plan) with { AccountId = savings.Id, Payee = "Bank" },
+            null,
+            Now,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(["otherAccount.same", "payee.withOtherAccount"], rejected.Select(error => error.Code));
+    }
+
+    [Fact]
     public async Task Answers_not_found_for_one_in_another_Users_Workspace_whatever_the_input()
     {
         var workspace = new Workspace();
