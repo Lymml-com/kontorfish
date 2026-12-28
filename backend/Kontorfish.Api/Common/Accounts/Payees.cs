@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace Kontorfish.Api.Common.Accounts;
 
+/// <summary>The payee that a request names, or <c>null</c> in it if the request names none.</summary>
+public sealed record ResolvedPayee(Payee? Payee);
+
 /// <summary>Finds, creates and deletes payees (ADR 0018). The backend's README says what their lock is for.</summary>
 /// <remarks>
 /// Take the lock after every other one: first the recurring transaction, then the transactions, then the payees. Otherwise,
@@ -39,21 +42,22 @@ public static class Payees
     /// on the Workspace's payees and may save a new one. One that is found can't disappear until the database transaction ends.
     /// </summary>
     /// <returns>
-    /// <c>null</c> without a reference, but also if there is no payee with its ID in the Workspace. Then reject the request with
+    /// <c>null</c> only if there is no payee with the reference's ID in the Workspace. Then reject the request with
     /// <see cref="PayeeInput.Unknown"/>.
     /// </returns>
-    public static async Task<Payee?> ResolvePayeeAsync(
+    public static async Task<ResolvedPayee?> ResolvePayeeAsync(
         this KontorfishDbContext db, Guid accountId, PayeeReference? reference, CancellationToken cancellationToken)
     {
         if (reference?.Id is not { } id)
         {
-            return await db.FindOrCreatePayeeAsync(accountId, reference?.Name, cancellationToken);
+            return new ResolvedPayee(await db.FindOrCreatePayeeAsync(accountId, reference?.Name, cancellationToken));
         }
 
         // A statement of its own, so that the next one sees what was committed while this one waited.
         var workspaceId = await db.LockPayeesOfAccountAsync(accountId, cancellationToken);
-        return await db.Payees.SingleOrDefaultAsync(
+        var found = await db.Payees.SingleOrDefaultAsync(
             payee => payee.Id == id && payee.WorkspaceId == workspaceId, cancellationToken);
+        return found is null ? null : new ResolvedPayee(found);
     }
 
     /// <summary>

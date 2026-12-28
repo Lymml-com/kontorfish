@@ -37,8 +37,7 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
 
         // Keeps the payee from being deleted until the transaction that names it is saved.
         await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var payee = await db.ResolvePayeeAsync(account.Id, details.Payee, cancellationToken);
-        if (payee is null && details.Payee is not null)
+        if (await db.ResolvePayeeAsync(account.Id, details.Payee, cancellationToken) is not ResolvedPayee(var payee))
         {
             return new InvalidInput(PayeeInput.Unknown);
         }

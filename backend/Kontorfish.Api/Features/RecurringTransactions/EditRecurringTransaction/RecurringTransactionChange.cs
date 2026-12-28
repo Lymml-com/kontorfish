@@ -78,8 +78,7 @@ public static class RecurringTransactionChange
 
         // Takes the lock on the payees, after which no other lock may follow. A new payee disappears again without a commit.
         var reference = PayeeReference.From(request.PayeeId, texts.Payee);
-        var payee = await db.ResolvePayeeAsync(recurring.AccountId, reference, cancellationToken);
-        if (payee is null && reference is not null)
+        if (await db.ResolvePayeeAsync(recurring.AccountId, reference, cancellationToken) is not ResolvedPayee(var payee))
         {
             return [PayeeInput.Unknown];
         }

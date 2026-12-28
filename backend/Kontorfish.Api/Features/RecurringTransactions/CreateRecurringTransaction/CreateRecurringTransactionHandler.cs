@@ -47,8 +47,7 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
         // Keeps the payee from being deleted until the recurring transaction that names it is saved.
         await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var reference = PayeeReference.From(request.PayeeId, texts.Payee);
-        var payee = await db.ResolvePayeeAsync(account.Id, reference, cancellationToken);
-        if (payee is null && reference is not null)
+        if (await db.ResolvePayeeAsync(account.Id, reference, cancellationToken) is not ResolvedPayee(var payee))
         {
             return new InvalidInput(PayeeInput.Unknown);
         }

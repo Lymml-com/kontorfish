@@ -90,8 +90,7 @@ public sealed class EditTransactionHandler(KontorfishDbContext db, TimeProvider 
             await db.LockPayeesAsync([previousWorkspaceId, to!.Scope.WorkspaceId], cancellationToken);
         }
 
-        var payee = await db.ResolvePayeeAsync(request.AccountId, details.Payee, cancellationToken);
-        if (payee is null && details.Payee is not null)
+        if (await db.ResolvePayeeAsync(request.AccountId, details.Payee, cancellationToken) is not ResolvedPayee(var payee))
         {
             return new InvalidInput(PayeeInput.Unknown);
         }
