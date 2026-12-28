@@ -386,7 +386,7 @@ export const AllShown = meta.story({
 });
 
 /** Both sides of a transfer are marked, whichever of them the recurring transaction created. */
-export const RecurringTransfers = meta.story({
+export const TransfersFromRecurringTransactions = meta.story({
   args: {
     transactions: [
       {

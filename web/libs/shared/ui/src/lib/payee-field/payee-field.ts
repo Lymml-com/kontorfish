@@ -44,10 +44,9 @@ export interface PayeeValue {
 }
 
 /**
- * A text field for the payee that suggests the `accounts` and, below them, the `payees`. Typing the name of an Account or
- * picking it enters that Account. A saved or picked payee with such a name stays a payee until the User changes the text.
- * An icon says what is entered: an Account, an existing payee or a new one. For a payee, a text says so, too. What an
- * `account` means for saving is up to the form, which puts its hint into this element.
+ * A field for a payee or, by typing its name or picking it, one of the `accounts`. A saved or picked payee with an
+ * Account's name stays a payee until the User changes the text. What an `account` means for saving is up to the form,
+ * which puts its hint into this element.
  */
 @Component({
   selector: 'kf-payee-field',

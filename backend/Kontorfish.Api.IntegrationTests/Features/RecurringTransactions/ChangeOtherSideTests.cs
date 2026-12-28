@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.Workspaces;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
@@ -42,7 +43,7 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
                 Assert.Equal(after, SideOf(await RecurringTransactionsApi.ReadAsync(browser, rule, ct)));
 
                 await MakeDueAsync(app, rule, TransactionsApi.Today, ct);
-                await CreateDueAsync(app, rule, ct);
+                await RecurringTransactionsApi.CreateDueAsync(app, rule, ct);
                 var added = (await ReadAllAsync(browser, [checking, savings, visa], ct)).Except(created)
                     .Select(transaction => JsonElement.Parse(transaction)).ToList();
                 Assert.Equal(after, SideOf(Assert.Single(added, transaction => AccountOf(transaction) == checking)));
@@ -179,6 +180,13 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
             await db.SaveChangesAsync(ct);
             await AssertRejectedAsync(checking, others, "otherAccount.otherWorkspace");
 
+            var home = await db.Accounts.Where(a => a.Id == checking).Select(a => a.WorkspaceId).SingleAsync(ct);
+            // No endpoint creates one in another currency yet.
+            var dollars = new Account { WorkspaceId = home, Name = "Dollars", Type = AccountType.Checking, Currency = "USD" };
+            db.Add(dollars);
+            await db.SaveChangesAsync(ct);
+            await AssertRejectedAsync(checking, dollars.Id, "otherAccount.otherCurrency");
+
             // Both can change at once, also to each other.
             await SaveAsync(browser, rule, Edit(savings, new(null, checking)), ct);
             await SaveAsync(browser, rule, Edit(checking, new(null, visa)), ct);
@@ -254,7 +262,7 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
                 await using var db = await Database.OpenAsync(app, ct);
                 var known = await db.Transactions.Select(t => t.Id).ToListAsync(ct);
 
-                var creating = CreateDueAsync(app, rule, ct);
+                var creating = RecurringTransactionsApi.CreateDueAsync(app, rule, ct);
                 var responses = await Task.WhenAll(
                     RecurringTransactionsApi.PutAsync(
                         browser, rule, Edit(checking, side, -5_000 - round, nextDate: today, applyTo: "all"), ct, version),
@@ -366,13 +374,6 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
         await using var db = await Database.OpenAsync(app, ct);
         await db.RecurringTransactions.Where(r => r.Id == rule)
             .ExecuteUpdateAsync(set => set.SetProperty(r => r.NextDate, nextDate), ct);
-    }
-
-    /// <summary>What the worker does.</summary>
-    private static async Task CreateDueAsync(DistributedApplication app, Guid rule, CancellationToken ct)
-    {
-        await using var db = await Database.OpenAsync(app, ct);
-        await db.CreateDueAsync(rule, TimeProvider.System, ct);
     }
 
     private static async Task SaveAsync(HttpClient browser, Guid rule, object edit, CancellationToken ct)

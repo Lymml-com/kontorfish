@@ -1,6 +1,7 @@
 export * from './lib/confirmation/confirmation';
 export * from './lib/day/day';
 export * from './lib/money/money';
+export * from './lib/other-account/other-account';
 export * from './lib/payee-field/payee-field';
 export * from './lib/time-zone/time-zone';
 export * from './lib/translations/input-errors';

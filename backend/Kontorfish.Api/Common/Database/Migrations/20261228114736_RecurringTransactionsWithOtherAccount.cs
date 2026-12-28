@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Kontorfish.Api.Common.Database.Migrations;
 
 /// <inheritdoc />
-public partial class _20261228114736_RecurringTransfers : Migration
+public partial class _20261228114736_RecurringTransactionsWithOtherAccount : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

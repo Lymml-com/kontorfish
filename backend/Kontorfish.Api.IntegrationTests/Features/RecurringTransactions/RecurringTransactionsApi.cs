@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kontorfish.Api.Common.RecurringTransactions;
 
 namespace Kontorfish.Api.IntegrationTests.Features.RecurringTransactions;
 
@@ -55,6 +56,13 @@ internal static class RecurringTransactionsApi
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
         return [.. body.GetProperty("recurringTransactions").EnumerateArray()];
+    }
+
+    /// <summary>Creates what is due, like the worker.</summary>
+    public static async Task CreateDueAsync(DistributedApplication app, Guid id, CancellationToken ct)
+    {
+        await using var db = await Database.OpenAsync(app, ct);
+        await db.CreateDueAsync(id, TimeProvider.System, ct);
     }
 
     /// <summary>What sets up a weekly expense, which differs only in its payee and first date.</summary>
