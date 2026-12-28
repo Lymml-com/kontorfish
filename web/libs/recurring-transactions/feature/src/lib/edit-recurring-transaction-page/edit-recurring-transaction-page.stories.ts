@@ -263,7 +263,7 @@ export const Delete = meta.story({
         canvas.getByRole('button', { name: 'Delete recurring transaction' }),
       );
       await userEvent.click(
-        await canvas.findByRole('button', { name: 'Delete' }),
+        await screen.findByRole('button', { name: 'Delete' }),
       );
     };
 

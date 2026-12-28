@@ -4,6 +4,7 @@
   max-width: min(28rem, 100vw - 2rem);
   max-height: calc(100vh - 2rem);
   overflow: auto;
+  overflow-wrap: anywhere;
   padding: 1.5rem;
   background: Canvas;
   color: CanvasText;
@@ -13,8 +14,9 @@ h2 {
   margin-top: 0;
 }
 
-.actions {
+.answers {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 1rem;
 }

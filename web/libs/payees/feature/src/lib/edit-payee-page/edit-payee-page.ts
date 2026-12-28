@@ -12,7 +12,7 @@ import {
   PayeesStore,
 } from '@kontorfish/payees/data-access';
 import {
-  MergeConfirmation,
+  injectConfirmMerge,
   PayeeForm,
   PayeeMerge,
   PayeeUnavailable,
@@ -22,10 +22,11 @@ import {
   injectReturnAfter,
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
+import { askWhile } from '@kontorfish/shared/ui';
 
 @Component({
   selector: 'kf-edit-payee-page',
-  imports: [MergeConfirmation, PayeeForm, PayeeMerge, PayeeUnavailable],
+  imports: [PayeeForm, PayeeMerge, PayeeUnavailable],
   template: `
     @if (store.opened(); as payee) {
       <kf-payee-form
@@ -43,13 +44,6 @@ import {
         (chosen)="store.askToMerge(payee, $event)"
         (retry)="store.load()"
       />
-      @if (store.offeredMerge(); as merge) {
-        <kf-merge-confirmation
-          [payee]="merge.payee"
-          [kept]="merge.kept.name"
-          (answered)="answerMerge(merge, $event)"
-        />
-      }
     } @else {
       <kf-payee-unavailable [status]="store.openedStatus()" (retry)="open()" />
     }
@@ -60,6 +54,7 @@ export class EditPayeePage {
   protected readonly store = inject(PayeesStore);
   private readonly route = inject(ActivatedRoute);
   private readonly returnAfter = injectReturnAfter();
+  private readonly confirmMerge = injectConfirmMerge();
 
   protected readonly others = computed(() =>
     this.store.payees().filter(({ id }) => id !== this.store.opened()?.id),
@@ -68,6 +63,12 @@ export class EditPayeePage {
   constructor() {
     openForEachAddress(() => this.open());
     answerNotFoundWhen(() => this.store.openedStatus() === 'missing');
+    askWhile(
+      this.store.offeredMerge,
+      ({ payee, kept }, until) =>
+        this.confirmMerge({ payee, kept: kept.name }, until),
+      (confirmed, merge) => this.answerMerge(merge, confirmed),
+    );
     inject(DestroyRef).onDestroy(() => this.store.unload());
   }
 
@@ -80,7 +81,7 @@ export class EditPayeePage {
     return this.returnToList(id, this.store.rename(id, { name, version }));
   }
 
-  protected async answerMerge(
+  private async answerMerge(
     { payee, kept }: PayeeMergeOffer,
     confirmed: boolean,
   ): Promise<void> {

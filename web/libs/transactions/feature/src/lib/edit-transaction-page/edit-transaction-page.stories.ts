@@ -194,7 +194,7 @@ export const Delete = meta.story({
     );
     await expect(deletedStore.delete).not.toHaveBeenCalled();
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() =>
@@ -253,7 +253,7 @@ export const ReplaceAccountWithPayee = meta.story({
     await userEvent.type(payee, 'Bank');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Save and delete' }),
+      await screen.findByRole('button', { name: 'Save and delete' }),
     );
 
     await waitFor(() =>
@@ -279,7 +279,7 @@ export const DeleteTransfer = meta.story({
       canvas.getByRole('button', { name: 'Delete transfer' }),
     );
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() =>

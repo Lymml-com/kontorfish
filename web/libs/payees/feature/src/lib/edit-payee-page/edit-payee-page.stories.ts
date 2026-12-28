@@ -22,7 +22,7 @@ import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { EditPayeePage } from './edit-payee-page';
 
 const params = { payeeId: '1' };
@@ -118,11 +118,8 @@ const withApi = [
 const listHandler = () =>
   getListPayeesWithMentionsMockHandler({ payees: [listed, rewe] });
 
-/** The dialog is hidden a moment before the page hears of the answer and removes it. */
-const dialogRemoved = (canvas: ReturnType<typeof within>) =>
-  waitFor(() =>
-    expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-  );
+const dialogRemoved = () =>
+  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
 /** The page says so and keeps what was entered, and the focus. */
 export const ChangedMeanwhile = meta.story({
@@ -168,7 +165,7 @@ export const Merge = meta.story({
     const merge = canvas.getByRole('button', { name: 'Merge into…' });
     await userEvent.click(merge);
     const question = { name: 'Merge “Rwe” into “Rewe”?' };
-    const dialog = await canvas.findByRole('dialog', question);
+    const dialog = await screen.findByRole('dialog', question);
     await expect(dialog).toHaveTextContent(
       /3 transactions\s*1 recurring transaction\s*This can't be undone/,
     );
@@ -176,15 +173,15 @@ export const Merge = meta.story({
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Cancel' }),
     );
-    await dialogRemoved(canvas);
+    await dialogRemoved();
     await expect(mergingStore.merge).not.toHaveBeenCalled();
     await expect(merge).toHaveFocus();
     await expect(choice).toHaveValue('2');
     await expect(canvas.queryByRole('alert')).toBeNull();
 
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('dialog', question);
-    await userEvent.click(canvas.getByRole('button', { name: 'Merge' }));
+    await screen.findByRole('dialog', question);
+    await userEvent.click(screen.getByRole('button', { name: 'Merge' }));
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       'One of the two payees has been changed in the meantime, so nothing was merged.',
@@ -193,7 +190,7 @@ export const Merge = meta.story({
       listed,
       rewe,
     );
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     await expect(choice).toHaveValue('2');
     await expect(merge).toHaveFocus();
   },
@@ -216,7 +213,7 @@ export const MergeWithoutAnswer = meta.story({
     );
     const merge = canvas.getByRole('button', { name: 'Merge into…' });
     await userEvent.click(merge);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Merge' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Merge' }));
 
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       'Kontorfish got no answer',
@@ -256,7 +253,7 @@ export const NameTaken = meta.story({
       version: 7,
     });
     const question = { name: 'Merge “Rwe” into “Rewe”?' };
-    const dialog = await canvas.findByRole('dialog', question);
+    const dialog = await screen.findByRole('dialog', question);
     await expect(dialog).toHaveAccessibleDescription(
       /3 transactions\s*1 recurring transaction\s*This can't be undone/,
     );
@@ -267,7 +264,7 @@ export const NameTaken = meta.story({
     );
 
     await userEvent.keyboard('{Enter}');
-    await dialogRemoved(canvas);
+    await dialogRemoved();
     await expect(renamingStore.merge).not.toHaveBeenCalled();
     await expect(save).toHaveFocus();
     await expect(name).toHaveValue(' rewe');
@@ -276,7 +273,7 @@ export const NameTaken = meta.story({
     );
 
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('dialog', question);
+    await screen.findByRole('dialog', question);
     await userEvent.tab();
     await userEvent.keyboard('{Enter}');
 
@@ -289,7 +286,7 @@ export const NameTaken = meta.story({
       listed,
       rewe,
     );
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
     await expect(name).toHaveValue(' rewe');
     await expect(save).toHaveFocus();
   },

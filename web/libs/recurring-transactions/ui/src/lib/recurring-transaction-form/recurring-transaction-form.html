@@ -192,7 +192,6 @@
 
   <!-- Not disabled while saving, which would take the focus from it. -->
   <button
-    #save
     type="submit"
     [disabled]="!interactive()"
     [attr.aria-disabled]="saving() || null"
@@ -211,13 +210,3 @@
     </button>
   }
 </form>
-
-@if (confirmsDeletion()) {
-  <kf-confirmation
-    [question]="t('deleteQuestion', { title: initial().title })"
-    [confirmLabel]="t('delete')"
-    (answered)="answerDeletion($event)"
-  >
-    <p>{{ t('deleteExplanation') }}</p>
-  </kf-confirmation>
-}

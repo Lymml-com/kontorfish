@@ -403,7 +403,7 @@ export const EditPayeeToAccount = meta.story({
         otherAccountId: '1',
       }),
     );
-    await expect(canvas.queryByRole('dialog')).toBeNull();
+    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 
@@ -499,7 +499,7 @@ export const DeletingAsksFirst = meta.story({
     });
 
     await userEvent.click(button);
-    const dialog = await canvas.findByRole('dialog', {
+    const dialog = await screen.findByRole('dialog', {
       name: 'Delete “Salary”?',
     });
     await expect(dialog).toHaveAccessibleDescription(
@@ -508,16 +508,13 @@ export const DeletingAsksFirst = meta.story({
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Cancel' }),
     );
-    // Gone, not only closed: the form answers only once the dialog's close event has fired.
-    await waitFor(() =>
-      expect(canvas.queryByRole('dialog', { hidden: true })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await expect(args.deleted).not.toHaveBeenCalled();
     await expect(title).toHaveValue('Salary raise');
 
     await userEvent.click(button);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
     await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
     await expect(args.submitted).not.toHaveBeenCalled();

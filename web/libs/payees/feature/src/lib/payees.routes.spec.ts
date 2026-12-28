@@ -22,14 +22,8 @@ const listed = (id: string, name: string, version: number) => ({
 });
 
 describe('payeesRoutes', () => {
-  beforeEach(() => {
-    // jsdom doesn't have them.
-    HTMLDialogElement.prototype.showModal = vi.fn();
-    HTMLDialogElement.prototype.close = function (returnValue = '') {
-      this.returnValue = returnValue;
-      this.dispatchEvent(new Event('close'));
-    };
-  });
+  /** Outside the page. */
+  const openDialog = () => document.querySelector('[role=dialog]');
 
   /** Opens the page of the payee "Rwe", which can have changed again by the time the list is loaded. */
   async function open(listedVersion = 7) {
@@ -97,7 +91,7 @@ describe('payeesRoutes', () => {
     if (field) field.value = 'r';
     submit('kf-payee-merge');
     await settle();
-    const dialog = page().querySelector('dialog');
+    const dialog = openDialog();
     expect(dialog?.textContent).toContain('Merge “Rwe” into “Rewe”?');
     http.expectNone({ method: 'POST' });
     [...(dialog?.querySelectorAll('button') ?? [])]
@@ -105,7 +99,7 @@ describe('payeesRoutes', () => {
       ?.click();
     await vi.waitFor(async () => {
       await settle();
-      expect(page().querySelector('dialog')).toBeNull();
+      expect(openDialog()).toBeNull();
     });
     return { ...opened, choice };
   }
@@ -168,7 +162,7 @@ describe('payeesRoutes', () => {
     submit('kf-payee-merge');
     await settle();
 
-    expect(page().querySelector('dialog')).toBeNull();
+    expect(openDialog()).toBeNull();
     expect(
       page().querySelector('kf-payee-merge [role=alert]')?.textContent,
     ).toContain('One of the two payees has been changed in the meantime');
@@ -192,7 +186,7 @@ describe('payeesRoutes', () => {
       listed('r', 'Rewe', 9),
     ]);
     const { http, page, router } = opened;
-    const dialog = page().querySelector('dialog');
+    const dialog = openDialog();
     expect(dialog?.textContent).toContain('Merge “Rwe” into “Rewe”?');
     expect(dialog?.textContent).toContain('4 transactions');
     http.expectNone({ method: 'POST' });
@@ -200,6 +194,7 @@ describe('payeesRoutes', () => {
     [...(dialog?.querySelectorAll('button') ?? [])]
       .find((button) => button.textContent?.trim() === 'Merge')
       ?.click();
+    await opened.settle();
     const request = http.expectOne({
       method: 'POST',
       url: '/api/payees/p/merge',
@@ -217,7 +212,7 @@ describe('payeesRoutes', () => {
   it('says so and keeps the name if the payee that has it is gone', async () => {
     const { page, input } = await renameToTaken([listed('p', 'Rwe', 7)]);
 
-    expect(page().querySelector('dialog')).toBeNull();
+    expect(openDialog()).toBeNull();
     expect(page().querySelector('[role=alert]')?.textContent).toContain(
       "one of the two payees doesn't exist any more",
     );

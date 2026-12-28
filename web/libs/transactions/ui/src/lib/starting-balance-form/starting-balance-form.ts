@@ -10,7 +10,8 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  Confirmation,
+  askWhile,
+  ConfirmationQuestion,
   DateFormat,
   decimalPlaces,
   distinctMessages,
@@ -18,6 +19,7 @@ import {
   formatDay,
   formatMoney,
   formatUnsigned,
+  injectConfirm,
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
@@ -63,7 +65,7 @@ type AmountError = Extract<ParsedMoney, { error: string }>['error'];
 /** The form for adding a starting balance or, if there is a `startingBalance`, for correcting and deleting it. */
 @Component({
   selector: 'kf-starting-balance-form',
-  imports: [Confirmation, RouterLink],
+  imports: [RouterLink],
   templateUrl: './starting-balance-form.html',
   styleUrl: '../transaction-form/transaction-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,6 +87,7 @@ export class StartingBalanceForm {
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  private readonly confirm = injectConfirm();
   private readonly inputErrorMessage = injectInputErrorMessage(
     transactionsTranslations,
   );
@@ -106,8 +109,6 @@ export class StartingBalanceForm {
     return { amount: amount < 0 ? `-${unsigned}` : unsigned, date };
   });
 
-  protected readonly confirmsDeletion = signal(false);
-
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(
@@ -120,21 +121,35 @@ export class StartingBalanceForm {
     undefined,
   );
   /** The warning about what was submitted last, until the User answers it. */
-  protected readonly warning = linkedSignal({
+  private readonly warning = linkedSignal({
     source: () => ({ errors: this.errors(), submitted: this.lastSubmitted() }),
     computation: ({ errors, submitted }) =>
       submitted ? errors.find(isBeforeStart) : undefined,
   });
-  protected readonly warningStart = computed(() => {
-    const warning = this.warning();
-    return warning ? formatDay(warning.start, this.dateFormat()) : '';
-  });
+  private readonly warningQuestion = computed(
+    (): ConfirmationQuestion | undefined => {
+      const warning = this.warning();
+      if (!warning) return undefined;
+      const start = formatDay(warning.start, this.dateFormat());
+      return {
+        question: this.t('startingBalanceBeforeStartQuestion'),
+        explanation: [
+          this.t('startingBalanceBeforeStartExplanation', { start }),
+        ],
+        confirmLabel: this.t('saveAnyway'),
+        cancelLabel: this.t('goBack'),
+      };
+    },
+  );
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
   protected readonly interactive = signal(false);
 
   constructor() {
     afterNextRender(() => this.interactive.set(true));
+    askWhile(this.warningQuestion, this.confirm, (saveAnyway) =>
+      this.answerWarning(saveAnyway),
+    );
   }
 
   /** Also emits an amount that can't be read, as `null`, so that the API reports it with everything else. */
@@ -155,7 +170,7 @@ export class StartingBalanceForm {
   }
 
   /** "Go back" leaves everything as it was entered. */
-  protected answerWarning(saveAnyway: boolean): void {
+  private answerWarning(saveAnyway: boolean): void {
     this.warning.set(undefined);
     const value = this.lastSubmitted();
     if (saveAnyway && value) {
@@ -163,12 +178,13 @@ export class StartingBalanceForm {
     }
   }
 
-  protected askToDelete(): void {
-    if (!this.saving()) this.confirmsDeletion.set(true);
-  }
-
-  protected answerDeletion(confirmed: boolean): void {
-    this.confirmsDeletion.set(false);
+  protected async askToDelete(): Promise<void> {
+    if (this.saving()) return;
+    const confirmed = await this.confirm({
+      question: this.t('deleteStartingBalanceQuestion'),
+      explanation: [this.t('deleteStartingBalanceExplanation')],
+      confirmLabel: this.t('delete'),
+    });
     if (confirmed) this.deleted.emit();
   }
 

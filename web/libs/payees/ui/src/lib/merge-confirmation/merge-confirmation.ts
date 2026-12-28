@@ -1,11 +1,11 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-} from '@angular/core';
-import { Confirmation, injectTranslate } from '@kontorfish/shared/ui';
+  DialogLayout,
+  injectOpenDialog,
+  injectTranslate,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import { payeesTranslations } from '../translations/payees.translations';
 
 /** The payee that disappears, and how much names it. */
@@ -15,31 +15,31 @@ export interface MergedPayeeView {
   recurringTransactionCount: number;
 }
 
-/** Asks before a payee is merged into another one. Render it only while the question is open, like `Confirmation`. */
+export interface MergeQuestion {
+  payee: MergedPayeeView;
+  /** The name of the payee that stays. */
+  kept: string;
+}
+
+/** Asks before a payee is merged into another one. Open it with `injectConfirmMerge`. */
 @Component({
   selector: 'kf-merge-confirmation',
-  imports: [Confirmation],
+  imports: [DialogLayout],
   template: `
-    <kf-confirmation
-      [question]="t('mergeQuestion', names())"
-      [confirmLabel]="t('merge')"
-      (answered)="answered.emit($event)"
-    >
-      <p>{{ t('mergeExplanation', names()) }}</p>
+    <kf-dialog-layout [question]="t('mergeQuestion', names)">
+      <p>{{ t('mergeExplanation', names) }}</p>
       <ul>
-        @if (payee().transactionCount; as count) {
+        @if (payee.transactionCount; as count) {
           <li>
             {{
               t(
                 count === 1 ? 'transactionCount.one' : 'transactionCount.many',
-                {
-                  count,
-                }
+                { count }
               )
             }}
           </li>
         }
-        @if (payee().recurringTransactionCount; as count) {
+        @if (payee.recurringTransactionCount; as count) {
           <li>
             {{
               t(
@@ -53,20 +53,37 @@ export interface MergedPayeeView {
         }
       </ul>
       <p>{{ t('mergeFinal') }}</p>
-    </kf-confirmation>
+      <!-- First, because the dialog gives it the focus. -->
+      <button type="button" (click)="dialog.close()">
+        {{ shared('cancel') }}
+      </button>
+      <button type="button" (click)="dialog.close(true)">
+        {{ t('merge') }}
+      </button>
+    </kf-dialog-layout>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MergeConfirmation {
-  readonly payee = input.required<MergedPayeeView>();
-  /** The name of the payee that stays. */
-  readonly kept = input.required<string>();
-  /** Whether the User confirmed. */
-  readonly answered = output<boolean>();
-
   protected readonly t = injectTranslate(payeesTranslations);
-  protected readonly names = computed(() => ({
-    name: this.payee().name,
-    kept: this.kept(),
-  }));
+  protected readonly shared = injectTranslate(sharedTranslations);
+  protected readonly dialog =
+    inject<DialogRef<true, MergeConfirmation>>(DialogRef);
+  private readonly data = inject<MergeQuestion>(DIALOG_DATA);
+  protected readonly payee = this.data.payee;
+  protected readonly names = { name: this.payee.name, kept: this.data.kept };
+}
+
+/** Returns a function that asks the User and resolves to whether they confirmed, like `injectConfirm`. */
+export function injectConfirmMerge(): (
+  question: MergeQuestion,
+  until?: AbortSignal,
+) => Promise<boolean> {
+  const openDialog = injectOpenDialog();
+  return async (question, until) =>
+    (await openDialog<true, MergeQuestion, MergeConfirmation>(
+      MergeConfirmation,
+      question,
+      until,
+    )) ?? false;
 }

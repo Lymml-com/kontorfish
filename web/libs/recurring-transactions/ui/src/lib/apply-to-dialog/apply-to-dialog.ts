@@ -1,7 +1,11 @@
-import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
-import { firstValueFrom, tap } from 'rxjs';
+import {
+  DialogLayout,
+  injectOpenDialog,
+  injectTranslate,
+  sharedTranslations,
+} from '@kontorfish/shared/ui';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
 /** Which transactions a change to a recurring transaction applies to: those still to come, or the existing ones too. */
@@ -14,15 +18,12 @@ export interface ApplyToQuestion {
   changesOtherAccount: boolean;
 }
 
-const titleId = 'apply-to-title';
-const descriptionId = 'apply-to-description';
-
 /** Asks which transactions a change applies to. Open it with `injectAskApplyTo`. */
 @Component({
   selector: 'kf-apply-to-dialog',
+  imports: [DialogLayout],
   template: `
-    <h2 [id]="titleId">{{ t('applyTo.title') }}</h2>
-    <div [id]="descriptionId">
+    <kf-dialog-layout [question]="t('applyTo.title')">
       <p>
         {{
           t(count === 1 ? 'applyTo.existing.one' : 'applyTo.existing.many', {
@@ -34,8 +35,6 @@ const descriptionId = 'apply-to-description';
       @if (question.changesOtherAccount) {
         <p>{{ t('applyTo.otherAccount') }}</p>
       }
-    </div>
-    <div class="actions">
       <button type="button" (click)="dialog.close('future')">
         {{ t('applyTo.future') }}
       </button>
@@ -45,9 +44,8 @@ const descriptionId = 'apply-to-description';
       <button type="button" (click)="dialog.close()">
         {{ shared('cancel') }}
       </button>
-    </div>
+    </kf-dialog-layout>
   `,
-  styleUrl: './apply-to-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ApplyToDialog {
@@ -57,31 +55,16 @@ export class ApplyToDialog {
     inject<DialogRef<ApplyToChoice, ApplyToDialog>>(DialogRef);
   protected readonly question = inject<ApplyToQuestion>(DIALOG_DATA);
   protected readonly count = this.question.transactionCount;
-  protected readonly titleId = titleId;
-  protected readonly descriptionId = descriptionId;
 }
 
-/**
- * Returns a function that asks the User and resolves to their choice, or to `undefined` if they close the dialog.
- * `focusAfterwards` puts the focus where it belongs then. The dialog can't return it itself: the browser takes it from a
- * button that is disabled while it saves.
- */
+/** Returns a function that asks the User and resolves to their choice, or to `undefined` if they close the dialog. */
 export function injectAskApplyTo(): (
   question: ApplyToQuestion,
-  focusAfterwards: () => void,
 ) => Promise<ApplyToChoice | undefined> {
-  const dialog = inject(Dialog);
-  return (question, focusAfterwards) =>
-    firstValueFrom(
-      dialog
-        .open<ApplyToChoice, ApplyToQuestion, ApplyToDialog>(ApplyToDialog, {
-          data: question,
-          ariaLabelledBy: titleId,
-          ariaDescribedBy: descriptionId,
-          ariaModal: true,
-          restoreFocus: false,
-          closeOnNavigation: 'url-change',
-        })
-        .closed.pipe(tap(focusAfterwards)),
+  const openDialog = injectOpenDialog();
+  return (question) =>
+    openDialog<ApplyToChoice, ApplyToQuestion, ApplyToDialog>(
+      ApplyToDialog,
+      question,
     );
 }

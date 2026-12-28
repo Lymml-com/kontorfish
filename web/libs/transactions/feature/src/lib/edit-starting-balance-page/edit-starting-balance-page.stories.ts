@@ -117,7 +117,7 @@ export const Delete = meta.story({
     );
     await expect(deletedStore.deleteStartingBalance).not.toHaveBeenCalled();
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Delete' }),
+      await screen.findByRole('button', { name: 'Delete' }),
     );
 
     await waitFor(() =>
