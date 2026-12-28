@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Features.Payees.GetPayeeOverview;
 using Kontorfish.Api.Tests.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -40,6 +41,24 @@ public sealed class GetPayeeOverviewHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Lists_the_active_recurring_transactions_by_next_date_and_then_the_ended_ones_without_adding_them_up()
+    {
+        var payee = await _db.AddPayeeAsync(Alice, "Rewe");
+        await AddRecurringAsync(payee, "Ended first", Today.AddDays(9), Today.AddDays(-9));
+        await AddRecurringAsync(payee, "Later", Today.AddDays(9));
+        await AddRecurringAsync(payee, "Ended last", Today.AddDays(9), Today.AddDays(-1));
+        await AddRecurringAsync(payee, "Next", Today.AddDays(1), Today.AddDays(1));
+        await AddRecurringAsync(await _db.AddPayeeAsync(Alice, "Edeka"), "Another payee's", Today.AddDays(1));
+
+        var overview = await ReadAsync(payee.Id);
+
+        Assert.Equal(
+            [("Next", false), ("Later", false), ("Ended last", true), ("Ended first", true)],
+            overview!.RecurringTransactions.Select(recurring => (recurring.Title, recurring.IsEnded)));
+        Assert.Empty(overview.Totals);
+    }
+
+    [Fact]
     public async Task Reads_only_payees_in_a_Workspace_the_User_is_a_member_of() =>
         Assert.Null(await ReadAsync((await _db.AddPayeeAsync(Guid.NewGuid(), "Doctor")).Id));
 
@@ -66,6 +85,28 @@ public sealed class GetPayeeOverviewHandlerTests : IDisposable
         }
 
         _db.Accounts.Add(account);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task AddRecurringAsync(Payee payee, string title, DateOnly nextDate, DateOnly? endDate = null)
+    {
+        var account = new Account { WorkspaceId = payee.WorkspaceId, Name = title, Type = AccountType.Checking, Currency = "EUR" };
+        _db.Accounts.Add(account);
+        var recurring = new RecurringTransaction
+        {
+            AccountId = account.Id,
+            Amount = -100,
+            Currency = account.Currency,
+            Title = title,
+            IntervalCount = 1,
+            IntervalUnit = IntervalUnit.Months,
+            NextDate = nextDate,
+            OriginalDay = nextDate.Day,
+            EndDate = endDate,
+            TimeZone = "UTC",
+        };
+        recurring.ChangePayee(payee);
+        _db.RecurringTransactions.Add(recurring);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }
