@@ -1,0 +1,29 @@
+<section aria-labelledby="payee-name">
+  <h2 id="payee-name">{{ payee().name }}</h2>
+  <a [routerLink]="['/payees', payee().id, 'edit']">{{ t('editPayee') }}</a>
+
+  @for (total of totals(); track total.currency) {
+    <dl class="totals">
+      <div>
+        <dt>{{ t('expenses') }}</dt>
+        <dd>{{ total.expenses }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('income') }}</dt>
+        <dd>{{ total.income }}</dd>
+      </div>
+      @if (total.difference) {
+        <div>
+          <dt>{{ t('difference') }}</dt>
+          <dd>{{ total.difference }}</dd>
+        </div>
+      }
+    </dl>
+  } @empty {
+    <p>{{ t('nothingCounted') }}</p>
+  }
+  <ng-content />
+  <p>
+    <a routerLink="/payees">{{ t('goToPayees') }}</a>
+  </p>
+</section>

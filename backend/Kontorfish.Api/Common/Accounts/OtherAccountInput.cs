@@ -4,7 +4,7 @@ namespace Kontorfish.Api.Common.Accounts;
 
 /// <summary>
 /// The rules for the Account that a User picks instead of a payee, which makes a transaction one side of a transfer (ADR
-/// 0017). The request has to call the field <c>otherAccountId</c>.
+/// 0017). The request has to call the field <c>otherAccountId</c>. That there is no payee as well is up to <see cref="PayeeInput"/>.
 /// </summary>
 public static class OtherAccountInput
 {
@@ -15,28 +15,8 @@ public static class OtherAccountInput
     /// <param name="from">What decides whether money can be moved from or to it.</param>
     /// <param name="otherAccountId">The Account that was picked.</param>
     /// <param name="to">The same for the picked one, or <c>null</c> if the User can't reach it or it doesn't exist.</param>
-    /// <param name="payee">What was sent as the payee. Nothing or blank is fine.</param>
-    /// <returns>Everything that is wrong with it.</returns>
-    public static IEnumerable<InputError> Check(
-        Guid accountId, AccountScope from, Guid otherAccountId, AccountScope? to, string? payee)
-    {
-        if (CheckAccount(accountId, from, otherAccountId, to) is { } error)
-        {
-            yield return error;
-        }
-
-        if (CheckPayee(payee) is { } payeeError)
-        {
-            yield return payeeError;
-        }
-    }
-
-    private static InputError? CheckPayee(string? payee) =>
-        string.IsNullOrWhiteSpace(payee)
-            ? null
-            : new InputError("#/payee", "payee.withOtherAccount", "A transaction has either a payee or another Account, not both.");
-
-    private static InputError? CheckAccount(Guid accountId, AccountScope from, Guid otherAccountId, AccountScope? to)
+    /// <returns>What is wrong with it, or <c>null</c>.</returns>
+    public static InputError? Check(Guid accountId, AccountScope from, Guid otherAccountId, AccountScope? to)
     {
         if (otherAccountId == accountId)
         {

@@ -68,6 +68,54 @@ describe('payeesRoutes', () => {
     };
   }
 
+  it("loads a payee's page anew with each visit and never shows what an earlier one did", async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees/p');
+    const http = TestBed.inject(HttpTestingController);
+    const text = () => harness.fixture.nativeElement.textContent as string;
+    const answer = async (id: string, name: string, expenses: number) => {
+      TestBed.tick();
+      expect(text()).toContain('Loading');
+      http
+        .expectOne(({ url }) => url === `${origin}/api/payees/${id}/overview`)
+        .flush({
+          id,
+          name,
+          totals: [{ currency: 'EUR', expenses, income: 0 }],
+          recurringTransactions: [],
+          upcoming: [],
+          moreUpcoming: null,
+          transactions: [],
+          moreTransactions: null,
+        });
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    await answer('p', 'Rewe', 1290);
+    expect(text()).toContain('Rewe');
+    expect(text()).toContain('12.90');
+
+    await harness.navigateByUrl('/payees/q');
+    expect(text()).not.toContain('Rewe');
+    await answer('q', 'Edeka', 500);
+    expect(text()).toContain('Edeka');
+
+    await harness.navigateByUrl('/payees');
+    http.expectOne(listUrl).flush({ payees: [] });
+    await harness.navigateByUrl('/payees/q');
+    expect(text()).not.toContain('Edeka');
+    await answer('q', 'Edeka', 700);
+    expect(text()).toContain('7.00');
+  });
+
   /** Opens the page and submits its form with this name. */
   async function rename(name: string) {
     const opened = await open();

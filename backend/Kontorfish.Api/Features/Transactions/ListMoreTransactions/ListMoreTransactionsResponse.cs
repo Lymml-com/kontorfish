@@ -28,6 +28,6 @@ public sealed record ContinuedTransaction(
     DateOnly Date,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     string? Title,
-    string? Payee,
+    NamedPayee? Payee,
     OtherAccount? OtherAccount,
     Guid? RecurringTransactionId);

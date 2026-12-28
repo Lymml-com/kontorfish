@@ -36,11 +36,15 @@ public sealed class MergePayeesTests(SharedApp sharedApp)
             using var merged = await PayeesApi.MergeAsync(browser, id, keptId, ct);
 
             Assert.Equal(HttpStatusCode.NoContent, merged.StatusCode);
-            Assert.Equal(before.Select(text => text.Replace("\"Rewe Markt\"", "\"REWE\"", StringComparison.Ordinal)), await ReadAllAsync());
+            Assert.Equal(
+                before.Select(text => text
+                    .Replace("\"Rewe Markt\"", "\"REWE\"", StringComparison.Ordinal)
+                    .Replace($"{id}", $"{keptId}", StringComparison.Ordinal)),
+                await ReadAllAsync());
             Assert.Equal([("Edeka", 1, 0), ("REWE", 3, 1)], await PayeesApi.ListWithMentionsAsync(browser, ct));
             Assert.Equal(keptId, await PayeesApi.FindIdAsync(browser, "REWE", ct));
             var suggested = await browser.GetFromJsonAsync<JsonElement>(new Uri("/api/payees", UriKind.Relative), ct);
-            Assert.Equal(["Edeka", "REWE"], suggested.GetProperty("names").EnumerateArray().Select(name => name.GetString()).Order());
+            Assert.Equal(["Edeka", "REWE"], suggested.GetProperty("payees").EnumerateArray().Select(payee => PayeesApi.IdAndNameOf(payee).Name).Order());
             using var gone = await PayeesApi.GetPayeeAsync(browser, id, ct);
             Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
 
@@ -92,10 +96,10 @@ public sealed class MergePayeesTests(SharedApp sharedApp)
 
             HttpResponseMessage[] rejected =
             [
-                await TransactionsApi.PutAsync(browser, transaction, PayeesApi.Expense(account, "Rwe"), ct, transactionVersion),
+                await TransactionsApi.PutAsync(browser, transaction, PayeesApi.Expense(account, id), ct, transactionVersion),
                 await TransactionsApi.DeleteAsync(browser, transaction, ct, transactionVersion),
                 await RecurringTransactionsApi.PutAsync(
-                    browser, rule, RecurringTransactionsApi.Edit(account, "Rwe", next), ct, ruleVersion),
+                    browser, rule, RecurringTransactionsApi.Edit(account, id, next), ct, ruleVersion),
                 await RecurringTransactionsApi.DeleteAsync(browser, rule, ct, ruleVersion),
             ];
 

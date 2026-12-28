@@ -2,10 +2,13 @@ import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { sharedTranslations } from '../translations/shared.translations';
 import { provideTranslations } from '../translations/translations';
-import { OtherAccountView, PayeeField } from './payee-field';
+import { OtherAccountView, PayeeField, PayeeView } from './payee-field';
 
 const savings = { id: '2', name: 'Savings' };
 const visa = { id: '3', name: 'Visa' };
+
+const payeesNamed = (names: string[]) =>
+  names.map((name) => ({ id: `payee ${name}`, name }));
 
 describe('PayeeField', () => {
   beforeEach(() => {
@@ -17,7 +20,7 @@ describe('PayeeField', () => {
     accounts: OtherAccountView[] = [savings, visa],
     saved: OtherAccountView | null = null,
     enteredEarly?: string,
-    initial = '',
+    initial: PayeeView | null = null,
   ) {
     TestBed.configureTestingModule({
       providers: [provideTranslations(() => 'en', sharedTranslations)],
@@ -71,8 +74,8 @@ describe('PayeeField', () => {
         await fixture.whenStable();
       },
       /** Sets the Workspace's payees, or `null` if they aren't loaded. */
-      know: async (payees: string[] | null) => {
-        fixture.componentRef.setInput('payees', payees);
+      know: async (names: string[] | null) => {
+        fixture.componentRef.setInput('payees', names && payeesNamed(names));
         await fixture.whenStable();
       },
     };
@@ -80,7 +83,10 @@ describe('PayeeField', () => {
 
   it('suggests every Account for a saved payee until another text is typed', async () => {
     const { fixture, input, press, suggested, type, value } = await render();
-    fixture.componentRef.setInput('initial', 'Corner shop');
+    fixture.componentRef.setInput('initial', {
+      id: 'saved',
+      name: 'Corner shop',
+    });
     await fixture.whenStable();
     expect(input.value).toBe('Corner shop');
 
@@ -91,7 +97,7 @@ describe('PayeeField', () => {
     expect(suggested()).toEqual(['Visa']);
     await press('ArrowDown');
     await press('Enter');
-    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(value()).toEqual({ otherAccountId: '3' });
   });
 
   it('suggests the Accounts whose name contains the text, in any case', async () => {
@@ -111,11 +117,11 @@ describe('PayeeField', () => {
       const { type, value, status, account } = await render();
 
       await type(name);
-      expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+      expect(value()).toEqual({ otherAccountId: '2' });
       expect(account()).toBe('Savings');
 
       await type(`${name} bank`);
-      expect(value()).toEqual({ payee: `${name} bank` });
+      expect(value()).toEqual({ payeeName: `${name} bank` });
       expect(status()).toBe('');
     },
   );
@@ -128,13 +134,13 @@ describe('PayeeField', () => {
     await type('\uFEFFRewe');
     expect(status()).toBe('This is a new payee.');
     await type('Savings\uFEFF');
-    expect(value()).toEqual({ payee: 'Savings\uFEFF' });
+    expect(value()).toEqual({ payeeName: 'Savings\uFEFF' });
 
     // The other way around for U+0085, a line break.
     await type('\u0085 rewe\u0085');
     expect(status()).toBe('This payee already exists.');
     await type('\u0085savings');
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
     await type('\u0085');
     expect(status()).toBe('');
     expect(suggested()).toEqual([]);
@@ -157,30 +163,30 @@ describe('PayeeField', () => {
       [savings, visa],
       null,
       undefined,
-      'Savings',
+      { id: 'saved', name: 'Savings' },
     );
     expect(input.value).toBe('Savings');
-    expect(value()).toEqual({ payee: 'Savings' });
+    expect(value()).toEqual({ payeeId: 'saved' });
 
     // Looking at the suggestions or getting others changes nothing.
     await press('ArrowDown');
     await press('Escape');
     await offer([savings]);
-    expect(value()).toEqual({ payee: 'Savings' });
+    expect(value()).toEqual({ payeeId: 'saved' });
     expect(status()).toBe('');
 
     await type('savings');
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
   });
 
   it('takes a typed name for an Account that is offered only later', async () => {
     const { type, offer, value, account } = await render([visa]);
     await type('Savings');
-    expect(value()).toEqual({ payee: 'Savings' });
+    expect(value()).toEqual({ payeeName: 'Savings' });
 
     await offer([savings, visa]);
 
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
     expect(account()).toBe('Savings');
   });
 
@@ -191,12 +197,12 @@ describe('PayeeField', () => {
 
     await click(0);
     expect(input.value).toBe('Savings');
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
     expect(account()).toBe('Savings');
     expect(suggested()).toEqual([]);
 
     await type('Savings bank');
-    expect(value()).toEqual({ payee: 'Savings bank' });
+    expect(value()).toEqual({ payeeName: 'Savings bank' });
     expect(status()).toBe('');
   });
 
@@ -214,7 +220,7 @@ describe('PayeeField', () => {
     expect(active()).toBe('Visa');
 
     expect(await press('Enter')).toBe(true);
-    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(value()).toEqual({ otherAccountId: '3' });
   });
 
   it('leaves Enter to the form if no suggestion is active', async () => {
@@ -222,7 +228,7 @@ describe('PayeeField', () => {
     await type('sav');
 
     expect(await press('Enter')).toBe(false);
-    expect(value()).toEqual({ payee: 'sav' });
+    expect(value()).toEqual({ payeeName: 'sav' });
   });
 
   it('leaves the keys to an input method that is composing', async () => {
@@ -246,7 +252,7 @@ describe('PayeeField', () => {
       await offer([visa]);
 
       expect(input.value).toBe('');
-      expect(value()).toEqual({ payee: '' });
+      expect(value()).toEqual({});
     },
   );
 
@@ -257,26 +263,26 @@ describe('PayeeField', () => {
     );
 
     expect(input.value).toBe('Savings');
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
     expect(account()).toBe('Savings');
 
     await press('ArrowDown');
     await click(1);
-    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(value()).toEqual({ otherAccountId: '3' });
     expect(account()).toBe('Visa');
 
     await type('Bank');
-    expect(value()).toEqual({ payee: 'Bank' });
+    expect(value()).toEqual({ payeeName: 'Bank' });
     expect(account()).toBeUndefined();
     await type('');
-    expect(value()).toEqual({ payee: '' });
+    expect(value()).toEqual({});
     expect(account()).toBeUndefined();
 
     await type('visa');
-    expect(value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(value()).toEqual({ otherAccountId: '3' });
     expect(account()).toBe('Visa');
     await type('savings');
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
     expect(account()).toBe('Savings');
     await type('');
 
@@ -288,17 +294,17 @@ describe('PayeeField', () => {
   it('takes what was entered over the saved Account before the app ran in the browser', async () => {
     const { value } = await render([savings, visa], savings, 'Bank');
 
-    expect(value()).toEqual({ payee: 'Bank' });
+    expect(value()).toEqual({ payeeName: 'Bank' });
   });
 
   it("takes an Account's name that was entered before the app ran in the browser for the Account", async () => {
     const added = await render([savings, visa], null, 'savings');
-    expect(added.value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(added.value()).toEqual({ otherAccountId: '2' });
     expect(added.account()).toBe('Savings');
 
     TestBed.resetTestingModule();
     const moved = await render([savings, visa], savings, 'Visa');
-    expect(moved.value()).toEqual({ payee: '', otherAccountId: '3' });
+    expect(moved.value()).toEqual({ otherAccountId: '3' });
     expect(moved.account()).toBe('Visa');
   });
 
@@ -309,7 +315,7 @@ describe('PayeeField', () => {
 
     expect(input.hasAttribute('role')).toBe(false);
     expect(await press('ArrowDown')).toBe(false);
-    expect(value()).toEqual({ payee: 'Shop' });
+    expect(value()).toEqual({ payeeName: 'Shop' });
   });
 
   it('suggests the 8 most recently used payees below the Accounts', async () => {
@@ -353,17 +359,17 @@ describe('PayeeField', () => {
     await know(['Savings', 'Rewe']);
     await type('savings');
     expect(suggested()).toEqual(['Savings', 'Savings']);
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
 
     await click(1);
-    expect(value()).toEqual({ payee: 'Savings' });
+    expect(value()).toEqual({ payeeId: 'payee Savings' });
     expect(status()).toBe('This payee already exists.');
     // The transaction was moved to another Account.
     await offer([savings]);
-    expect(value()).toEqual({ payee: 'Savings' });
+    expect(value()).toEqual({ payeeId: 'payee Savings' });
 
     await type('Savings');
-    expect(value()).toEqual({ payee: '', otherAccountId: '2' });
+    expect(value()).toEqual({ otherAccountId: '2' });
   });
 
   it('goes through both groups with the arrow keys', async () => {
@@ -381,7 +387,7 @@ describe('PayeeField', () => {
     expect(active()).toBe('Bakery');
     await press('Enter');
 
-    expect(value()).toEqual({ payee: 'Bakery' });
+    expect(value()).toEqual({ payeeId: 'payee Bakery' });
   });
 
   it("accepts any text and still suggests the Accounts if the payees couldn't be loaded", async () => {
@@ -391,7 +397,7 @@ describe('PayeeField', () => {
     await press('ArrowDown');
     expect(suggested()).toEqual(['Savings', 'Visa']);
     await type('Rewe');
-    expect(value()).toEqual({ payee: 'Rewe' });
+    expect(value()).toEqual({ payeeName: 'Rewe' });
   });
 
   it('says whether the payee exists only once the payees are loaded', async () => {
@@ -399,7 +405,7 @@ describe('PayeeField', () => {
       [savings],
       null,
       undefined,
-      'Corner shop',
+      { id: 'payee Corner shop', name: 'Corner shop' },
     );
     expect(status()).toBe('');
     await know(['Corner shop']);
@@ -422,5 +428,123 @@ describe('PayeeField', () => {
     await know(['Rewe']);
 
     expect(status()).toBe('This payee already exists.');
+  });
+
+  it('sends the ID of a known payee that was typed, and otherwise the name', async () => {
+    const { know, type, value } = await render();
+    await type(' rEWE ');
+    expect(value()).toEqual({ payeeName: ' rEWE ' });
+
+    await know(['Rewe']);
+    expect(value()).toEqual({ payeeId: 'payee Rewe' });
+    await type('Rewe 2');
+    expect(value()).toEqual({ payeeName: 'Rewe 2' });
+    await type('  ');
+    expect(value()).toEqual({});
+  });
+
+  it("sends the ID of a saved payee whose text is unchanged if the payees aren't loaded", async () => {
+    const { type, value } = await render([savings], null, undefined, {
+      id: 'saved',
+      name: 'Rewe',
+    });
+    expect(value()).toEqual({ payeeId: 'saved' });
+
+    await type('Rewe 2');
+    expect(value()).toEqual({ payeeName: 'Rewe 2' });
+    await type('Rewe');
+    expect(value()).toEqual({ payeeId: 'saved' });
+  });
+
+  it('keeps the ID of a saved payee that was renamed since', async () => {
+    const { know, value, status } = await render([], null, undefined, {
+      id: 'payee Rewe Markt',
+      name: 'Rewe',
+    });
+    await know(['Rewe Markt']);
+
+    expect(value()).toEqual({ payeeId: 'payee Rewe Markt' });
+    expect(status()).toBe('This payee already exists.');
+  });
+
+  it.each(['saved', 'picked'])(
+    'counts the text of a %s payee as new once it is not among the payees any more',
+    async (how) => {
+      const { know, press, input, value, status } = await render(
+        [],
+        null,
+        undefined,
+        how === 'saved' ? { id: 'payee Rewe', name: 'Rewe' } : null,
+      );
+      await know(['Rewe']);
+      if (how === 'picked') {
+        await press('ArrowDown');
+        await press('Enter');
+      }
+      expect(value()).toEqual({ payeeId: 'payee Rewe' });
+
+      await know(['Bakery']);
+
+      expect(input.value).toBe('Rewe');
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+      expect(status()).toBe('This is a new payee.');
+    },
+  );
+
+  it.each(['saved', 'picked', 'typed'])(
+    'never uses the ID of a %s payee again once it was rejected, whether or not the payees are loaded',
+    async (how) => {
+      const rewe = { id: 'payee Rewe', name: 'Rewe' };
+      const { fixture, know, press, type, value, status } = await render(
+        [],
+        null,
+        undefined,
+        how === 'saved' ? rewe : null,
+      );
+      await know(['Rewe']);
+      if (how === 'picked') {
+        await press('ArrowDown');
+        await press('Enter');
+      }
+      if (how === 'typed') await type('Rewe');
+      expect(value()).toEqual({ payeeId: 'payee Rewe' });
+
+      fixture.componentRef.setInput('errors', [
+        { reason: 'unknownPayee', payeeId: 'payee Rewe' },
+      ]);
+      fixture.componentRef.setInput('payees', null);
+      await fixture.whenStable();
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+      expect(status()).toBe('This is a new payee.');
+
+      // Saved again, but rejected for another reason.
+      fixture.componentRef.setInput('errors', [{ reason: 'notSaved' }]);
+      await type('Rewe 2');
+      await type('Rewe');
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+
+      await know(['Rewe']);
+      expect(value()).toEqual({ payeeName: 'Rewe' });
+      expect(status()).toBe('This is a new payee.');
+    },
+  );
+
+  it('shows why the payee was rejected until another one is entered', async () => {
+    const { fixture, input, type } = await render([], null, undefined, {
+      id: 'saved',
+      name: 'Rewe',
+    });
+    const alert = () =>
+      fixture.nativeElement.querySelector('[role=alert]')?.textContent;
+    fixture.componentRef.setInput('errors', [
+      { reason: 'unknownPayee', payeeId: 'saved' },
+    ]);
+    await fixture.whenStable();
+    expect(alert()).toContain("This payee doesn't exist any more.");
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    await type('Bakery');
+    expect(alert()).toBeUndefined();
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
   });
 });

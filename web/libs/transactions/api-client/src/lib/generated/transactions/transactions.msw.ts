@@ -23,8 +23,19 @@ import type {
   ListMoreTransactionsResponse,
   ListPayeesResponse,
   ListTransactionsResponse,
+  NamedPayee,
   OtherAccount,
 } from '../model';
+
+export const getListTransactionsResponseNamedPayeeMock = (
+  overrideResponse: Partial<NamedPayee> = {},
+): NamedPayee => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
 
 export const getListTransactionsResponseOtherAccountMock = (
   overrideResponse: Partial<OtherAccount> = {},
@@ -60,8 +71,8 @@ export const getListTransactionsResponseMock = (
       null,
     ]),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -89,8 +100,8 @@ export const getListTransactionsResponseMock = (
       null,
     ]),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -132,8 +143,8 @@ export const getListTransactionsResponseMock200 = (
       null,
     ]),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -161,8 +172,8 @@ export const getListTransactionsResponseMock200 = (
       null,
     ]),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -233,20 +244,36 @@ export const getCreateTransactionResponseMock400 = (
 export const getListPayeesResponseMock = (
   overrideResponse: Partial<Extract<ListPayeesResponse, object>> = {},
 ): ListPayeesResponse => ({
-  names: Array.from(
+  payees: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
-  ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+  ).map(() => ({
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 
 export const getListPayeesResponseMock200 = (
   overrideResponse: Partial<Extract<ListPayeesResponse, object>> = {},
 ): ListPayeesResponse => ({
-  names: Array.from(
+  payees: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
-  ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+  ).map(() => ({
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getListMoreTransactionsResponseNamedPayeeMock = (
+  overrideResponse: Partial<NamedPayee> = {},
+): NamedPayee => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
   ...overrideResponse,
 });
 
@@ -276,8 +303,8 @@ export const getListMoreTransactionsResponseMock = (
       null,
     ]),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListMoreTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -311,8 +338,8 @@ export const getListMoreTransactionsResponseMock200 = (
       null,
     ]),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListMoreTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -366,6 +393,16 @@ export const getListMoreTransactionsResponseMock400 = (
   ...overrideResponse,
 });
 
+export const getGetTransactionResponseNamedPayeeMock = (
+  overrideResponse: Partial<NamedPayee> = {},
+): NamedPayee => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
+
 export const getGetTransactionResponseOtherAccountMock = (
   overrideResponse: Partial<OtherAccount> = {},
 ): OtherAccount => ({
@@ -399,8 +436,8 @@ export const getGetTransactionResponseMock = (
   date: faker.date.past().toISOString().slice(0, 10),
   title: faker.string.alpha({ length: { min: 10, max: 20 } }),
   payee: faker.helpers.arrayElement([
-    faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
+    { ...getGetTransactionResponseNamedPayeeMock() },
   ]),
   otherAccount: faker.helpers.arrayElement([
     null,
@@ -432,8 +469,8 @@ export const getGetTransactionResponseMock200 = (
   date: faker.date.past().toISOString().slice(0, 10),
   title: faker.string.alpha({ length: { min: 10, max: 20 } }),
   payee: faker.helpers.arrayElement([
-    faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
+    { ...getGetTransactionResponseNamedPayeeMock() },
   ]),
   otherAccount: faker.helpers.arrayElement([
     null,

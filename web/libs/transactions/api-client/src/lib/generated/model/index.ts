@@ -33,6 +33,7 @@ export * from './listPayeesParams';
 export * from './listPayeesResponse';
 export * from './listTransactionsParams';
 export * from './listTransactionsResponse';
+export * from './namedPayee';
 export * from './otherAccount';
 export * from './transactionsAccount';
 export * from './transactionType';

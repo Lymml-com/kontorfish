@@ -92,7 +92,7 @@ public sealed class SetUpWithOtherAccountTests(SharedApp sharedApp)
                 using var response = await RecurringTransactionsApi.PostAsync(
                     browser, checking, Plan(otherAccountId, amount: 0, payee: "Bank"), ct);
                 Assert.Equal(
-                    ["#/amount amount.zero {}", $"#/otherAccountId {code} {{}}", "#/payee payee.withOtherAccount {}"],
+                    ["#/amount amount.zero {}", $"#/otherAccountId {code} {{}}", "#/payeeName payee.withOtherAccount {}"],
                     await InputErrors.ReadAsync(response, ct));
             }
         }
@@ -238,7 +238,7 @@ public sealed class SetUpWithOtherAccountTests(SharedApp sharedApp)
         {
             amount,
             title = "Savings plan",
-            payee,
+            payeeName = payee,
             otherAccountId,
             description = "For the holidays",
             intervalCount = 1,

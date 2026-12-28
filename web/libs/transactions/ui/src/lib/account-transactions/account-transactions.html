@@ -39,7 +39,7 @@
         section;
         context: {
           id: 'account-upcoming',
-          title: t('upcoming'),
+          title: shared('upcomingTransactions'),
           section: 'upcoming',
           transactions: upcoming(),
           more: moreUpcoming(),
@@ -82,21 +82,6 @@
       [format]="format()"
       [dateFormat]="dateFormat()"
     />
-    @switch (more) {
-      @case ('available') {
-        <button type="button" (click)="showMore.emit(section)">
-          {{ t('showMore') }}
-        </button>
-      }
-      @case ('loading') {
-        <p role="status">{{ shared('loading') }}</p>
-      }
-      @case ('failed') {
-        <p class="error" role="alert">{{ t('error.moreNotLoaded') }}</p>
-        <button type="button" (click)="showMore.emit(section)">
-          {{ shared('tryAgain') }}
-        </button>
-      }
-    }
+    <kf-show-more [status]="more" (requested)="showMore.emit(section)" />
   </div>
 </ng-template>

@@ -9,13 +9,15 @@ import {
   DateFormat,
   formatDay,
   formatMoney,
+  injectFormatInterval,
   injectTranslate,
+  IntervalUnit,
   MoneyFormat,
   OtherAccount,
   OtherAccountView,
+  PayeeView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { IntervalUnitView } from '../interval-unit';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
 export interface RecurringTransactionView {
@@ -24,11 +26,11 @@ export interface RecurringTransactionView {
   /** In the currency's minor unit, negative for an expense. */
   amount: number;
   title: string;
-  payee: string | null;
+  payee: PayeeView | null;
   /** If it creates transfers, where the money goes to or, if the amount is positive, comes from. */
   otherAccount: OtherAccountView | null;
   intervalCount: number;
-  intervalUnit: IntervalUnitView;
+  intervalUnit: IntervalUnit;
   /** A calendar day, such as `2026-12-31`. Not shown if it has ended. */
   nextDate: string;
   endDate: string | null;
@@ -53,18 +55,10 @@ export class RecurringTransactionList {
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  protected readonly interval = injectFormatInterval();
 
   protected amount({ amount, account }: RecurringTransactionView): string {
     return formatMoney({ amount, currency: account.currency }, this.format());
-  }
-
-  protected interval({
-    intervalCount: count,
-    intervalUnit: unit,
-  }: RecurringTransactionView): string {
-    return count === 1
-      ? this.t(`interval.${unit}.one`)
-      : this.t(`interval.${unit}.many`, { count });
   }
 
   protected day(day: string): string {

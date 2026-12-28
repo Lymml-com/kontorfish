@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Kontorfish.Api.Common.Accounts;
 
-/// <summary>Changes everything that names a payee: transactions and recurring transactions (ADR 0020).</summary>
+/// <summary>Moves everything that names a payee, transactions and recurring transactions, to another one (ADR 0020).</summary>
 public static class PayeeMentions
 {
     /// <summary>
@@ -44,27 +44,9 @@ public static class PayeeMentions
     }
 
     /// <summary>
-    /// Changes the versions of everything that names the payee, so that forms opened before can't bring its old name back. The
-    /// caller holds the locks of <see cref="BeginWithLockedMentionsAsync"/>.
-    /// </summary>
-    public static async Task MarkMentionsAsChangedAsync(
-        this KontorfishDbContext db, Guid payeeId, CancellationToken cancellationToken)
-    {
-        // The database gives a row a new version even if its values stay the same.
-        await db.RecurringTransactions
-            .Where(recurring => recurring.PayeeId == payeeId)
-            .ExecuteUpdateAsync(
-                update => update.SetProperty(recurring => recurring.PayeeId, recurring => recurring.PayeeId), cancellationToken);
-        await db.Transactions
-            .Where(transaction => transaction.PayeeId == payeeId)
-            .ExecuteUpdateAsync(
-                update => update.SetProperty(transaction => transaction.PayeeId, transaction => transaction.PayeeId),
-                cancellationToken);
-    }
-
-    /// <summary>
-    /// Makes everything that names the payee name another one in the same Workspace, which also changes the versions. The caller
-    /// holds the locks of <see cref="BeginWithLockedMentionsAsync"/> for the first payee.
+    /// Makes everything that names the payee name another one in the same Workspace. That also changes the versions, so that
+    /// forms opened before can't undo it. The caller holds the locks of <see cref="BeginWithLockedMentionsAsync"/> for the
+    /// first payee.
     /// </summary>
     public static async Task MoveMentionsAsync(
         this KontorfishDbContext db, Guid fromPayeeId, Guid toPayeeId, CancellationToken cancellationToken)

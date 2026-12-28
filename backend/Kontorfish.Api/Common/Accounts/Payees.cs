@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace Kontorfish.Api.Common.Accounts;
 
+/// <summary>The payee that a request names, or <c>null</c> in it if the request names none.</summary>
+public sealed record ResolvedPayee(Payee? Payee);
+
 /// <summary>Finds, creates and deletes payees (ADR 0018). The backend's README says what their lock is for.</summary>
 /// <remarks>
 /// Take the lock after every other one: first the recurring transaction, then the transactions, then the payees. Otherwise,
@@ -32,6 +35,29 @@ public static class Payees
             .SingleAsync(cancellationToken);
         await db.LockPayeesAsync([workspaceId], cancellationToken);
         return workspaceId;
+    }
+
+    /// <summary>
+    /// The payee that a request names, in the Workspace of an Account. Like <see cref="FindOrCreatePayeeAsync"/>, takes the lock
+    /// on the Workspace's payees and may save a new one. One that is found can't disappear until the database transaction ends.
+    /// </summary>
+    /// <returns>
+    /// <c>null</c> only if there is no payee with the reference's ID in the Workspace. Then reject the request with
+    /// <see cref="PayeeInput.Unknown"/>.
+    /// </returns>
+    public static async Task<ResolvedPayee?> ResolvePayeeAsync(
+        this KontorfishDbContext db, Guid accountId, PayeeReference? reference, CancellationToken cancellationToken)
+    {
+        if (reference?.Id is not { } id)
+        {
+            return new ResolvedPayee(await db.FindOrCreatePayeeAsync(accountId, reference?.Name, cancellationToken));
+        }
+
+        // A statement of its own, so that the next one sees what was committed while this one waited.
+        var workspaceId = await db.LockPayeesOfAccountAsync(accountId, cancellationToken);
+        var found = await db.Payees.SingleOrDefaultAsync(
+            payee => payee.Id == id && payee.WorkspaceId == workspaceId, cancellationToken);
+        return found is null ? null : new ResolvedPayee(found);
     }
 
     /// <summary>
@@ -73,16 +99,6 @@ public static class Payees
         db.Payees.SingleOrDefaultAsync(
             payee => payee.WorkspaceId == workspaceId && SameName.KeyOf(payee.Name) == SameName.KeyOf(name),
             cancellationToken);
-
-    /// <summary>
-    /// Whether the name means this payee, ignoring case, or there is neither. Only the database decides that, so that it is
-    /// the same as in <see cref="FindOrCreatePayeeAsync"/>.
-    /// </summary>
-    public static async Task<bool> IsNameOfAsync(
-        this KontorfishDbContext db, Payee? payee, string? name, CancellationToken cancellationToken) =>
-        name == payee?.Name
-        || (payee is not null && name is not null && await db.Payees.AnyAsync(
-            other => other.Id == payee.Id && SameName.KeyOf(other.Name) == SameName.KeyOf(name), cancellationToken));
 
     /// <summary>Sets both columns of the payee, or empties them without one.</summary>
     public static UpdateSettersBuilder<Transaction> SetPayee(this UpdateSettersBuilder<Transaction> update, Payee? payee)

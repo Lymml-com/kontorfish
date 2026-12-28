@@ -24,7 +24,10 @@ function fakeStore(formStatus: LoadStatus, accounts = [visa, wallet]) {
   return {
     formStatus: signal(formStatus).asReadonly(),
     formAccounts: signal(accounts).asReadonly(),
-    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
+    payees: signal<{ id: string; name: string }[] | null>([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ]).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openForm: fn(),
@@ -76,7 +79,7 @@ export const SetUp = meta.story({
     await expect(loadedStore.create).toHaveBeenCalledExactlyOnceWith('1', {
       amount: -120000,
       title: 'Rent',
-      payee: 'Landlord',
+      payeeId: 'p-landlord',
       description: '',
       intervalCount: 1,
       intervalUnit: 'months',
@@ -100,7 +103,6 @@ export const SetUpTransfer = meta.story({
       '2',
       expect.objectContaining({
         amount: -5000,
-        payee: '',
         otherAccountId: '1',
       }),
     );

@@ -34,7 +34,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var rent = await AddAsync("2027-01-31");
         var savings = Guid.NewGuid();
 
-        await EditAsync(rent, new(savings, 0, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), Day("2027-06-30"), " ", "Net"));
+        await EditAsync(rent, new(savings, 0, 5_000, " Salary ", 2, IntervalUnit.Weeks, Day("2027-01-22"), Day("2027-06-30"), null, " ", "Net"));
 
         Assert.Equal((savings, 5_000, "Salary", null, "Net"), (rent.AccountId, rent.Amount, rent.Title, rent.Payee, rent.Description));
         Assert.Equal((2, IntervalUnit.Weeks), (rent.IntervalCount, rent.IntervalUnit));
@@ -196,7 +196,6 @@ public sealed class EditRecurringTransactionTests : IDisposable
             [
                 unchanged => unchanged with { Amount = -130_000 },
                 unchanged => unchanged with { Title = "Flat" },
-                unchanged => unchanged with { Payee = "Landlord" },
                 unchanged => unchanged with { Description = "Flat 3" },
             ])
         {
@@ -220,10 +219,12 @@ public sealed class EditRecurringTransactionTests : IDisposable
         var created = await _db.Transactions.ToListAsync(ct);
         Assert.Equal(2, created.Count);
 
+        // The edits remove it, because naming one needs PostgreSQL.
+        rent.ChangePayee(new Payee { WorkspaceId = Euros.WorkspaceId, Name = "Landlord" });
         await TurnIntoTransferAsync(created[0]);
-        Assert.Equal(1, await CountAsync(Unchanged(rent) with { Payee = "Bank" }));
-        Assert.Equal(2, await CountAsync(Unchanged(rent) with { Payee = "Bank", Amount = -130_000 }));
-        Assert.Equal(2, await CountAsync(Unchanged(rent) with { Payee = "Bank", Title = "Flat" }));
+        Assert.Equal(1, await CountAsync(Unchanged(rent)));
+        Assert.Equal(2, await CountAsync(Unchanged(rent) with { Amount = -130_000 }));
+        Assert.Equal(2, await CountAsync(Unchanged(rent) with { Title = "Flat" }));
 
         async Task TurnIntoTransferAsync(Transaction transaction)
         {
@@ -277,7 +278,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
 
         var errors = await _db.CheckAndApplyEditAsync(
             rent,
-            new(Guid.NewGuid(), 0, null, " ", null, null, null, null, new string('p', 101), new string('d', 5_001)),
+            new(Guid.NewGuid(), 0, null, " ", null, null, null, null, null, new string('p', 101), new string('d', 5_001)),
             Euros,
             null,
             null,
@@ -346,7 +347,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         async Task<IEnumerable<string>> CheckAsync(Guid accountId, Account? other, string? payee = null) =>
             (await _db.CheckAndApplyEditAsync(
                 plan,
-                Unchanged(plan) with { AccountId = accountId, OtherAccountId = other?.Id ?? Guid.NewGuid(), Payee = payee },
+                Unchanged(plan) with { AccountId = accountId, OtherAccountId = other?.Id ?? Guid.NewGuid(), PayeeName = payee },
                 Euros,
                 Euros,
                 other,
@@ -388,7 +389,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
 
     private static DateOnly Day(string day) => DateOnly.Parse(day, CultureInfo.InvariantCulture);
 
-    /// <summary>What the form sends if the User changes nothing.</summary>
+    /// <summary>What the form sends if the User changes nothing, except that it names no payee.</summary>
     private static EditRecurringTransactionRequest Unchanged(RecurringTransaction recurring) => new(
         recurring.AccountId,
         recurring.Version,
@@ -398,8 +399,7 @@ public sealed class EditRecurringTransactionTests : IDisposable
         recurring.IntervalUnit,
         recurring.NextDate,
         recurring.EndDate,
-        recurring.Payee?.Name,
-        recurring.Description,
+        Description: recurring.Description,
         OtherAccountId: recurring.OtherAccountId);
 
     private async Task EditAsync(RecurringTransaction recurring, EditRecurringTransactionRequest request, Account? other = null) =>

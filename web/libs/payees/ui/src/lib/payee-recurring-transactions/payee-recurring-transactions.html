@@ -1,0 +1,56 @@
+@if (recurringTransactions().length > 0) {
+  <section aria-labelledby="payee-recurring-title">
+    <h3 id="payee-recurring-title">{{ shared('recurringTransactions') }}</h3>
+    <!-- It can be wider than a phone. Focusable, so that the keyboard can scroll it. -->
+    <div
+      class="scroller"
+      role="group"
+      tabindex="0"
+      aria-labelledby="payee-recurring-title"
+    >
+      <table class="recurring" aria-labelledby="payee-recurring-title">
+        <thead>
+          <tr>
+            <th scope="col">{{ shared('title') }}</th>
+            <th scope="col" class="recurring__amount">
+              {{ shared('amount') }}
+            </th>
+            <th scope="col">{{ shared('account') }}</th>
+            <th scope="col">{{ shared('interval') }}</th>
+            <th scope="col">{{ shared('nextDate') }}</th>
+            <th scope="col">{{ shared('endDate') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (recurring of recurringTransactions(); track recurring.id) {
+            <tr>
+              <th scope="row">
+                <a
+                  [routerLink]="[
+                    '/recurring-transactions',
+                    recurring.id,
+                    'edit',
+                  ]"
+                  >{{ recurring.title }}</a
+                >
+              </th>
+              <td class="recurring__amount">{{ amount(recurring) }}</td>
+              <td class="recurring__account">{{ recurring.account.name }}</td>
+              <td>{{ interval(recurring) }}</td>
+              <td class="recurring__date">
+                {{
+                  recurring.isEnded ? shared('ended') : day(recurring.nextDate)
+                }}
+              </td>
+              <td class="recurring__date">
+                @if (recurring.endDate) {
+                  {{ day(recurring.endDate) }}
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

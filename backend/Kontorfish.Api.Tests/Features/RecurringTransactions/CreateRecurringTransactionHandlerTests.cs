@@ -30,7 +30,7 @@ public sealed class CreateRecurringTransactionHandlerTests : IDisposable
 
         var result = await HandleAsync(
             account.Id,
-            Rent with { Title = " Rent ", Payee = " ", EndDate = new DateOnly(2027, 1, 31), TimeZone = "Europe/Berlin" });
+            Rent with { Title = " Rent ", PayeeName = " ", EndDate = new DateOnly(2027, 1, 31), TimeZone = "Europe/Berlin" });
 
         var id = Assert.IsType<Created<CreateRecurringTransactionResponse>>(result.Result).Value!.Id;
         var saved = Assert.Single(_db.RecurringTransactions);
@@ -89,7 +89,7 @@ public sealed class CreateRecurringTransactionHandlerTests : IDisposable
             ],
             await ErrorsOfAsync(
                 account.Id,
-                new(null, " ", null, null, null, "Mars/Olympus_Mons", null, new string('p', 101), new string('d', 5_001))));
+                new(null, " ", null, null, null, "Mars/Olympus_Mons", null, null, new string('p', 101), new string('d', 5_001))));
         Assert.Equal(
             ["amount.zero", "intervalCount.outOfRange", "firstDate.beforeToday", "endDate.beforeFirstDate"],
             await ErrorsOfAsync(
@@ -137,7 +137,7 @@ public sealed class CreateRecurringTransactionHandlerTests : IDisposable
         var inAnotherWorkspace = await AddAccountAsync(Alice);
         var bobs = await AddAccountAsync(Guid.NewGuid());
         Task<IEnumerable<string>> CheckAsync(Guid other, string? payee = null) =>
-            ErrorsOfAsync(checking.Id, Rent with { OtherAccountId = other, Payee = payee });
+            ErrorsOfAsync(checking.Id, Rent with { OtherAccountId = other, PayeeName = payee });
 
         Assert.Equal(["otherAccount.same"], await CheckAsync(checking.Id));
         Assert.Equal(["otherAccount.otherCurrency"], await CheckAsync(dollars.Id));

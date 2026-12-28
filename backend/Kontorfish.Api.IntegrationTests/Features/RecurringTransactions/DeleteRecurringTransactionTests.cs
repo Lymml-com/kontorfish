@@ -187,7 +187,7 @@ public sealed class DeleteRecurringTransactionTests(SharedApp sharedApp)
             {
                 amount = -1_000,
                 title,
-                payee = "Someone",
+                payeeName = "Someone",
                 description = "Something",
                 intervalCount = 1,
                 intervalUnit = "weeks",

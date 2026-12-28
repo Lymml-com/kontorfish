@@ -41,7 +41,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             Assert.Equal(["Landlord", "Later", "savings"], await PayeesApi.ListAsync(app, ct));
             Assert.Equal(
                 ["Landlord", "Later", "Later", "savings"],
-                (await RecurringTransactionsApi.ListAsync(browser, ct)).Select(r => r.GetProperty("payee").GetString()).Order(StringComparer.Ordinal));
+                (await RecurringTransactionsApi.ListAsync(browser, ct)).Select(PayeesApi.NameIn).Order(StringComparer.Ordinal));
         }
     }
 
@@ -90,7 +90,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
             using var saved = await RecurringTransactionsApi.PutAsync(browser, rule, EditWithoutChoice(account, payee, next), ct);
 
             Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
-            Assert.Equal(shown, (await RecurringTransactionsApi.ReadAsync(browser, rule, ct)).GetProperty("payee").GetString());
+            Assert.Equal(shown, PayeesApi.NameIn(await RecurringTransactionsApi.ReadAsync(browser, rule, ct)));
             Assert.Equal(left.Order(StringComparer.Ordinal), await PayeesApi.ListAsync(app, ct));
         }
     }
@@ -354,7 +354,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
         accountId = account,
         amount = -5_000,
         title = "Rent",
-        payee,
+        payeeName = payee,
         intervalCount = 1,
         intervalUnit = "weeks",
         nextDate,
@@ -363,7 +363,7 @@ public sealed class RecurringPayeeTests(SharedApp sharedApp)
     /// <summary>The payees of the Account's transactions, in the order of the list.</summary>
     private static async Task<IEnumerable<string?>> PayeesOfAsync(HttpClient browser, Guid account, CancellationToken ct) =>
         (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions
-            .Select(transaction => transaction.GetProperty("payee").GetString())
+            .Select(PayeesApi.NameIn)
             .OrderBy(payee => payee is null)
             .ThenBy(payee => payee, StringComparer.Ordinal);
 }

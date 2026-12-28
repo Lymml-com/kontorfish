@@ -27,12 +27,13 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
         // The same moment for both, so that a first date that was today when checked is also created.
         var now = time.GetUtcNow();
         TimeZoneName.TryFind(request.TimeZone, DatedInput.TimeZoneField, out var timeZone, out var timeZoneError);
-        var texts = TransactionTexts.Read(request.Title, request.Payee, request.Description, out var textErrors);
+        var texts = TransactionTexts.Read(request.Title, request.PayeeName, request.Description, out var textErrors);
         InputError?[] found =
         [
             DatedInput.CheckAmount(request.Amount, account.Currency),
             .. textErrors,
-            .. CheckOther(request, account, other),
+            CheckOther(request, account, other),
+            .. PayeeInput.CheckOnlyOne(request.PayeeId, request.PayeeName, request.OtherAccountId),
             .. IntervalInput.Check(request.IntervalCount, request.IntervalUnit),
             .. FirstDates.Check(request.FirstDate, request.EndDate, timeZone?.DayAt(now)),
             timeZoneError,
@@ -45,7 +46,12 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
 
         // Keeps the payee from being deleted until the recurring transaction that names it is saved.
         await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var payee = await db.FindOrCreatePayeeAsync(account.Id, texts.Payee, cancellationToken);
+        var reference = PayeeReference.From(request.PayeeId, texts.Payee);
+        if (await db.ResolvePayeeAsync(account.Id, reference, cancellationToken) is not ResolvedPayee(var payee))
+        {
+            return new InvalidInput(PayeeInput.Unknown);
+        }
+
         var firstDate = request.FirstDate!.Value;
         var recurring = new RecurringTransaction
         {
@@ -70,11 +76,11 @@ public sealed class CreateRecurringTransactionHandler(KontorfishDbContext db, Ti
         return TypedResults.Created((string?)null, new CreateRecurringTransactionResponse(recurring.Id));
     }
 
-    private static IEnumerable<InputError> CheckOther(
+    private static InputError? CheckOther(
         CreateRecurringTransactionRequest request, Account account, Account? other) =>
         request.OtherAccountId is { } otherId
-            ? OtherAccountInput.Check(account.Id, ScopeOf(account), otherId, other is null ? null : ScopeOf(other), request.Payee)
-            : [];
+            ? OtherAccountInput.Check(account.Id, ScopeOf(account), otherId, other is null ? null : ScopeOf(other))
+            : null;
 
     private static AccountScope ScopeOf(Account account) => new(account.WorkspaceId, account.Currency);
 }

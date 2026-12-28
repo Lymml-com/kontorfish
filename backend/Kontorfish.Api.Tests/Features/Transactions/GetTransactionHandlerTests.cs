@@ -30,7 +30,7 @@ public sealed class GetTransactionHandlerTests : IDisposable
                 -1250,
                 new DateOnly(2026, 12, 1),
                 "Groceries",
-                "Corner shop",
+                new NamedPayee(expense.Payee!.Id, "Corner shop"),
                 OtherAccount: null,
                 "For the party",
                 RecurringTransaction: null,

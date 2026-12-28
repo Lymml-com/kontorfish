@@ -78,7 +78,7 @@ export const Expense = meta.story({
       accountId: '1',
       amount: -121250,
       title: 'Rent',
-      payee: 'Landlord',
+      payeeName: 'Landlord',
       description: 'Flat 3',
       intervalCount: 1,
       intervalUnit: 'months',
@@ -95,7 +95,10 @@ export const Expense = meta.story({
 
 /** Instead of a payee, one of the other Accounts with the same currency can be picked, and the form says what that does. */
 export const PickedAccount = meta.story({
-  args: { accounts: [wallet, savings, yen], payees: ['Rewe'] },
+  args: {
+    accounts: [wallet, savings, yen],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toHaveAccessibleDescription(
@@ -123,7 +126,6 @@ export const PickedAccount = meta.story({
       accountId: '1',
       amount: -5000,
       title: 'Savings plan',
-      payee: '',
       otherAccountId: '3',
       description: '',
       intervalCount: 1,
@@ -136,7 +138,10 @@ export const PickedAccount = meta.story({
 
 /** Typing the name of an Account is the same as picking it, also for income. */
 export const TypedAccount = meta.story({
-  args: { accounts: [wallet, savings], payees: ['Rewe'] },
+  args: {
+    accounts: [wallet, savings],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
@@ -148,7 +153,6 @@ export const TypedAccount = meta.story({
     await expect(args.submitted).toHaveBeenLastCalledWith(
       expect.objectContaining({
         amount: 5000,
-        payee: '',
         otherAccountId: '3',
       }),
     );
@@ -157,7 +161,7 @@ export const TypedAccount = meta.story({
     await expect(status).toHaveTextContent(isNew);
     await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: 'savings bank' }),
+      expect.objectContaining({ payeeName: 'savings bank' }),
     );
     await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
   },
@@ -165,7 +169,10 @@ export const TypedAccount = meta.story({
 
 /** A payee can have the name of an Account. Picking it means the payee. */
 export const PickedPayeeNamedLikeAnAccount = meta.story({
-  args: { accounts: [wallet, savings], payees: ['Savings'] },
+  args: {
+    accounts: [wallet, savings],
+    payees: [{ id: 'p-savings', name: 'Savings' }],
+  },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByLabelText('Payee'));
     await userEvent.click(
@@ -178,14 +185,19 @@ export const PickedPayeeNamedLikeAnAccount = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: 'Savings' }),
+      expect.objectContaining({ payeeId: 'p-savings' }),
     );
     await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
   },
 });
 
 export const PickedPayee = meta.story({
-  args: { payees: ['Rewe', 'Landlord'] },
+  args: {
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await userEvent.type(payee, 'land');
@@ -195,14 +207,19 @@ export const PickedPayee = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: 'Landlord' }),
+      expect.objectContaining({ payeeId: 'p-landlord' }),
     );
   },
 });
 
 /** Typing an existing payee's name is the same as picking it, whatever the case. */
 export const TypedPayee = meta.story({
-  args: { payees: ['Rewe', 'Landlord'] },
+  args: {
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ],
+  },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
@@ -221,7 +238,12 @@ export const TypedPayee = meta.story({
 
 /** Enter picks the active suggestion, and submits the form only without one. */
 export const PayeeByKeyboard = meta.story({
-  args: { payees: ['Rewe', 'Landlord'] },
+  args: {
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ],
+  },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     payee.focus();
@@ -231,7 +253,7 @@ export const PayeeByKeyboard = meta.story({
 
     await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: 'Landlord' }),
+      expect.objectContaining({ payeeId: 'p-landlord' }),
     );
   },
 });
@@ -248,7 +270,7 @@ export const PayeesNotLoaded = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: 'Landlord' }),
+      expect.objectContaining({ payeeName: 'Landlord' }),
     );
   },
 });
@@ -289,7 +311,7 @@ const salary: EditedRecurringTransactionView = {
   account: savings,
   amount: 250000,
   title: 'Salary',
-  payee: 'Employer',
+  payee: { id: 'p-employer', name: 'Employer' },
   description: 'Net\npay',
   intervalCount: 2,
   intervalUnit: 'weeks',
@@ -301,7 +323,10 @@ const salary: EditedRecurringTransactionView = {
 export const Edit = meta.story({
   args: {
     accounts: [wallet, savings],
-    payees: ['Rewe', 'Employer'],
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-employer', name: 'Employer' },
+    ],
     recurringTransaction: salary,
   },
   play: async ({ args, canvas, userEvent }) => {
@@ -322,7 +347,7 @@ export const Edit = meta.story({
       accountId: '3',
       amount: 250000,
       title: 'Salary',
-      payee: 'Employer',
+      payeeId: 'p-employer',
       description: 'Net\npay',
       intervalCount: 2,
       intervalUnit: 'weeks',
@@ -341,6 +366,54 @@ export const Edit = meta.story({
       amount: -250000,
       endDate: null,
     });
+  },
+});
+
+const missingPayee = {
+  accounts: [savings],
+  // Loaded again after the payee was rejected.
+  payees: [{ id: 'p-rewe', name: 'Rewe' }],
+  recurringTransaction: salary,
+  errors: [{ reason: 'unknownPayee' as const, payeeId: 'p-employer' }],
+};
+
+/** The message is at the field, and saving again adds the payee as a new one. */
+export const PayeeIsGone = meta.story({
+  args: missingPayee,
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "This payee doesn't exist any more. Pick another one, or save again to add it as a new one.",
+    );
+    await expect(payee).toBeInvalid();
+    await expect(payee).toHaveValue('Employer');
+    await expect(canvas.getByRole('status')).toHaveTextContent(isNew);
+    await expect(canvas.queryByRole('listitem')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'Salary', payeeName: 'Employer' }),
+    );
+  },
+});
+
+export const PayeeIsGoneInGerman = meta.story({
+  args: missingPayee,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideTranslations(
+          () => 'de',
+          sharedTranslations,
+          recurringTransactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Diesen Zahlungspartner gibt es nicht mehr. Wähle einen anderen aus, oder speichere noch einmal, um ihn neu anzulegen.',
+    );
   },
 });
 
@@ -374,7 +447,10 @@ const plan: EditedRecurringTransactionView = {
 export const EditPayeeToAccount = meta.story({
   args: {
     accounts: [savings, wallet, yen],
-    payees: ['Employer', 'Wallet'],
+    payees: [
+      { id: 'p-employer', name: 'Employer' },
+      { id: 'p-wallet', name: 'Wallet' },
+    ],
     recurringTransaction: salary,
   },
   play: async ({ args, canvas, userEvent }) => {
@@ -399,7 +475,6 @@ export const EditPayeeToAccount = meta.story({
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         accountId: '3',
-        payee: '',
         otherAccountId: '1',
       }),
     );
@@ -411,7 +486,7 @@ export const EditPayeeToAccount = meta.story({
 export const EditTransfer = meta.story({
   args: {
     accounts: [savings, wallet, visa],
-    payees: ['Rewe'],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
     recurringTransaction: plan,
   },
   play: async ({ args, canvas, userEvent }) => {
@@ -423,7 +498,7 @@ export const EditTransfer = meta.story({
     await expect(status).not.toHaveTextContent(createdStay);
     await userEvent.click(save);
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: '', otherAccountId: '1' }),
+      expect.objectContaining({ otherAccountId: '1' }),
     );
 
     await userEvent.clear(payee);
@@ -432,7 +507,7 @@ export const EditTransfer = meta.story({
     );
     await userEvent.click(save);
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: '' }),
+      expect.not.objectContaining({ payeeName: expect.anything() }),
     );
     await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
 
@@ -440,7 +515,7 @@ export const EditTransfer = meta.story({
     await expect(status).toHaveTextContent(`to “Visa”. ${createdStay}`);
     await userEvent.click(save);
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+      expect.objectContaining({ otherAccountId: '4' }),
     );
 
     await userEvent.type(payee, ' bank');
@@ -448,7 +523,7 @@ export const EditTransfer = meta.story({
     await expect(status).toHaveTextContent(isNew);
     await userEvent.click(save);
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: 'visa bank' }),
+      expect.objectContaining({ payeeName: 'visa bank' }),
     );
     await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
 
@@ -533,7 +608,6 @@ export const LeftEmpty = meta.story({
       accountId: '1',
       amount: null,
       title: '',
-      payee: '',
       description: '',
       intervalCount: null,
       intervalUnit: 'months',
@@ -609,6 +683,7 @@ export const Rejected = meta.story({
         code: 'otherAccount.otherCurrency',
         params: {},
       },
+      { reason: 'invalidInput', code: 'payee.idAndName', params: {} },
       { reason: 'invalidInput', code: 'payee.withOtherAccount', params: {} },
       {
         reason: 'invalidInput',
@@ -672,6 +747,7 @@ export const Rejected = meta.story({
       "The Account you picked doesn't exist any more. Pick another one.",
       'The Account you picked is in another Workspace. Pick another one.',
       'The Account you picked has another currency. Pick another one.',
+      'Enter the payee only once.',
       'Enter a payee or pick an Account, not both.',
       'The description can have at most 5000 characters.',
       'Enter the interval as a whole number.',

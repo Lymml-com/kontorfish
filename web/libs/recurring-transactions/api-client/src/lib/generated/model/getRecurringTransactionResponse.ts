@@ -6,6 +6,7 @@
  */
 import type { GetRecurringTransactionAccount } from './getRecurringTransactionAccount';
 import type { IntervalUnit } from './intervalUnit';
+import type { NamedPayee } from './namedPayee';
 import type { OtherAccount } from './otherAccount';
 
 export interface GetRecurringTransactionResponse {
@@ -17,11 +18,7 @@ export interface GetRecurringTransactionResponse {
   amount: number;
   /** What the User recognises it and its transactions by. */
   title: string;
-  /**
-   * Who is paid or who pays, if the User has entered it.
-   * @nullable
-   */
-  payee: string | null;
+  payee: null | NamedPayee;
   otherAccount: null | OtherAccount;
   /**
    * Anything else the User wanted to remember.

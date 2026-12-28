@@ -39,10 +39,17 @@ export interface CreateRecurringTransactionRequest {
    */
   endDate?: string | null;
   /**
-   * Who is paid or who pays.
+   * Who is paid or who pays, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and
+   * `otherAccountId` can be given; without any, there is no payee.
    * @nullable
    */
-  payee?: string | null;
+  payeeId?: string | null;
+  /**
+   * The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never
+   * means an Account.
+   * @nullable
+   */
+  payeeName?: string | null;
   /**
    * Anything else the User wants to remember.
    * @nullable

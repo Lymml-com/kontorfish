@@ -17,16 +17,23 @@ const meta = preview.meta({
       ],
     }),
   ],
-  args: { retry: fn() },
+  args: { page: 'payee', retry: fn() },
 });
 
 export const Loading = meta.story({
   args: { status: 'loading' },
   play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Payee' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
+  },
+});
+
+export const LoadingToEdit = meta.story({
+  args: { page: 'edit', status: 'loading' },
+  play: async ({ canvas }) => {
     await expect(
       canvas.getByRole('heading', { name: 'Edit payee' }),
     ).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
   },
 });
 

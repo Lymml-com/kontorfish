@@ -8,6 +8,9 @@ import { PayeeField } from './payee-field';
 const savings = { id: '2', name: 'Savings' };
 const visa = { id: '3', name: 'Visa' };
 
+const payeesNamed = (...names: string[]) =>
+  names.map((name) => ({ id: `payee ${name}`, name }));
+
 const meta = preview.meta({
   title: 'Shared/PayeeField',
   component: PayeeField,
@@ -16,7 +19,13 @@ const meta = preview.meta({
       providers: [provideTranslations(() => 'en', sharedTranslations)],
     }),
   ],
-  args: { initial: '', accounts: [savings, visa], payees: [], saved: null },
+  args: {
+    initial: null,
+    accounts: [savings, visa],
+    payees: [],
+    saved: null,
+    errors: [],
+  },
   // Like a form, which knows what saving does with an Account.
   render: (args) => ({
     props: args,
@@ -27,6 +36,7 @@ const meta = preview.meta({
         [accounts]="accounts"
         [payees]="payees"
         [saved]="saved"
+        [errors]="errors"
       >
         @if (payee.account(); as account) {
           Goes to “{{ account.name }}”.
@@ -60,7 +70,10 @@ const isNew = 'This is a new payee.';
 
 /** Without another Account or a payee, it is an ordinary text field. */
 export const NothingToSuggest = meta.story({
-  args: { accounts: [], initial: 'Corner shop' },
+  args: {
+    accounts: [],
+    initial: { id: 'payee Corner shop', name: 'Corner shop' },
+  },
   play: async ({ canvas }) => {
     const payee = canvas.getByRole('textbox', { name: 'Payee' });
     await expect(payee).toHaveValue('Corner shop');
@@ -79,7 +92,10 @@ export const Empty = meta.story({
 });
 
 export const SavedPayee = meta.story({
-  args: { initial: 'Corner shop', payees: ['Rewe', 'Corner shop'] },
+  args: {
+    initial: { id: 'payee Corner shop', name: 'Corner shop' },
+    payees: payeesNamed('Rewe', 'Corner shop'),
+  },
   play: async ({ canvas, canvasElement }) => {
     const payee = canvas.getByLabelText('Payee');
     await expect(payee).toHaveValue('Corner shop');
@@ -92,7 +108,7 @@ export const SavedPayee = meta.story({
 });
 
 export const NewPayee = meta.story({
-  args: { payees: ['Rewe'] },
+  args: { payees: payeesNamed('Rewe') },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     await userEvent.type(payee, 'Rewee');
@@ -112,7 +128,7 @@ export const NewPayee = meta.story({
 
 /** What the text connects to follows each change, with an icon of its own that only the text explains. */
 export const EachState = meta.story({
-  args: { payees: ['Rewe'] },
+  args: { payees: payeesNamed('Rewe') },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
@@ -133,8 +149,32 @@ export const EachState = meta.story({
   },
 });
 
+/** The saved payee is gone, and so its text is a new one. */
+export const Rejected = meta.story({
+  args: {
+    initial: { id: 'payee Corner shop', name: 'Corner shop' },
+    payees: payeesNamed('Rewe'),
+    errors: [{ reason: 'unknownPayee', payeeId: 'payee Corner shop' }],
+  },
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(payee).toBeInvalid();
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining("This payee doesn't exist any more."),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(isNew);
+
+    await userEvent.click(payee);
+    await userEvent.click(canvas.getByRole('option', { name: 'Rewe' }));
+    await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(payee).toBeValid();
+    await expect(canvas.getByRole('status')).toHaveTextContent(existing);
+  },
+});
+
 export const InGerman = meta.story({
-  args: { payees: ['Rewe'] },
+  args: { payees: payeesNamed('Rewe') },
   decorators: [
     applicationConfig({
       providers: [provideTranslations(() => 'de', sharedTranslations)],
@@ -172,7 +212,9 @@ const recent = ['Rewe', 'Savings', 'Old bakery', 'Bakery', 'Doctor'];
 
 /** The most recently used ones, at most 8, below the Accounts and a separator. */
 export const SuggestingPayees = meta.story({
-  args: { payees: [...recent, 'Farm', 'Florist', 'Gym', 'Landlord'] },
+  args: {
+    payees: payeesNamed(...recent, 'Farm', 'Florist', 'Gym', 'Landlord'),
+  },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     await userEvent.click(payee);
@@ -196,7 +238,7 @@ export const SuggestingPayees = meta.story({
 
 /** Also in an Account that has no others to transfer to. */
 export const OnlyPayees = meta.story({
-  args: { accounts: [], payees: recent },
+  args: { accounts: [], payees: payeesNamed(...recent) },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toHaveAccessibleDescription(/^Optional\.\s*$/);
@@ -232,7 +274,7 @@ export const PayeesNotLoaded = meta.story({
 
 /** Typing the name means the Account, but the payee can be picked. */
 export const PayeeNamedLikeAnAccount = meta.story({
-  args: { payees: recent },
+  args: { payees: payeesNamed(...recent) },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');
@@ -256,7 +298,7 @@ export const PayeeNamedLikeAnAccount = meta.story({
 });
 
 export const PayeeByKeyboard = meta.story({
-  args: { payees: recent },
+  args: { payees: payeesNamed(...recent) },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     payee.focus();
@@ -306,7 +348,7 @@ export const TypedAccount = meta.story({
 
 /** The form's hint is announced like the field's own texts, and describes the field. */
 export const SavedAccount = meta.story({
-  args: { saved: savings, payees: ['Rewe'] },
+  args: { saved: savings, payees: payeesNamed('Rewe') },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');
     const status = canvas.getByRole('status');

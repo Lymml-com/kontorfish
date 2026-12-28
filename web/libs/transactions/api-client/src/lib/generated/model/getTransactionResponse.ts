@@ -6,6 +6,7 @@
  */
 import type { GetTransactionAccount } from './getTransactionAccount';
 import type { GetTransactionRecurringTransaction } from './getTransactionRecurringTransaction';
+import type { NamedPayee } from './namedPayee';
 import type { OtherAccount } from './otherAccount';
 
 export interface GetTransactionResponse {
@@ -19,11 +20,7 @@ export interface GetTransactionResponse {
   date: string;
   /** What the User recognises it by. */
   title: string;
-  /**
-   * Who was paid or who paid, if the User has entered it.
-   * @nullable
-   */
-  payee: string | null;
+  payee: null | NamedPayee;
   otherAccount: null | OtherAccount;
   /**
    * Anything else the User wanted to remember.

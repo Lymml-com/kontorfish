@@ -24,7 +24,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
                     amount = -1_250,
                     date = "2026-12-01",
                     title = "  Groceries ",
-                    payee = " Corner shop  ",
+                    payeeName = " Corner shop  ",
                     description = "Bread\nand cheese",
                     timeZone = "UTC",
                     acceptBeforeStart = true,
@@ -44,7 +44,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
             Assert.Equal("2026-12-01", groceries.GetProperty("date").GetString());
             Assert.Equal(-1_250, groceries.GetProperty("amount").GetInt64());
             Assert.Equal("Groceries", groceries.GetProperty("title").GetString());
-            Assert.Equal("Corner shop", groceries.GetProperty("payee").GetString());
+            Assert.Equal("Corner shop", PayeesApi.NameIn(groceries));
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
                     amount = 1_000_000_000_001,
                     date = "0226-12-31",
                     title = new string('a', 101),
-                    payee = new string('a', 101),
+                    payeeName = new string('a', 101),
                     description = new string('a', 5_001),
                     timeZone = "Mars/Olympus_Mons",
                 },
@@ -84,7 +84,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
                     """#/amount amount.tooLarge {"max":1000000000000,"currency":"EUR"}""",
                     """#/date date.tooEarly {"min":"1900-01-01"}""",
                     """#/title title.tooLong {"max":100}""",
-                    """#/payee payee.tooLong {"max":100}""",
+                    """#/payeeName payee.tooLong {"max":100}""",
                     """#/description description.tooLong {"max":5000}""",
                     "#/timeZone timeZone.unknown {}",
                 ],
@@ -127,7 +127,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
                         amount,
                         date = "1900-01-01",
                         title = $" {new string('t', 100)} ",
-                        payee = $" {new string('p', 100)} ",
+                        payeeName = $" {new string('p', 100)} ",
                         description = new string('d', 5_000),
                         timeZone = "UTC",
                     },
@@ -175,7 +175,7 @@ public sealed class CreateTransactionTests(SharedApp sharedApp)
             using var response = await TransactionsApi.PostAsync(
                 browser,
                 account,
-                new { amount = -5, date = "2026-11-30", title = "Coffee", payee = " ", description = " \n ", timeZone = "Asia/Tokyo" },
+                new { amount = -5, date = "2026-11-30", title = "Coffee", payeeName = " ", description = " \n ", timeZone = "Asia/Tokyo" },
                 ct);
             var after = DateTimeOffset.UtcNow;
 

@@ -32,11 +32,11 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
                 Assert.Equal("Rewe", await PayeesApi.ReadAsync(browser, transaction, ct));
             }
 
-            Assert.Equal("Rewe", (await RecurringTransactionsApi.ReadAsync(browser, rule, ct)).GetProperty("payee").GetString());
+            Assert.Equal("Rewe", PayeesApi.NameIn(await RecurringTransactionsApi.ReadAsync(browser, rule, ct)));
             Assert.Equal("Edeka", await PayeesApi.ReadAsync(browser, other, ct));
             Assert.Equal(id, await PayeesApi.FindIdAsync(browser, "Rewe", ct));
             var suggested = await browser.GetFromJsonAsync<JsonElement>(new Uri("/api/payees", UriKind.Relative), ct);
-            Assert.Equal(["Edeka", "Rewe"], suggested.GetProperty("names").EnumerateArray().Select(name => name.GetString()).Order());
+            Assert.Equal(["Edeka", "Rewe"], suggested.GetProperty("payees").EnumerateArray().Select(payee => PayeesApi.IdAndNameOf(payee).Name).Order());
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
 
             Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
             var read = await TransactionsApi.ReadTransactionAsync(browser, transaction, ct);
-            Assert.Equal("Savings", read.GetProperty("payee").GetString());
+            Assert.Equal("Savings", PayeesApi.NameIn(read));
             Assert.Equal(JsonValueKind.Null, read.GetProperty("otherAccount").ValueKind);
             Assert.Equal(-100, (await TransactionsApi.ReadAsync(browser, wallet, ct)).Account.GetProperty("balance").GetInt64());
             var (account, transactions) = await TransactionsApi.ReadAsync(browser, savings, ct);
@@ -169,7 +169,7 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
     }
 
     [Fact]
-    public async Task Forms_that_were_opened_before_are_outdated()
+    public async Task Forms_that_were_opened_before_can_be_saved_and_keep_the_new_name()
     {
         var ct = TestContext.Current.CancellationToken;
         var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
@@ -179,25 +179,48 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
             var next = TransactionsApi.Today.AddDays(1);
             var transaction = await PayeesApi.RecordAsync(browser, account, "Rwe", ct);
             var rule = await RecurringTransactionsApi.SetUpAsync(browser, account, RecurringTransactionsApi.Weekly("Rwe", next), ct);
-            var other = await PayeesApi.RecordAsync(browser, account, "Edeka", ct);
+            var payee = await PayeesApi.FindIdAsync(browser, "Rwe", ct);
             var transactionVersion = await TransactionsApi.ReadVersionAsync(browser, transaction, ct);
             var ruleVersion = await RecurringTransactionsApi.ReadVersionAsync(browser, rule, ct);
-            var otherVersion = await TransactionsApi.ReadVersionAsync(browser, other, ct);
+            using var renamed = await PayeesApi.RenameAsync(browser, payee, "Rewe", ct);
+            Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
+
+            HttpResponseMessage[] saved =
+            [
+                await TransactionsApi.PutAsync(browser, transaction, PayeesApi.Expense(account, payee), ct, transactionVersion),
+                await RecurringTransactionsApi.PutAsync(
+                    browser, rule, RecurringTransactionsApi.Edit(account, payee, next), ct, ruleVersion),
+            ];
+
+            Assert.All(saved, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+            Assert.Equal((payee, "Rewe"), PayeesApi.PayeeIn(await TransactionsApi.ReadTransactionAsync(browser, transaction, ct)));
+            Assert.Equal((payee, "Rewe"), PayeesApi.PayeeIn(await RecurringTransactionsApi.ReadAsync(browser, rule, ct)));
+            Assert.Equal(["Rewe"], await PayeesApi.ListAsync(app, ct));
+        }
+    }
+
+    [Fact]
+    public async Task What_was_opened_before_can_be_deleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var transaction = await PayeesApi.RecordAsync(browser, account, "Rwe", ct);
+            var rule = await RecurringTransactionsApi.SetUpAsync(
+                browser, account, RecurringTransactionsApi.Weekly("Rwe", TransactionsApi.Today.AddDays(1)), ct);
+            var transactionVersion = await TransactionsApi.ReadVersionAsync(browser, transaction, ct);
+            var ruleVersion = await RecurringTransactionsApi.ReadVersionAsync(browser, rule, ct);
             using var renamed = await PayeesApi.RenameAsync(browser, await PayeesApi.FindIdAsync(browser, "Rwe", ct), "Rewe", ct);
             Assert.Equal(HttpStatusCode.NoContent, renamed.StatusCode);
 
-            HttpResponseMessage[] rejected =
-            [
-                await TransactionsApi.PutAsync(browser, transaction, PayeesApi.Expense(account, "Rwe"), ct, transactionVersion),
-                await TransactionsApi.DeleteAsync(browser, transaction, ct, transactionVersion),
-                await RecurringTransactionsApi.PutAsync(
-                    browser, rule, RecurringTransactionsApi.Edit(account, "Rwe", next), ct, ruleVersion),
-                await RecurringTransactionsApi.DeleteAsync(browser, rule, ct, ruleVersion),
-            ];
+            using var transactionDeleted = await TransactionsApi.DeleteAsync(browser, transaction, ct, transactionVersion);
+            using var ruleDeleted = await RecurringTransactionsApi.DeleteAsync(browser, rule, ct, ruleVersion);
 
-            Assert.All(rejected, response => Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
-            Assert.Equal(["Edeka", "Rewe"], await PayeesApi.ListAsync(app, ct));
-            Assert.Equal(otherVersion, await TransactionsApi.ReadVersionAsync(browser, other, ct));
+            Assert.Equal(
+                [HttpStatusCode.NoContent, HttpStatusCode.NoContent], [transactionDeleted.StatusCode, ruleDeleted.StatusCode]);
+            Assert.Empty(await PayeesApi.ListAsync(app, ct));
         }
     }
 

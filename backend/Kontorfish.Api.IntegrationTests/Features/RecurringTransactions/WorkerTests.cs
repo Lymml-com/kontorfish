@@ -258,9 +258,9 @@ public sealed class WorkerTests(SharedApp sharedApp)
 
             var created = await WaitForTransactionsAsync(browser, account, 20, ct);
             await RunAsync(app, OtherWorker.Name, KnownResourceCommands.StopCommand, ct);
-            var perPayee = created.CountBy(t => t.GetProperty("payee").GetString()!.ToUpperInvariant()).OrderBy(pair => pair.Key);
+            var perPayee = created.CountBy(t => PayeesApi.NameIn(t)!.ToUpperInvariant()).OrderBy(pair => pair.Key);
             Assert.Equal([new("GYM", 10), new("REWE", 5), new("SAVINGS", 5)], perPayee);
-            Assert.Equal(5, created.Count(t => t.GetProperty("payee").GetString() == "Rewe"));
+            Assert.Equal(5, created.Count(t => PayeesApi.NameIn(t) == "Rewe"));
             Assert.Equal(3, (await PayeesApi.ListAsync(app, ct)).Count);
             // The payee's name didn't make it a transfer.
             Assert.Single((await TransfersApi.ReadAsync(browser, savings, ct)).Transactions);

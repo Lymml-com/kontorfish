@@ -66,6 +66,64 @@ public sealed class SimultaneousMergeTests(SharedApp sharedApp)
     }
 
     [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task What_is_saved_by_ID_before_a_merge_is_moved_too(bool creates, bool recurring)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser, account, payee, kept) = await SetUpAsync(ct);
+        using (browser)
+        {
+            var edited = await IdOfAsync(NameAsync(browser, account, "Edeka", recurring, ct), ct);
+            await using var holder = await Database.OpenAsync(app, ct);
+            await using var holding = await HoldPayeesAsync(holder, app, account, ct);
+            var saving = SaveByIdAsync(browser, account, payee, creates ? null : edited, recurring, ct);
+            await holder.UntilWaitingAsync(ct, saving);
+            var merging = PayeesApi.MergeAsync(browser, payee, kept, ct);
+            await holder.UntilWaitingAsync(ct, saving, merging);
+            await holding.CommitAsync(ct);
+
+            Assert.Equal(
+                [creates ? HttpStatusCode.Created : HttpStatusCode.NoContent, HttpStatusCode.NoContent],
+                await StatusesAsync(saving, merging));
+            (string?, int, int) edeka = recurring ? ("Edeka", 0, 1) : ("Edeka", 1, 0);
+            Assert.Equal(
+                [.. creates ? [edeka] : Array.Empty<(string?, int, int)>(), recurring ? ("Rewe", 2, 1) : ("Rewe", 3, 0)],
+                await PayeesApi.ListWithMentionsAsync(browser, ct));
+        }
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Saving_by_ID_during_a_merge_is_rejected_because_the_payee_is_gone(bool creates, bool recurring)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser, account, payee, kept) = await SetUpAsync(ct);
+        using (browser)
+        {
+            var edited = await IdOfAsync(NameAsync(browser, account, "Edeka", recurring, ct), ct);
+            await using var holder = await Database.OpenAsync(app, ct);
+            await using var holding = await HoldPayeeAsync(holder, payee, ct);
+            var merging = PayeesApi.MergeAsync(browser, payee, kept, ct);
+            await holder.UntilWaitingAsync(ct, merging);
+            var saving = SaveByIdAsync(browser, account, payee, creates ? null : edited, recurring, ct);
+            await holder.UntilWaitingAsync(ct, merging, saving);
+            await holding.CommitAsync(ct);
+
+            Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(merging));
+            using var rejected = await saving;
+            Assert.Equal(["#/payeeId payee.unknown {}"], await InputErrors.ReadAsync(rejected, ct));
+            Assert.Equal(
+                [recurring ? ("Edeka", 0, 1) : ("Edeka", 1, 0), ("Rewe", 2, 0)], await PayeesApi.ListWithMentionsAsync(browser, ct));
+        }
+    }
+
+    [Theory]
     [InlineData(null, "Rwe", false)]
     [InlineData(null, "Rwe", true)]
     [InlineData("Rwe", "Edeka", false)]
@@ -84,10 +142,7 @@ public sealed class SimultaneousMergeTests(SharedApp sharedApp)
         {
             var edited = await IdOfAsync(NameAsync(browser, account, before, recurring, ct), ct);
             await using var holder = await Database.OpenAsync(app, ct);
-            // Keeping the payee of a recurring transaction needs no lock on the payees, so hold the row itself for that.
-            await using var holding = recurring && before == after
-                ? await HoldRecurringTransactionAsync(holder, edited, ct)
-                : await HoldPayeesAsync(holder, app, account, ct);
+            await using var holding = await HoldPayeesAsync(holder, app, account, ct);
             var editing = EditAsync(browser, account, edited, after, recurring, ct);
             await holder.UntilWaitingAsync(ct, editing);
             var merging = PayeesApi.MergeAsync(browser, payee, kept, ct);
@@ -276,6 +331,43 @@ public sealed class SimultaneousMergeTests(SharedApp sharedApp)
 
             Assert.Equal([HttpStatusCode.NoContent], await StatusesAsync(merging));
             Assert.Equal([recurring ? ("Rewe", 4, 1) : ("Rewe", 4, 0)], await PayeesApi.ListWithMentionsAsync(browser, ct));
+        }
+    }
+
+    [Fact]
+    public async Task Deleting_a_recurring_transaction_whose_transactions_name_the_payee_does_not_block_the_merge()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, browser, account, payee, kept) = await SetUpAsync(ct);
+        using (browser)
+        {
+            var rule = await IdOfAsync(NameAsync(browser, account, "Landlord", true, ct), ct);
+            await using var holder = await Database.OpenAsync(app, ct);
+            await using (var creating = await holder.Database.BeginTransactionAsync(ct))
+            {
+                await CreateDueAsync(holder, rule, TransactionsApi.Today.AddDays(-14), ct);
+                await creating.CommitAsync(ct);
+            }
+
+            holder.ChangeTracker.Clear();
+            Guid[] created = [.. (await holder.CreatedBy(rule).Select(t => t.Id).ToListAsync(ct)).Order()];
+            Assert.Equal(3, created.Length);
+            // The merge locks them by ID. The database would unlink them in the order in which they were last saved.
+            foreach (var id in created.Reverse())
+            {
+                await PayeesApi.SetAsync(browser, id, account, "Rwe", ct);
+            }
+
+            await using var holding = await holder.Database.BeginTransactionAsync(ct);
+            await holder.LockSidesAsync(created[1], ct);
+            var merging = PayeesApi.MergeAsync(browser, payee, kept, ct);
+            await holder.UntilWaitingAsync(ct, merging);
+            var deleting = RecurringTransactionsApi.DeleteAsync(browser, rule, ct);
+            await holder.UntilWaitingAsync(ct, merging, deleting);
+            await holding.CommitAsync(ct);
+
+            Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent], await StatusesAsync(merging, deleting));
+            Assert.Equal([("Rewe", 5, 0)], await PayeesApi.ListWithMentionsAsync(browser, ct));
         }
     }
 

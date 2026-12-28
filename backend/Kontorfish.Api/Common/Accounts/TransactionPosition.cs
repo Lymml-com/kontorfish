@@ -4,8 +4,9 @@ using System.Globalization;
 namespace Kontorfish.Api.Common.Accounts;
 
 /// <summary>
-/// Where a part of an Account's list of transactions ended, so that the next part continues right after it. It holds the
-/// values that decide the order, not only an ID, so that it stays valid when that transaction is edited or deleted.
+/// Where a part of an Account's or a payee's list of transactions ended, so that the next part continues right after
+/// it. It holds the values that decide the order, not only an ID, so that it stays valid when that transaction is edited or
+/// deleted.
 /// </summary>
 /// <param name="Upcoming">Whether it is in the section of upcoming transactions, which is in the opposite order of days.</param>
 /// <param name="Date">The transaction's day.</param>

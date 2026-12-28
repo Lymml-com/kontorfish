@@ -1,5 +1,6 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.Workspaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,22 +27,17 @@ public sealed class ListRecurringTransactionsHandler(KontorfishDbContext db)
                 {
                     Recurring = recurring,
                     account.Name,
-                    Payee = recurring.Payee == null ? null : recurring.Payee.Name,
+                    Payee = recurring.Payee == null ? null : new NamedPayee(recurring.Payee.Id, recurring.Payee.Name),
                     OtherAccount = db.Accounts
                         .Where(other => other.Id == recurring.OtherAccountId)
                         .Select(other => new OtherAccount(other.Id, other.Name))
                         .SingleOrDefault(),
                 })
             .ToListAsync(cancellationToken);
-        // Not in SQL, where the order of the titles would depend on the collation of the self-hoster's database.
-        var active = found.Where(item => !item.Recurring.IsEnded).OrderBy(item => item.Recurring.NextDate);
-        var ended = found.Where(item => item.Recurring.IsEnded).OrderByDescending(item => item.Recurring.EndDate);
         return new ListRecurringTransactionsResponse(
         [
-            .. new[] { active, ended }
-                .SelectMany(section => section
-                    .ThenBy(item => item.Recurring.Title, StringComparer.InvariantCultureIgnoreCase)
-                    .ThenBy(item => item.Recurring.Id))
+            .. found
+                .InListOrder(item => item.Recurring)
                 .Select(item => new ListedRecurringTransaction(
                     item.Recurring.Id,
                     new RecurringTransactionAccount(item.Recurring.AccountId, item.Name, item.Recurring.Currency),

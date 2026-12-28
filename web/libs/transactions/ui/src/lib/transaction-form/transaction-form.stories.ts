@@ -74,7 +74,7 @@ export const Expense = meta.story({
       amount: -121250,
       date: '2026-12-31',
       title: 'Rent',
-      payee: 'Landlord',
+      payeeName: 'Landlord',
       description: 'December',
     });
     await expect(
@@ -139,7 +139,6 @@ export const LeftEmpty = meta.story({
       amount: null,
       date: null,
       title: '',
-      payee: '',
       description: '',
     });
   },
@@ -218,7 +217,6 @@ export const Transfer = meta.story({
       amount: -20000,
       date: '2026-12-31',
       title: 'Savings plan',
-      payee: '',
       otherAccountId: '4',
       description: '',
     });
@@ -261,7 +259,7 @@ export const TransferByKeyboard = meta.story({
     // With nothing to pick, Enter submits as in every other field.
     await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: '', otherAccountId: '2' }),
+      expect.objectContaining({ otherAccountId: '2' }),
     );
   },
 });
@@ -278,14 +276,14 @@ export const TransferByTyping = meta.story({
     );
     await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+      expect.objectContaining({ otherAccountId: '4' }),
     );
 
     await userEvent.type(payee, ' bank');
     await expect(status).toBeEmptyDOMElement();
     await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: ' savings bank' }),
+      expect.objectContaining({ payeeName: ' savings bank' }),
     );
     await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
   },
@@ -293,7 +291,13 @@ export const TransferByTyping = meta.story({
 
 /** A picked payee is saved as one, even if an Account has its name, and stays one when something else is edited. */
 export const PayeeNamedLikeAnAccount = meta.story({
-  args: { accounts: [savings, visa, wallet], payees: ['Rewe', 'Savings'] },
+  args: {
+    accounts: [savings, visa, wallet],
+    payees: [
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-savings', name: 'Savings' },
+    ],
+  },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByLabelText('Payee'));
     await userEvent.click(
@@ -305,7 +309,7 @@ export const PayeeNamedLikeAnAccount = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: 'Savings' }),
+      expect.objectContaining({ payeeId: 'p-savings' }),
     );
     await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
   },
@@ -314,12 +318,12 @@ export const PayeeNamedLikeAnAccount = meta.story({
 export const EditedPayeeNamedLikeAnAccount = meta.story({
   args: {
     accounts: [savings, visa, wallet],
-    payees: ['Savings'],
+    payees: [{ id: 'p-savings', name: 'Savings' }],
     transaction: {
       amount: -500,
       date: '2026-12-01',
       title: 'Tea',
-      payee: 'Savings',
+      payee: { id: 'p-savings', name: 'Savings' },
       description: null,
     },
   },
@@ -331,7 +335,7 @@ export const EditedPayeeNamedLikeAnAccount = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ title: 'Tea and cake', payee: 'Savings' }),
+      expect.objectContaining({ title: 'Tea and cake', payeeId: 'p-savings' }),
     );
     await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
   },
@@ -395,6 +399,7 @@ export const Rejected = meta.story({
         params: {},
       },
       { reason: 'invalidInput', code: 'payee.withOtherAccount', params: {} },
+      { reason: 'invalidInput', code: 'payee.idAndName', params: {} },
       { reason: 'invalidInput', code: 'amount.zero', params: {} },
       {
         reason: 'invalidInput',
@@ -437,6 +442,7 @@ export const Rejected = meta.story({
       'The Account you picked is in another Workspace. Pick another one.',
       'The Account you picked has another currency. Pick another one.',
       'Enter a payee or pick an Account, not both.',
+      'Enter the payee only once.',
       "The amount can't be 0.",
       'The amount can be at most € 10,000,000,000.00.',
       'Enter a date.',
@@ -451,12 +457,15 @@ export const Rejected = meta.story({
   },
 });
 
-const groceries = {
+const enteredGroceries = {
   amount: -123450,
   date: '2026-12-01',
   title: 'Groceries',
-  payee: 'Corner shop',
   description: 'Bread\nand cheese',
+};
+const groceries = {
+  ...enteredGroceries,
+  payee: { id: 'p-corner-shop', name: 'Corner shop' },
 };
 
 export const Edit = meta.story({
@@ -471,14 +480,16 @@ export const Edit = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenLastCalledWith({
       accountId: '1',
-      ...groceries,
+      ...enteredGroceries,
+      payeeId: 'p-corner-shop',
     });
 
     await userEvent.click(canvas.getByLabelText('Income'));
     await userEvent.clear(canvas.getByLabelText('Description'));
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenLastCalledWith({
-      ...groceries,
+      ...enteredGroceries,
+      payeeId: 'p-corner-shop',
       accountId: '1',
       amount: 123450,
       description: '',
@@ -493,9 +504,84 @@ export const MoveToAnotherAccount = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...groceries,
+      ...enteredGroceries,
+      payeeId: 'p-corner-shop',
       accountId: '2',
     });
+  },
+});
+
+/** Its name has changed since the transaction was loaded, and the form still refers to the same payee. */
+export const EditAfterPayeeWasRenamed = meta.story({
+  args: {
+    transaction: groceries,
+    payees: [{ id: 'p-corner-shop', name: 'Corner store' }],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This payee already exists.',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...enteredGroceries,
+      accountId: '1',
+      payeeId: 'p-corner-shop',
+    });
+  },
+});
+
+const missingPayee = {
+  // Loaded again after the payee was rejected.
+  payees: [{ id: 'p-rewe', name: 'Rewe' }],
+  transaction: groceries,
+  errors: [{ reason: 'unknownPayee' as const, payeeId: 'p-corner-shop' }],
+};
+
+/** The message is at the field, and saving again adds the payee as a new one. */
+export const PayeeIsGone = meta.story({
+  args: missingPayee,
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const message =
+      "This payee doesn't exist any more. Pick another one, or save again to add it as a new one.";
+    await expect(canvas.getByRole('alert')).toHaveTextContent(message);
+    await expect(payee).toBeInvalid();
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(message),
+    );
+    await expect(payee).toHaveValue('Corner shop');
+    await expect(canvas.getByLabelText('Title')).toHaveValue('Groceries');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This is a new payee.',
+    );
+    await expect(canvas.queryByRole('listitem')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...enteredGroceries,
+      accountId: '1',
+      payeeName: 'Corner shop',
+    });
+  },
+});
+
+export const PayeeIsGoneInGerman = meta.story({
+  args: missingPayee,
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideTranslations(
+          () => 'de',
+          sharedTranslations,
+          transactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Diesen Zahlungspartner gibt es nicht mehr. Wähle einen anderen aus, oder speichere noch einmal, um ihn neu anzulegen.',
+    );
   },
 });
 
@@ -522,9 +608,8 @@ export const TurnIntoTransfer = meta.story({
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...groceries,
+      ...enteredGroceries,
       accountId: '1',
-      payee: '',
       otherAccountId: '4',
     });
   },
@@ -543,9 +628,8 @@ export const TurnIntoTransferByKeyboard = meta.story({
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
     await userEvent.keyboard('{Enter}');
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...groceries,
+      ...enteredGroceries,
       accountId: '1',
-      payee: '',
     });
   },
 });
@@ -554,7 +638,7 @@ export const TurnIntoTransferByKeyboard = meta.story({
 export const EditPayeeLikeAnAccount = meta.story({
   args: {
     accounts: [savings, visa, wallet],
-    transaction: { ...groceries, payee: 'Savings' },
+    transaction: { ...groceries, payee: { id: 'p-savings', name: 'Savings' } },
   },
   play: async ({ args, canvas, userEvent }) => {
     const title = canvas.getByLabelText('Title');
@@ -563,10 +647,10 @@ export const EditPayeeLikeAnAccount = meta.story({
     await userEvent.click(payee);
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...groceries,
+      ...enteredGroceries,
       accountId: '1',
       title: 'Groceries for two',
-      payee: 'Savings',
+      payeeId: 'p-savings',
     });
     await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
 
@@ -575,7 +659,7 @@ export const EditPayeeLikeAnAccount = meta.story({
     await expect(canvas.getByRole('status')).toHaveTextContent('“Savings”');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.submitted).toHaveBeenLastCalledWith(
-      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+      expect.objectContaining({ otherAccountId: '4' }),
     );
   },
 });
@@ -644,7 +728,6 @@ export const EditTransfer = meta.story({
       amount: 25000,
       date: '2026-12-01',
       title: 'Savings plan',
-      payee: '',
       otherAccountId: '4',
       description: '',
     });
@@ -711,7 +794,7 @@ export const MoveTransferByTyping = meta.story({
 export const EndTransfer = meta.story({
   args: {
     accounts: [savings, visa, wallet],
-    payees: ['Rewe'],
+    payees: [{ id: 'p-rewe', name: 'Rewe' }],
     transaction: toSavings,
   },
   play: async ({ canvas, userEvent }) => {
@@ -751,7 +834,7 @@ export const ReplaceAccountWithPayee = meta.story({
       amount: -20000,
       date: '2026-12-01',
       title: 'Savings plan',
-      payee: 'Bank',
+      payeeName: 'Bank',
       description: '',
     };
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);
@@ -807,7 +890,6 @@ export const RemoveAccountBeforeStart = meta.story({
     await waitFor(() =>
       expect(args.submitted).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          payee: '',
           acceptOtherSideDeletion: true,
           acceptBeforeStart: true,
         }),
@@ -908,10 +990,9 @@ export const EditIncome = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...groceries,
+      ...enteredGroceries,
       accountId: '1',
       amount: 5,
-      payee: '',
       description: '',
     });
   },
@@ -1018,7 +1099,6 @@ export const BeforeStart = meta.story({
       amount: -350,
       date: '2026-11-30',
       title: 'Coffee',
-      payee: '',
       description: '',
     };
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(entered);

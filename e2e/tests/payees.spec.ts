@@ -10,16 +10,28 @@ async function createAccount(page: Page, name: string): Promise<string> {
 
 async function record(page: Page, address: string, title: string, payee: string): Promise<void> {
   const response = await page.request.post(`/api${address}/transactions`, {
-    data: { title, amount: -1000, date: '2026-12-01', payee, timeZone: 'UTC' },
+    data: { title, amount: -1000, date: '2026-12-01', payeeName: payee, timeZone: 'UTC' },
   });
   expect(response.status()).toBe(201);
 }
 
-/** Opens a payee from the list and saves another name for it. */
+/** Opens a payee's page from the list, goes on to its form and saves another name for it. */
 async function rename(page: Page, from: string, to: string): Promise<void> {
   await page.getByRole('link', { name: from, exact: true }).click();
+  await page.getByRole('link', { name: 'Edit payee' }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue(from);
   await page.getByLabel('Name', { exact: true }).fill(to);
+  await page.getByRole('button', { name: 'Save' }).click();
+}
+
+/** Fills in and submits the form for a new transaction. */
+async function enter(page: Page, kind: string, amount: string, title: string, payee: string): Promise<void> {
+  // Enabled once the app runs in the browser.
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByLabel(kind).check();
+  await page.getByLabel('Amount', { exact: true }).fill(amount);
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Payee').fill(payee);
   await page.getByRole('button', { name: 'Save' }).click();
 }
 
@@ -48,4 +60,27 @@ test('a User renames a payee and then merges it into the one that has the new na
   const transaction = (title: string) => page.getByRole('row').filter({ hasText: title });
   await expect(transaction('Bread')).toContainText(/Bakery Mill(?! Lane)/);
   await expect(transaction('Rolls')).toContainText(/Bakery Mill(?! Lane)/);
+});
+
+test("a User opens a payee from an Account's page and sees what was spent there and what came back", async ({ page }) => {
+  const address = await createAccount(page, 'Shoes');
+  await page.goto(address);
+  await page.getByRole('link', { name: 'Record the first transaction' }).click();
+  await enter(page, 'Expense', '80', 'Sneakers', 'Shoe shop');
+  await expect(page).toHaveURL(address);
+  await page.getByRole('link', { name: 'Record a transaction' }).click();
+  await enter(page, 'Income', '30.50', 'Money back', 'Shoe shop');
+  await expect(page).toHaveURL(address);
+
+  const expense = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Sneakers', exact: true }) });
+  await expense.getByRole('link', { name: 'Shoe shop' }).click();
+
+  await expect(page).toHaveURL(/\/payees\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: 'Shoe shop' })).toBeVisible();
+  await expect(page.getByRole('term')).toHaveText(['Expenses', 'Income', 'Difference']);
+  await expect(page.getByRole('definition')).toHaveText([/^€\s80\.00$/, /^€\s30\.50$/, /^-€\s49\.50$/]);
+  const transactions = page.getByRole('table', { name: 'Transactions', exact: true }).locator('tbody tr');
+  await expect(transactions).toHaveCount(2);
+  await expect(transactions.filter({ hasText: 'Money back' })).toContainText(/Shoes\s*€\s30\.50/);
+  await expect(transactions.filter({ hasText: 'Sneakers' })).toContainText(/Shoes\s*-€\s80\.00/);
 });

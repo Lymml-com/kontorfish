@@ -516,7 +516,7 @@ public sealed class CreatedTransfersTests(SharedApp sharedApp)
             accountId,
             amount,
             title,
-            payee,
+            payeeName = payee,
             description,
             intervalCount = 1,
             intervalUnit = "weeks",

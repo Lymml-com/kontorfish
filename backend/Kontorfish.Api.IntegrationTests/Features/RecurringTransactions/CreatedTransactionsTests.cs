@@ -27,7 +27,7 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
             var rent = await TransactionsApi.ReadTransactionAsync(browser, IdOf(transactions, "Rent"), ct);
             Assert.Equal(-120_000, rent.GetProperty("amount").GetInt64());
             Assert.Equal($"{today:yyyy-MM-dd}", rent.GetProperty("date").GetString());
-            Assert.Equal("Landlord", rent.GetProperty("payee").GetString());
+            Assert.Equal("Landlord", PayeesApi.NameIn(rent));
             Assert.Equal("Flat 3", rent.GetProperty("description").GetString());
             Assert.Equal(account, rent.GetProperty("account").GetProperty("id").GetGuid());
             var listed = Assert.Single(await RecurringTransactionsApi.ListAsync(browser, ct));
@@ -192,7 +192,7 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
             {
                 amount = -120_000,
                 title = "Rent",
-                payee = "Landlord",
+                payeeName = "Landlord",
                 description = "Flat 3",
                 intervalCount = 1,
                 intervalUnit = "weeks",

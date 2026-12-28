@@ -23,10 +23,10 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
             : null;
 
         var now = time.GetUtcNow().ToUniversalTime();
-        var otherErrors = CheckOther(request, account, other);
-        if (!request.TryRead(account.Currency, now, out var details, out var errors) || otherErrors.Count > 0)
+        var otherError = CheckOther(request, account, other);
+        if (!request.TryRead(account.Currency, now, out var details, out var errors) || otherError is not null)
         {
-            return new InvalidInput([.. errors, .. otherErrors]);
+            return new InvalidInput(otherError is null ? errors : [.. errors, otherError]);
         }
 
         if (!request.AcceptBeforeStart
@@ -37,7 +37,11 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
 
         // Keeps the payee from being deleted until the transaction that names it is saved.
         await using var dbTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var payee = await db.FindOrCreatePayeeAsync(account.Id, details.Payee, cancellationToken);
+        if (await db.ResolvePayeeAsync(account.Id, details.Payee, cancellationToken) is not ResolvedPayee(var payee))
+        {
+            return new InvalidInput(PayeeInput.Unknown);
+        }
+
         var transaction = new Transaction
         {
             AccountId = account.Id,
@@ -62,10 +66,10 @@ public sealed class CreateTransactionHandler(KontorfishDbContext db, TimeProvide
         return TypedResults.Created((string?)null, new CreateTransactionResponse(transaction.Id));
     }
 
-    private static List<InputError> CheckOther(CreateTransactionRequest request, Account account, Account? other) =>
+    private static InputError? CheckOther(CreateTransactionRequest request, Account account, Account? other) =>
         request.OtherAccountId is { } otherId
-            ? [.. OtherAccountInput.Check(account.Id, ScopeOf(account), otherId, other is null ? null : ScopeOf(other), request.Payee)]
-            : [];
+            ? OtherAccountInput.Check(account.Id, ScopeOf(account), otherId, other is null ? null : ScopeOf(other))
+            : null;
 
     private static AccountScope ScopeOf(Account account) => new(account.WorkspaceId, account.Currency);
 

@@ -981,6 +981,106 @@
         }
       }
     },
+    "/api/payees/{payeeId}/transactions/more": {
+      "get": {
+        "tags": [
+          "Payees"
+        ],
+        "operationId": "ListMorePayeeTransactions",
+        "parameters": [
+          {
+            "name": "payeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Where the part to load starts, as the previous part of the same section returned it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMorePayeeTransactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/payees/{payeeId}/overview": {
+      "get": {
+        "tags": [
+          "Payees"
+        ],
+        "operationId": "GetPayeeOverview",
+        "parameters": [
+          {
+            "name": "payeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPayeeOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -1646,6 +1746,30 @@
           }
         }
       },
+      "AccountOfTransaction": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the currency of the transaction's amount."
+          }
+        },
+        "description": "The Account that a transaction in a list across Accounts belongs to."
+      },
       "AccountType": {
         "enum": [
           "checking",
@@ -1698,6 +1822,53 @@
           null
         ]
       },
+      "ContinuedPayeeTransaction": {
+        "required": [
+          "id",
+          "date",
+          "amount",
+          "title",
+          "account",
+          "recurringTransactionId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The transaction's ID.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "account": {
+            "description": "The Account it belongs to.",
+            "$ref": "#/components/schemas/AccountOfTransaction"
+          },
+          "recurringTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "format": "uuid"
+          }
+        }
+      },
       "ContinuedTransaction": {
         "required": [
           "id",
@@ -1738,11 +1909,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who was paid or who paid, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who was paid or who paid, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -1871,12 +2046,20 @@
             "description": "The last day it can be due, or `null` if it goes on.",
             "format": "date"
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who is paid or who pays."
+            "description": "Who is paid or who pays, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -1943,12 +2126,20 @@
             "type": "string",
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It decides which day is today."
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who was paid or who paid."
+            "description": "Who was paid or who paid, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2105,12 +2296,20 @@
             "description": "The last day it can be due, or `null` if it goes on. Before the next date, it ends it.",
             "format": "date"
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who is paid or who pays."
+            "description": "Who is paid or who pays, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2230,12 +2429,20 @@
             "type": "string",
             "description": "IANA name of the User's time zone, such as `Europe/Berlin`. It only decides which day is today; the transaction\nkeeps the time zone it was recorded with."
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who was paid or who paid."
+            "description": "Who was paid or who paid, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2338,6 +2545,72 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "GetPayeeOverviewResponse": {
+        "required": [
+          "id",
+          "name",
+          "totals",
+          "recurringTransactions",
+          "upcoming",
+          "moreUpcoming",
+          "transactions",
+          "moreTransactions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The payee's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The payee's name, unique in the Workspace."
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTotal"
+            },
+            "description": "What went to the payee and came from it, up to and including today and in all Accounts of the Workspace: one entry for\neach currency, sorted by its code. Empty if no transaction counts yet."
+          },
+          "recurringTransactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeRecurringTransaction"
+            },
+            "description": "Those that name the payee, which don't count towards the totals. The active ones first, the nearest next date at the top,\nthen the ended ones, the one that ended last at the top."
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTransaction"
+            },
+            "description": "The first 50 transactions after today that name the payee, from all Accounts of the Workspace, the nearest day first.\nWithin a day, the one entered last comes first."
+          },
+          "moreUpcoming": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "If there are more upcoming transactions, where the next part starts: pass it to\n`/payees/{payeeId}/transactions/more`. Otherwise `null`."
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTransaction"
+            },
+            "description": "The first 50 up to today, which are those that the totals count, the newest first. Within a day, the one entered last\ncomes first."
+          },
+          "moreTransactions": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as `moreUpcoming`, for the transactions up to today."
           }
         }
       },
@@ -2456,11 +2729,15 @@
             "description": "What the User recognises it and its transactions by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who is paid or who pays, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who is paid or who pays, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -2643,11 +2920,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who was paid or who paid, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who was paid or who paid, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -2982,11 +3263,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who is paid or who pays, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who is paid or who pays, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -3067,11 +3352,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who was paid or who paid, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who was paid or who paid, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -3091,6 +3380,29 @@
             ],
             "description": "The recurring transaction that created it or the other side of its transfer, or `null` if there is none.",
             "format": "uuid"
+          }
+        }
+      },
+      "ListMorePayeeTransactionsResponse": {
+        "required": [
+          "transactions",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContinuedPayeeTransaction"
+            },
+            "description": "Up to 50 transactions that come right after the previous part, in the same order. Transactions added before that\nposition since the first part are left out, so that none is listed twice."
+          },
+          "more": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the next part starts, or `null` if this is the last one."
           }
         }
       },
@@ -3119,16 +3431,16 @@
       },
       "ListPayeesResponse": {
         "required": [
-          "names"
+          "payees"
         ],
         "type": "object",
         "properties": {
-          "names": {
+          "payees": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/NamedPayee"
             },
-            "description": "The names of the Workspace's payees, most recently used first, then those that only recurring transactions name."
+            "description": "The Workspace's payees, most recently used first, then those that only recurring transactions name."
           }
         }
       },
@@ -3258,6 +3570,25 @@
           }
         }
       },
+      "NamedPayee": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The payee's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The payee's name."
+          }
+        },
+        "description": "A payee as the API returns it with what names it."
+      },
       "NumberFormatPreference": {
         "enum": [
           "automatic",
@@ -3286,6 +3617,160 @@
           }
         },
         "description": "The Account that the money of a transfer goes to or comes from, seen from one of its sides."
+      },
+      "PayeeRecurringTransaction": {
+        "required": [
+          "id",
+          "account",
+          "amount",
+          "title",
+          "intervalCount",
+          "intervalUnit",
+          "nextDate",
+          "endDate",
+          "isEnded"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recurring transaction's ID.",
+            "format": "uuid"
+          },
+          "account": {
+            "description": "The Account it adds transactions to.",
+            "$ref": "#/components/schemas/PayeeRecurringTransactionAccount"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the User recognises it by."
+          },
+          "intervalCount": {
+            "type": "integer",
+            "description": "It repeats every this many units.",
+            "format": "int32"
+          },
+          "intervalUnit": {
+            "description": "What IntervalCount counts.",
+            "$ref": "#/components/schemas/IntervalUnit"
+          },
+          "nextDate": {
+            "type": "string",
+            "description": "The next day it is due. If it has ended, it isn't due on that day any more.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it can be due, or `null` if it goes on.",
+            "format": "date"
+          },
+          "isEnded": {
+            "type": "boolean",
+            "description": "Whether its next date would be after its end date."
+          }
+        }
+      },
+      "PayeeRecurringTransactionAccount": {
+        "required": [
+          "id",
+          "name",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The Account's ID.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The Account's name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code."
+          }
+        }
+      },
+      "PayeeTotal": {
+        "required": [
+          "currency",
+          "expenses",
+          "income"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the currency of both sums."
+          },
+          "expenses": {
+            "type": "integer",
+            "description": "The sum of the expenses in the currency's minor unit, without a sign: 0 or more.",
+            "format": "int64"
+          },
+          "income": {
+            "type": "integer",
+            "description": "The sum of the income in the currency's minor unit, 0 or more.",
+            "format": "int64"
+          }
+        }
+      },
+      "PayeeTransaction": {
+        "required": [
+          "id",
+          "date",
+          "amount",
+          "title",
+          "account",
+          "recurringTransactionId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The transaction's ID.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "The calendar day it counts for.",
+            "format": "date"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "format": "int64"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by."
+          },
+          "account": {
+            "description": "The Account it belongs to.",
+            "$ref": "#/components/schemas/AccountOfTransaction"
+          },
+          "recurringTransactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recurring transaction that created it, or `null` if there is none.",
+            "format": "uuid"
+          }
+        }
       },
       "PayeeWithMentions": {
         "required": [

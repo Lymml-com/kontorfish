@@ -36,7 +36,7 @@ const rent: OpenedRecurringTransaction = {
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
   amount: -120000,
   title: 'Rent',
-  payee: 'Landlord',
+  payee: { id: 'p-landlord', name: 'Landlord' },
   otherAccount: null,
   description: null,
   intervalCount: 1,
@@ -54,7 +54,10 @@ function fakeStore(status: LoadStatus, opened = rent) {
     openedStatus: signal(status).asReadonly(),
     opened: signal(isLoaded ? opened : undefined).asReadonly(),
     openedAccounts: signal(isLoaded ? [visa, rent.account] : []).asReadonly(),
-    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
+    payees: signal<{ id: string; name: string }[] | null>([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ]).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
@@ -115,7 +118,7 @@ export const Edit = meta.story({
       accountId: '1',
       amount: -120000,
       title: 'Rent',
-      payee: 'Landlord',
+      payeeId: 'p-landlord',
       description: '',
       intervalCount: 1,
       intervalUnit: 'months',
@@ -199,7 +202,6 @@ export const AsksWithNewAccount = meta.story({
       'r',
       expect.objectContaining({
         title: 'Rent plan',
-        payee: '',
         otherAccountId: '2',
         applyTo: 'all',
       }),
@@ -244,7 +246,7 @@ export const PickAnotherPayee = meta.story({
 
     await expect(otherPayeeStore.edit).toHaveBeenCalledExactlyOnceWith(
       'r',
-      expect.objectContaining({ payee: 'Rewe' }),
+      expect.objectContaining({ payeeId: 'p-rewe' }),
     );
   },
 });
@@ -309,7 +311,12 @@ export const LoadedFromApi = meta.story({
           { ...rent.account, type: 'cash', balance: 0, projectedBalance: null },
         ],
       }),
-      getListPayeesMockHandler({ names: ['Rewe', 'Landlord'] }),
+      getListPayeesMockHandler({
+        payees: [
+          { id: 'p-rewe', name: 'Rewe' },
+          { id: 'p-landlord', name: 'Landlord' },
+        ],
+      }),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -333,7 +340,7 @@ export const MissingFromApi = meta.story({
     msw.use(
       getGetRecurringTransactionMockHandler404(),
       getListAccountsMockHandler({ accounts: [] }),
-      getListPayeesMockHandler({ names: [] }),
+      getListPayeesMockHandler({ payees: [] }),
     );
   },
   play: async ({ canvas }) => {
@@ -342,6 +349,119 @@ export const MissingFromApi = meta.story({
         name: 'Recurring transaction not found',
       }),
     ).toBeVisible();
+  },
+});
+
+const sent = fn();
+
+/** The payee was merged since it was picked. Everything entered stays, and saving again adds the payee as a new one. */
+export const PayeeIsGoneFromApi = meta.story({
+  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    sent.mockClear();
+    let payees = [{ id: 'p-rewe', name: 'Rewe' }, rent.payee];
+    msw.use(
+      getGetRecurringTransactionMockHandler(rent),
+      getListAccountsMockHandler({ accounts: [] }),
+      http.get('*/api/payees', () => HttpResponse.json({ payees })),
+      http.put(
+        '*/api/recurring-transactions/:recurringTransactionId',
+        async ({ request }) => {
+          sent(await request.json());
+          payees = [rent.payee];
+          return HttpResponse.json(
+            {
+              errors: [
+                { pointer: '#/payeeId', code: 'payee.unknown', params: {} },
+              ],
+            },
+            { status: 400 },
+          );
+        },
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const title = await canvas.findByLabelText('Title');
+    await userEvent.type(title, ' plan');
+    await userEvent.click(
+      await canvas.findByRole('combobox', { name: 'Payee' }),
+    );
+    await userEvent.click(await canvas.findByRole('option', { name: 'Rewe' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "This payee doesn't exist any more.",
+    );
+    await expect(sent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payeeId: 'p-rewe' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByRole('status')).toHaveTextContent(
+        'This is a new payee.',
+      ),
+    );
+    await expect(title).toHaveValue('Rent plan');
+    await expect(canvas.getByLabelText('Payee')).toHaveValue('Rewe');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ payeeName: 'Rewe', title: 'Rent plan' }),
+      ),
+    );
+  },
+});
+
+/** Without the payees, the field can't tell by itself that the saved payee is gone. */
+export const PayeeIsGoneAndPayeesFailFromApi = meta.story({
+  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  beforeEach: ({ msw }) => {
+    sent.mockClear();
+    let isRejected = false;
+    msw.use(
+      getGetRecurringTransactionMockHandler(rent),
+      getListAccountsMockHandler({ accounts: [] }),
+      http.get('*/api/payees', () =>
+        isRejected
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ payees: [rent.payee] }),
+      ),
+      http.put(
+        '*/api/recurring-transactions/:recurringTransactionId',
+        async ({ request }) => {
+          sent(await request.json());
+          isRejected = true;
+          return HttpResponse.json(
+            {
+              errors: [
+                { pointer: '#/payeeId', code: 'payee.unknown', params: {} },
+              ],
+            },
+            { status: 400 },
+          );
+        },
+      ),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const save = await canvas.findByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "This payee doesn't exist any more.",
+    );
+    await expect(sent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payeeId: 'p-landlord' }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This is a new payee.',
+    );
+
+    await userEvent.click(save);
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(2));
+    await expect(sent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payeeName: 'Landlord' }),
+    );
   },
 });
 
@@ -361,7 +481,7 @@ export const ChangedMeanwhile = meta.story({
     msw.use(
       getGetRecurringTransactionMockHandler(rent),
       getListAccountsMockHandler({ accounts: [] }),
-      getListPayeesMockHandler({ names: [] }),
+      getListPayeesMockHandler({ payees: [] }),
       http.put('*/api/recurring-transactions/:recurringTransactionId', reject),
       http.delete(
         '*/api/recurring-transactions/:recurringTransactionId',

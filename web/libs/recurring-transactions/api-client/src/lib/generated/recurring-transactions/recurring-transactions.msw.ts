@@ -17,8 +17,19 @@ import type {
   GetRecurringTransactionResponse,
   InvalidInputProblem,
   ListRecurringTransactionsResponse,
+  NamedPayee,
   OtherAccount,
 } from '../model';
+
+export const getListRecurringTransactionsResponseNamedPayeeMock = (
+  overrideResponse: Partial<NamedPayee> = {},
+): NamedPayee => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
 
 export const getListRecurringTransactionsResponseOtherAccountMock = (
   overrideResponse: Partial<OtherAccount> = {},
@@ -48,8 +59,8 @@ export const getListRecurringTransactionsResponseMock = (
     amount: faker.number.int(),
     title: faker.string.alpha({ length: { min: 10, max: 20 } }),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListRecurringTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -85,8 +96,8 @@ export const getListRecurringTransactionsResponseMock200 = (
     amount: faker.number.int(),
     title: faker.string.alpha({ length: { min: 10, max: 20 } }),
     payee: faker.helpers.arrayElement([
-      faker.string.alpha({ length: { min: 10, max: 20 } }),
       null,
+      { ...getListRecurringTransactionsResponseNamedPayeeMock() },
     ]),
     otherAccount: faker.helpers.arrayElement([
       null,
@@ -101,6 +112,16 @@ export const getListRecurringTransactionsResponseMock200 = (
     ]),
     isEnded: faker.datatype.boolean(),
   })),
+  ...overrideResponse,
+});
+
+export const getGetRecurringTransactionResponseNamedPayeeMock = (
+  overrideResponse: Partial<NamedPayee> = {},
+): NamedPayee => ({
+  ...{
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
   ...overrideResponse,
 });
 
@@ -128,8 +149,8 @@ export const getGetRecurringTransactionResponseMock = (
   amount: faker.number.int(),
   title: faker.string.alpha({ length: { min: 10, max: 20 } }),
   payee: faker.helpers.arrayElement([
-    faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
+    { ...getGetRecurringTransactionResponseNamedPayeeMock() },
   ]),
   otherAccount: faker.helpers.arrayElement([
     null,
@@ -164,8 +185,8 @@ export const getGetRecurringTransactionResponseMock200 = (
   amount: faker.number.int(),
   title: faker.string.alpha({ length: { min: 10, max: 20 } }),
   payee: faker.helpers.arrayElement([
-    faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
+    { ...getGetRecurringTransactionResponseNamedPayeeMock() },
   ]),
   otherAccount: faker.helpers.arrayElement([
     null,

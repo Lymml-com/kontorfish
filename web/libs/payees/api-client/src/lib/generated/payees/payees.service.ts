@@ -16,7 +16,11 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  GetPayeeOverviewParams,
+  GetPayeeOverviewResponse,
   GetPayeeResponse,
+  ListMorePayeeTransactionsParams,
+  ListMorePayeeTransactionsResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
   MergePayeesRequest,
@@ -191,6 +195,38 @@ export class PayeesService {
       params: filteredParams,
     });
   }
+  listMorePayeeTransactions<TData = ListMorePayeeTransactionsResponse>(
+    payeeId: string,
+    params?: ListMorePayeeTransactionsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
+    return this.http.get<TData>(`/api/payees/${payeeId}/transactions/more`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  getPayeeOverview<TData = GetPayeeOverviewResponse>(
+    payeeId: string,
+    params?: GetPayeeOverviewParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
+    return this.http.get<TData>(`/api/payees/${payeeId}/overview`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
 }
 
 export type RenamePayeeClientResult = NonNullable<void>;
@@ -198,3 +234,7 @@ export type GetPayeeClientResult = NonNullable<GetPayeeResponse>;
 export type MergePayeesClientResult = NonNullable<void>;
 export type ListPayeesWithMentionsClientResult =
   NonNullable<ListPayeesWithMentionsResponse>;
+export type ListMorePayeeTransactionsClientResult =
+  NonNullable<ListMorePayeeTransactionsResponse>;
+export type GetPayeeOverviewClientResult =
+  NonNullable<GetPayeeOverviewResponse>;

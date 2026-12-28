@@ -26,14 +26,14 @@
           <table class="recurring" aria-labelledby="recurring-title">
             <thead>
               <tr>
-                <th scope="col">{{ t('title') }}</th>
+                <th scope="col">{{ shared('title') }}</th>
                 <th scope="col" class="recurring__amount">
-                  {{ t('amount') }}
+                  {{ shared('amount') }}
                 </th>
-                <th scope="col">{{ t('account') }}</th>
-                <th scope="col">{{ t('interval') }}</th>
-                <th scope="col">{{ t('nextDate') }}</th>
-                <th scope="col">{{ t('endDate') }}</th>
+                <th scope="col">{{ shared('account') }}</th>
+                <th scope="col">{{ shared('interval') }}</th>
+                <th scope="col">{{ shared('nextDate') }}</th>
+                <th scope="col">{{ shared('endDate') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -55,7 +55,7 @@
                       />
                     } @else if (recurring.payee) {
                       <span class="recurring__payee">{{
-                        recurring.payee
+                        recurring.payee.name
                       }}</span>
                     }
                   </th>
@@ -66,7 +66,9 @@
                   <td>{{ interval(recurring) }}</td>
                   <td class="recurring__date">
                     {{
-                      recurring.isEnded ? t('ended') : day(recurring.nextDate)
+                      recurring.isEnded
+                        ? shared('ended')
+                        : day(recurring.nextDate)
                     }}
                   </td>
                   <td class="recurring__date">

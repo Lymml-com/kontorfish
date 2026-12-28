@@ -21,7 +21,7 @@ const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const rent: NewRecurringTransaction = {
   amount: -120000,
   title: 'Rent',
-  payee: 'Landlord',
+  payeeName: 'Landlord',
   description: null,
   intervalCount: 1,
   intervalUnit: 'months',
@@ -51,7 +51,7 @@ describe('RecurringTransactionsStore', () => {
   const stable = () => {
     TestBed.inject(HttpTestingController)
       .match(payeesUrl)
-      .forEach((request) => request.flush({ names: [] }));
+      .forEach((request) => request.flush({ payees: [] }));
     return TestBed.inject(ApplicationRef).whenStable();
   };
 
@@ -134,16 +134,24 @@ describe('RecurringTransactionsStore', () => {
     store.openForm();
     TestBed.tick();
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http.expectOne(payeesUrl).flush({ names: ['Rewe', 'Landlord'] });
+    http.expectOne(payeesUrl).flush({
+      payees: [
+        { id: 'p-rewe', name: 'Rewe' },
+        { id: 'p-landlord', name: 'Landlord' },
+      ],
+    });
     await stable();
-    expect(store.payees()).toEqual(['Rewe', 'Landlord']);
+    expect(store.payees()).toEqual([
+      { id: 'p-rewe', name: 'Rewe' },
+      { id: 'p-landlord', name: 'Landlord' },
+    ]);
 
     store.openRecurringTransaction('r');
     expect(store.payees()).toBeNull();
     TestBed.tick();
     http.expectOne(openedUrl).flush(openedRent);
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http.expectOne(payeesUrl).flush({ names: [] });
+    http.expectOne(payeesUrl).flush({ payees: [] });
     await stable();
     expect(store.payees()).toEqual([]);
   });
@@ -217,6 +225,49 @@ describe('RecurringTransactionsStore', () => {
     expect(store.errors()).toEqual([{ reason: 'notSaved' }]);
   });
 
+  it.each(['new', 'edited'])(
+    "loads the payees again if the payee of the %s one doesn't exist any more",
+    async (kind) => {
+      const { store, http } = setup();
+      if (kind === 'new') store.openForm();
+      else store.openRecurringTransaction('r');
+      TestBed.tick();
+      http.expectOne(accountsUrl).flush({ accounts: [wallet] });
+      if (kind === 'edited') http.expectOne(openedUrl).flush(openedRent);
+      const landlord = { id: 'p-landlord', name: 'Landlord' };
+      http.expectOne(payeesUrl).flush({ payees: [landlord] });
+      await stable();
+
+      const saving =
+        kind === 'new'
+          ? store.create('1', {
+              ...rent,
+              payeeName: undefined,
+              payeeId: landlord.id,
+            })
+          : store.edit('r', { ...changes, payeeId: landlord.id });
+      const request = http.expectOne(kind === 'new' ? createUrl : editUrl);
+      expect(request.request.body).toMatchObject({ payeeId: landlord.id });
+      request.flush(
+        {
+          errors: [{ pointer: '#/payeeId', code: 'payee.unknown', params: {} }],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(await saving).toBe(false);
+      expect(store.errors()).toEqual([
+        { reason: 'unknownPayee', payeeId: landlord.id },
+      ]);
+      TestBed.tick();
+      http.expectOne(payeesUrl).flush({ payees: [] });
+      await stable();
+      expect(store.payees()).toEqual([]);
+      if (kind === 'edited') expect(store.openedStatus()).toBe('loaded');
+      else expect(store.formStatus()).toBe('loaded');
+    },
+  );
+
   it('says that it may have been saved if no answer comes, and loads an open list again', async () => {
     const { store, http, answerList } = setup();
     store.load();
@@ -236,7 +287,7 @@ describe('RecurringTransactionsStore', () => {
     store.openForm();
     TestBed.tick();
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http.expectOne(payeesUrl).flush({ names: [] });
+    http.expectOne(payeesUrl).flush({ payees: [] });
     http
       .expectOne(createUrl)
       .flush(null, { status: 500, statusText: 'Internal Server Error' });

@@ -13,7 +13,14 @@ namespace Kontorfish.Api.Features.RecurringTransactions.CreateRecurringTransacti
 /// recurring transaction is due.
 /// </param>
 /// <param name="EndDate">The last day it can be due, or <c>null</c> if it goes on.</param>
-/// <param name="Payee">Who is paid or who pays.</param>
+/// <param name="PayeeId">
+/// Who is paid or who pays, as the ID of an existing payee. At most one of <c>payeeId</c>, <c>payeeName</c> and
+/// <c>otherAccountId</c> can be given; without any, there is no payee.
+/// </param>
+/// <param name="PayeeName">
+/// The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never
+/// means an Account.
+/// </param>
 /// <param name="Description">Anything else the User wants to remember.</param>
 /// <param name="OtherAccountId">
 /// Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a
@@ -27,6 +34,7 @@ public sealed record CreateRecurringTransactionRequest(
     DateOnly? FirstDate,
     string TimeZone,
     DateOnly? EndDate = null,
-    string? Payee = null,
+    Guid? PayeeId = null,
+    string? PayeeName = null,
     string? Description = null,
     Guid? OtherAccountId = null);

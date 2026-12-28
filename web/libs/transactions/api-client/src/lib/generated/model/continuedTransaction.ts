@@ -4,6 +4,7 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { NamedPayee } from './namedPayee';
 import type { OtherAccount } from './otherAccount';
 import type { TransactionType } from './transactionType';
 
@@ -21,11 +22,7 @@ export interface ContinuedTransaction {
    * @nullable
    */
   title: string | null;
-  /**
-   * Who was paid or who paid, if the User has entered it.
-   * @nullable
-   */
-  payee: string | null;
+  payee: null | NamedPayee;
   otherAccount: null | OtherAccount;
   /**
    * The recurring transaction that created it or the other side of its transfer, or `null` if there is none.

@@ -44,7 +44,7 @@ public sealed class ListPayeesTests(SharedApp sharedApp)
         async Task<Guid> RecordAsync(Guid account, string? payee, string date)
         {
             using var response = await TransactionsApi.PostAsync(
-                browser, account, new { amount = -100, date, title = "Shopping", payee, timeZone = "UTC" }, ct);
+                browser, account, new { amount = -100, date, title = "Shopping", payeeName = payee, timeZone = "UTC" }, ct);
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             return (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
         }
@@ -84,6 +84,6 @@ public sealed class ListPayeesTests(SharedApp sharedApp)
         using var response = await GetAsync(browser, ct, workspaceId);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        return [.. body.GetProperty("names").EnumerateArray().Select(name => name.GetString())];
+        return [.. body.GetProperty("payees").EnumerateArray().Select(payee => PayeesApi.IdAndNameOf(payee).Name)];
     }
 }

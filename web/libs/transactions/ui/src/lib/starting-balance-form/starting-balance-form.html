@@ -9,7 +9,9 @@
   <h2 id="starting-balance-title">
     {{ t(startingBalance() ? 'correctStartingBalance' : 'addStartingBalance') }}
   </h2>
-  <p class="transaction__account">{{ t('account') }}: {{ account().name }}</p>
+  <p class="transaction__account">
+    {{ shared('account') }}: {{ account().name }}
+  </p>
 
   @if (messages().length > 0) {
     <ul class="transaction__errors" role="alert">
@@ -20,7 +22,7 @@
   }
 
   <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
-  <label for="starting-balance-amount">{{ t('amount') }}</label>
+  <label for="starting-balance-amount">{{ shared('amount') }}</label>
   <input
     #amount
     id="starting-balance-amount"
@@ -39,7 +41,7 @@
     }}
   </p>
 
-  <label for="starting-balance-date">{{ t('date') }}</label>
+  <label for="starting-balance-date">{{ shared('date') }}</label>
   <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
   <input
     #date

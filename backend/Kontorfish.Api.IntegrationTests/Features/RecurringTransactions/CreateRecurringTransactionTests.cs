@@ -25,7 +25,7 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
                 {
                     amount = -120_000,
                     title = "  Rent ",
-                    payee = " Landlord ",
+                    payeeName = " Landlord ",
                     description = "Flat\n3",
                     intervalCount = 3,
                     intervalUnit = "months",
@@ -81,7 +81,7 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
                 {
                     amount = 1_000_000_000_001,
                     title = new string('a', 101),
-                    payee = new string('a', 101),
+                    payeeName = new string('a', 101),
                     description = new string('a', 5_001),
                     intervalCount = 101,
                     intervalUnit = "weeks",
@@ -92,7 +92,7 @@ public sealed class CreateRecurringTransactionTests(SharedApp sharedApp)
                 [
                     """#/amount amount.tooLarge {"max":1000000000000,"currency":"EUR"}""",
                     """#/title title.tooLong {"max":100}""",
-                    """#/payee payee.tooLong {"max":100}""",
+                    """#/payeeName payee.tooLong {"max":100}""",
                     """#/description description.tooLong {"max":5000}""",
                     """#/intervalCount intervalCount.outOfRange {"min":1,"max":100}""",
                     $$"""#/firstDate firstDate.beforeToday {"min":"{{today:yyyy-MM-dd}}"}""",

@@ -41,7 +41,7 @@
   }
 
   <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
-  <label for="recurring-account">{{ t('account') }}</label>
+  <label for="recurring-account">{{ shared('account') }}</label>
   <select
     #accountChoice
     id="recurring-account"
@@ -81,7 +81,7 @@
   </fieldset>
 
   <!-- Not type="number", which would make an invalid amount look like an empty one. -->
-  <label for="recurring-amount">{{ t('amount') }}</label>
+  <label for="recurring-amount">{{ shared('amount') }}</label>
   <input
     #amount
     id="recurring-amount"
@@ -95,7 +95,7 @@
     {{ t('amountHint', { currency: account().currency, example: example() }) }}
   </p>
 
-  <label for="recurring-title-input">{{ t('title') }}</label>
+  <label for="recurring-title-input">{{ shared('title') }}</label>
   <input
     #title
     id="recurring-title-input"
@@ -106,10 +106,11 @@
 
   <kf-payee-field
     #payee
-    [initial]="initial().payee"
+    [initial]="recurringTransaction()?.payee ?? null"
     [accounts]="otherAccounts()"
     [payees]="payees()"
     [saved]="recurringTransaction()?.otherAccount ?? null"
+    [errors]="errors()"
   >
     @let saved = recurringTransaction()?.otherAccount;
     @if (payee.account(); as account) {
@@ -137,7 +138,7 @@
   </p>
 
   <fieldset class="recurring__interval">
-    <legend>{{ t('interval') }}</legend>
+    <legend>{{ shared('interval') }}</legend>
     <label for="recurring-interval-count">{{ t('every') }}</label>
     <input
       #intervalCount
@@ -160,7 +161,7 @@
   </fieldset>
 
   <label for="recurring-date">{{
-    t(recurringTransaction() ? 'nextDate' : 'firstDate')
+    recurringTransaction() ? shared('nextDate') : t('firstDate')
   }}</label>
   <!-- The maximum only keeps browsers from accepting years with more than four digits. -->
   <input
@@ -176,7 +177,7 @@
     {{ t('dateHint') }}
   </p>
 
-  <label for="recurring-end-date">{{ t('endDate') }}</label>
+  <label for="recurring-end-date">{{ shared('endDate') }}</label>
   <input
     #endDate
     id="recurring-end-date"

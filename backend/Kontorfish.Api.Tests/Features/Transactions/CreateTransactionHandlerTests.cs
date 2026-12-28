@@ -110,7 +110,7 @@ public sealed class CreateTransactionHandlerTests : IDisposable
         var account = await AddAccountAsync(Alice, start: null);
         var savings = await AddSiblingAsync(account, "EUR", start: null);
 
-        var result = await HandleAsync(Alice, account.Id, BeforeStart with { OtherAccountId = savings.Id, Payee = "Bank", Title = "" });
+        var result = await HandleAsync(Alice, account.Id, BeforeStart with { OtherAccountId = savings.Id, PayeeName = "Bank", Title = "" });
 
         Assert.Equal(
             ["title.missing", "payee.withOtherAccount"],

@@ -14,20 +14,26 @@ import type { ListPayeesResponse } from '../model';
 export const getListPayeesResponseMock = (
   overrideResponse: Partial<Extract<ListPayeesResponse, object>> = {},
 ): ListPayeesResponse => ({
-  names: Array.from(
+  payees: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
-  ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+  ).map(() => ({
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 
 export const getListPayeesResponseMock200 = (
   overrideResponse: Partial<Extract<ListPayeesResponse, object>> = {},
 ): ListPayeesResponse => ({
-  names: Array.from(
+  payees: Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
-  ).map(() => faker.string.alpha({ length: { min: 10, max: 20 } })),
+  ).map(() => ({
+    id: faker.string.uuid(),
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 

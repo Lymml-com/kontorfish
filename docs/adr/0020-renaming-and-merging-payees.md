@@ -1,6 +1,6 @@
 # 20. Payees can be renamed and merged
 
-- Status: accepted
+- Status: accepted, amended by [ADR 0021](0021-the-api-refers-to-payees-by-id.md)
 - Date: 2026-12-28
 - Amends: [ADR 0018](0018-payees-exist-through-transactions.md) (the API uses payees' IDs for managing them)
 

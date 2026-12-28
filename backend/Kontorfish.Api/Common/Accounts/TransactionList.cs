@@ -9,7 +9,7 @@ public sealed record LoadedTransaction(
     DateOnly Date,
     long Amount,
     string? Title,
-    string? Payee,
+    NamedPayee? Payee,
     OtherAccount? OtherAccount,
     Guid? RecurringTransactionId,
     DateTimeOffset CreatedAt)
@@ -18,11 +18,31 @@ public sealed record LoadedTransaction(
         new(upcoming, Date, Type == TransactionType.Opening, CreatedAt, Id);
 }
 
+/// <summary>A transaction as a payee's list shows it, with what decides its position.</summary>
+public sealed record LoadedPayeeTransaction(
+    Guid Id,
+    DateOnly Date,
+    long Amount,
+    string? Title,
+    AccountOfTransaction Account,
+    Guid? RecurringTransactionId,
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>An opening transaction has no payee, so it is never one.</summary>
+    public TransactionPosition PositionIn(bool upcoming) => new(upcoming, Date, Opening: false, CreatedAt, Id);
+}
+
+/// <summary>The Account that a transaction in a list across Accounts belongs to.</summary>
+/// <param name="Id">The Account's ID.</param>
+/// <param name="Name">The Account's name.</param>
+/// <param name="Currency">ISO 4217 code of the currency of the transaction's amount.</param>
+public sealed record AccountOfTransaction(Guid Id, string Name, string Currency);
+
 /// <summary>
-/// The only place that decides the order of an Account's list of transactions and where a part of it continues. Upcoming
-/// transactions come the nearest day first, the others the newest day first. Within a day, the one entered last comes
-/// first, and the opening transaction, which holds the balance at the start of its day, is the last. The index
-/// <c>IX_Transactions_List</c> (migration <c>TransactionListIndex</c>) follows this order.
+/// The only place that decides the order of a list of transactions, an Account's or a payee's, and where a part of it
+/// continues. Upcoming transactions come the nearest day first, the others the newest day first. Within a day, the one
+/// entered last comes first, and the opening transaction, which holds the balance at the start of its day, is the last. The
+/// index <c>IX_Transactions_List</c> (migration <c>TransactionListIndex</c>) follows this order for an Account.
 /// </summary>
 public static class TransactionList
 {
@@ -33,16 +53,32 @@ public static class TransactionList
     /// <param name="today">The day it is for the User.</param>
     public static IQueryable<LoadedTransaction> FirstPart(
         this IQueryable<Transaction> transactions, KontorfishDbContext db, bool upcoming, DateOnly today) =>
-        // The same comparison as in Balances.IsUpcoming, which can't be translated to SQL.
-        (upcoming ? transactions.Where(transaction => transaction.Date > today) : transactions.Where(transaction => transaction.Date <= today))
-            .Part(db, upcoming);
+        transactions.InFirstPart(upcoming, today).Load(db);
+
+    /// <summary>The same as <see cref="FirstPart"/>, for the transactions of one payee.</summary>
+    public static IQueryable<LoadedPayeeTransaction> FirstPartOfPayee(
+        this IQueryable<Transaction> transactions, KontorfishDbContext db, bool upcoming, DateOnly today) =>
+        transactions.InFirstPart(upcoming, today).LoadWithAccounts(db);
 
     /// <summary>
     /// The part of the section that continues right after the position, with one more transaction than fits. It doesn't
     /// ask which day is today: the section keeps the transactions it had when its first part was loaded.
     /// </summary>
     public static IQueryable<LoadedTransaction> PartAfter(
-        this IQueryable<Transaction> transactions, KontorfishDbContext db, TransactionPosition position)
+        this IQueryable<Transaction> transactions, KontorfishDbContext db, TransactionPosition position) =>
+        transactions.InPartAfter(position).Load(db);
+
+    /// <summary>The same as <see cref="PartAfter"/>, for the transactions of one payee.</summary>
+    public static IQueryable<LoadedPayeeTransaction> PartOfPayeeAfter(
+        this IQueryable<Transaction> transactions, KontorfishDbContext db, TransactionPosition position) =>
+        transactions.InPartAfter(position).LoadWithAccounts(db);
+
+    private static IQueryable<Transaction> InFirstPart(this IQueryable<Transaction> transactions, bool upcoming, DateOnly today) =>
+        // The same comparison as in Balances.IsUpcoming, which can't be translated to SQL.
+        (upcoming ? transactions.Where(transaction => transaction.Date > today) : transactions.Where(transaction => transaction.Date <= today))
+            .InPart(upcoming);
+
+    private static IQueryable<Transaction> InPartAfter(this IQueryable<Transaction> transactions, TransactionPosition position)
     {
         var (date, opening, createdAt, id) = (position.Date, position.Opening, position.CreatedAt, position.Id);
         // On the position's day, nothing follows the opening transaction, and it follows every other. The range on the
@@ -58,16 +94,18 @@ public static class TransactionList
                         && (transaction.Type == TransactionType.Opening
                             || transaction.CreatedAt < createdAt
                             || (transaction.CreatedAt == createdAt && transaction.Id.CompareTo(id) < 0))))))
-            .Part(db, position.Upcoming);
+            .InPart(position.Upcoming);
     }
 
-    private static IQueryable<LoadedTransaction> Part(
-        this IQueryable<Transaction> transactions, KontorfishDbContext db, bool upcoming) =>
+    private static IQueryable<Transaction> InPart(this IQueryable<Transaction> transactions, bool upcoming) =>
         (upcoming ? transactions.OrderBy(transaction => transaction.Date) : transactions.OrderByDescending(transaction => transaction.Date))
             .ThenBy(transaction => transaction.Type == TransactionType.Opening)
             .ThenByDescending(transaction => transaction.CreatedAt)
             .ThenByDescending(transaction => transaction.Id)
-            .Take(TransactionPosition.PartSize + 1)
+            .Take(TransactionPosition.PartSize + 1);
+
+    private static IQueryable<LoadedTransaction> Load(this IQueryable<Transaction> transactions, KontorfishDbContext db) =>
+        transactions
             .WithOtherSides(db)
             .Select(sides => new LoadedTransaction(
                 sides.Transaction.Id,
@@ -75,8 +113,24 @@ public static class TransactionList
                 sides.Transaction.Date,
                 sides.Transaction.Amount,
                 sides.Transaction.Title,
-                sides.Transaction.Payee == null ? null : sides.Transaction.Payee.Name,
+                sides.Transaction.Payee == null ? null : new NamedPayee(sides.Transaction.Payee.Id, sides.Transaction.Payee.Name),
                 sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
                 sides.RecurringTransactionId,
                 sides.Transaction.CreatedAt));
+
+    /// <summary>A payee's transactions are never one side of a transfer, so only their own Accounts are looked up.</summary>
+    private static IQueryable<LoadedPayeeTransaction> LoadWithAccounts(
+        this IQueryable<Transaction> transactions, KontorfishDbContext db) =>
+        transactions.Join(
+            db.Accounts,
+            transaction => transaction.AccountId,
+            account => account.Id,
+            (transaction, account) => new LoadedPayeeTransaction(
+                transaction.Id,
+                transaction.Date,
+                transaction.Amount,
+                transaction.Title,
+                new AccountOfTransaction(account.Id, account.Name, account.Currency),
+                transaction.RecurringTransactionId,
+                transaction.CreatedAt));
 }

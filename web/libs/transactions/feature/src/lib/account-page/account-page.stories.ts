@@ -82,7 +82,7 @@ const loaded = getListTransactionsMockHandler({
       date: '2026-12-31',
       amount: -350,
       title: 'Coffee',
-      payee: 'Corner shop',
+      payee: { id: 'p-corner-shop', name: 'Corner shop' },
       otherAccount: null,
       recurringTransactionId: null,
     },
@@ -180,7 +180,7 @@ const nextPart = getListMoreTransactionsMockHandler(({ request }) => {
         date: '2026-12-30',
         amount: -350,
         title: 'Tea',
-        payee: null,
+        payee: { id: 'p-tea-house', name: 'Tea house' },
         otherAccount: null,
         recurringTransactionId: 'x',
       },
@@ -201,9 +201,12 @@ export const ShowsMore = meta.story({
 
     await expect(
       await canvas.findByRole('row', {
-        name: /^2026-12-30 Tea ?Unknown payee ?Recurring/,
+        name: /^2026-12-30 Tea ?Tea house ?Recurring/,
       }),
     ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: 'Tea house' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/p-tea-house$/));
     const [, ...rows] = canvas.getAllByRole('row');
     await expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Coffee'),

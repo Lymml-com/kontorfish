@@ -178,7 +178,7 @@ test('a User turns a recorded expense into a transfer', async ({ page }) => {
       amount: -20000,
       date: new Date().toISOString().slice(0, 10),
       title: 'Put aside',
-      payee: 'Bank',
+      payeeName: 'Bank',
       timeZone: 'UTC',
       acceptBeforeStart: true,
     },

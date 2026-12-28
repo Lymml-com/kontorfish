@@ -196,7 +196,7 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
                 using var response = await RecurringTransactionsApi.PutAsync(
                     browser, rule, Edit(accountId, new("Bank", otherAccountId), amount: 0, applyTo: "all"), ct);
                 Assert.Equal(
-                    ["#/amount amount.zero {}", $"#/otherAccountId {code} {{}}", "#/payee payee.withOtherAccount {}"],
+                    ["#/amount amount.zero {}", $"#/otherAccountId {code} {{}}", "#/payeeName payee.withOtherAccount {}"],
                     await InputErrors.ReadAsync(response, ct));
                 Assert.Equal(before, await ReadEverythingAsync());
             }
@@ -389,7 +389,7 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
     {
         amount = -5_000,
         title = "Plan",
-        payee = side.Payee,
+        payeeName = side.Payee,
         otherAccountId = side.OtherAccountId,
         intervalCount = 1,
         intervalUnit = "weeks",
@@ -409,7 +409,7 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
             accountId,
             amount,
             title,
-            payee = side.Payee,
+            payeeName = side.Payee,
             otherAccountId = side.OtherAccountId,
             description,
             intervalCount = 1,
@@ -423,7 +423,7 @@ public sealed class ChangeOtherSideTests(SharedApp sharedApp)
     {
         var other = shown.GetProperty("otherAccount");
         return new(
-            shown.GetProperty("payee").GetString(),
+            PayeesApi.NameIn(shown),
             other.ValueKind == JsonValueKind.Null ? null : other.GetProperty("id").GetGuid());
     }
 

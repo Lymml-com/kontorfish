@@ -109,7 +109,7 @@ public static class DueTransactions
     /// <param name="db">Has to track the recurring transaction.</param>
     /// <param name="recurring">The recurring transaction, which has to be locked unless it is new.</param>
     /// <param name="cancellationToken">Cancels reading.</param>
-    public static async Task<Payee?> LoadPayeeAsync(
+    private static async Task<Payee?> LoadPayeeAsync(
         this KontorfishDbContext db, RecurringTransaction recurring, CancellationToken cancellationToken)
     {
         await db.Entry(recurring).Reference(r => r.Payee).LoadAsync(cancellationToken);
