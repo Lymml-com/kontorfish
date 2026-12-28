@@ -92,7 +92,7 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
         HttpClient browser, Guid account, string payee, long amount, DateOnly date, CancellationToken ct)
     {
         using var response = await TransactionsApi.PostAsync(
-            browser, account, new { amount, date, title = "Shopping", payee, timeZone = "UTC", acceptBeforeStart = true }, ct);
+            browser, account, new { amount, date, title = "Shopping", payeeName = payee, timeZone = "UTC", acceptBeforeStart = true }, ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
