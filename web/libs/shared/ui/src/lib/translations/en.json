@@ -22,5 +22,8 @@
   "existingPayee": "This payee already exists.",
   "newPayee": "This is a new payee.",
   "transferFrom": "From",
-  "transferTo": "To"
+  "transferTo": "To",
+  "name": "Name",
+  "transactions": "Transactions",
+  "recurringTransactions": "Recurring transactions"
 }

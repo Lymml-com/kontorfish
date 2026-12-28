@@ -22,5 +22,8 @@
   "existingPayee": "Diesen Zahlungspartner gibt es schon.",
   "newPayee": "Das ist ein neuer Zahlungspartner.",
   "transferFrom": "Von",
-  "transferTo": "An"
+  "transferTo": "An",
+  "name": "Name",
+  "transactions": "Transaktionen",
+  "recurringTransactions": "Wiederkehrende Transaktionen"
 }

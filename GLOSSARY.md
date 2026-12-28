@@ -49,6 +49,11 @@ The other party of an expense or income: the person or organisation outside the 
 _German_: Zahlungspartner\
 _Avoid_: Counterparty, recipient, merchant, contact, Empfänger, Auftraggeber
 
+**Merge**:
+To combine two payees into one that the User keeps. Everything that named the other one names the kept one afterwards, and the other one disappears.
+_German_: zusammenführen\
+_Avoid_: Combine, join, verschmelzen
+
 **Opening transaction**:
 The transaction that brings an Account to its starting balance: what it held at the start of the day the User began tracking it. An Account that started at zero has none.
 _German_: Anfangsbestand\

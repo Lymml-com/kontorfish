@@ -1,0 +1,65 @@
+<form
+  class="merge"
+  novalidate
+  aria-labelledby="merge-title"
+  (submit)="$event.preventDefault(); submit()"
+>
+  <h3 id="merge-title">{{ t('mergeTitle') }}</h3>
+
+  @if (messages().length > 0) {
+    <ul class="merge__errors" role="alert">
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  }
+
+  @switch (status()) {
+    @case ('loading') {
+      <p role="status">{{ shared('loading') }}</p>
+    }
+    @case ('failed') {
+      <p class="merge__errors" role="alert">{{ t('loadFailed') }}</p>
+      <button type="button" (click)="retry.emit()">
+        {{ shared('tryAgain') }}
+      </button>
+    }
+    @case ('loaded') {
+      @if (others().length === 0) {
+        <p>{{ t('noOtherPayee') }}</p>
+      } @else {
+        <label for="merge-kept">{{ t('keptPayee') }}</label>
+        <select
+          #choice
+          id="merge-kept"
+          name="kept"
+          aria-describedby="merge-hint"
+          (change)="choose(choice.value)"
+        >
+          <option value="">{{ t('choosePayee') }}</option>
+          @for (payee of others(); track payee.id) {
+            <!-- An attribute, because a property would replace what was chosen before the app runs in the browser. -->
+            <option
+              [value]="payee.id"
+              [attr.selected]="payee.id === chosenId() ? '' : null"
+              [textContent]="payee.name"
+            ></option>
+          }
+        </select>
+        <p id="merge-hint" class="merge__hint">
+          {{ t('mergeHint', { name: name() }) }}
+        </p>
+      }
+    }
+  }
+  @if (status() === 'loading' || others().length > 0) {
+    <!-- It stays while the list is loaded again, and isn't disabled while saving, so that it keeps the focus. -->
+    <button
+      type="submit"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+    >
+      {{ t('mergeInto') }}
+    </button>
+  }
+</form>

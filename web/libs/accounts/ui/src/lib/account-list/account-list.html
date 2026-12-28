@@ -19,7 +19,7 @@
         <table class="accounts" aria-labelledby="accounts-title">
           <thead>
             <tr>
-              <th scope="col">{{ t('name') }}</th>
+              <th scope="col">{{ shared('name') }}</th>
               <th scope="col">{{ t('type') }}</th>
               <th scope="col" class="accounts__amount">
                 {{ shared('balance') }}
@@ -79,8 +79,11 @@
           </li>
           <li>
             <a routerLink="/recurring-transactions">{{
-              t('recurringTransactions')
+              shared('recurringTransactions')
             }}</a>
+          </li>
+          <li>
+            <a routerLink="/payees">{{ shared('payees') }}</a>
           </li>
           <li>
             <a routerLink="/accounts/new">{{ t('createAnother') }}</a>

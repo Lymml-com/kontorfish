@@ -1,6 +1,6 @@
 # 18. Payees are records that exist only through transactions
 
-- Status: accepted, amended by [ADR 0019](0019-recurring-transactions-can-make-transfers.md)
+- Status: accepted, amended by [ADR 0019](0019-recurring-transactions-can-make-transfers.md) and [ADR 0020](0020-renaming-and-merging-payees.md)
 - Date: 2026-12-27
 - Amends: [ADR 0017](0017-transfers-are-linked-transactions.md) (typing an Account's name now makes a transfer)
 

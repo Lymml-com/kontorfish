@@ -9,7 +9,7 @@
     "format": "nx format:write",
     "format:check": "nx format:check",
     "test": "nx run-many -t test",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "node --max-old-space-size=8192 node_modules/vitest/vitest.mjs run --coverage",
     "translations:check": "node tools/translations.mjs",
     "typecheck": "nx run-many -t typecheck",
     "contract:generate": "node tools/contract.mjs",

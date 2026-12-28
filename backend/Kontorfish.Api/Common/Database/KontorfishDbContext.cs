@@ -78,6 +78,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             // Its unique index on the name is only in the migration Payees, like that of the Accounts.
             payee.HasOne<Workspace>().WithMany().HasForeignKey(p => p.WorkspaceId);
             payee.Property(p => p.Name).HasMaxLength(TransactionInput.MaxPayeeLength);
+            payee.Property(p => p.Version).IsRowVersion();
             payee.ToTable(table => table.HasCheckConstraint(
                 "CK_Payees_Name", $"\"{nameof(Payee.Name)}\" <> '' AND \"{nameof(Payee.Name)}\" = btrim(\"{nameof(Payee.Name)}\")"));
         });

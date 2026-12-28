@@ -1,0 +1,70 @@
+<section aria-labelledby="payees-title">
+  <h2 id="payees-title">{{ shared('payees') }}</h2>
+
+  @switch (status()) {
+    @case ('loading') {
+      <p role="status">{{ shared('loading') }}</p>
+    }
+    @case ('failed') {
+      <p role="alert">{{ t('loadFailed') }}</p>
+      <button type="button" (click)="retry.emit()">
+        {{ shared('tryAgain') }}
+      </button>
+    }
+    @case ('loaded') {
+      @if (payees().length === 0) {
+        <p>{{ t('empty') }}</p>
+      } @else {
+        <div class="filter">
+          <label for="payee-filter">{{ t('filter') }}</label>
+          <input
+            #field
+            id="payee-filter"
+            type="search"
+            autocomplete="off"
+            (input)="filter.set(field.value)"
+          />
+        </div>
+        <!-- Always there, so that screen readers announce the text when it appears. -->
+        <p role="status">
+          @if (shown().length === 0) {
+            {{ t('noMatch', { filter: filter().trim() }) }}
+          }
+        </p>
+        @if (shown().length > 0) {
+          <table class="payees" aria-labelledby="payees-title">
+            <thead>
+              <tr>
+                <th scope="col">{{ shared('name') }}</th>
+                <th scope="col" class="payees__count">
+                  {{ shared('transactions') }}
+                </th>
+                <th scope="col" class="payees__count">
+                  {{ shared('recurringTransactions') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (payee of shown(); track payee.id) {
+                <tr>
+                  <th scope="row">
+                    <a [routerLink]="['/payees', payee.id, 'edit']">{{
+                      payee.name
+                    }}</a>
+                  </th>
+                  <td class="payees__count">{{ payee.transactionCount }}</td>
+                  <td class="payees__count">
+                    {{ payee.recurringTransactionCount }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      }
+    }
+  }
+  <p>
+    <a routerLink="/">{{ shared('goToAccounts') }}</a>
+  </p>
+</section>
