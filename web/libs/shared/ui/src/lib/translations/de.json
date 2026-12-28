@@ -12,5 +12,13 @@
   "balance": "Kontostand",
   "projectedBalance": "Voraus\u00adsicht\u00adlicher Konto\u00adstand",
   "startingBalance": "Anfangsbestand",
-  "cancel": "Abbrechen"
+  "cancel": "Abbrechen",
+  "optional": "Optional.",
+  "payee": "Zahlungspartner",
+  "payeeHint": "Optional. Gib eines deiner Konten ein oder wähle es aus, um eine Umbuchung zu erfassen.",
+  "suggestions": "Vorschläge",
+  "yourAccounts": "Deine Konten",
+  "payees": "Zahlungspartner",
+  "existingPayee": "Diesen Zahlungspartner gibt es schon.",
+  "newPayee": "Das ist ein neuer Zahlungspartner."
 }

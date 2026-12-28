@@ -108,7 +108,8 @@
     "/api/payees": {
       "get": {
         "tags": [
-          "Transactions"
+          "Transactions",
+          "RecurringTransactions"
         ],
         "operationId": "ListPayees",
         "parameters": [

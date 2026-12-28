@@ -10,6 +10,7 @@ import {
   getGetRecurringTransactionMockHandler,
   getGetRecurringTransactionMockHandler404,
   getListAccountsMockHandler,
+  getListPayeesMockHandler,
 } from '@kontorfish/recurring-transactions/api-client/mocks';
 import {
   ApplyToNeeded,
@@ -51,6 +52,7 @@ function fakeStore(status: LoadStatus) {
     openedStatus: signal(status).asReadonly(),
     opened: signal(isLoaded ? rent : undefined).asReadonly(),
     openedAccounts: signal(isLoaded ? [visa, rent.account] : []).asReadonly(),
+    payees: signal<string[] | null>(['Rewe', 'Landlord']).asReadonly(),
     errors: signal<RecurringTransactionsError[]>([]).asReadonly(),
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
@@ -164,6 +166,22 @@ export const AsksWhichTransactions = meta.story({
   },
 });
 
+const otherPayeeStore = fakeStore('loaded');
+
+export const PickAnotherPayee = meta.story({
+  decorators: [withFakeStore(otherPayeeStore)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByLabelText('Payee'));
+    await userEvent.click(canvas.getByRole('option', { name: 'Rewe' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(otherPayeeStore.edit).toHaveBeenCalledExactlyOnceWith(
+      'r',
+      expect.objectContaining({ payee: 'Rewe' }),
+    );
+  },
+});
+
 const deletedStore = fakeStore('loaded');
 
 /** It stays on the form if that fails, and goes to the list once it has worked. */
@@ -224,13 +242,21 @@ export const LoadedFromApi = meta.story({
           { ...rent.account, type: 'cash', balance: 0, projectedBalance: null },
         ],
       }),
+      getListPayeesMockHandler({ names: ['Rewe', 'Landlord'] }),
     );
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByLabelText('Title')).toHaveValue('Rent');
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('1,200.00');
     await expect(canvas.getByLabelText('Next date')).toHaveValue('2027-01-31');
+    const payee = await canvas.findByRole('combobox', { name: 'Payee' });
+    await expect(payee).toHaveValue('Landlord');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'This payee already exists.',
+    );
+    await userEvent.click(payee);
+    await expect(canvas.getByRole('option', { name: 'Rewe' })).toBeVisible();
   },
 });
 
@@ -240,6 +266,7 @@ export const MissingFromApi = meta.story({
     msw.use(
       getGetRecurringTransactionMockHandler404(),
       getListAccountsMockHandler({ accounts: [] }),
+      getListPayeesMockHandler({ names: [] }),
     );
   },
   play: async ({ canvas }) => {

@@ -667,6 +667,49 @@ export const MoveTransfer = meta.story({
   },
 });
 
+/** The hint follows what is typed, like what is picked. */
+export const MoveTransferByTyping = meta.story({
+  args: { accounts: [savings, visa, wallet], transaction: toSavings },
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'visa');
+    await expect(status).toHaveTextContent(
+      'the transaction in “Savings” moves to “Visa”',
+    );
+
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'savings');
+    await expect(status).toHaveTextContent(
+      'also changes the transaction in “Savings”',
+    );
+  },
+});
+
+/** Next to what the saved transfer loses, it says whether the payee exists. */
+export const EndTransfer = meta.story({
+  args: {
+    accounts: [savings, visa, wallet],
+    payees: ['Rewe'],
+    transaction: toSavings,
+  },
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Payee');
+    const status = canvas.getByRole('status');
+    await userEvent.clear(payee);
+    await expect(status).toHaveTextContent(
+      /deletes the transaction in “Savings”\.$/,
+    );
+
+    await userEvent.type(payee, 'Bank');
+    await expect(status).toHaveTextContent(
+      'deletes the transaction in “Savings”',
+    );
+    await expect(status).toHaveTextContent('This is a new payee.');
+  },
+});
+
 /** Without an Account, the other side is deleted, which the User has to confirm. */
 export const ReplaceAccountWithPayee = meta.story({
   args: {
