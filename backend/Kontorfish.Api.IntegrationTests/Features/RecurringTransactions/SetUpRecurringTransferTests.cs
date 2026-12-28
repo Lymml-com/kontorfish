@@ -111,7 +111,7 @@ public sealed class SetUpRecurringTransferTests(SharedApp sharedApp)
 
             // Whether or not the worker is faster, both missed dates come from the Account before the edit.
             using var moved = await RecurringTransactionsApi.PutAsync(
-                browser, rule, Edit(visa, -6_000, nextDate: today.AddDays(14)), ct);
+                browser, rule, Edit(visa, savings, -6_000, nextDate: today.AddDays(14)), ct);
             Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
 
             Assert.Equal(-10_000, (await TransfersApi.ReadAsync(browser, checking, ct)).Balance);
@@ -134,35 +134,12 @@ public sealed class SetUpRecurringTransferTests(SharedApp sharedApp)
             var today = TransactionsApi.Today;
             var rule = await RecurringTransactionsApi.SetUpAsync(browser, checking, Plan(savings, firstDate: today.AddDays(7)), ct);
 
-            using var edited = await RecurringTransactionsApi.PutAsync(browser, rule, Edit(visa, 7_000, nextDate: today), ct);
+            using var edited = await RecurringTransactionsApi.PutAsync(browser, rule, Edit(visa, savings, 7_000, nextDate: today), ct);
 
             Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
             Assert.Empty((await TransfersApi.ReadAsync(browser, checking, ct)).Transactions);
             Assert.Equal(-7_000, (await TransfersApi.ReadAsync(browser, savings, ct)).Balance);
             Assert.Equal(7_000, (await TransfersApi.ReadAsync(browser, visa, ct)).Balance);
-        }
-    }
-
-    [Fact]
-    public async Task An_edit_can_neither_make_its_own_Account_the_other_one_nor_add_a_payee()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
-        using (browser)
-        {
-            var checking = await TransfersApi.CreateAccountAsync(browser, "Checking", ct);
-            var savings = await TransfersApi.CreateAccountAsync(browser, "Savings", ct);
-            var nextWeek = TransactionsApi.Today.AddDays(7);
-            var rule = await RecurringTransactionsApi.SetUpAsync(browser, checking, Plan(savings, firstDate: nextWeek), ct);
-            var before = await RecurringTransactionsApi.ReadAsync(browser, rule, ct);
-
-            using var rejected = await RecurringTransactionsApi.PutAsync(
-                browser, rule, Edit(savings, 0, payee: "Bank", nextDate: nextWeek), ct);
-
-            Assert.Equal(
-                ["#/amount amount.zero {}", "#/otherAccountId otherAccount.same {}", "#/payee payee.withOtherAccount {}"],
-                await InputErrors.ReadAsync(rejected, ct));
-            Assert.Equal(before.GetRawText(), (await RecurringTransactionsApi.ReadAsync(browser, rule, ct)).GetRawText());
         }
     }
 
@@ -263,12 +240,12 @@ public sealed class SetUpRecurringTransferTests(SharedApp sharedApp)
             timeZone = "Etc/UTC",
         };
 
-    private static object Edit(Guid accountId, long amount, DateOnly nextDate, string? payee = null) => new
+    private static object Edit(Guid accountId, Guid otherAccountId, long amount, DateOnly nextDate) => new
     {
         accountId,
         amount,
         title = "Savings plan",
-        payee,
+        otherAccountId,
         description = "For the holidays",
         intervalCount = 1,
         intervalUnit = "weeks",

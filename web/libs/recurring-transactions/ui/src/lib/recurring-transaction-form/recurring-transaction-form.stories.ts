@@ -12,6 +12,7 @@ import {
 const wallet = { id: '1', name: 'Wallet', currency: 'EUR' };
 const yen = { id: '2', name: 'Yen', currency: 'JPY' };
 const savings = { id: '3', name: 'Savings', currency: 'EUR' };
+const visa = { id: '4', name: 'Visa', currency: 'EUR' };
 
 const withoutOtherAccount = expect.not.objectContaining({
   otherAccountId: expect.anything(),
@@ -360,57 +361,131 @@ export const EditWithoutOptionalFields = meta.story({
   },
 });
 
-/** It keeps its other Account, which can't be changed yet. */
-export const EditTransfer = meta.story({
-  args: {
-    accounts: [savings, wallet],
-    payees: ['Rewe'],
-    recurringTransaction: {
-      ...salary,
-      payee: null,
-      otherAccount: { id: '1', name: 'Wallet' },
-    },
-  },
-  play: async ({ args, canvas, userEvent }) => {
-    const payee = canvas.getByLabelText('Payee');
-    await expect(payee).toHaveValue('Wallet');
-    await expect(payee).toHaveAccessibleDescription(
-      expect.stringContaining('to “Wallet”.'),
-    );
-    await userEvent.type(payee, ' bank');
-    await expect(payee).toHaveValue('Wallet');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+const createdStay =
+  'Transactions that it has already created stay as they are.';
 
-    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ accountId: '3', amount: 250000, payee: '' }),
-    );
-  },
-});
+const plan: EditedRecurringTransactionView = {
+  ...salary,
+  payee: null,
+  otherAccount: { id: '1', name: 'Wallet' },
+};
 
-/** An existing one can't be turned into transfers yet, so the name of an Account means a payee. */
-export const EditOffersNoAccounts = meta.story({
+/** An existing one can start to make transfers. */
+export const EditPayeeToAccount = meta.story({
   args: {
-    accounts: [savings, wallet],
-    payees: ['Rewe'],
+    accounts: [savings, wallet, yen],
+    payees: ['Employer', 'Wallet'],
     recurringTransaction: salary,
   },
   play: async ({ args, canvas, userEvent }) => {
     const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    const status = canvas.getByRole('status');
+    await expect(status).not.toHaveTextContent(createdStay);
     await userEvent.click(payee);
-    await expect(
-      within(canvas.getByRole('listbox')).queryByRole('option', {
-        name: 'Wallet',
-      }),
-    ).toBeNull();
-    await userEvent.clear(payee);
-    await userEvent.type(payee, 'Wallet');
-    await expect(canvas.getByRole('status')).toHaveTextContent(isNew);
+    await userEvent.click(
+      within(canvas.getByRole('group', { name: 'Your Accounts' })).getByRole(
+        'option',
+        { name: 'Wallet' },
+      ),
+    );
+    await expect(status).toHaveTextContent(
+      `This makes transfers: each day it is due, Kontorfish also adds a transaction with the opposite amount to “Wallet”. ${createdStay}`,
+    );
+    await expect(payee).toHaveAccessibleDescription(
+      expect.stringContaining(createdStay),
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ payee: 'Wallet' }),
+      expect.objectContaining({
+        accountId: '3',
+        payee: '',
+        otherAccountId: '1',
+      }),
     );
-    await expect(args.submitted).toHaveBeenCalledWith(withoutOtherAccount);
+    await expect(canvas.queryByRole('dialog')).toBeNull();
+  },
+});
+
+/** It starts with its other Account, which can become a different one, a payee or nothing. */
+export const EditTransfer = meta.story({
+  args: {
+    accounts: [savings, wallet, visa],
+    payees: ['Rewe'],
+    recurringTransaction: plan,
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const payee = canvas.getByRole('combobox', { name: 'Payee' });
+    const status = canvas.getByRole('status');
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(payee).toHaveValue('Wallet');
+    await expect(status).toHaveTextContent('to “Wallet”.');
+    await expect(status).not.toHaveTextContent(createdStay);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '', otherAccountId: '1' }),
+    );
+
+    await userEvent.clear(payee);
+    await expect(status).toHaveTextContent(
+      `Without one of your Accounts, this makes no more transfers. ${createdStay}`,
+    );
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '' }),
+    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
+
+    await userEvent.type(payee, 'visa');
+    await expect(status).toHaveTextContent(`to “Visa”. ${createdStay}`);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: '', otherAccountId: '4' }),
+    );
+
+    await userEvent.type(payee, ' bank');
+    await expect(status).toHaveTextContent(createdStay);
+    await expect(status).toHaveTextContent(isNew);
+    await userEvent.click(save);
+    await expect(args.submitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payee: 'visa bank' }),
+    );
+    await expect(args.submitted).toHaveBeenLastCalledWith(withoutOtherAccount);
+
+    await userEvent.clear(payee);
+    await userEvent.type(payee, 'wallet');
+    await expect(status).toHaveTextContent('to “Wallet”.');
+    await expect(status).not.toHaveTextContent(createdStay);
+  },
+});
+
+export const EditTransferInGerman = meta.story({
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideTranslations(
+          () => 'de',
+          sharedTranslations,
+          recurringTransactionsTranslations,
+        ),
+      ],
+    }),
+  ],
+  args: {
+    accounts: [savings, wallet, visa],
+    recurringTransaction: plan,
+  },
+  play: async ({ canvas, userEvent }) => {
+    const payee = canvas.getByLabelText('Zahlungspartner');
+    const status = canvas.getByRole('status');
+    await userEvent.clear(payee);
+    await expect(status).toHaveTextContent(
+      'Ohne eines deiner Konten entstehen damit keine Umbuchungen mehr. Transaktionen, die sie schon erstellt hat, bleiben, wie sie sind.',
+    );
+    await userEvent.type(payee, 'Visa');
+    await expect(status).toHaveTextContent(
+      'Damit entstehen Umbuchungen: An jedem Tag, an dem sie fällig ist, erfasst Kontorfish auch in „Visa“ eine Transaktion, mit umgekehrtem Betrag. Transaktionen, die sie schon erstellt hat, bleiben, wie sie sind.',
+    );
   },
 });
 

@@ -139,10 +139,18 @@ export const RecurringTransactionsStore = signalStore(
     return {
       openedStatus,
       opened,
-      /** The Accounts that the opened one can belong to: those with its currency. */
-      openedAccounts: computed((): AccountChoice[] =>
-        choicesInCurrencyOf(opened()?.account, formAccounts()),
-      ),
+      /** The Accounts that the opened one can belong to or make transfers with: those with its currency. */
+      openedAccounts: computed((): AccountChoice[] => {
+        const { account, otherAccount } = opened() ?? {};
+        const choices = choicesInCurrencyOf(account, formAccounts());
+        // Without its other Account, the form couldn't show it, and saving would remove it.
+        return account && otherAccount
+          ? choicesInCurrencyOf(
+              { ...otherAccount, currency: account.currency },
+              choices,
+            )
+          : choices;
+      }),
     };
   }),
   withMethods((store) => {

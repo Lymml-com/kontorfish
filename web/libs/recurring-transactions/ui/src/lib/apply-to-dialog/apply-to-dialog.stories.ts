@@ -14,6 +14,9 @@ import { ApplyToChoice, injectAskApplyTo } from './apply-to-dialog';
     <button type="button" #many (click)="many.disabled = true; askLater(many)">
       Ask about many
     </button>
+    <button type="button" #account (click)="ask(3, account, true)">
+      Ask with an Account
+    </button>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -21,8 +24,16 @@ class ApplyToStory {
   readonly chosen = output<ApplyToChoice | undefined>();
   private readonly askApplyTo = injectAskApplyTo();
 
-  protected async ask(count: number, button: HTMLButtonElement): Promise<void> {
-    this.chosen.emit(await this.askApplyTo(count, () => button.focus()));
+  protected async ask(
+    transactionCount: number,
+    button: HTMLButtonElement,
+    changesOtherAccount = false,
+  ): Promise<void> {
+    this.chosen.emit(
+      await this.askApplyTo({ transactionCount, changesOtherAccount }, () =>
+        button.focus(),
+      ),
+    );
   }
 
   protected askLater(button: HTMLButtonElement): void {
@@ -86,6 +97,42 @@ export const Choices = meta.story({
     }
   },
 });
+
+const accountChanges = {
+  en: [
+    'Which transactions should change?',
+    'A new payee changes no transfers. Whatever you choose, your change to “Payee” applies only to future transactions, because it involves one of your Accounts.',
+  ],
+  de: [
+    'Welche Transaktionen sollen sich ändern?',
+    'Ein neuer Zahlungspartner ändert Umbuchungen nicht. Deine Änderung bei „Zahlungspartner“ gilt in jedem Fall nur für zukünftige Transaktionen, weil eines deiner Konten beteiligt ist.',
+  ],
+};
+
+const accountChangesIn = (language: 'en' | 'de') =>
+  meta.story({
+    decorators: [providers(language)],
+    play: async ({ canvas, userEvent }) => {
+      const [name, description] = accountChanges[language];
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Ask with an Account' }),
+      );
+      const dialog = await screen.findByRole('dialog', { name });
+      await expect(dialog).toHaveAccessibleDescription(
+        expect.stringMatching(/^3 .+/),
+      );
+      await expect(dialog).toHaveAccessibleDescription(
+        expect.stringContaining(description),
+      );
+      await pressEscape();
+      await closed();
+    },
+  });
+
+/** The change adds, replaces or removes an Account, which never affects existing transactions. */
+export const AccountChanges = accountChangesIn('en');
+
+export const AccountChangesInGerman = accountChangesIn('de');
 
 /** The focus starts on the harmless choice, stays in the dialog and returns afterwards. */
 export const Keyboard = meta.story({

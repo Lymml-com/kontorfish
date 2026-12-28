@@ -31,6 +31,9 @@ public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, Time
             .Where(account => account.Id == request.AccountId)
             .Select(account => new AccountScope(account.WorkspaceId, account.Currency))
             .SingleOrDefaultAsync(cancellationToken);
+        var other = request.OtherAccountId is { } otherId
+            ? await db.AccountsOf(userId).SingleOrDefaultAsync(account => account.Id == otherId, cancellationToken)
+            : null;
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await db.LockRecurringTransactionAsync(recurringTransactionId, cancellationToken) is not { } recurring)
@@ -46,7 +49,7 @@ public sealed class EditRecurringTransactionHandler(KontorfishDbContext db, Time
         }
 
         var errors = await db.CheckAndApplyEditAsync(
-            recurring, request, AccountChange.Check(from, to), time.GetUtcNow(), cancellationToken);
+            recurring, request, from, to, other, time.GetUtcNow(), cancellationToken);
         if (errors.Count > 0)
         {
             // Without a commit, nothing of it stays saved.

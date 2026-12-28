@@ -9,12 +9,12 @@ import type { IntervalUnit } from './intervalUnit';
 
 /**
  * Replaces everything that a User can change, so what is left out is removed. Its time zone stays the one it was created
- * with and decides which day is today. If it creates transfers, it also keeps the other Account.
+ * with and decides which day is today.
  */
 export interface EditRecurringTransactionRequest {
   /**
    * The Account it adds transactions to from now on: the same as before, or another one in the same Workspace with the same
-   * currency. It can't be the other Account of its transfers.
+   * currency.
    */
   accountId: string;
   /**
@@ -50,7 +50,7 @@ export interface EditRecurringTransactionRequest {
    */
   endDate?: string | null;
   /**
-   * Who is paid or who pays. If it creates transfers, there can't be one.
+   * Who is paid or who pays.
    * @nullable
    */
   payee?: string | null;
@@ -60,4 +60,11 @@ export interface EditRecurringTransactionRequest {
    */
   description?: string | null;
   applyTo?: null | ApplyTo;
+  /**
+   * Instead of a payee, another Account in the same Workspace with the same currency. Each day it is due, it then creates a
+   * transfer: a transaction in its own Account and one with the opposite amount in the other Account. Adding, changing or
+   * removing it applies only to transactions that it creates from now on, whatever ApplyTo says.
+   * @nullable
+   */
+  otherAccountId?: string | null;
 }

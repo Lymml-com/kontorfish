@@ -249,7 +249,12 @@ describe('RecurringTransactionsStore', () => {
     /** Opens it and answers both requests, or only the first if it fails. */
     async function open(
       { store, http }: ReturnType<typeof setup>,
-      { status = 200, accounts = [visa, wallet, yen], title = 'Rent' } = {},
+      {
+        status = 200,
+        accounts = [visa, wallet, yen],
+        title = 'Rent',
+        otherAccount = null as { id: string; name: string } | null,
+      } = {},
     ) {
       store.openRecurringTransaction('r');
       expect(store.openedStatus()).toBe('loading');
@@ -257,7 +262,7 @@ describe('RecurringTransactionsStore', () => {
       TestBed.tick();
       http
         .expectOne(openedUrl)
-        .flush(status === 200 ? { ...openedRent, title } : null, {
+        .flush(status === 200 ? { ...openedRent, title, otherAccount } : null, {
           status,
           statusText: 'Answer',
         });
@@ -270,7 +275,7 @@ describe('RecurringTransactionsStore', () => {
       const { store } = context;
       await open(context);
       expect(store.openedStatus()).toBe('loaded');
-      expect(store.opened()).toEqual(openedRent);
+      expect(store.opened()).toEqual({ ...openedRent, otherAccount: null });
       expect(store.openedAccounts()).toEqual([visa, wallet]);
 
       await open(context, { title: 'Flat' });
@@ -281,6 +286,15 @@ describe('RecurringTransactionsStore', () => {
       const context = setup();
       await open(context, { accounts: [visa] });
       expect(context.store.openedAccounts()).toEqual([wallet, visa]);
+    });
+
+    it('offers its other Account even if that is not in the list', async () => {
+      const context = setup();
+      await open(context, {
+        accounts: [wallet, yen],
+        otherAccount: { id: '2', name: 'Visa' },
+      });
+      expect(context.store.openedAccounts()).toEqual([visa, wallet]);
     });
 
     it.each([
