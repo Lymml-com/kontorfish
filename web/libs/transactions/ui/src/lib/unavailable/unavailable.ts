@@ -60,7 +60,7 @@ export class Unavailable {
         return {
           notFound: this.shared('accountNotFound'),
           missing: this.shared('accountMissing'),
-          heading: this.t('account'),
+          heading: this.shared('account'),
           loadFailed: this.shared('accountLoadFailed'),
         };
       case 'transaction':
