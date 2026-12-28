@@ -9,10 +9,7 @@ namespace Kontorfish.Api.Common.Accounts;
 public sealed record TransactionTexts(string Title, string? Payee, string? Description)
 {
     /// <summary>Reads the texts and says everything that is wrong with them. Use them only if there are no errors.</summary>
-    /// <param name="title">The title.</param>
     /// <param name="payee">The name of the payee, if it is named by one.</param>
-    /// <param name="description">The description.</param>
-    /// <param name="errors">What is wrong.</param>
     public static TransactionTexts Read(
         string? title, string? payee, string? description, out IReadOnlyList<InputError> errors)
     {

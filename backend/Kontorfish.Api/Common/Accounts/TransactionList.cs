@@ -40,9 +40,9 @@ public sealed record AccountOfTransaction(Guid Id, string Name, string Currency)
 
 /// <summary>
 /// The only place that decides the order of a list of transactions, an Account's or a payee's, and where a part of it
-/// continues. Upcoming transactions come the nearest day first, the others the newest day first. Within a day, the one entered last comes
-/// first, and the opening transaction, which holds the balance at the start of its day, is the last. The index
-/// <c>IX_Transactions_List</c> (migration <c>TransactionListIndex</c>) follows this order for an Account.
+/// continues. Upcoming transactions come the nearest day first, the others the newest day first. Within a day, the one
+/// entered last comes first, and the opening transaction, which holds the balance at the start of its day, is the last. The
+/// index <c>IX_Transactions_List</c> (migration <c>TransactionListIndex</c>) follows this order for an Account.
 /// </summary>
 public static class TransactionList
 {
