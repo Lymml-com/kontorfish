@@ -14,6 +14,7 @@ const payee = (name: string) => ({
   name,
   transactionCount: 2,
   recurringTransactionCount: 1,
+  version: 3,
 });
 
 describe('PayeesStore', () => {
@@ -148,6 +149,66 @@ describe('PayeesStore', () => {
       expect(store.saving()).toBe(false);
       await answerList([payee('Rewe')]);
       expect(store.payees()).toEqual([payee('Rewe')]);
+    });
+
+    it('merges it into another one and loads an open list again', async () => {
+      const { store, http, answerList } = setup();
+      const [kept, merged] = [{ ...payee('Rewe'), version: 8 }, payee('Rwe')];
+      store.load();
+      await answerList([kept, merged]);
+
+      const done = store.merge(merged, kept);
+      expect(store.saving()).toBe(true);
+      const url = '/api/payees/Rwe/merge';
+      const request = http.expectOne({ method: 'POST', url });
+      expect(request.request.body).toEqual({
+        keptPayeeId: 'Rewe',
+        version: 3,
+        keptVersion: 8,
+      });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(await done).toBe(true);
+      expect(store.saving()).toBe(false);
+      await answerList([kept]);
+      expect(store.payees()).toEqual([kept]);
+    });
+
+    it("says why it wasn't merged, apart from why it wasn't renamed, until it is opened again", async () => {
+      const context = setup();
+      const { store, http } = context;
+      const code = 'keptPayee.same';
+      for (const [status, body, errors] of [
+        [
+          400,
+          { errors: [{ pointer: '#/keptPayeeId', code, params: {} }] },
+          [{ reason: 'invalidInput', code, params: {} }],
+        ],
+        [404, null, [{ reason: 'missing' }]],
+        [409, null, [{ reason: 'outdated' }]],
+        [500, null, [{ reason: 'notSaved' }]],
+        [504, null, [{ reason: 'maybeSaved' }]],
+      ] as const) {
+        const merged = store.merge(payee('p'), payee('Rewe'));
+        http
+          .expectOne('/api/payees/p/merge')
+          .flush(body, { status, statusText: 'Error' });
+        expect(await merged).toBe(false);
+        expect(store.mergeErrors()).toEqual(errors);
+        expect(store.editErrors()).toEqual([]);
+      }
+
+      const renamed = store.rename('p', changes);
+      http
+        .expectOne(renameUrl)
+        .flush(null, { status: 409, statusText: 'Conflict' });
+      await renamed;
+      expect(store.editErrors()).toEqual([{ reason: 'outdated' }]);
+      expect(store.mergeErrors()).toEqual([]);
+
+      await open(context);
+      expect(store.editErrors()).toEqual([]);
+      expect(store.mergeErrors()).toEqual([]);
     });
 
     it("says why it wasn't renamed, until it is opened again", async () => {

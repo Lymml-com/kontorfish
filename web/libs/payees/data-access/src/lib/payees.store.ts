@@ -31,7 +31,7 @@ import {
   withState,
 } from '@ngrx/signals';
 
-/** A payee with the numbers of transactions and recurring transactions that name it. */
+/** A payee with its version and the numbers of transactions and recurring transactions that name it. */
 export type Payee = PayeeWithMentions;
 
 /** The payee whose page is open. */
@@ -40,12 +40,17 @@ export type OpenedPayee = GetPayeeResponse;
 /** The new name, saved unless the payee has changed since the `version` that was opened. */
 export type PayeeChanges = RenamePayeeRequest;
 
+/** Which payee is meant, in the state that the User saw. */
+type VersionOfPayee = Pick<Payee, 'id' | 'version'>;
+
 /** The payees of the User's Workspace: the list, and the page for each one. */
 export const PayeesStore = signalStore(
   withState({
     // A new object is a new request. Unlike `reload()`, that drops the old value and an answer still to come.
     _listParams: undefined as ListPayeesWithMentionsParams | undefined,
     _openedParams: undefined as Opened | undefined,
+    /** What the errors of the last attempt to save are about. */
+    _attempt: 'rename' as 'rename' | 'merge',
   }),
   withProps(({ _listParams, _openedParams }) => {
     const atRenderedAddress = injectRenderedAddress();
@@ -101,10 +106,17 @@ export const PayeesStore = signalStore(
     };
   }),
   withSaving(),
-  withComputed(({ errors }) => ({
-    /** Why the last attempt to save failed. Without those of deleting, which Users can't do. */
-    editErrors: computed(() => errors() as EditError[]),
-  })),
+  withComputed(({ errors, _attempt }) => {
+    // Without those of deleting, which Users can't do.
+    const errorsOf = (attempt: 'rename' | 'merge') =>
+      computed(() => (_attempt() === attempt ? (errors() as EditError[]) : []));
+    return {
+      /** Why the last attempt to save failed, if it was to rename the payee. */
+      editErrors: errorsOf('rename'),
+      /** The same if it was to merge it. */
+      mergeErrors: errorsOf('merge'),
+    };
+  }),
   withMethods((store) => ({
     /** Loads a payee for its page, which must not show why an earlier attempt to save failed. */
     open: (id: string) => {
@@ -112,10 +124,31 @@ export const PayeesStore = signalStore(
       store._clearErrors();
     },
     /** Resolves to whether the payee was renamed. */
-    rename: (id: string, changes: PayeeChanges): Promise<boolean> =>
-      store._save(
+    rename: (id: string, changes: PayeeChanges): Promise<boolean> => {
+      patchState(store, { _attempt: 'rename' });
+      return store._save(
         store._api.renamePayee(id, changes, { timeout: saveTimeoutMs }),
         editErrorsOf,
-      ),
+      );
+    },
+    /**
+     * Makes everything that names the payee name the kept one, and deletes the payee, unless either has changed since it was
+     * loaded. Resolves to whether they were merged.
+     */
+    merge: (payee: VersionOfPayee, kept: VersionOfPayee): Promise<boolean> => {
+      patchState(store, { _attempt: 'merge' });
+      return store._save(
+        store._api.mergePayees(
+          payee.id,
+          {
+            keptPayeeId: kept.id,
+            version: payee.version,
+            keptVersion: kept.version,
+          },
+          { timeout: saveTimeoutMs },
+        ),
+        editErrorsOf,
+      );
+    },
   })),
 );

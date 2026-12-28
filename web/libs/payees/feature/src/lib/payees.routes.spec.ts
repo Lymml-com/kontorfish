@@ -12,9 +12,27 @@ import { payeesRoutes } from './payees.routes';
 
 const origin = document.location.origin;
 
+const listUrl = `${origin}/api/payees/with-mentions`;
+const listed = (id: string, name: string, version: number) => ({
+  id,
+  name,
+  transactionCount: 2,
+  recurringTransactionCount: 1,
+  version,
+});
+
 describe('payeesRoutes', () => {
-  /** Opens the payee's page and submits its form with this name. */
-  async function rename(name: string) {
+  beforeEach(() => {
+    // jsdom doesn't have them.
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = function (returnValue = '') {
+      this.returnValue = returnValue;
+      this.dispatchEvent(new Event('close'));
+    };
+  });
+
+  /** Opens the page of the payee "Rwe". */
+  async function open() {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -36,51 +54,130 @@ describe('payeesRoutes', () => {
       http
         .expectOne(`${origin}/api/payees/${id}`)
         .flush({ id, name: 'Rwe', version: 7 });
+      http.expectOne(listUrl).flush({
+        payees: [listed(id, 'Rwe', 7), listed('r', 'Rewe', 8)],
+      });
       await settle();
     };
-    const input = () =>
-      page().querySelector<HTMLInputElement>('input[name=name]');
-
     await answer('p');
-    const field = input();
-    if (field) field.value = name;
-    page()
-      .querySelector('form')
-      ?.dispatchEvent(new Event('submit', { cancelable: true }));
-    const save = http.expectOne({ method: 'PUT', url: '/api/payees/p' });
-    expect(save.request.body).toEqual({ name, version: 7 });
+    const submit = (form: string) =>
+      page()
+        .querySelector(`${form} form`)
+        ?.dispatchEvent(new Event('submit', { cancelable: true }));
     return {
       http,
       page,
-      input,
+      submit,
       settle,
       answer,
-      save,
       router: TestBed.inject(Router),
     };
+  }
+
+  /** Opens the page and submits its form with this name. */
+  async function rename(name: string) {
+    const opened = await open();
+    const input = () =>
+      opened.page().querySelector<HTMLInputElement>('input[name=name]');
+    const field = input();
+    if (field) field.value = name;
+    opened.submit('kf-payee-form');
+    const save = opened.http.expectOne({ method: 'PUT', url: '/api/payees/p' });
+    expect(save.request.body).toEqual({ name, version: 7 });
+    return { ...opened, input, save };
+  }
+
+  /** Opens the page, chooses to merge the payee into "Rewe" and answers the confirmation. */
+  async function merge(answer: 'Merge' | 'Cancel') {
+    const opened = await open();
+    const { http, page, submit, settle } = opened;
+    const choice = () =>
+      page().querySelector<HTMLSelectElement>('select[name=kept]');
+    const field = choice();
+    if (field) field.value = 'r';
+    submit('kf-payee-merge');
+    await settle();
+    const dialog = page().querySelector('dialog');
+    expect(dialog?.textContent).toContain('Merge “Rwe” into “Rewe”?');
+    http.expectNone({ method: 'POST' });
+    [...(dialog?.querySelectorAll('button') ?? [])]
+      .find((button) => button.textContent?.trim() === answer)
+      ?.click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(page().querySelector('dialog')).toBeNull();
+    });
+    return { ...opened, choice };
+  }
+
+  /** Answers the request for the list after a change. */
+  async function answerList(
+    { http, settle }: Awaited<ReturnType<typeof open>>,
+    payees: unknown[],
+  ) {
+    TestBed.tick();
+    http.expectOne(listUrl).flush({ payees });
+    await settle();
   }
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('leads from the form to the list, which shows the new name', async () => {
-    const { http, page, settle, router, save } = await rename('Rewe');
+    const opened = await rename('Rewe Markt');
+    const { page, router, save } = opened;
 
     save.flush(null, { status: 204, statusText: 'No Content' });
     await vi.waitFor(() => expect(router.url).toBe('/payees'));
-    TestBed.tick();
-    http.expectOne(`${origin}/api/payees/with-mentions`).flush({
-      payees: [
-        {
-          id: 'p',
-          name: 'Rewe',
-          transactionCount: 1,
-          recurringTransactionCount: 0,
-        },
-      ],
+    await answerList(opened, [listed('p', 'Rewe Markt', 9)]);
+
+    expect(page().querySelector('tbody')?.textContent).toContain('Rewe Markt');
+  });
+
+  it('leads from a confirmed merge to the list, which has only the kept payee', async () => {
+    const opened = await merge('Merge');
+    const { http, page, router } = opened;
+
+    const request = http.expectOne({
+      method: 'POST',
+      url: '/api/payees/p/merge',
     });
+    expect(request.request.body).toEqual({
+      keptPayeeId: 'r',
+      version: 7,
+      keptVersion: 8,
+    });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => expect(router.url).toBe('/payees'));
+    await answerList(opened, [listed('r', 'Rewe', 8)]);
+
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('changes nothing when a merge is cancelled', async () => {
+    const { http, choice, router } = await merge('Cancel');
+
+    http.expectNone({ method: 'POST' });
+    expect(router.url).toBe('/payees/p/edit');
+    expect(choice()?.value).toBe('r');
+  });
+
+  it.each([
+    [404, "one of the two payees doesn't exist any more"],
+    [409, 'One of the two payees has been changed in the meantime'],
+  ])('says why nothing was merged after a %i', async (status, message) => {
+    const { http, page, settle, choice, router } = await merge('Merge');
+
+    http
+      .expectOne({ method: 'POST' })
+      .flush(null, { status, statusText: 'Error' });
     await settle();
 
-    expect(page().querySelector('tbody')?.textContent).toContain('Rewe');
+    expect(router.url).toBe('/payees/p/edit');
+    expect(
+      page().querySelector('kf-payee-merge [role=alert]')?.textContent,
+    ).toContain(message);
+    expect(page().querySelector('kf-payee-form [role=alert]')).toBeNull();
+    expect(choice()?.value).toBe('r');
   });
 
   it.each([
@@ -100,12 +197,13 @@ describe('payeesRoutes', () => {
   });
 
   it('leaves a User alone who has opened another payee while it was being saved', async () => {
-    const { answer, settle, router, save } = await rename('Rewe');
+    const opened = await rename('Rewe');
+    const { answer, router, save } = opened;
     await router.navigateByUrl('/payees/q/edit');
     await answer('q');
 
     save.flush(null, { status: 204, statusText: 'No Content' });
-    await settle();
+    await vi.waitFor(() => answerList(opened, [listed('p', 'Rewe', 9)]));
 
     expect(router.url).toBe('/payees/q/edit');
   });
