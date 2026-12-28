@@ -30,7 +30,7 @@ export interface TransactionView {
   recurringTransactionId: string | null;
 }
 
-/** Transactions of one Account, in the order given. Each leads to its form. Those of a recurring one are marked. */
+/** Transactions of one Account, in the order given. Each leads to its form and its payee's page. Those of a recurring one are marked. */
 @Component({
   selector: 'kf-transaction-list',
   imports: [OtherAccount, RouterLink],

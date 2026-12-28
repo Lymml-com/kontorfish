@@ -42,10 +42,14 @@
                 [account]="other"
                 [amount]="transaction.amount"
               />
+            } @else if (transaction.payee; as payee) {
+              <a
+                class="transactions__payee"
+                [routerLink]="['/payees', payee.id]"
+                >{{ payee.name }}</a
+              >
             } @else if (transaction.type !== 'opening') {
-              <span class="transactions__payee">{{
-                transaction.payee?.name || t('unknownPayee')
-              }}</span>
+              <span class="transactions__payee">{{ t('unknownPayee') }}</span>
             }
           </div>
           @if (transaction.recurringTransactionId) {

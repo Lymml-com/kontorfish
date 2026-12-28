@@ -161,6 +161,45 @@ export const UnknownPayeeInGerman = meta.story({
   },
 });
 
+/** The payee is a link of its own, next to the one to the transaction. */
+export const LinksToPayees = meta.story({
+  args: {
+    upcoming: [
+      {
+        id: 'r',
+        type: 'ordinary',
+        date: '2027-01-01',
+        amount: -90000,
+        title: 'Rent',
+        payee: { id: 'p-landlady', name: 'Landlady' },
+        otherAccount: null,
+        recurringTransactionId: null,
+      },
+    ],
+    transactions: WithTransactions.composed.args.transactions,
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('link', { name: 'Landlady' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/p-landlady$/));
+    const employer = canvas.getByRole('link', { name: 'Employer' });
+    await expect(employer).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/payees\/p-employer$/),
+    );
+    await expect(canvas.getByText('Unknown payee')).toBeVisible();
+    await expect(
+      canvas.queryByRole('link', { name: /Unknown payee/ }),
+    ).toBeNull();
+
+    canvas.getByRole('link', { name: 'Salary' }).focus();
+    await userEvent.tab();
+    await expect(employer).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: 'Groceries' })).toHaveFocus();
+  },
+});
+
 const rent: TransactionView = {
   id: 'r',
   type: 'ordinary',
@@ -325,6 +364,16 @@ export const LongTexts = meta.story({
     await expect(isCutOff(canvas.getByRole('table'))).toBe(false);
     const table = canvas.getByRole('table').getBoundingClientRect();
     await expect(table.width).toBeLessThanOrEqual(320);
+
+    // The title leaves this payee no room, but the focus must be visible.
+    canvas.getByRole('link', { name: /^A title/ }).focus();
+    await userEvent.tab();
+    const payee = canvas.getByRole('link', { name: 'Corner shop' });
+    await expect(payee).toHaveFocus();
+    const row = payee.closest('th')?.getBoundingClientRect();
+    const { width, right } = payee.getBoundingClientRect();
+    await expect(width).toBeGreaterThanOrEqual(48);
+    await expect(right).toBeLessThanOrEqual(row?.right ?? 0);
   },
 });
 

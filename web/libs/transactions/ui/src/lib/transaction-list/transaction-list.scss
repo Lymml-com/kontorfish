@@ -42,12 +42,28 @@
 }
 
 // Inside, because the row would cut it off.
-a.transactions__title:focus-visible {
+a.transactions__title:focus-visible,
+a.transactions__payee:focus-visible {
   outline-offset: -2px;
+}
+
+// A long title can leave the payee no room. While its link has the focus, the title makes some.
+.transactions__what > div:has(> a.transactions__payee:focus-visible) {
+  .transactions__title {
+    flex-shrink: 1;
+  }
+
+  .transactions__payee {
+    flex-shrink: 9999;
+    min-width: 3rem;
+  }
 }
 
 .transactions__payee {
   --other-account-outline-offset: -2px;
+}
+
+.transactions__payee:not(a) {
   color: #59636e;
 }
 
