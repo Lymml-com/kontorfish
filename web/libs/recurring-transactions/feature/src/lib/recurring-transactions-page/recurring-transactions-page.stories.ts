@@ -51,6 +51,7 @@ export const RecoversFromApiFailure = meta.story({
             amount: -120000,
             title: 'Rent',
             payee: null,
+            otherAccount: null,
             intervalCount: 3,
             intervalUnit: 'months',
             nextDate: '2027-01-31',
