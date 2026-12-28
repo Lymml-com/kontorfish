@@ -7,18 +7,13 @@ import {
 } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, fn, within } from 'storybook/test';
-import { payeesTranslations } from '../translations/payees.translations';
 import { PayeeTransactions, PayeeTransactionView } from './payee-transactions';
 
 const translatedInto = (language: Language) =>
   applicationConfig({
     providers: [
       provideRouter([]),
-      provideTranslations(
-        () => language,
-        sharedTranslations,
-        payeesTranslations,
-      ),
+      provideTranslations(() => language, sharedTranslations),
     ],
   });
 
@@ -131,7 +126,7 @@ export const InGerman = meta.story({
     await expect(
       within(upcoming)
         .getAllByRole('columnheader')
-        .map((header) => header.textContent),
+        .map((header) => header.textContent?.trim()),
     ).toEqual(['Datum', 'Titel', 'Betrag']);
     await expect(within(upcoming).getByText('Wiederkehrend')).toBeVisible();
     await expect(

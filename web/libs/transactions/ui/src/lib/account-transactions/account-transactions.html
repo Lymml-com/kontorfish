@@ -39,7 +39,7 @@
         section;
         context: {
           id: 'account-upcoming',
-          title: t('upcoming'),
+          title: shared('upcomingTransactions'),
           section: 'upcoming',
           transactions: upcoming(),
           more: moreUpcoming(),
@@ -85,14 +85,16 @@
     @switch (more) {
       @case ('available') {
         <button type="button" (click)="showMore.emit(section)">
-          {{ t('showMore') }}
+          {{ shared('showMore') }}
         </button>
       }
       @case ('loading') {
         <p role="status">{{ shared('loading') }}</p>
       }
       @case ('failed') {
-        <p class="error" role="alert">{{ t('error.moreNotLoaded') }}</p>
+        <p class="error" role="alert">
+          {{ shared('moreTransactionsNotLoaded') }}
+        </p>
         <button type="button" (click)="showMore.emit(section)">
           {{ shared('tryAgain') }}
         </button>

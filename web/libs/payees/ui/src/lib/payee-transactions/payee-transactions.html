@@ -4,7 +4,7 @@
       section;
       context: {
         id: 'payee-upcoming',
-        title: t('upcoming'),
+        title: shared('upcomingTransactions'),
         section: 'upcoming',
         transactions: upcoming(),
         more: moreUpcoming(),
@@ -40,9 +40,11 @@
     <table class="transactions" [attr.aria-labelledby]="id">
       <thead>
         <tr>
-          <th scope="col">{{ t('date') }}</th>
-          <th scope="col">{{ t('title') }}</th>
-          <th scope="col" class="transactions__amount">{{ t('amount') }}</th>
+          <th scope="col">{{ shared('date') }}</th>
+          <th scope="col">{{ shared('title') }}</th>
+          <th scope="col" class="transactions__amount">
+            {{ shared('amount') }}
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -65,7 +67,9 @@
                 transaction.account.name
               }}</span>
               @if (transaction.recurringTransactionId) {
-                <span class="transactions__mark">{{ t('recurring') }}</span>
+                <span class="transactions__mark">{{
+                  shared('recurring')
+                }}</span>
               }
             </th>
             <td class="transactions__amount">{{ amount(transaction) }}</td>
@@ -76,14 +80,16 @@
     @switch (more) {
       @case ('available') {
         <button type="button" (click)="showMore.emit(section)">
-          {{ t('showMore') }}
+          {{ shared('showMore') }}
         </button>
       }
       @case ('loading') {
         <p role="status">{{ shared('loading') }}</p>
       }
       @case ('failed') {
-        <p class="error" role="alert">{{ t('error.moreNotLoaded') }}</p>
+        <p class="error" role="alert">
+          {{ shared('moreTransactionsNotLoaded') }}
+        </p>
         <button type="button" (click)="showMore.emit(section)">
           {{ shared('tryAgain') }}
         </button>

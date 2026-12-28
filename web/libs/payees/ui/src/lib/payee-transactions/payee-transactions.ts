@@ -14,7 +14,6 @@ import {
   MoneyFormat,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
-import { payeesTranslations } from '../translations/payees.translations';
 
 export interface PayeeTransactionView {
   id: string;
@@ -52,7 +51,6 @@ export class PayeeTransactions {
   /** The User asks for the next part of a section, also after loading it failed. */
   readonly showMore = output<'upcoming' | 'transactions'>();
 
-  protected readonly t = injectTranslate(payeesTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
 
   protected day({ date }: PayeeTransactionView): string {
