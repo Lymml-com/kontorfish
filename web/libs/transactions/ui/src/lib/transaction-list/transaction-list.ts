@@ -24,7 +24,7 @@ export interface TransactionView {
   payee: string | null;
   /** If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. */
   otherAccount: OtherAccountView | null;
-  /** The recurring transaction that created it, if any. */
+  /** The recurring transaction that created it or the other side of its transfer, if any. */
   recurringTransactionId: string | null;
 }
 

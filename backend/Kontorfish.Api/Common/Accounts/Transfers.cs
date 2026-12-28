@@ -29,6 +29,11 @@ public sealed class TransactionWithOtherSide
 
     /// <summary>The Account of the other side, if there is one.</summary>
     public required Account? OtherAccount { get; init; }
+
+    /// <summary>
+    /// The recurring transaction that created it or, in a transfer, the other side. Only the created side is linked to it (ADR 0019).
+    /// </summary>
+    public required Guid? RecurringTransactionId { get; init; }
 }
 
 /// <summary>
@@ -88,6 +93,7 @@ public static class Transfers
                     Transaction = sides.transaction,
                     Other = sides.other,
                     OtherAccount = account,
+                    RecurringTransactionId = sides.transaction.RecurringTransactionId ?? sides.other!.RecurringTransactionId,
                 });
 
     /// <summary>

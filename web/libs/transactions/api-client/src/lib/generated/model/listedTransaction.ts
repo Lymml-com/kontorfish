@@ -28,7 +28,7 @@ export interface ListedTransaction {
   payee: string | null;
   otherAccount: null | OtherAccount;
   /**
-   * The recurring transaction that created it, or `null` if there is none.
+   * The recurring transaction that created it or the other side of its transfer, or `null` if there is none.
    * @nullable
    */
   recurringTransactionId: string | null;

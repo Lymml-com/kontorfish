@@ -67,7 +67,7 @@ export interface EditedTransactionView {
   description: string | null;
 }
 
-/** The recurring transaction that created the edited one. */
+/** The recurring transaction that created the edited one or the other side of its transfer. */
 export interface TransactionOriginView {
   id: string;
   title: string;

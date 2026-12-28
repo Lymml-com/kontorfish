@@ -78,6 +78,34 @@ public sealed class ListTransactionsInPartsTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_part_says_which_recurring_transaction_created_the_other_side_of_a_transfer()
+    {
+        var savings = await AddAccountAsync(Alice);
+        var checking = new Account { WorkspaceId = savings.WorkspaceId, Name = "Checking", Type = AccountType.Checking, Currency = "EUR" };
+        _db.Accounts.Add(checking);
+        var (upcoming, recent, old) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await AddAsync(checking, "Next month", Today.AddDays(1), recurringTransactionId: upcoming);
+        await AddAsync(checking, "Today", Today, recurringTransactionId: recent);
+        await AddAsync(checking, "By hand", Today);
+        await AddAsync(checking, "Long ago", Today.AddDays(-60), recurringTransactionId: old);
+        foreach (var side in _db.Transactions.ToList())
+        {
+            _db.AddOtherSide(side, savings.Id);
+        }
+
+        await AddPastAsync(savings, 48);
+
+        var list = await ListAsync(Alice, savings.Id);
+        var next = await MoreAsync(Alice, savings.Id, list!.MoreTransactions);
+
+        Assert.Equal(upcoming, Assert.Single(list.Upcoming).RecurringTransactionId);
+        Assert.Equal(
+            [("Today", recent)],
+            list.Transactions.Where(t => t.RecurringTransactionId is not null).Select(t => (t.Title, t.RecurringTransactionId!.Value)));
+        Assert.Equal(old, Assert.Single(next.Transactions).RecurringTransactionId);
+    }
+
+    [Fact]
     public async Task Every_part_names_the_Account_of_the_other_side_of_a_transfer()
     {
         var account = await AddAccountAsync(Alice);
