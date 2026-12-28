@@ -68,6 +68,9 @@ export const WithPayees = meta.story({
       ['Rewe Markt', '1', '2'],
     ]);
     await expect(
+      canvas.getByRole('link', { name: 'Rewe Markt' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/3\/edit$/));
+    await expect(
       canvas.getByRole('link', { name: 'Go to your Accounts' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/$/));
   },

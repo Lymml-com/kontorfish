@@ -47,7 +47,11 @@
             <tbody>
               @for (payee of shown(); track payee.id) {
                 <tr>
-                  <th scope="row">{{ payee.name }}</th>
+                  <th scope="row">
+                    <a [routerLink]="['/payees', payee.id, 'edit']">{{
+                      payee.name
+                    }}</a>
+                  </th>
                   <td class="payees__count">{{ payee.transactionCount }}</td>
                   <td class="payees__count">
                     {{ payee.recurringTransactionCount }}

@@ -86,4 +86,94 @@ describe('PayeesStore', () => {
       expect(store.payees()).toEqual([]);
     },
   );
+
+  describe('for the page of one payee', () => {
+    const openedUrl = listUrl.replace('with-mentions', 'p');
+    const renameUrl = '/api/payees/p';
+    const opened = { id: 'p', name: 'Rwe', version: 7 };
+    const changes = { name: 'Rewe', version: 7 };
+
+    async function open(
+      { store, http }: ReturnType<typeof setup>,
+      body: typeof opened | null = opened,
+      status = 200,
+    ) {
+      store.open('p');
+      expect(store.openedStatus()).toBe('loading');
+      expect(store.opened()).toBeUndefined();
+      TestBed.tick();
+      http.expectOne(openedUrl).flush(body, { status, statusText: 'Answer' });
+      await stable();
+    }
+
+    it('loads it anew each time', async () => {
+      const context = setup();
+      await open(context);
+      expect(context.store.openedStatus()).toBe('loaded');
+      expect(context.store.opened()).toEqual(opened);
+
+      await open(context, { ...opened, name: 'Rewe', version: 8 });
+      expect(context.store.opened()?.name).toBe('Rewe');
+    });
+
+    it.each([
+      [404, 'missing'],
+      [500, 'failed'],
+    ])("says after a %i that there is none: '%s'", async (status, expected) => {
+      const context = setup();
+      await open(context, null, status);
+      expect(context.store.openedStatus()).toBe(expected);
+      expect(context.store.opened()).toBeUndefined();
+    });
+
+    it('never lets the ID lead to another endpoint', () => {
+      const { store, http } = setup();
+      store.open('../accounts');
+      TestBed.tick();
+      http.expectOne(listUrl.replace('with-mentions', '..%2Faccounts'));
+    });
+
+    it('renames it and loads an open list again', async () => {
+      const { store, http, answerList } = setup();
+      store.load();
+      await answerList([payee('Rwe')]);
+
+      const renamed = store.rename('p', changes);
+      expect(store.saving()).toBe(true);
+      const request = http.expectOne({ method: 'PUT', url: renameUrl });
+      expect(request.request.body).toEqual(changes);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(await renamed).toBe(true);
+      expect(store.saving()).toBe(false);
+      await answerList([payee('Rewe')]);
+      expect(store.payees()).toEqual([payee('Rewe')]);
+    });
+
+    it("says why it wasn't renamed, until it is opened again", async () => {
+      const context = setup();
+      const { store, http } = context;
+      const code = 'name.takenByPayee';
+      const params = { id: 'q', name: 'Rewe' };
+      for (const [status, body, errors] of [
+        [
+          400,
+          { errors: [{ pointer: '#/name', code, params }] },
+          [{ reason: 'invalidInput', code, params }],
+        ],
+        [404, null, [{ reason: 'missing' }]],
+        [409, null, [{ reason: 'outdated' }]],
+        [500, null, [{ reason: 'notSaved' }]],
+        [504, null, [{ reason: 'maybeSaved' }]],
+      ] as const) {
+        const renamed = store.rename('p', changes);
+        http.expectOne(renameUrl).flush(body, { status, statusText: 'Error' });
+        expect(await renamed).toBe(false);
+        expect(store.editErrors()).toEqual(errors);
+      }
+
+      await open(context);
+      expect(store.editErrors()).toEqual([]);
+    });
+  });
 });

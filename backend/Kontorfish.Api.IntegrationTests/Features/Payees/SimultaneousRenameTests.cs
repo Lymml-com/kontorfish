@@ -67,7 +67,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
         }
     }
 
-    /// <summary>The second one is an edit that has locked its transaction or recurring transaction and needs the payees next.</summary>
+    /// <summary>The edit has locked its transaction or recurring transaction when the rename needs that, too.</summary>
     [Theory]
     [InlineData(null, "Rwe", false)]
     [InlineData(null, "Rwe", true)]
@@ -353,7 +353,7 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
             await using var db = await Database.OpenAsync(app, ct);
             for (var round = 0; round < 20; round++)
             {
-                var (now, new1, new2) = ((await ReadNameAsync(browser, payee, ct))!, $"A{round}", $"B{round}");
+                var (now, first, second) = ((await ReadNameAsync(browser, payee, ct))!, $"A{round}", $"B{round}");
                 var edited = await PayeesApi.RecordAsync(browser, account, now, ct);
                 var deleted = await PayeesApi.RecordAsync(browser, account, now, ct);
                 var weekly = RecurringTransactionsApi.Weekly(now, next);
@@ -365,18 +365,18 @@ public sealed class SimultaneousRenameTests(SharedApp sharedApp)
 
                 var working = RecurringTransactionsApi.CreateDueAsync(app, due, ct);
                 var changing = Task.WhenAll(
-                    TransactionsApi.PutAsync(browser, edited, PayeesApi.Expense(account, new1), ct),
+                    TransactionsApi.PutAsync(browser, edited, PayeesApi.Expense(account, first), ct),
                     TransactionsApi.DeleteAsync(browser, deleted, ct),
                     RecurringTransactionsApi.PutAsync(browser, editedRule, RecurringTransactionsApi.Edit(account, "Edeka", next), ct),
                     RecurringTransactionsApi.DeleteAsync(browser, deletedRule, ct),
-                    PayeesApi.RenameAsync(browser, payee, new1, ct),
-                    PayeesApi.RenameAsync(browser, payee, new2, ct),
-                    PayeesApi.RenameAsync(browser, other, new2, ct));
+                    PayeesApi.RenameAsync(browser, payee, first, ct),
+                    PayeesApi.RenameAsync(browser, payee, second, ct),
+                    PayeesApi.RenameAsync(browser, other, second, ct));
                 var naming = Task.WhenAll(
                     NameAsync(browser, account, now, false, ct),
-                    NameAsync(browser, account, new1, false, ct),
+                    NameAsync(browser, account, first, false, ct),
                     NameAsync(browser, account, now, true, ct),
-                    NameAsync(browser, account, new2, true, ct));
+                    NameAsync(browser, account, second, true, ct));
 
                 Assert.All(await naming, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
                 // Outdated or taken, depending on which one came first.

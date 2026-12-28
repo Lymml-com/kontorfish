@@ -1,0 +1,35 @@
+<!-- The API checks the name (novalidate), so there is one set of rules and messages. -->
+<form
+  class="payee"
+  novalidate
+  aria-labelledby="payee-title"
+  (submit)="$event.preventDefault(); submitted.emit(field.value)"
+>
+  <h2 id="payee-title">{{ t('editPayee') }}</h2>
+
+  @if (messages().length > 0) {
+    <ul class="payee__errors" role="alert">
+      @for (message of messages(); track message) {
+        <li>{{ message }}</li>
+      }
+    </ul>
+  }
+
+  <label for="payee-name">{{ t('name') }}</label>
+  <!-- An attribute, because a property would replace what was typed before the app runs in the browser. -->
+  <input
+    #field
+    id="payee-name"
+    name="name"
+    type="text"
+    autocomplete="off"
+    aria-describedby="payee-name-hint"
+    [attr.value]="name()"
+  />
+  <p id="payee-name-hint" class="payee__hint">{{ t('nameHint') }}</p>
+
+  <button type="submit" [disabled]="saving() || !interactive()">
+    {{ shared('save') }}
+  </button>
+  <a routerLink="/payees">{{ shared('cancel') }}</a>
+</form>

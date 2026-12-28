@@ -5,5 +5,18 @@
   "filter": "Filter by name",
   "noMatch": "No payee matches “{{ filter }}”.",
   "transactions": "Transactions",
-  "recurringTransactions": "Recurring transactions"
+  "recurringTransactions": "Recurring transactions",
+  "editPayee": "Edit payee",
+  "nameHint": "The new name appears on everything that names this payee, including past transactions.",
+  "payeeNotFound": "Payee not found",
+  "payeeMissing": "This payee doesn't exist. A payee disappears once nothing names it any more.",
+  "payeeLoadFailed": "Your payee couldn't be loaded.",
+  "goToPayees": "Go to your payees",
+  "error.notSaved": "The new name couldn't be saved. Check your connection and try again.",
+  "error.maybeSaved": "Kontorfish got no answer, so the new name may have been saved or not. Check your payees before you try again.",
+  "error.missing": "The new name couldn't be saved, because this payee doesn't exist any more.",
+  "error.outdated": "This payee has been changed in the meantime, so nothing was saved. Go back to your payees and open it again to see its current state.",
+  "inputError.name.missing": "Enter a name.",
+  "inputError.name.tooLong": "The name can have at most {{ max }} characters.",
+  "inputError.name.takenByPayee": "There is already a payee called “{{ name }}”. Choose a different name."
 }

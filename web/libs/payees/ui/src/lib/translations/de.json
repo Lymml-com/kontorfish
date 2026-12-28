@@ -5,5 +5,18 @@
   "filter": "Nach Namen filtern",
   "noMatch": "Kein Zahlungspartner passt zu „{{ filter }}“.",
   "transactions": "Transaktionen",
-  "recurringTransactions": "Wiederkehrende Transaktionen"
+  "recurringTransactions": "Wiederkehrende Transaktionen",
+  "editPayee": "Zahlungspartner bearbeiten",
+  "nameHint": "Der neue Name erscheint überall, wo dieser Zahlungspartner genannt ist, auch bei vergangenen Transaktionen.",
+  "payeeNotFound": "Zahlungspartner nicht gefunden",
+  "payeeMissing": "Diesen Zahlungspartner gibt es nicht. Ein Zahlungspartner verschwindet, sobald ihn nichts mehr nennt.",
+  "payeeLoadFailed": "Dein Zahlungspartner konnte nicht geladen werden.",
+  "goToPayees": "Zu deinen Zahlungspartnern",
+  "error.notSaved": "Der neue Name konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "error.maybeSaved": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde der neue Name gespeichert, vielleicht auch nicht. Sieh bei deinen Zahlungspartnern nach, bevor du es noch einmal versuchst.",
+  "error.missing": "Der neue Name konnte nicht gespeichert werden, weil es diesen Zahlungspartner nicht mehr gibt.",
+  "error.outdated": "Dieser Zahlungspartner wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Geh zurück zu deinen Zahlungspartnern und öffne ihn noch einmal, um den aktuellen Stand zu sehen.",
+  "inputError.name.missing": "Gib einen Namen ein.",
+  "inputError.name.tooLong": "Der Name darf höchstens {{ max }} Zeichen haben.",
+  "inputError.name.takenByPayee": "Es gibt schon einen Zahlungspartner namens „{{ name }}“. Wähle einen anderen Namen."
 }
