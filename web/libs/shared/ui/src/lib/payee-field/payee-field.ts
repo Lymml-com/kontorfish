@@ -71,8 +71,8 @@ export function isUnknownPayee(error: {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayeeField {
-  /** The saved payee that it starts with. Without an ID, only its name says which one it is. */
-  readonly initial = input<{ id?: string; name: string } | null>(null);
+  /** The saved payee that it starts with. */
+  readonly initial = input<PayeeView | null>(null);
   /** What can be entered instead of a payee. */
   readonly accounts = input<readonly OtherAccountView[]>([]);
   /**
@@ -208,13 +208,8 @@ export class PayeeField {
     if (account) return { otherAccountId: account.id };
     const payeeId = this.payeeId();
     if (payeeId !== undefined) return { payeeId };
-    const payeeName = this.text();
+    const payeeName = this.field().nativeElement.value;
     return nameKey(payeeName) === '' ? {} : { payeeName };
-  }
-
-  /** The name of the payee as it was entered, or no text if an Account was entered instead. */
-  text(): string {
-    return this.account() ? '' : this.field().nativeElement.value;
   }
 
   protected onInput(text: string): void {

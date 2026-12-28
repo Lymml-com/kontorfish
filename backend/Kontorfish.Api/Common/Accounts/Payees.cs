@@ -96,16 +96,6 @@ public static class Payees
             payee => payee.WorkspaceId == workspaceId && SameName.KeyOf(payee.Name) == SameName.KeyOf(name),
             cancellationToken);
 
-    /// <summary>
-    /// Whether the name means this payee, ignoring case, or there is neither. Only the database decides that, so that it is
-    /// the same as in <see cref="FindOrCreatePayeeAsync"/>.
-    /// </summary>
-    public static async Task<bool> IsNameOfAsync(
-        this KontorfishDbContext db, Payee? payee, string? name, CancellationToken cancellationToken) =>
-        name == payee?.Name
-        || (payee is not null && name is not null && await db.Payees.AnyAsync(
-            other => other.Id == payee.Id && SameName.KeyOf(other.Name) == SameName.KeyOf(name), cancellationToken));
-
     /// <summary>Sets both columns of the payee, or empties them without one.</summary>
     public static UpdateSettersBuilder<Transaction> SetPayee(this UpdateSettersBuilder<Transaction> update, Payee? payee)
     {

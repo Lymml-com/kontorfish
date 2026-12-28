@@ -25,11 +25,13 @@ import {
   IntervalUnit,
   intervalUnits,
   InputErrorView,
+  isUnknownPayee,
   MoneyFormat,
   OtherAccountView,
   ParsedUnsigned,
   parseUnsigned,
   PayeeField,
+  PayeeValue,
   PayeeView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
@@ -42,14 +44,11 @@ export interface FormAccountView {
   currency: string;
 }
 
-export interface RecurringTransactionFormValue {
+export interface RecurringTransactionFormValue extends PayeeValue {
   accountId: string;
   /** In the currency's minor unit, negative for an expense. `null` if it is missing or can't be read. */
   amount: number | null;
   title: string;
-  payee: string;
-  /** The Account that was entered instead of a payee. */
-  otherAccountId?: string;
   description: string;
   /** `null` if it is missing or not a whole number. */
   intervalCount: number | null;
@@ -64,7 +63,7 @@ export interface EditedRecurringTransactionView {
   account: FormAccountView;
   amount: number;
   title: string;
-  payee: string | null;
+  payee: PayeeView | null;
   /** Where the other sides are if it creates transfers. */
   otherAccount?: OtherAccountView | null;
   description: string | null;
@@ -82,13 +81,11 @@ export type RecurringTransactionFormError =
   | { reason: 'outdated' }
   | ({ reason: 'invalidInput' } & InputErrorView);
 
-/** What the fields hold. */
+/** What the fields hold, except the one for the payee. */
 interface Entered {
   isExpense: boolean;
   amount: string;
   title: string;
-  payee: string;
-  otherAccountId?: string;
   description: string;
   intervalCount: string;
   intervalUnit: string;
@@ -165,7 +162,6 @@ export class RecurringTransactionForm {
         isExpense: true,
         amount: '',
         title: '',
-        payee: '',
         description: '',
         intervalCount: '1',
         intervalUnit: 'months',
@@ -181,7 +177,6 @@ export class RecurringTransactionForm {
         this.format().numbers,
       ),
       title: saved.title,
-      payee: saved.payee ?? '',
       description: saved.description ?? '',
       intervalCount: String(saved.intervalCount),
       intervalUnit: saved.intervalUnit,
@@ -192,7 +187,16 @@ export class RecurringTransactionForm {
 
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
-    distinctMessages(this.errors(), (error) => this.message(error)),
+    distinctMessages(
+      this.errors().filter((error) => !isUnknownPayee(error)),
+      (error) => this.message(error),
+    ),
+  );
+  /** Shown at its field, because the User only has to look there. */
+  protected readonly payeeError = computed(() =>
+    this.errors().some(isUnknownPayee)
+      ? this.inputErrorMessage({ code: 'payee.unknown' })
+      : null,
   );
 
   // Until the app runs in the browser, submitting the server-rendered form would only reload the page.
@@ -213,27 +217,32 @@ export class RecurringTransactionForm {
    * Also emits a number that can't be read, as `null`: the API then rejects it as missing, together with everything
    * else that is wrong. For the amount, `message` says what is wrong with it.
    */
-  protected submit(entered: Entered): void {
+  protected submit({
+    isExpense,
+    amount: enteredAmount,
+    intervalCount,
+    intervalUnit,
+    date,
+    endDate,
+    ...others
+  }: Entered & PayeeValue): void {
     if (this.saving()) return;
     const parsed = parseUnsigned(
-      entered.amount,
+      enteredAmount,
       this.account().currency,
       this.format().numbers,
     );
     this.amountError.set('error' in parsed ? parsed.error : null);
     const amount = 'error' in parsed ? null : parsed.amount;
-    const count = Number(entered.intervalCount || NaN);
+    const count = Number(intervalCount || NaN);
     this.submitted.emit({
       accountId: this.account().id,
-      amount: amount !== null && entered.isExpense ? -amount : amount,
-      title: entered.title,
-      payee: entered.payee,
-      otherAccountId: entered.otherAccountId,
-      description: entered.description,
+      amount: amount !== null && isExpense ? -amount : amount,
       intervalCount: Number.isSafeInteger(count) ? count : null,
-      intervalUnit: entered.intervalUnit as IntervalUnit,
-      date: entered.date || null,
-      endDate: entered.endDate || null,
+      intervalUnit: intervalUnit as IntervalUnit,
+      date: date || null,
+      endDate: endDate || null,
+      ...others,
     });
   }
 

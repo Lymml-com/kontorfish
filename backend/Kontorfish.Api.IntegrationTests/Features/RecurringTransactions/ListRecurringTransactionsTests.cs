@@ -22,7 +22,7 @@ public sealed class ListRecurringTransactionsTests(SharedApp sharedApp)
                 {
                     amount = -120_000,
                     title = "Rent",
-                    payee = "Landlord",
+                    payeeName = "Landlord",
                     intervalCount = 3,
                     intervalUnit = "months",
                     firstDate = tomorrow,
@@ -38,7 +38,7 @@ public sealed class ListRecurringTransactionsTests(SharedApp sharedApp)
             Assert.Equal("EUR", listed.GetProperty("account").GetProperty("currency").GetString());
             Assert.Equal(-120_000, listed.GetProperty("amount").GetInt64());
             Assert.Equal("Rent", listed.GetProperty("title").GetString());
-            Assert.Equal("Landlord", listed.GetProperty("payee").GetString());
+            Assert.Equal("Landlord", PayeesApi.NameIn(listed));
             Assert.Equal(3, listed.GetProperty("intervalCount").GetInt32());
             Assert.Equal("months", listed.GetProperty("intervalUnit").GetString());
             Assert.Equal($"{tomorrow:yyyy-MM-dd}", listed.GetProperty("nextDate").GetString());

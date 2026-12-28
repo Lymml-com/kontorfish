@@ -192,7 +192,7 @@ public sealed class CreatedTransactionsTests(SharedApp sharedApp)
             {
                 amount = -120_000,
                 title = "Rent",
-                payee = "Landlord",
+                payeeName = "Landlord",
                 description = "Flat 3",
                 intervalCount = 1,
                 intervalUnit = "weeks",

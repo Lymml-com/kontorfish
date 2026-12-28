@@ -2,7 +2,7 @@ import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { sharedTranslations } from '../translations/shared.translations';
 import { provideTranslations } from '../translations/translations';
-import { OtherAccountView, PayeeField } from './payee-field';
+import { OtherAccountView, PayeeField, PayeeView } from './payee-field';
 
 const savings = { id: '2', name: 'Savings' };
 const visa = { id: '3', name: 'Visa' };
@@ -20,7 +20,7 @@ describe('PayeeField', () => {
     accounts: OtherAccountView[] = [savings, visa],
     saved: OtherAccountView | null = null,
     enteredEarly?: string,
-    initial: { id?: string; name: string } | null = null,
+    initial: PayeeView | null = null,
   ) {
     TestBed.configureTestingModule({
       providers: [provideTranslations(() => 'en', sharedTranslations)],
@@ -83,7 +83,10 @@ describe('PayeeField', () => {
 
   it('suggests every Account for a saved payee until another text is typed', async () => {
     const { fixture, input, press, suggested, type, value } = await render();
-    fixture.componentRef.setInput('initial', { name: 'Corner shop' });
+    fixture.componentRef.setInput('initial', {
+      id: 'saved',
+      name: 'Corner shop',
+    });
     await fixture.whenStable();
     expect(input.value).toBe('Corner shop');
 
@@ -402,7 +405,7 @@ describe('PayeeField', () => {
       [savings],
       null,
       undefined,
-      { name: 'Corner shop' },
+      { id: 'payee Corner shop', name: 'Corner shop' },
     );
     expect(status()).toBe('');
     await know(['Corner shop']);

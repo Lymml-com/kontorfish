@@ -15,6 +15,7 @@ import {
   MoneyFormat,
   OtherAccount,
   OtherAccountView,
+  PayeeView,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
@@ -25,7 +26,7 @@ export interface RecurringTransactionView {
   /** In the currency's minor unit, negative for an expense. */
   amount: number;
   title: string;
-  payee: string | null;
+  payee: PayeeView | null;
   /** If it creates transfers, where the money goes to or, if the amount is positive, comes from. */
   otherAccount: OtherAccountView | null;
   intervalCount: number;

@@ -3,10 +3,10 @@ import {
   choicesInCurrencyOf,
   currentValueOf,
   injectRenderedAddress,
-  isPayeeUnknown,
   LoadStatus,
   loadTimeoutMs,
   Opened,
+  refreshingPayees,
   saveTimeoutMs,
   statusOf,
   toOpened,
@@ -128,13 +128,11 @@ export const TransactionsStore = signalStore(
     };
   }),
   withMethods((store) => ({
-    /** Loads the payees again if the one that was sent doesn't exist any more, so that the form can tell. */
-    _refreshPayeesFor:
-      <E>(errorsOf: (error: unknown) => E[]) =>
-      (error: unknown): E[] => {
-        if (isPayeeUnknown(error)) patchState(store, { _payeesParams: {} });
-        return errorsOf(error);
-      },
+    _refreshPayeesFor: <E>(errorsOf: (error: unknown) => E[]) =>
+      refreshingPayees(
+        () => patchState(store, { _payeesParams: {} }),
+        errorsOf,
+      ),
   })),
   withMethods((store) => ({
     /**

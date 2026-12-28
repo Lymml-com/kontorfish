@@ -25,7 +25,7 @@ public sealed record GetRecurringTransactionResponse(
     GetRecurringTransactionAccount Account,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     string Title,
-    string? Payee,
+    NamedPayee? Payee,
     OtherAccount? OtherAccount,
     string? Description,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int IntervalCount,

@@ -8,12 +8,20 @@ export interface InputError {
   params?: Record<string, unknown>;
 }
 
-/** Whether the API rejected the payee's ID, because it doesn't exist any more. */
-export function isPayeeUnknown(error: unknown): boolean {
-  return (
-    readInputErrors(error)?.some(({ code }) => code === 'payee.unknown') ??
-    false
-  );
+/**
+ * Reads errors like `errorsOf`, but first loads the payees again if the one that was sent doesn't exist any more, so that
+ * the form can tell.
+ */
+export function refreshingPayees<E>(
+  loadPayees: () => void,
+  errorsOf: (error: unknown) => E[],
+): (error: unknown) => E[] {
+  return (error) => {
+    if (readInputErrors(error)?.some(({ code }) => code === 'payee.unknown')) {
+      loadPayees();
+    }
+    return errorsOf(error);
+  };
 }
 
 /** The errors that a 400 reports, at least one, or `null` if the request failed for another reason. */

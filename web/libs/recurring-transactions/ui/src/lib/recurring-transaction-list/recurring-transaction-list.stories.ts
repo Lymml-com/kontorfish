@@ -14,7 +14,7 @@ const rent: RecurringTransactionView = {
   account: { name: 'Checking', currency: 'EUR' },
   amount: -120000,
   title: 'Rent',
-  payee: 'Landlord',
+  payee: { id: 'p-landlord', name: 'Landlord' },
   otherAccount: null,
   intervalCount: 1,
   intervalUnit: 'months',

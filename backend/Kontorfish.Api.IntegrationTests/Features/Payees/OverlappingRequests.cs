@@ -52,6 +52,18 @@ internal static class OverlappingRequests
         ? RecurringTransactionsApi.PutAsync(browser, id, RecurringTransactionsApi.Edit(account, payee, NextWeek), ct)
         : TransactionsApi.PutAsync(browser, id, PayeesApi.Expense(account, payee), ct);
 
+    /// <summary>Enters a transaction or a recurring transaction with this existing payee, or gives it to one.</summary>
+    /// <param name="edited">The one that gets the payee, or <c>null</c> to enter a new one.</param>
+    public static Task<HttpResponseMessage> SaveByIdAsync(
+        HttpClient browser, Guid account, Guid payee, Guid? edited, bool recurring, CancellationToken ct) => (edited, recurring) switch
+        {
+            (null, false) => TransactionsApi.PostAsync(browser, account, PayeesApi.Expense(account, payee), ct),
+            (null, true) => RecurringTransactionsApi.PostAsync(browser, account, RecurringTransactionsApi.Weekly(payee, NextWeek), ct),
+            ({ } id, false) => TransactionsApi.PutAsync(browser, id, PayeesApi.Expense(account, payee), ct),
+            ({ } id, true) => RecurringTransactionsApi.PutAsync(
+                browser, id, RecurringTransactionsApi.Edit(account, payee, NextWeek), ct),
+        };
+
     public static Task<HttpResponseMessage> DeleteAsync(HttpClient browser, Guid id, bool recurring, CancellationToken ct) =>
         recurring ? RecurringTransactionsApi.DeleteAsync(browser, id, ct) : TransactionsApi.DeleteAsync(browser, id, ct);
 

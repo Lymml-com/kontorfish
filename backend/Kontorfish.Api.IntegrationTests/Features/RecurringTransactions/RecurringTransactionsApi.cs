@@ -70,20 +70,45 @@ internal static class RecurringTransactionsApi
     {
         amount = -5_000,
         title = "Rent",
-        payee,
+        payeeName = payee,
         intervalCount = 1,
         intervalUnit = "weeks",
         firstDate,
         timeZone = "Etc/UTC",
     };
 
-    /// <summary>What edits one set up with <see cref="Weekly"/>.</summary>
+    /// <summary>The same with an existing payee.</summary>
+    public static object Weekly(Guid payeeId, DateOnly firstDate) => new
+    {
+        amount = -5_000,
+        title = "Rent",
+        payeeId,
+        intervalCount = 1,
+        intervalUnit = "weeks",
+        firstDate,
+        timeZone = "Etc/UTC",
+    };
+
+    /// <summary>What edits one set up with <see cref="Weekly(string?, DateOnly)"/>.</summary>
     public static object Edit(Guid accountId, string? payee, DateOnly nextDate, string applyTo = "all") => new
     {
         accountId,
         amount = -5_000,
         title = "Rent",
-        payee,
+        payeeName = payee,
+        intervalCount = 1,
+        intervalUnit = "weeks",
+        nextDate,
+        applyTo,
+    };
+
+    /// <summary>The same with an existing payee.</summary>
+    public static object Edit(Guid accountId, Guid payeeId, DateOnly nextDate, string? applyTo = "all") => new
+    {
+        accountId,
+        amount = -5_000,
+        title = "Rent",
+        payeeId,
         intervalCount = 1,
         intervalUnit = "weeks",
         nextDate,

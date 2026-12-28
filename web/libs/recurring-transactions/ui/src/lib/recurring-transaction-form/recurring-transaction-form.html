@@ -18,8 +18,7 @@
       intervalUnit: intervalUnit.value,
       date: date.value,
       endDate: endDate.value,
-      payee: payee.text(),
-      otherAccountId: payee.account()?.id,
+      ...payee.value(),
     })
   "
 >
@@ -107,10 +106,11 @@
 
   <kf-payee-field
     #payee
-    [initial]="{ name: initial().payee }"
+    [initial]="recurringTransaction()?.payee ?? null"
     [accounts]="otherAccounts()"
     [payees]="payees()"
     [saved]="recurringTransaction()?.otherAccount ?? null"
+    [error]="payeeError()"
   >
     @let saved = recurringTransaction()?.otherAccount;
     @if (payee.account(); as account) {

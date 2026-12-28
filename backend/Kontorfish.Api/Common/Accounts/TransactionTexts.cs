@@ -13,13 +13,8 @@ public sealed record TransactionTexts(string Title, string? Payee, string? Descr
     /// <param name="payee">The name of the payee, if it is named by one.</param>
     /// <param name="description">The description.</param>
     /// <param name="errors">What is wrong.</param>
-    /// <param name="payeeField">Where errors about the payee's name point to.</param>
     public static TransactionTexts Read(
-        string? title,
-        string? payee,
-        string? description,
-        out IReadOnlyList<InputError> errors,
-        string payeeField = PayeeInput.NameField)
+        string? title, string? payee, string? description, out IReadOnlyList<InputError> errors)
     {
         title = title?.Trim();
         payee = payee?.Trim();
@@ -28,7 +23,7 @@ public sealed record TransactionTexts(string Title, string? Payee, string? Descr
             string.IsNullOrEmpty(title)
                 ? new InputError("#/title", "title.missing", "The title is missing.")
                 : CheckLength(title, "#/title", "title", TransactionInput.MaxTitleLength),
-            CheckLength(payee, payeeField, "payee", TransactionInput.MaxPayeeLength),
+            CheckLength(payee, PayeeInput.NameField, "payee", TransactionInput.MaxPayeeLength),
             CheckLength(description, "#/description", "description", TransactionInput.MaxDescriptionLength),
         ];
         errors = [.. found.OfType<InputError>()];

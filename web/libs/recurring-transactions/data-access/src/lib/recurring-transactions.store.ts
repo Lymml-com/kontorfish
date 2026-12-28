@@ -25,6 +25,7 @@ import {
   loadTimeoutMs,
   Opened,
   readInputErrors,
+  refreshingPayees,
   saveErrorsOf,
   saveTimeoutMs,
   SavingError,
@@ -175,6 +176,7 @@ export const RecurringTransactionsStore = signalStore(
       patchState(store, { _accountsParams: {}, _payeesParams: {} });
       store._clearErrors();
     };
+    const loadPayees = () => patchState(store, { _payeesParams: {} });
     return {
       openForm,
       /** Resolves to whether the recurring transaction was saved. */
@@ -190,7 +192,7 @@ export const RecurringTransactionsStore = signalStore(
               { timeout: saveTimeoutMs },
             ),
           ),
-          saveErrorsOf,
+          refreshingPayees(loadPayees, saveErrorsOf),
         ),
       /** Loads a recurring transaction and the Accounts and payees for its form. */
       openRecurringTransaction: (id: string) => {
@@ -207,10 +209,10 @@ export const RecurringTransactionsStore = signalStore(
           store._api.editRecurringTransaction(id, changes, {
             timeout: saveTimeoutMs,
           }),
-          (error) => {
+          refreshingPayees(loadPayees, (error) => {
             needed = applyToNeededBy(error);
             return needed ? [] : editErrorsOf(error);
-          },
+          }),
         );
         return needed ?? saved;
       },

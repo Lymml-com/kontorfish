@@ -18,7 +18,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
         string? IntervalUnit,
         DateOnly? NextDate,
         DateOnly? EndDate = null,
-        string? Payee = null,
+        string? PayeeName = null,
         string? Description = null,
         string? ApplyTo = null);
 
@@ -48,7 +48,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal("EUR", edited.GetProperty("account").GetProperty("currency").GetString());
             Assert.Equal(5_000, edited.GetProperty("amount").GetInt64());
             Assert.Equal("Salary", edited.GetProperty("title").GetString());
-            Assert.Equal("Employer", edited.GetProperty("payee").GetString());
+            Assert.Equal("Employer", PayeesApi.NameIn(edited));
             Assert.Equal("Net\npay", edited.GetProperty("description").GetString());
             Assert.Equal(3, edited.GetProperty("intervalCount").GetInt32());
             Assert.Equal("months", edited.GetProperty("intervalUnit").GetString());
@@ -232,7 +232,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal(
                 "Flat", (await TransactionsApi.ReadTransactionAsync(browser, created, ct)).GetProperty("title").GetString());
 
-            await SaveAsync(browser, id, edit with { Payee = null, Description = null }, ct);
+            await SaveAsync(browser, id, edit with { PayeeName = null, Description = null }, ct);
             transaction = await TransactionsApi.ReadTransactionAsync(browser, created, ct);
             Assert.Equal(JsonValueKind.Null, transaction.GetProperty("payee").ValueKind);
             Assert.Equal(JsonValueKind.Null, transaction.GetProperty("description").ValueKind);
@@ -448,7 +448,7 @@ public sealed class EditRecurringTransactionTests(SharedApp sharedApp)
             Assert.Equal(winner, edited.GetProperty("intervalCount").GetInt32());
             Assert.Equal(-winner, edited.GetProperty("amount").GetInt64());
             Assert.Equal($"Edit {winner}", edited.GetProperty("title").GetString());
-            Assert.Equal($"{winner}", edited.GetProperty("payee").GetString());
+            Assert.Equal($"{winner}", PayeesApi.NameIn(edited));
             Assert.Equal($"{today.AddDays(7 * winner):yyyy-MM-dd}", edited.GetProperty("nextDate").GetString());
             Assert.Equal($"{today.AddYears(winner):yyyy-MM-dd}", edited.GetProperty("endDate").GetString());
         }

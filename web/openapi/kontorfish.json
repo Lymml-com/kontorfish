@@ -2046,12 +2046,20 @@
             "description": "The last day it can be due, or `null` if it goes on.",
             "format": "date"
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who is paid or who pays."
+            "description": "Who is paid or who pays, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2288,12 +2296,20 @@
             "description": "The last day it can be due, or `null` if it goes on. Before the next date, it ends it.",
             "format": "date"
           },
-          "payee": {
+          "payeeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Who is paid or who pays."
+            "description": "Who is paid or who pays, as the ID of an existing payee. At most one of `payeeId`, `payeeName` and\n`otherAccountId` can be given; without any, there is no payee.",
+            "format": "uuid"
+          },
+          "payeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as a name. The API uses the payee that has this name, ignoring case and surrounding spaces, or creates it. It never\nmeans an Account."
           },
           "description": {
             "type": [
@@ -2713,11 +2729,15 @@
             "description": "What the User recognises it and its transactions by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who is paid or who pays, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who is paid or who pays, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [
@@ -3243,11 +3263,15 @@
             "description": "What the User recognises it by."
           },
           "payee": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who is paid or who pays, if the User has entered it."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who is paid or who pays, if the User has entered it.",
+                "$ref": "#/components/schemas/NamedPayee"
+              }
+            ]
           },
           "otherAccount": {
             "oneOf": [

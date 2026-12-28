@@ -59,6 +59,8 @@
   "inputError.otherAccount.unknown": "The Account you picked doesn't exist any more. Pick another one.",
   "inputError.otherAccount.otherWorkspace": "The Account you picked is in another Workspace. Pick another one.",
   "inputError.otherAccount.otherCurrency": "The Account you picked has another currency. Pick another one.",
+  "inputError.payee.unknown": "This payee doesn't exist any more. Pick another one, or save again to add it as a new one.",
+  "inputError.payee.idAndName": "Enter the payee only once.",
   "inputError.payee.withOtherAccount": "Enter a payee or pick an Account, not both.",
   "inputError.description.tooLong": "The description can have at most {{ max }} characters.",
   "inputError.intervalCount.missing": "Enter the interval as a whole number.",

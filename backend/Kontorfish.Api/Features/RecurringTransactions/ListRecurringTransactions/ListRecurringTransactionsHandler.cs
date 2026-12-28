@@ -27,7 +27,7 @@ public sealed class ListRecurringTransactionsHandler(KontorfishDbContext db)
                 {
                     Recurring = recurring,
                     account.Name,
-                    Payee = recurring.Payee == null ? null : recurring.Payee.Name,
+                    Payee = recurring.Payee == null ? null : new NamedPayee(recurring.Payee.Id, recurring.Payee.Name),
                     OtherAccount = db.Accounts
                         .Where(other => other.Id == recurring.OtherAccountId)
                         .Select(other => new OtherAccount(other.Id, other.Name))

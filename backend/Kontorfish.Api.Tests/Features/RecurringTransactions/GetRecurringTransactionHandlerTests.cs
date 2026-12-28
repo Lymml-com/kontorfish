@@ -26,7 +26,7 @@ public sealed class GetRecurringTransactionHandlerTests : IDisposable
                 new GetRecurringTransactionAccount(rent.AccountId, "Checking", "EUR"),
                 -120_000,
                 "Rent",
-                "Landlord",
+                new NamedPayee(rent.PayeeId!.Value, "Landlord"),
                 null,
                 "Flat 3",
                 3,

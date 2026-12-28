@@ -30,20 +30,18 @@ public static class PayeeInput
     /// <param name="payeeId">The ID of an existing payee.</param>
     /// <param name="payeeName">A payee's name.</param>
     /// <param name="otherAccountId">The Account that was picked instead of a payee.</param>
-    /// <param name="nameField">Where errors about the name point to.</param>
-    public static IEnumerable<InputError> CheckOnlyOne(
-        Guid? payeeId, string? payeeName, Guid? otherAccountId, string nameField = NameField)
+    public static IEnumerable<InputError> CheckOnlyOne(Guid? payeeId, string? payeeName, Guid? otherAccountId)
     {
         var hasName = !string.IsNullOrWhiteSpace(payeeName);
         if (payeeId is not null && hasName)
         {
-            yield return new InputError(nameField, "payee.idAndName", "Send either the payee's ID or its name, not both.");
+            yield return new InputError(NameField, "payee.idAndName", "Send either the payee's ID or its name, not both.");
         }
 
         if (otherAccountId is not null && (payeeId is not null || hasName))
         {
             yield return new InputError(
-                payeeId is null ? nameField : IdField,
+                payeeId is null ? NameField : IdField,
                 "payee.withOtherAccount",
                 "A transaction has either a payee or another Account, not both.");
         }

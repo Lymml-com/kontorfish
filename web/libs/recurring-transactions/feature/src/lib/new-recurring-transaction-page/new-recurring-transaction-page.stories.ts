@@ -79,7 +79,7 @@ export const SetUp = meta.story({
     await expect(loadedStore.create).toHaveBeenCalledExactlyOnceWith('1', {
       amount: -120000,
       title: 'Rent',
-      payee: 'Landlord',
+      payeeId: 'p-landlord',
       description: '',
       intervalCount: 1,
       intervalUnit: 'months',
@@ -103,7 +103,6 @@ export const SetUpTransfer = meta.story({
       '2',
       expect.objectContaining({
         amount: -5000,
-        payee: '',
         otherAccountId: '1',
       }),
     );

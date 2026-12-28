@@ -58,7 +58,7 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
             {
                 amount = -3_000,
                 title,
-                payee = "Gym",
+                payeeName = "Gym",
                 intervalCount,
                 intervalUnit = "months",
                 firstDate = nextWeek,

@@ -32,7 +32,7 @@ public sealed class RenamePayeeTests(SharedApp sharedApp)
                 Assert.Equal("Rewe", await PayeesApi.ReadAsync(browser, transaction, ct));
             }
 
-            Assert.Equal("Rewe", (await RecurringTransactionsApi.ReadAsync(browser, rule, ct)).GetProperty("payee").GetString());
+            Assert.Equal("Rewe", PayeesApi.NameIn(await RecurringTransactionsApi.ReadAsync(browser, rule, ct)));
             Assert.Equal("Edeka", await PayeesApi.ReadAsync(browser, other, ct));
             Assert.Equal(id, await PayeesApi.FindIdAsync(browser, "Rewe", ct));
             var suggested = await browser.GetFromJsonAsync<JsonElement>(new Uri("/api/payees", UriKind.Relative), ct);
