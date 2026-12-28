@@ -16,6 +16,8 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  GetPayeeOverviewParams,
+  GetPayeeOverviewResponse,
   GetPayeeResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
@@ -191,6 +193,22 @@ export class PayeesService {
       params: filteredParams,
     });
   }
+  getPayeeOverview<TData = GetPayeeOverviewResponse>(
+    payeeId: string,
+    params?: GetPayeeOverviewParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
+    return this.http.get<TData>(`/api/payees/${payeeId}/overview`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
 }
 
 export type RenamePayeeClientResult = NonNullable<void>;
@@ -198,3 +216,5 @@ export type GetPayeeClientResult = NonNullable<GetPayeeResponse>;
 export type MergePayeesClientResult = NonNullable<void>;
 export type ListPayeesWithMentionsClientResult =
   NonNullable<ListPayeesWithMentionsResponse>;
+export type GetPayeeOverviewClientResult =
+  NonNullable<GetPayeeOverviewResponse>;

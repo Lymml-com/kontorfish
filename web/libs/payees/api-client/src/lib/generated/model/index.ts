@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './getPayeeOverviewParams';
+export * from './getPayeeOverviewResponse';
 export * from './getPayeeResponse';
 export * from './inputError';
 export * from './inputErrorParams';
@@ -12,5 +14,6 @@ export * from './invalidInputProblem';
 export * from './listPayeesWithMentionsParams';
 export * from './listPayeesWithMentionsResponse';
 export * from './mergePayeesRequest';
+export * from './payeeTotal';
 export * from './payeeWithMentions';
 export * from './renamePayeeRequest';
