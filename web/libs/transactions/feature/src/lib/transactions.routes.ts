@@ -12,7 +12,7 @@ import { NewStartingBalancePage } from './new-starting-balance-page/new-starting
 import { NewTransactionPage } from './new-transaction-page/new-transaction-page';
 import { TransactionPage } from './transaction-page/transaction-page';
 
-// The pages share these stores, so that the page of an Account or a transaction shows what a form has saved. The route provides it, not a page:
+// The pages share these stores, so that an open page shows what a form has saved. The route provides them, not a page:
 // a component's own providers would win over the fake that a story or test provides.
 export const transactionsRoutes: Route[] = [
   {

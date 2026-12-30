@@ -247,6 +247,41 @@ describe('RecurringTransactionPageStore', () => {
       expect(store.busy()).toBe(false);
     });
 
+    it('keeps an open page that is already loading again, but drops that answer', async () => {
+      const { store, http, answer } = await setupLoaded();
+      store.reload();
+      TestBed.tick();
+      const early = http.expectOne(urlOf('r'));
+
+      await save(http);
+      TestBed.tick();
+
+      expect(early.cancelled).toBe(true);
+      expect(store.recurringTransaction()?.title).toBe('Rent');
+      expect(store.busy()).toBe(true);
+      await answer(flat);
+      expect(store.recurringTransaction()?.title).toBe('Flat');
+      expect(store.busy()).toBe(false);
+    });
+
+    it("doesn't bring back what it kept if the new state couldn't be loaded", async () => {
+      const { store, http, answer } = await setupLoaded();
+      store.reload();
+      await save(http);
+      TestBed.tick();
+      http
+        .expectOne(urlOf('r'))
+        .flush(null, { status: 500, statusText: 'Oops' });
+      await stable();
+      expect(store.status()).toBe('failed');
+      expect(store.recurringTransaction()).toBeUndefined();
+
+      store.reload();
+      expect(store.recurringTransaction()).toBeUndefined();
+      await answer(flat);
+      expect(store.recurringTransaction()?.title).toBe('Flat');
+    });
+
     it('drops an answer that may be from before', async () => {
       const { store, http, answer } = setup();
       store.load('r');

@@ -53,8 +53,6 @@ export interface EditedStartingBalanceView {
 /** Why the starting balance wasn't saved. `missing`: the Account has none any more. */
 export type StartingBalanceFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
-  /** Not from this form, but the errors of its store include them. */
-  | { reason: 'notDeleted' | 'maybeDeleted' }
   /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   /** It puts transactions before it. `start` is its day, such as `2026-12-01`. */
@@ -181,6 +179,9 @@ export class StartingBalanceForm {
   private message(
     error: Exclude<StartingBalanceFormError, BeforeStartView>,
   ): string {
+    if (error.reason === 'maybeSaved' && this.startingBalance()) {
+      return this.shared('changesMaybeSaved');
+    }
     if (error.reason !== 'invalidInput') {
       return this.t(`startingBalanceError.${error.reason}`);
     }

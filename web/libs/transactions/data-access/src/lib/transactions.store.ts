@@ -1,9 +1,8 @@
 import { computed } from '@angular/core';
 import {
-  choicesInCurrencyOf,
+  choicesForSaved,
   currentValueOf,
-  injectRenderedAddress,
-  loadTimeoutMs,
+  injectLoadOptions,
   refreshingPayees,
   saveTimeoutMs,
   UnknownPayeeError,
@@ -53,17 +52,9 @@ export const TransactionsStore = signalStore(
   }),
   withAccountChoice(),
   withTransactionSaving<DeletesOtherSideError | UnknownPayeeError>(),
-  withProps(({ _payeesParams }) => {
-    const atRenderedAddress = injectRenderedAddress();
-    return {
-      _payees: listPayeesResource(_payeesParams, {
-        request: (request) => ({
-          ...atRenderedAddress(request),
-          timeout: loadTimeoutMs,
-        }),
-      }),
-    };
-  }),
+  withProps(({ _payeesParams }) => ({
+    _payees: listPayeesResource(_payeesParams, injectLoadOptions()),
+  })),
   withComputed(({ _payees }) => ({
     /**
      * The payees in the Workspace of the form's Accounts, most recently used first. `null` while they load
@@ -114,19 +105,9 @@ export const TransactionsStore = signalStore(
      * The Accounts that a saved transaction and, if it is a transfer, its other side can belong to: those with its
      * currency.
      */
-    accountsFor: ({
-      account,
-      otherAccount,
-    }: Pick<ShownTransaction, 'account' | 'otherAccount'>): AccountChoice[] => {
-      const choices = choicesInCurrencyOf(account, store.formAccounts());
-      // Without the other side's own, the form couldn't show it, and saving would end the transfer.
-      return otherAccount
-        ? choicesInCurrencyOf(
-            { ...otherAccount, currency: account.currency },
-            choices,
-          )
-        : choices;
-    },
+    accountsFor: (
+      saved: Pick<ShownTransaction, 'account' | 'otherAccount'>,
+    ): AccountChoice[] => choicesForSaved(saved, store.formAccounts()),
     /** Resolves to whether the changes were saved. */
     edit: (id: string, changes: TransactionChanges): Promise<boolean> =>
       store._save(

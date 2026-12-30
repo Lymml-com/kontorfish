@@ -20,7 +20,7 @@ import { recurringTransactionsTranslations } from '../translations/recurring-tra
         t('goToRecurringTransactions')
       }}</a>
     } @else {
-      <h2>{{ t('recurringTransaction') }}</h2>
+      <h2>{{ shared('recurringTransaction') }}</h2>
       @if (status() === 'failed') {
         <p class="error" role="alert">
           {{ t('recurringTransactionLoadFailed') }}

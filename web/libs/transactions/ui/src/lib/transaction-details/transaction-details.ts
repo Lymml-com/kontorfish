@@ -46,11 +46,13 @@ export interface TransactionDetailsView {
   selector: 'kf-transaction-details',
   imports: [RouterLink],
   templateUrl: './transaction-details.html',
-  styleUrl: './transaction-details.scss',
+  styleUrl: '../../../../../shared/ui/src/lib/details/details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TransactionDetails {
-  readonly transaction = input.required<TransactionDetailsView>();
+export class TransactionDetails<
+  View extends TransactionDetailsView = TransactionDetailsView,
+> {
+  readonly transaction = input.required<View>();
   /** A transaction after this day is marked as upcoming. `null` if it isn't known. */
   readonly today = input.required<string | null>();
   readonly format = input.required<MoneyFormat>();
@@ -63,8 +65,8 @@ export class TransactionDetails {
   readonly busy = input(false);
   /** The User wants to edit it. */
   readonly edit = output();
-  /** The User has confirmed it. */
-  readonly deleted = output();
+  /** The User has confirmed it, for the state that they were asked about. */
+  readonly deleted = output<View>();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -86,7 +88,7 @@ export class TransactionDetails {
     return today !== null && this.transaction().date > today;
   });
 
-  // Until the app runs in the browser, the server-rendered button does nothing.
+  // Until the app runs in the browser, the server-rendered buttons do nothing.
   protected readonly interactive = signal(false);
 
   constructor() {
@@ -99,13 +101,13 @@ export class TransactionDetails {
 
   protected async askToDelete(): Promise<void> {
     if (this.busy()) return;
-    const { title } = this.transaction();
+    const asked = this.transaction();
     const confirmed = await this.confirm({
-      question: this.t('deleteQuestion', { title }),
+      question: this.t('deleteQuestion', { title: asked.title }),
       explanation: [this.deletionExplanation()],
       confirmLabel: this.t('delete'),
     });
-    if (confirmed) this.deleted.emit();
+    if (confirmed) this.deleted.emit(asked);
   }
 
   private deletionExplanation(): string {

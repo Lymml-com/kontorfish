@@ -184,7 +184,11 @@ export const Delete = meta.story({
       await screen.findByRole('button', { name: 'Delete' }),
     );
 
-    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(args.deleted).toHaveBeenCalledExactlyOnceWith(
+        args.recurringTransaction,
+      ),
+    );
     await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });

@@ -16,7 +16,7 @@ export type StartingBalanceCorrection = Omit<
   'timeZone'
 >;
 
-/** The forms to add and correct an Account's starting balance. Its page is `TransactionPageStore`'s, which also deletes it. */
+/** The forms to add and correct an Account's starting balance. `TransactionPageStore` shows and deletes it. */
 export const StartingBalanceStore = signalStore(
   withAccountChoice(),
   withTransactionSaving(),

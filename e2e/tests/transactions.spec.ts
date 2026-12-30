@@ -222,7 +222,7 @@ test('a User is told that a transaction does not exist', async ({ page, browser 
     expect(response?.status()).toBe(404);
     await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
   }
-  // Where the form for editing used to be.
+  // The form for editing is a dialog without an address.
   await rendered.goto(`${address}/transactions/${crypto.randomUUID()}/edit`);
   await expect(rendered.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await rendered.context().close();

@@ -210,7 +210,7 @@ test('a User changes a recurring transaction, which leaves its transactions alon
   await expect(page.getByText('Ended')).toBeVisible();
   await expect(page).toHaveURL(details);
   await expect(heading).toBeVisible();
-  // The form had an address of its own once.
+  // The form is a dialog without an address.
   expect((await page.goto(`${details}/edit`))?.status()).toBe(404);
 
   await page.goto(account);

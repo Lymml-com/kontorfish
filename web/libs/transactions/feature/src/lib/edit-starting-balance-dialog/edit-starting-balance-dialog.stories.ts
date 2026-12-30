@@ -1,3 +1,9 @@
+import {
+  clickOutside,
+  dialogsClosed,
+  openDialog,
+  pressEscape,
+} from '#storybook/dialogs';
 import preview from '#storybook/preview';
 import {
   ActivatedRoute,
@@ -21,7 +27,7 @@ import {
 } from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, fireEvent, fn, screen, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { TransactionPage } from '../transaction-page/transaction-page';
 
 const opening: OpeningTransaction = {
@@ -43,21 +49,6 @@ const opening: OpeningTransaction = {
 /** What the page loads, and what it sent to save. Both are set anew for each story. */
 let current: OpeningTransaction;
 const sent = fn();
-
-/** Presses the button to correct it and returns it with the dialog. */
-async function open({
-  canvas,
-  userEvent,
-}: Pick<StoryContext, 'canvas' | 'userEvent'>) {
-  const name = 'Correct starting balance';
-  const button = await canvas.findByRole('button', { name });
-  await userEvent.click(button);
-  const dialog = await screen.findByRole('dialog', { name });
-  return { button, dialog, form: within(dialog) };
-}
-
-const closed = () =>
-  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
 const params = { transactionId: 'a' };
 
@@ -121,7 +112,10 @@ export const SavedFromApi = meta.story({
   },
   play: async (context) => {
     const { canvas, userEvent } = context;
-    const { button, dialog, form } = await open(context);
+    const { button, dialog, form } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
     await expect(dialog).toHaveAccessibleDescription('Wallet');
     const amount = form.getByLabelText('Amount');
     await expect(amount).toHaveValue('100.00');
@@ -131,7 +125,7 @@ export const SavedFromApi = meta.story({
     await userEvent.type(amount, '-50');
     await userEvent.click(form.getByRole('button', { name: 'Save' }));
 
-    await closed();
+    await dialogsClosed();
     await expect(await canvas.findByText(/^-€\s50\.00$/)).toBeVisible();
     await expect(sent).toHaveBeenCalledExactlyOnceWith(
       '1',
@@ -148,18 +142,21 @@ export const SavedFromApi = meta.story({
 export const AsksBeforeDiscarding = meta.story({
   play: async (context) => {
     const { userEvent } = context;
-    const cancel = (form: Awaited<ReturnType<typeof open>>['form']) =>
+    const cancel = (form: Awaited<ReturnType<typeof openDialog>>['form']) =>
       userEvent.click(form.getByRole('button', { name: 'Cancel' }));
-    const { button, form: unchanged } = await open(context);
+    const { button, form: unchanged } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
     await cancel(unchanged);
-    await closed();
+    await dialogsClosed();
     await expect(button).toHaveFocus();
 
     for (const [label, value] of [
       ['Amount', '20'],
       ['Date', '2026-11-30'],
     ]) {
-      const { form } = await open(context);
+      const { form } = await openDialog(context, 'Correct starting balance');
       const field = form.getByLabelText(label);
       await userEvent.clear(field);
       await userEvent.type(field, value);
@@ -178,7 +175,7 @@ export const AsksBeforeDiscarding = meta.story({
 
       await cancel(form);
       await answer('Discard');
-      await closed();
+      await dialogsClosed();
     }
   },
 });
@@ -195,7 +192,10 @@ export const ChangedMeanwhileFromApi = meta.story({
   },
   play: async (context) => {
     const { canvas, userEvent } = context;
-    const { button, form } = await open(context);
+    const { button, form } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
     const amount = form.getByLabelText('Amount');
     await userEvent.clear(amount);
     await userEvent.type(amount, '50');
@@ -210,11 +210,14 @@ export const ChangedMeanwhileFromApi = meta.story({
     await userEvent.click(
       await screen.findByRole('button', { name: 'Discard' }),
     );
-    await closed();
+    await dialogsClosed();
     await expect(await canvas.findByText(/^€\s700\.00$/)).toBeVisible();
     await expect(button).toHaveFocus();
 
-    const { form: again } = await open(context);
+    const { form: again } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
     await expect(again.queryByRole('alert')).toBeNull();
     await expect(again.getByLabelText('Amount')).toHaveValue('700.00');
   },
@@ -251,7 +254,10 @@ export const QuestionOnTopFromApi = meta.story({
   },
   play: async (context) => {
     const { userEvent } = context;
-    const { button, dialog, form } = await open(context);
+    const { button, dialog, form } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
     const date = form.getByLabelText('Date');
     await userEvent.clear(date);
     await userEvent.type(date, '2026-12-05');
@@ -260,11 +266,7 @@ export const QuestionOnTopFromApi = meta.story({
 
     await userEvent.click(save);
     await screen.findByRole('dialog', { name });
-    // The CDK reads the `keyCode`.
-    await fireEvent.keyDown(document.activeElement ?? document.body, {
-      key: 'Escape',
-      keyCode: 27,
-    });
+    await pressEscape();
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name })).toBeNull(),
     );
@@ -276,10 +278,69 @@ export const QuestionOnTopFromApi = meta.story({
     await userEvent.click(
       await screen.findByRole('button', { name: 'Save anyway' }),
     );
-    await closed();
+    await dialogsClosed();
     await expect(sent).toHaveBeenLastCalledWith(
       expect.objectContaining({ date: '2026-12-05', acceptBeforeStart: true }),
     );
     await expect(button).toHaveFocus();
+  },
+});
+
+/** Once the dialog is closed, the page shows whether it was saved. */
+export const MaybeSavedFromApi = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.put('*/api/accounts/:accountId/starting-balance', () => {
+        current = { ...opening, amount: 70000, version: 8 };
+        return HttpResponse.error();
+      }),
+    );
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { button, form } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    await expect(await form.findByRole('alert')).toHaveTextContent(
+      'your changes may have been saved or not. Cancel to see the current state.',
+    );
+
+    await userEvent.click(form.getByRole('button', { name: 'Cancel' }));
+
+    await dialogsClosed();
+    await expect(await canvas.findByText(/^€\s700\.00$/)).toBeVisible();
+    await expect(button).toHaveFocus();
+  },
+});
+
+export const StaysOpenWhileSavingFromApi = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.put('*/api/accounts/:accountId/starting-balance', async () => {
+        sent();
+        await delay('infinite');
+      }),
+    );
+  },
+  play: async (context) => {
+    const { userEvent } = context;
+    const { dialog, form } = await openDialog(
+      context,
+      'Correct starting balance',
+    );
+    await userEvent.type(form.getByLabelText('Amount'), '1');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    const cancel = form.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(cancel);
+    await pressEscape();
+    await clickOutside();
+
+    await expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+    await expect(dialog).toBeVisible();
   },
 });

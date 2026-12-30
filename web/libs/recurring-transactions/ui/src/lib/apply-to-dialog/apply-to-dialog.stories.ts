@@ -1,8 +1,9 @@
+import { clickOutside, dialogsClosed, pressEscape } from '#storybook/dialogs';
 import preview from '#storybook/preview';
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, StoryContext } from '@storybook/angular-vite';
-import { expect, fireEvent, fn, screen, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 import { ApplyToChoice, injectAskApplyTo } from './apply-to-dialog';
 
@@ -47,16 +48,6 @@ const meta = preview.meta({
   args: { chosen: fn() },
 });
 
-/** The CDK reads the `keyCode`, which `userEvent` leaves at 0 for this key. */
-const pressEscape = () =>
-  fireEvent.keyDown(document.activeElement ?? document.body, {
-    key: 'Escape',
-    keyCode: 27,
-  });
-
-const closed = () =>
-  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
 export const Choices = meta.story({
   decorators: [providers('en')],
   play: async ({ args, canvas, userEvent }) => {
@@ -77,7 +68,7 @@ export const Choices = meta.story({
       );
 
       await userEvent.click(screen.getByRole('button', { name }));
-      await closed();
+      await dialogsClosed();
       await expect(args.chosen).toHaveBeenLastCalledWith(choice);
       await expect(ask).toHaveFocus();
     }
@@ -113,7 +104,7 @@ const accountChangesIn = (language: 'en' | 'de') => ({
       expect.stringContaining(description),
     );
     await pressEscape();
-    await closed();
+    await dialogsClosed();
   },
 });
 
@@ -144,7 +135,7 @@ export const Keyboard = meta.story({
     await expect(cancel).toHaveFocus();
 
     await pressEscape();
-    await closed();
+    await dialogsClosed();
     await expect(args.chosen).toHaveBeenLastCalledWith(undefined);
     await expect(ask).toHaveFocus();
 
@@ -156,7 +147,7 @@ export const Keyboard = meta.story({
     );
     await userEvent.tab();
     await userEvent.keyboard('{Enter}');
-    await closed();
+    await dialogsClosed();
     await expect(args.chosen).toHaveBeenLastCalledWith('all');
   },
 });
@@ -168,10 +159,9 @@ export const ClickOutside = meta.story({
       canvas.getByRole('button', { name: 'Ask about many' }),
     );
     await screen.findByRole('dialog');
-    const backdrop = document.querySelector('.cdk-overlay-backdrop');
-    await userEvent.click(backdrop as Element);
+    await clickOutside();
 
-    await closed();
+    await dialogsClosed();
     await expect(args.chosen).toHaveBeenLastCalledWith(undefined);
   },
 });
@@ -192,6 +182,6 @@ export const OneTransactionInGerman = meta.story({
       await expect(screen.getByRole('button', { name })).toBeVisible();
     }
     await pressEscape();
-    await closed();
+    await dialogsClosed();
   },
 });

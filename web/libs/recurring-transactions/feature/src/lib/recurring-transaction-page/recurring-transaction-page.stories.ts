@@ -7,7 +7,6 @@ import {
 } from '@angular/router';
 import { getGetRecurringTransactionMockHandler404 } from '@kontorfish/recurring-transactions/api-client/mocks';
 import {
-  DeletionError,
   RecurringTransactionListStore,
   RecurringTransactionPageStore,
   RecurringTransactionsStore,
@@ -15,6 +14,7 @@ import {
 } from '@kontorfish/recurring-transactions/data-access';
 import { recurringTransactionsTranslations } from '@kontorfish/recurring-transactions/ui';
 import {
+  DeletionError,
   FORMAT_LANGUAGE,
   LoadStatus,
   provideApi,
@@ -119,6 +119,34 @@ export const Loaded = meta.story({
 
     await waitFor(() =>
       expect(loadedStore.delete).toHaveBeenCalledExactlyOnceWith(rent),
+    );
+  },
+});
+
+const shown = signal<ShownRecurringTransaction>(rent);
+const changingStore = {
+  ...fakeStore('loaded'),
+  recurringTransaction: shown.asReadonly(),
+};
+
+/** A newer state appears while the question is open, which is about the older one. */
+export const ChangedWhileAsked = meta.story({
+  decorators: [withFakeStore(changingStore)],
+  beforeEach: () => shown.set(rent),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete recurring transaction' }),
+    );
+    const confirm = await screen.findByRole('button', { name: 'Delete' });
+    shown.set({ ...rent, title: 'Flat', version: 8 });
+    await expect(
+      await canvas.findByRole('heading', { name: 'Flat', hidden: true }),
+    ).toBeVisible();
+
+    await userEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(changingStore.delete).toHaveBeenCalledExactlyOnceWith(rent),
     );
   },
 });

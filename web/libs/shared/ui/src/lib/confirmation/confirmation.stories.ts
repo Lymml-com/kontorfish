@@ -1,7 +1,8 @@
+import { clickOutside, dialogsClosed, pressEscape } from '#storybook/dialogs';
 import preview from '#storybook/preview';
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fireEvent, fn, screen, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor } from 'storybook/test';
 import { sharedTranslations } from '../translations/shared.translations';
 import { provideTranslations } from '../translations/translations';
 import { injectConfirm } from './confirmation';
@@ -41,9 +42,6 @@ const meta = preview.meta({
   args: { answered: fn() },
 });
 
-const closed = () =>
-  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
 export const Confirmed = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     const open = canvas.getByRole('button', { name: 'Delete Coffee' });
@@ -59,7 +57,7 @@ export const Confirmed = meta.story({
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
-    await closed();
+    await dialogsClosed();
     await expect(args.answered).toHaveBeenCalledExactlyOnceWith(true);
     await expect(open).toHaveFocus();
   },
@@ -72,7 +70,7 @@ export const Cancelled = meta.story({
       await screen.findByRole('button', { name: 'Go back' }),
     );
 
-    await closed();
+    await dialogsClosed();
     await expect(args.answered).toHaveBeenCalledExactlyOnceWith(false);
   },
 });
@@ -90,10 +88,9 @@ export const Keyboard = meta.story({
     await userEvent.tab();
     await expect(cancel).toHaveFocus();
 
-    // The CDK reads the `keyCode`, which `userEvent` leaves at 0 for this key.
-    await fireEvent.keyDown(cancel, { key: 'Escape', keyCode: 27 });
+    await pressEscape();
 
-    await closed();
+    await dialogsClosed();
     await expect(args.answered).toHaveBeenCalledExactlyOnceWith(false);
     await expect(open).toHaveFocus();
   },
@@ -104,10 +101,9 @@ export const ClickOutside = meta.story({
     const open = canvas.getByRole('button', { name: 'Delete Coffee' });
     await userEvent.click(open);
     await screen.findByRole('dialog');
-    const backdrop = document.querySelector('.cdk-overlay-backdrop');
-    await userEvent.click(backdrop as Element);
+    await clickOutside();
 
-    await closed();
+    await dialogsClosed();
     await expect(args.answered).toHaveBeenCalledExactlyOnceWith(false);
     await expect(open).toHaveFocus();
   },

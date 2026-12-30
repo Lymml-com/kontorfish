@@ -1,9 +1,8 @@
 import { computed } from '@angular/core';
 import {
   currentValueOf,
-  injectRenderedAddress,
+  injectLoadOptions,
   LoadStatus,
-  loadTimeoutMs,
   statusOf,
 } from '@kontorfish/shared/data-access';
 import {
@@ -31,17 +30,9 @@ export function withAccountChoice() {
       // A new object is a new request.
       _accountsParams: undefined as ListAccountsParams | undefined,
     }),
-    withProps(({ _accountsParams }) => {
-      const atRenderedAddress = injectRenderedAddress();
-      return {
-        _accounts: listAccountsResource(_accountsParams, {
-          request: (request) => ({
-            ...atRenderedAddress(request),
-            timeout: loadTimeoutMs,
-          }),
-        }),
-      };
-    }),
+    withProps(({ _accountsParams }) => ({
+      _accounts: listAccountsResource(_accountsParams, injectLoadOptions()),
+    })),
     withComputed(({ _accounts, _formAccountId }) => {
       const formAccounts = computed(
         (): AccountChoice[] => currentValueOf(_accounts)?.accounts ?? [],

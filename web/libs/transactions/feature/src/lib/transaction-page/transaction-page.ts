@@ -42,7 +42,7 @@ import { accountAddress } from '../page';
           [error]="store.deletionError()"
           [busy]="store.busy()"
           (edit)="edit(transaction)"
-          (deleted)="delete(transaction)"
+          (deleted)="delete($event)"
         />
       } @else {
         <kf-transaction-details
@@ -53,7 +53,7 @@ import { accountAddress } from '../page';
           [error]="store.deletionError()"
           [busy]="store.busy()"
           (edit)="edit(transaction)"
-          (deleted)="delete(transaction)"
+          (deleted)="delete($event)"
         />
       }
     } @else {

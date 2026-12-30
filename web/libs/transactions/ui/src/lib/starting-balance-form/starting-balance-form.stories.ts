@@ -180,8 +180,6 @@ export const Failed = meta.story({
       { reason: 'notSaved' },
       { reason: 'maybeSaved' },
       { reason: 'missing' },
-      { reason: 'notDeleted' },
-      { reason: 'maybeDeleted' },
       { reason: 'outdated' },
     ],
   },
@@ -190,12 +188,19 @@ export const Failed = meta.story({
       canvas.getAllByRole('listitem').map((item) => item.textContent?.trim()),
     ).toEqual([
       "The starting balance couldn't be saved. Check your connection and try again.",
-      "Kontorfish got no answer, so the starting balance may have been saved or not. Check the Account's transactions before you try again.",
+      'Kontorfish got no answer, so your changes may have been saved or not. Cancel to see the current state.',
       "Your changes couldn't be saved, because this Account has no starting balance any more.",
-      "The starting balance couldn't be deleted. Check your connection and try again.",
-      'Kontorfish got no answer, so the starting balance may have been deleted or not. Try again.',
       'The starting balance has been changed in the meantime, so nothing was saved. Cancel to see its current state.',
     ]);
+  },
+});
+
+export const NewMaybeSaved = meta.story({
+  args: { errors: [{ reason: 'maybeSaved' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "the starting balance may have been saved or not. Check the Account's transactions before you try again.",
+    );
   },
 });
 

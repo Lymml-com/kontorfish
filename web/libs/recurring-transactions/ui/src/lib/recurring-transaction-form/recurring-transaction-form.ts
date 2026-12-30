@@ -76,8 +76,6 @@ export interface EditedRecurringTransactionView {
 /** Why the recurring transaction wasn't saved. */
 export type RecurringTransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
-  /** Not from this form, but the errors of its store include them. */
-  | { reason: 'notDeleted' | 'maybeDeleted' }
   /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   | UnknownPayeeView
@@ -243,6 +241,9 @@ export class RecurringTransactionForm {
   private message(
     error: Exclude<RecurringTransactionFormError, UnknownPayeeView>,
   ): string {
+    if (error.reason === 'maybeSaved' && this.recurringTransaction()) {
+      return this.shared('changesMaybeSaved');
+    }
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();

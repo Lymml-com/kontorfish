@@ -79,8 +79,6 @@ export interface TransactionOriginView {
 /** Why the transaction wasn't saved. */
 export type TransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
-  /** Not from this form, but the errors of a store that can also delete include them. */
-  | { reason: 'notDeleted' | 'maybeDeleted' }
   /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
@@ -330,6 +328,9 @@ export class TransactionForm {
   private message(
     error: Exclude<TransactionFormError, WarningView | UnknownPayeeView>,
   ): string {
+    if (error.reason === 'maybeSaved' && this.transaction()) {
+      return this.shared('changesMaybeSaved');
+    }
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();

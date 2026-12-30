@@ -4,7 +4,11 @@ import {
   ListRecurringTransactionsParams,
   listRecurringTransactionsResource,
 } from '@kontorfish/recurring-transactions/api-client';
-import { currentValueOf, statusOf } from '@kontorfish/shared/data-access';
+import {
+  currentValueOf,
+  injectLoadOptions,
+  statusOf,
+} from '@kontorfish/shared/data-access';
 import {
   patchState,
   signalStore,
@@ -13,7 +17,7 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { injectLoadOptions, withoutMissing } from './loading';
+import { withoutMissing } from './loading';
 
 export type RecurringTransaction = ListedRecurringTransaction;
 

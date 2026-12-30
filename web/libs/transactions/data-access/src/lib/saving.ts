@@ -1,10 +1,10 @@
 import { inject } from '@angular/core';
 import {
+  EditError,
   editErrorsOf as sharedEditErrorsOf,
   injectInTimeZone,
   readInputErrors,
   saveErrorsOf as sharedSaveErrorsOf,
-  SavingError,
   withSaving,
 } from '@kontorfish/shared/data-access';
 import { TransactionsService } from '@kontorfish/transactions/api-client';
@@ -22,7 +22,7 @@ import { TransactionPageStore } from './transaction-page.store';
  * `acceptBeforeStart` saves it anyway. `start` is the day the Account starts, such as `2026-12-01`, and `account` its name if it
  * is a transfer, which can be before the start of either Account.
  */
-interface BeforeStartError {
+export interface BeforeStartError {
   reason: 'beforeStart';
   start: string;
   account?: string;
@@ -38,15 +38,12 @@ export interface DeletesOtherSideError {
 }
 
 /** Why a transaction or starting balance wasn't saved. */
-export type TransactionsError = SavingError | BeforeStartError;
+export type TransactionsError = EditError | BeforeStartError;
 
 /** The same for a transaction that can be one side of a transfer already. */
 export type TransactionEditError = TransactionsError | DeletesOtherSideError;
 
-/**
- * Saving for a form, which loads the page of an Account or a transaction again if one is shown. `OwnError` is what else can be in
- * the way.
- */
+/** Saving for a form, which also loads an open page again. `OwnError` is what else can be in the way. */
 export function withTransactionSaving<OwnError = never>() {
   return signalStoreFeature(
     withProps(() => ({
