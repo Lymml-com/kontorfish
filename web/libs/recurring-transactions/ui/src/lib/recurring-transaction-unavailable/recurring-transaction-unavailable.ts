@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
-/** Stands in for the form for editing a recurring transaction, and says why there is nothing to see. */
+/** Stands in for a recurring transaction's page or form, and says why there is nothing to see. */
 @Component({
   selector: 'kf-recurring-transaction-unavailable',
   imports: [RouterLink],
@@ -20,7 +20,7 @@ import { recurringTransactionsTranslations } from '../translations/recurring-tra
         t('goToRecurringTransactions')
       }}</a>
     } @else {
-      <h2>{{ t('editRecurringTransaction') }}</h2>
+      <h2>{{ t('recurringTransaction') }}</h2>
       @if (status() === 'failed') {
         <p class="error" role="alert">
           {{ t('recurringTransactionLoadFailed') }}
@@ -41,7 +41,7 @@ import { recurringTransactionsTranslations } from '../translations/recurring-tra
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecurringTransactionUnavailable {
-  /** Only `loaded` for the moment before the form is shown. */
+  /** Only `loaded` for the moment before it is shown. */
   readonly status = input.required<
     'loading' | 'missing' | 'failed' | 'loaded'
   >();

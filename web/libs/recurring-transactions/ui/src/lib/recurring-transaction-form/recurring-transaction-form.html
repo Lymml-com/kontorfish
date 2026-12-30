@@ -200,14 +200,4 @@
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
-  @if (recurringTransaction()) {
-    <button
-      type="button"
-      [disabled]="!interactive()"
-      [attr.aria-disabled]="saving() || null"
-      (click)="askToDelete()"
-    >
-      {{ t('deleteRecurringTransaction') }}
-    </button>
-  }
 </form>

@@ -6,6 +6,8 @@ import {
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChosenPreferences } from '@kontorfish/shared/data-access';
+import { RecurringTransactionListStore } from './recurring-transaction-list.store';
+import { RecurringTransactionPageStore } from './recurring-transaction-page.store';
 import {
   NewRecurringTransaction,
   RecurringTransactionChanges,
@@ -31,7 +33,6 @@ const rent: NewRecurringTransaction = {
 const listedRent = { id: 'r', title: 'Rent', account: wallet };
 const openedUrl = `${origin}/api/recurring-transactions/r`;
 const editUrl = '/api/recurring-transactions/r';
-const deletionUrl = `${editUrl}?version=7`;
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 const yen = { id: '3', name: 'Yen', currency: 'JPY' };
 const openedRent = { id: 'r', title: 'Rent', account: wallet };
@@ -64,10 +65,13 @@ describe('RecurringTransactionsStore', () => {
           provide: ChosenPreferences,
           useValue: { value: { timeZone: 'America/New_York' } },
         },
+        RecurringTransactionListStore,
+        RecurringTransactionPageStore,
         RecurringTransactionsStore,
       ],
     });
     const store = TestBed.inject(RecurringTransactionsStore);
+    const list = TestBed.inject(RecurringTransactionListStore);
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
     const answerList = async (recurringTransactions: unknown[]) => {
@@ -77,40 +81,10 @@ describe('RecurringTransactionsStore', () => {
         .flush({ recurringTransactions });
       await stable();
     };
-    return { store, http, answerList };
+    return { store, list, http, answerList };
   }
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
-
-  it('loads the list each time, without the one before', async () => {
-    const { store, answerList } = setup();
-    expect(store.status()).toBe('loading');
-    store.load();
-    await answerList([listedRent]);
-    expect(store.status()).toBe('loaded');
-    expect(store.recurringTransactions()).toEqual([listedRent]);
-
-    store.unload();
-    store.load();
-    expect(store.status()).toBe('loading');
-    expect(store.recurringTransactions()).toEqual([]);
-    await answerList([]);
-    expect(store.status()).toBe('loaded');
-  });
-
-  it.each([404, 500])(
-    "says that the list couldn't be loaded after a %i",
-    async (status) => {
-      const { store, http } = setup();
-      store.load();
-      TestBed.tick();
-      http.expectOne(listUrl).flush(null, { status, statusText: 'Error' });
-      await stable();
-
-      expect(store.status()).toBe('failed');
-      expect(store.recurringTransactions()).toEqual([]);
-    },
-  );
 
   it('loads the Accounts for the form', async () => {
     const { store, http } = setup();
@@ -182,8 +156,8 @@ describe('RecurringTransactionsStore', () => {
   });
 
   it("sets one up with the User's time zone, and loads an open list again", async () => {
-    const { store, http, answerList } = setup();
-    store.load();
+    const { store, list, http, answerList } = setup();
+    list.load();
     await answerList([]);
 
     const created = store.create('1', rent);
@@ -198,7 +172,7 @@ describe('RecurringTransactionsStore', () => {
     expect(await created).toBe(true);
     expect(store.saving()).toBe(false);
     await answerList([listedRent]);
-    expect(store.recurringTransactions()).toEqual([listedRent]);
+    expect(list.recurringTransactions()).toEqual([listedRent]);
   });
 
   it("shows the API's reasons for rejecting one until the next attempt", async () => {
@@ -269,8 +243,8 @@ describe('RecurringTransactionsStore', () => {
   );
 
   it('says that it may have been saved if no answer comes, and loads an open list again', async () => {
-    const { store, http, answerList } = setup();
-    store.load();
+    const { store, list, http, answerList } = setup();
+    list.load();
     await answerList([]);
 
     const created = store.create('1', rent);
@@ -369,8 +343,8 @@ describe('RecurringTransactionsStore', () => {
     });
 
     it('saves the changes and loads an open list again', async () => {
-      const { store, http, answerList } = setup();
-      store.load();
+      const { store, list, http, answerList } = setup();
+      list.load();
       await answerList([listedRent]);
 
       const edited = store.edit('r', changes);
@@ -434,53 +408,6 @@ describe('RecurringTransactionsStore', () => {
       await open(context);
       expect(store.errors()).toEqual([]);
     });
-
-    it.each([
-      [204, 'No Content'],
-      [404, 'Not Found'],
-    ])(
-      'is gone after deleting it (%i), and an open list is loaded again',
-      async (status, statusText) => {
-        const { store, http, answerList } = setup();
-        store.load();
-        await answerList([listedRent]);
-
-        const deleted = store.delete('r', 7);
-        expect(store.saving()).toBe(true);
-        http
-          .expectOne({ method: 'DELETE', url: deletionUrl })
-          .flush(null, { status, statusText });
-
-        expect(await deleted).toBe(true);
-        expect(store.saving()).toBe(false);
-        expect(store.errors()).toEqual([]);
-        await answerList([]);
-        expect(store.recurringTransactions()).toEqual([]);
-      },
-    );
-
-    it("says why it wasn't deleted", async () => {
-      const { store, http } = setup();
-
-      const failed = store.delete('r', 7);
-      http
-        .expectOne(deletionUrl)
-        .flush(null, { status: 500, statusText: 'Internal Server Error' });
-      expect(await failed).toBe(false);
-      expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
-
-      const outdated = store.delete('r', 7);
-      http
-        .expectOne(deletionUrl)
-        .flush(null, { status: 409, statusText: 'Conflict' });
-      expect(await outdated).toBe(false);
-      expect(store.errors()).toEqual([{ reason: 'outdated' }]);
-
-      const unanswered = store.delete('r', 7);
-      http.expectOne(deletionUrl).error(new ProgressEvent('error'));
-      expect(await unanswered).toBe(false);
-      expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
-    });
   });
 });
 
@@ -497,7 +424,12 @@ describe('RecurringTransactionsStore against an API that never answers', () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(hangingFetch));
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withFetch()), RecurringTransactionsStore],
+      providers: [
+        provideHttpClient(withFetch()),
+        RecurringTransactionListStore,
+        RecurringTransactionPageStore,
+        RecurringTransactionsStore,
+      ],
     });
   });
 
@@ -508,16 +440,13 @@ describe('RecurringTransactionsStore against an API that never answers', () => {
 
   it('gives up loading after 5 seconds', async () => {
     const store = TestBed.inject(RecurringTransactionsStore);
-    store.load();
     store.openRecurringTransaction('r');
     TestBed.tick();
 
     await vi.advanceTimersByTimeAsync(4_999);
-    expect(store.status()).toBe('loading');
     expect(store.formStatus()).toBe('loading');
     expect(store.openedStatus()).toBe('loading');
     await vi.advanceTimersByTimeAsync(1);
-    expect(store.status()).toBe('failed');
     expect(store.formStatus()).toBe('failed');
     expect(store.openedStatus()).toBe('failed');
   });
@@ -534,12 +463,6 @@ describe('RecurringTransactionsStore against an API that never answers', () => {
       (store: InstanceType<typeof RecurringTransactionsStore>) =>
         store.edit('r', changes),
       'maybeSaved',
-    ],
-    [
-      'deleting one',
-      (store: InstanceType<typeof RecurringTransactionsStore>) =>
-        store.delete('r', 7),
-      'maybeDeleted',
     ],
   ])('gives up %s after 10 seconds', async (_what, send, reason) => {
     const store = TestBed.inject(RecurringTransactionsStore);

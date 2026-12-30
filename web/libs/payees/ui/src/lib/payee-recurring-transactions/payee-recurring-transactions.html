@@ -25,14 +25,9 @@
           @for (recurring of recurringTransactions(); track recurring.id) {
             <tr>
               <th scope="row">
-                <a
-                  [routerLink]="[
-                    '/recurring-transactions',
-                    recurring.id,
-                    'edit',
-                  ]"
-                  >{{ recurring.title }}</a
-                >
+                <a [routerLink]="['/recurring-transactions', recurring.id]">{{
+                  recurring.title
+                }}</a>
               </th>
               <td class="recurring__amount">{{ amount(recurring) }}</td>
               <td class="recurring__account">{{ recurring.account.name }}</td>

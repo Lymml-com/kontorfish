@@ -19,7 +19,6 @@ import {
   formatDay,
   formatMoney,
   formatUnsigned,
-  injectConfirm,
   injectInputErrorMessage,
   injectTranslate,
   IntervalUnit,
@@ -74,11 +73,12 @@ export interface EditedRecurringTransactionView {
   endDate: string | null;
 }
 
-/** Why the recurring transaction wasn't saved or deleted. */
+/** Why the recurring transaction wasn't saved. */
 export type RecurringTransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
+  /** Not from this form, but the errors of its store include them. */
   | { reason: 'notDeleted' | 'maybeDeleted' }
-  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   | UnknownPayeeView
   | ({ reason: 'invalidInput' } & InputErrorView);
@@ -98,7 +98,7 @@ interface Entered {
 /** Why the amount can't be read. */
 type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
-/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
+/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
   imports: [PayeeField, RouterLink],
@@ -122,12 +122,9 @@ export class RecurringTransactionForm {
   /** The page that cancelling leads to. */
   readonly returnTo = input.required<string>();
   readonly submitted = output<RecurringTransactionFormValue>();
-  /** The User has confirmed it. */
-  readonly deleted = output();
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
-  private readonly confirm = injectConfirm();
   private readonly inputErrorMessage = injectInputErrorMessage(
     recurringTransactionsTranslations,
   );
@@ -240,16 +237,6 @@ export class RecurringTransactionForm {
       endDate: endDate || null,
       ...others,
     });
-  }
-
-  protected async askToDelete(): Promise<void> {
-    if (this.saving()) return;
-    const confirmed = await this.confirm({
-      question: this.t('deleteQuestion', { title: this.initial().title }),
-      explanation: [this.t('deleteExplanation')],
-      confirmLabel: this.t('delete'),
-    });
-    if (confirmed) this.deleted.emit();
   }
 
   private message(

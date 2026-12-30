@@ -12,8 +12,7 @@ import {
   injectToday,
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
-
-const listAddress = '/recurring-transactions';
+import { listAddress } from '../page';
 
 @Component({
   selector: 'kf-new-recurring-transaction-page',
