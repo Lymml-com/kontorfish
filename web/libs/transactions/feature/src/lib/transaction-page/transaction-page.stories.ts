@@ -6,6 +6,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import {
+  DeletionError,
   FORMAT_LANGUAGE,
   LoadStatus,
   provideApi,
@@ -14,7 +15,6 @@ import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { getGetTransactionMockHandler404 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
-  DeletionError,
   OpeningTransaction,
   OrdinaryTransaction,
   ShownTransaction,
@@ -23,7 +23,11 @@ import {
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
-import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import {
+  applicationConfig,
+  moduleMetadata,
+  StoryContext,
+} from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
 import { expect, fn, screen, waitFor } from 'storybook/test';
@@ -157,6 +161,39 @@ export const StartingBalance = meta.story({
       expect(openingStore.delete).toHaveBeenCalledExactlyOnceWith(opening),
     );
   },
+});
+
+/** A newer state appears while the question is open, which is about the older one. */
+const changesWhileAsked = (transaction: ShownTransaction, name: string) => {
+  const shown = signal<ShownTransaction | undefined>(undefined);
+  const store = { ...fakeStore('loaded'), transaction: shown };
+  return {
+    decorators: [withFakeStore(store)],
+    beforeEach: () => shown.set(transaction),
+    play: async ({
+      canvas,
+      userEvent,
+    }: Pick<StoryContext, 'canvas' | 'userEvent'>) => {
+      await userEvent.click(canvas.getByRole('button', { name }));
+      const confirm = await screen.findByRole('button', { name: 'Delete' });
+      shown.set({ ...transaction, amount: 99900, version: 8 });
+      await expect(await canvas.findByText('€ 999.00')).toBeVisible();
+
+      await userEvent.click(confirm);
+
+      await waitFor(() =>
+        expect(store.delete).toHaveBeenCalledExactlyOnceWith(transaction),
+      );
+    },
+  };
+};
+
+export const ChangedWhileAsked = meta.story({
+  ...changesWhileAsked(coffee, 'Delete transaction'),
+});
+
+export const StartingBalanceChangedWhileAsked = meta.story({
+  ...changesWhileAsked(opening, 'Delete starting balance'),
 });
 
 const failedStore = fakeStore('failed');

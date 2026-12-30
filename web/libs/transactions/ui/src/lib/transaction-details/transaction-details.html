@@ -16,16 +16,12 @@
       <dd class="details__amount">{{ amount() }}</dd>
     </div>
     <div>
-      <dt>{{ t('type') }}</dt>
+      <dt>{{ shared('type') }}</dt>
       <dd>
         {{
-          t(
-            shown.otherAccount
-              ? 'transfer'
-              : shown.amount < 0
-                ? 'expense'
-                : 'income'
-          )
+          shown.otherAccount
+            ? shared('transfer')
+            : t(shown.amount < 0 ? 'expense' : 'income')
         }}
       </dd>
     </div>
@@ -53,7 +49,7 @@
           @if (shown.payee; as payee) {
             <a [routerLink]="['/payees', payee.id]">{{ payee.name }}</a>
           } @else {
-            {{ t('unknownPayee') }}
+            {{ shared('unknownPayee') }}
           }
         </dd>
       </div>
@@ -66,7 +62,7 @@
     }
     @if (shown.recurringTransaction; as recurring) {
       <div>
-        <dt>{{ t('recurringTransaction') }}</dt>
+        <dt>{{ shared('recurringTransaction') }}</dt>
         <dd>
           <a [routerLink]="['/recurring-transactions', recurring.id]">{{
             recurring.title

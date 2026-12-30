@@ -37,7 +37,7 @@ import { listAddress } from '../page';
         [error]="store.deletionError()"
         [busy]="store.busy()"
         (edit)="edit(recurringTransaction)"
-        (deleted)="delete(recurringTransaction)"
+        (deleted)="delete($event)"
       />
     } @else {
       <kf-recurring-transaction-unavailable

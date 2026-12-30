@@ -131,9 +131,8 @@ export const PayeesStore = signalStore(
     }),
   })),
   withComputed(({ errors, _attempt, _offer }) => {
-    // Without those of deleting, which Users can't do.
     const errorsOf = (attempt: 'rename' | 'merge') =>
-      _attempt() === attempt ? (errors() as EditError[]) : [];
+      _attempt() === attempt ? errors() : [];
     return {
       /** The merge to confirm, because the User asked for it or another payee has the new name. */
       offeredMerge: computed(() => _offer().merge),

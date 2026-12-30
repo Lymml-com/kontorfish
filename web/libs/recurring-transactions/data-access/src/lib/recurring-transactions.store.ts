@@ -11,15 +11,16 @@ import {
   RecurringTransactionsService,
 } from '@kontorfish/recurring-transactions/api-client';
 import {
-  choicesInCurrencyOf,
+  choicesForSaved,
   currentValueOf,
+  EditError,
   editErrorsOf,
   injectInTimeZone,
+  injectLoadOptions,
   readInputErrors,
   refreshingPayees,
   saveErrorsOf,
   saveTimeoutMs,
-  SavingError,
   statusOf,
   UnknownPayeeError,
   withSaving,
@@ -33,7 +34,7 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-import { injectLoadOptions, withoutMissing } from './loading';
+import { withoutMissing } from './loading';
 import { RecurringTransactionListStore } from './recurring-transaction-list.store';
 import {
   RecurringTransactionPageStore,
@@ -64,7 +65,7 @@ export interface ApplyToNeeded {
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
 /** Why a recurring transaction wasn't saved. */
-export type RecurringTransactionsError = SavingError | UnknownPayeeError;
+export type RecurringTransactionsError = EditError | UnknownPayeeError;
 
 /** The forms to set up a recurring transaction and to edit one. */
 export const RecurringTransactionsStore = signalStore(
@@ -138,22 +139,9 @@ export const RecurringTransactionsStore = signalStore(
           ),
         ),
       /** The Accounts that a saved one can belong to or make transfers with: those with its currency. */
-      accountsFor: ({
-        account,
-        otherAccount,
-      }: Pick<
-        ShownRecurringTransaction,
-        'account' | 'otherAccount'
-      >): AccountChoice[] => {
-        const choices = choicesInCurrencyOf(account, store.formAccounts());
-        // Without its other Account, the form couldn't show it, and saving would remove it.
-        return otherAccount
-          ? choicesInCurrencyOf(
-              { ...otherAccount, currency: account.currency },
-              choices,
-            )
-          : choices;
-      },
+      accountsFor: (
+        saved: Pick<ShownRecurringTransaction, 'account' | 'otherAccount'>,
+      ): AccountChoice[] => choicesForSaved(saved, store.formAccounts()),
       /** Resolves to whether the changes were saved, or to what has to be chosen first, which is no error. */
       edit: async (
         id: string,

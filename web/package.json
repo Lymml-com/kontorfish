@@ -20,6 +20,7 @@
   },
   "private": true,
   "imports": {
+    "#storybook/dialogs": "./storybook/.storybook/dialogs.ts",
     "#storybook/preview": "./storybook/.storybook/preview.ts"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { dialogsClosed, openDialog, pressEscape } from '#storybook/dialogs';
 import preview from '#storybook/preview';
 import { signal } from '@angular/core';
 import {
@@ -12,7 +13,6 @@ import {
 } from '@kontorfish/recurring-transactions/api-client/mocks';
 import {
   ApplyToNeeded,
-  DeletionError,
   RecurringTransactionListStore,
   RecurringTransactionPageStore,
   RecurringTransactionsError,
@@ -21,6 +21,7 @@ import {
 } from '@kontorfish/recurring-transactions/data-access';
 import { recurringTransactionsTranslations } from '@kontorfish/recurring-transactions/ui';
 import {
+  DeletionError,
   FORMAT_LANGUAGE,
   LoadStatus,
   provideApi,
@@ -33,15 +34,7 @@ import {
 } from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import {
-  expect,
-  fireEvent,
-  fn,
-  screen,
-  userEvent,
-  waitFor,
-  within,
-} from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { RecurringTransactionPage } from '../recurring-transaction-page/recurring-transaction-page';
 
 const rent: ShownRecurringTransaction = {
@@ -106,27 +99,6 @@ const withRealStore = moduleMetadata({
 
 const name = 'Edit recurring transaction';
 
-/** Presses the button to edit and returns it with the dialog. */
-async function open({
-  canvas,
-  userEvent,
-}: Pick<StoryContext, 'canvas' | 'userEvent'>) {
-  const button = await canvas.findByRole('button', { name });
-  await userEvent.click(button);
-  const dialog = await screen.findByRole('dialog', { name });
-  return { button, dialog, form: within(dialog) };
-}
-
-/** The CDK reads the `keyCode`, which `userEvent` leaves at 0 for this key. */
-const pressEscape = () =>
-  fireEvent.keyDown(document.activeElement ?? document.body, {
-    key: 'Escape',
-    keyCode: 27,
-  });
-
-const closed = () =>
-  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
 const discard = async () =>
   userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
 
@@ -171,7 +143,7 @@ export const Edit = meta.story({
   decorators: [withFakeStore(editedStore)],
   play: async (context) => {
     const { userEvent } = context;
-    const { dialog, form } = await open(context);
+    const { dialog, form } = await openDialog(context, name);
     await expect(editedStore.openForm).toHaveBeenCalledOnce();
     await expect(dialog).toHaveAccessibleDescription('Rent');
     await expect(dialog).toHaveFocus();
@@ -209,7 +181,7 @@ export const AsksWhichTransactions = meta.story({
     askingStore.edit.mockReset();
     askingStore.edit.mockResolvedValue({ transactionCount: 3 });
     const { userEvent } = context;
-    const { button, dialog, form } = await open(context);
+    const { button, dialog, form } = await openDialog(context, name);
     const title = form.getByLabelText('Title');
     await userEvent.clear(title);
     await userEvent.type(title, 'Flat');
@@ -240,7 +212,7 @@ export const AsksWhichTransactions = meta.story({
     await userEvent.click(save);
     askingStore.edit.mockResolvedValue(true);
     await userEvent.click(await screen.findByRole('button', { name: 'All' }));
-    await closed();
+    await dialogsClosed();
     await expect(askingStore.edit).toHaveBeenCalledTimes(4);
     await expect(askingStore.edit).toHaveBeenLastCalledWith(
       'r',
@@ -260,7 +232,7 @@ export const AsksWithNewAccount = meta.story({
   decorators: [withFakeStore(toAccountStore)],
   play: async (context) => {
     const { userEvent } = context;
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     toAccountStore.edit.mockReset();
     toAccountStore.edit.mockResolvedValue(false);
     toAccountStore.edit.mockResolvedValueOnce({ transactionCount: 3 });
@@ -294,7 +266,7 @@ export const AsksWithRemovedAccount = meta.story({
   ],
   play: async (context) => {
     const { userEvent } = context;
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     fromAccountStore.edit.mockReset();
     fromAccountStore.edit.mockResolvedValue({ transactionCount: 3 });
     const save = form.getByRole('button', { name: 'Save' });
@@ -320,7 +292,7 @@ export const PickAnotherPayee = meta.story({
   decorators: [withFakeStore(otherPayeeStore)],
   play: async (context) => {
     const { userEvent } = context;
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     await userEvent.click(form.getByLabelText('Payee'));
     await userEvent.click(form.getByRole('option', { name: 'Rewe' }));
     await userEvent.click(form.getByRole('button', { name: 'Save' }));
@@ -337,7 +309,7 @@ const failedStore = fakeStore('failed');
 export const Failed = meta.story({
   decorators: [withFakeStore(failedStore)],
   play: async (context) => {
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     await expect(form.getByRole('alert')).toHaveTextContent(
       "The form couldn't be loaded.",
     );
@@ -349,7 +321,7 @@ export const Failed = meta.story({
     await expect(failedStore.openForm).toHaveBeenCalledOnce();
     await context.userEvent.click(form.getByRole('button', { name: 'Cancel' }));
 
-    await closed();
+    await dialogsClosed();
   },
 });
 
@@ -360,17 +332,17 @@ export const ClosedWithoutChanges = meta.story({
       pressEscape,
       () => userEvent.click(screen.getByRole('button', { name: 'Cancel' })),
     ]) {
-      const { button } = await open(context);
+      const { button } = await openDialog(context, name);
 
       await close();
 
-      await closed();
+      await dialogsClosed();
       await expect(button).toHaveFocus();
     }
   },
 });
 
-type Form = Awaited<ReturnType<typeof open>>['form'];
+type Form = Awaited<ReturnType<typeof openDialog>>['form'];
 
 /** Closing asks after a change in any of them. */
 export const EveryFieldCounts = meta.story({
@@ -393,13 +365,13 @@ export const EveryFieldCounts = meta.story({
       (form) => userEvent.type(form.getByLabelText('End date'), '2027-12-31'),
     ];
     for (const change of changes) {
-      const { form } = await open(context);
+      const { form } = await openDialog(context, name);
       await change(form);
 
       await userEvent.click(form.getByRole('button', { name: 'Cancel' }));
 
       await discard();
-      await closed();
+      await dialogsClosed();
     }
   },
 });
@@ -425,7 +397,7 @@ export const LoadedFromApi = meta.story({
   },
   play: async (context) => {
     const { userEvent } = context;
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     await expect(await form.findByLabelText('Title')).toHaveValue('Rent');
     await expect(form.getByLabelText('Expense')).toBeChecked();
     await expect(form.getByLabelText('Amount')).toHaveValue('1,200.00');
@@ -471,7 +443,7 @@ export const PayeeIsGoneFromApi = meta.story({
   },
   play: async (context) => {
     const { userEvent } = context;
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     const title = await form.findByLabelText('Title');
     await userEvent.type(title, ' plan');
     await userEvent.click(await form.findByRole('combobox', { name: 'Payee' }));
@@ -534,7 +506,7 @@ export const PayeeIsGoneAndPayeesFailFromApi = meta.story({
   },
   play: async (context) => {
     const { userEvent } = context;
-    const { form } = await open(context);
+    const { form } = await openDialog(context, name);
     const save = await form.findByRole('button', { name: 'Save' });
     await userEvent.click(save);
     await expect(await form.findByRole('alert')).toHaveTextContent(
@@ -577,12 +549,12 @@ export const SavedFromApi = meta.story({
     );
   },
   play: async (context) => {
-    const { button, form } = await open(context);
+    const { button, form } = await openDialog(context, name);
     await context.userEvent.click(
       await form.findByRole('button', { name: 'Save' }),
     );
 
-    await closed();
+    await dialogsClosed();
     await expect(
       await context.canvas.findByRole('heading', { name: 'Flat' }),
     ).toBeVisible();
@@ -621,7 +593,7 @@ const changedMeanwhile = (answer: () => Response) => ({
 export const ChangedMeanwhileFromApi = meta.story({
   ...changedMeanwhile(() => new HttpResponse(null, { status: 409 })),
   play: async (context) => {
-    const { button, form } = await open(context);
+    const { button, form } = await openDialog(context, name);
     await context.userEvent.type(await form.findByLabelText('Title'), ' plan');
     const save = form.getByRole('button', { name: 'Save' });
     save.focus();
@@ -636,7 +608,7 @@ export const ChangedMeanwhileFromApi = meta.story({
 
     await context.userEvent.click(form.getByRole('button', { name: 'Cancel' }));
     await discard();
-    await closed();
+    await dialogsClosed();
     await expect(
       await context.canvas.findByRole('heading', { name: 'Flat' }),
     ).toBeVisible();
@@ -648,11 +620,11 @@ export const ChangedMeanwhileFromApi = meta.story({
 export const MaybeSavedFromApi = meta.story({
   ...changedMeanwhile(() => HttpResponse.error()),
   play: async (context) => {
-    const { button, form } = await open(context);
+    const { button, form } = await openDialog(context, name);
     const save = await form.findByRole('button', { name: 'Save' });
     await context.userEvent.click(save);
     await expect(await form.findByRole('alert')).toHaveTextContent(
-      'may have been saved',
+      'your changes may have been saved or not. Cancel to see the current state.',
     );
 
     await context.userEvent.click(save);
@@ -663,7 +635,86 @@ export const MaybeSavedFromApi = meta.story({
 
     await expect(await form.findByRole('alert')).toBeVisible();
     await context.userEvent.click(form.getByRole('button', { name: 'Cancel' }));
-    await closed();
+    await dialogsClosed();
+    await expect(
+      await context.canvas.findByRole('heading', { name: 'Flat' }),
+    ).toBeVisible();
+    await expect(button).toHaveFocus();
+  },
+});
+
+/** What is wrong is said in the dialog, which stays open with what was entered. */
+export const InvalidInputFromApi = meta.story({
+  decorators: [withRealStore],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetRecurringTransactionMockHandler(rent),
+      getListAccountsMockHandler({ accounts: [] }),
+      getListPayeesMockHandler({ payees: [] }),
+      http.put('*/api/recurring-transactions/:recurringTransactionId', () =>
+        HttpResponse.json(
+          {
+            errors: [
+              { pointer: '#/amount', code: 'amount.missing', params: {} },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+  },
+  play: async (context) => {
+    const { userEvent } = context;
+    const { dialog, form } = await openDialog(context, name);
+    const title = await form.findByLabelText('Title');
+    await userEvent.type(title, ' plan');
+    await userEvent.clear(form.getByLabelText('Amount'));
+    const save = form.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+
+    await expect(await form.findByRole('alert')).toHaveTextContent(
+      'Enter an amount.',
+    );
+    await expect(dialog).toBeVisible();
+    await expect(title).toHaveValue('Rent plan');
+    await expect(save).toHaveFocus();
+  },
+});
+
+/** The page is still loading again after the attempt without an answer. It stays, and the button gets the focus back. */
+export const SavedWhilePageReloadsFromApi = meta.story({
+  decorators: [withRealStore],
+  beforeEach: ({ msw }) => {
+    let current = rent;
+    let attempts = 0;
+    msw.use(
+      http.get(
+        '*/api/recurring-transactions/:recurringTransactionId',
+        async () => {
+          const answer = current;
+          if (attempts > 0) await delay(400);
+          return HttpResponse.json(answer);
+        },
+      ),
+      getListAccountsMockHandler({ accounts: [] }),
+      getListPayeesMockHandler({ payees: [] }),
+      http.put('*/api/recurring-transactions/:recurringTransactionId', () => {
+        if (attempts++ === 0) return HttpResponse.error();
+        current = { ...rent, title: 'Flat', version: 8 };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  },
+  play: async (context) => {
+    const { button, form } = await openDialog(context, name);
+    const save = await form.findByRole('button', { name: 'Save' });
+    await context.userEvent.click(save);
+    await form.findByRole('alert');
+    await context.userEvent.click(save);
+
+    await dialogsClosed();
+    await expect(button).toBeVisible();
+    await expect(button).toHaveFocus();
     await expect(
       await context.canvas.findByRole('heading', { name: 'Flat' }),
     ).toBeVisible();

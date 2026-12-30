@@ -33,7 +33,7 @@
     [attr.value]="account()?.name"
   />
 
-  <label for="account-type">{{ t('type') }}</label>
+  <label for="account-type">{{ shared('type') }}</label>
   <select #type id="account-type" name="type">
     @for (option of types; track option) {
       <!-- prettier-ignore -->

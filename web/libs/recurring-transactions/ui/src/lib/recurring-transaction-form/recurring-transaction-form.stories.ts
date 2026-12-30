@@ -753,6 +753,15 @@ export const MaybeSaved = meta.story({
   },
 });
 
+export const ChangesMaybeSaved = meta.story({
+  args: { recurringTransaction: salary, errors: [{ reason: 'maybeSaved' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'your changes may have been saved or not. Cancel to see the current state.',
+    );
+  },
+});
+
 export const NotSaved = meta.story({
   args: { errors: [{ reason: 'notSaved' }] },
   play: async ({ canvas }) => {

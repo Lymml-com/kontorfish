@@ -32,11 +32,13 @@ export interface StartingBalanceDetailsView {
   selector: 'kf-starting-balance-details',
   imports: [RouterLink],
   templateUrl: './starting-balance-details.html',
-  styleUrl: '../transaction-details/transaction-details.scss',
+  styleUrl: '../../../../../shared/ui/src/lib/details/details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class StartingBalanceDetails {
-  readonly startingBalance = input.required<StartingBalanceDetailsView>();
+export class StartingBalanceDetails<
+  View extends StartingBalanceDetailsView = StartingBalanceDetailsView,
+> {
+  readonly startingBalance = input.required<View>();
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
   /** Why it wasn't deleted. `outdated`: it had changed, and this is its current state. */
@@ -47,8 +49,8 @@ export class StartingBalanceDetails {
   readonly busy = input(false);
   /** The User wants to correct it. */
   readonly edit = output();
-  /** The User has confirmed it. */
-  readonly deleted = output();
+  /** The User has confirmed it, for the state that they were asked about. */
+  readonly deleted = output<View>();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -62,7 +64,7 @@ export class StartingBalanceDetails {
     formatDay(this.startingBalance().date, this.dateFormat()),
   );
 
-  // Until the app runs in the browser, the server-rendered button does nothing.
+  // Until the app runs in the browser, the server-rendered buttons do nothing.
   protected readonly interactive = signal(false);
 
   constructor() {
@@ -75,11 +77,12 @@ export class StartingBalanceDetails {
 
   protected async askToDelete(): Promise<void> {
     if (this.busy()) return;
+    const asked = this.startingBalance();
     const confirmed = await this.confirm({
       question: this.t('deleteStartingBalanceQuestion'),
       explanation: [this.t('deleteStartingBalanceExplanation')],
       confirmLabel: this.t('delete'),
     });
-    if (confirmed) this.deleted.emit();
+    if (confirmed) this.deleted.emit(asked);
   }
 }

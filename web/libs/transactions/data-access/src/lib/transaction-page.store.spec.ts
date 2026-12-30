@@ -290,6 +290,41 @@ describe('TransactionPageStore', () => {
       expect(store.transaction()?.amount).toBe(500);
     });
 
+    it('keeps an open page that is already loading again, but drops that answer', async () => {
+      const { store, http, answer } = await setupLoaded();
+      store.reload();
+      TestBed.tick();
+      const early = http.expectOne(urlOf('a'));
+
+      await save(http);
+      TestBed.tick();
+
+      expect(early.cancelled).toBe(true);
+      expect(store.transaction()?.title).toBe('Groceries');
+      expect(store.busy()).toBe(true);
+      await answer(bread);
+      expect(store.transaction()?.title).toBe('Bread');
+      expect(store.busy()).toBe(false);
+    });
+
+    it("doesn't bring back what it kept if the new state couldn't be loaded", async () => {
+      const { store, http, answer } = await setupLoaded();
+      store.reload();
+      await save(http);
+      TestBed.tick();
+      http
+        .expectOne(urlOf('a'))
+        .flush(null, { status: 500, statusText: 'Oops' });
+      await stable();
+      expect(store.status()).toBe('failed');
+      expect(store.transaction()).toBeUndefined();
+
+      store.reload();
+      expect(store.transaction()).toBeUndefined();
+      await answer(bread);
+      expect(store.transaction()?.title).toBe('Bread');
+    });
+
     it('drops an answer that may be from before', async () => {
       const { store, http, answer } = setup();
       store.load('a');

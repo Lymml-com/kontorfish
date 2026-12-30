@@ -46,12 +46,14 @@ export interface RecurringTransactionDetailsView {
   selector: 'kf-recurring-transaction-details',
   imports: [RouterLink],
   templateUrl: './recurring-transaction-details.html',
-  styleUrl: './recurring-transaction-details.scss',
+  styleUrl: '../../../../../shared/ui/src/lib/details/details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RecurringTransactionDetails {
-  readonly recurringTransaction =
-    input.required<RecurringTransactionDetailsView>();
+export class RecurringTransactionDetails<
+  View extends RecurringTransactionDetailsView =
+    RecurringTransactionDetailsView,
+> {
+  readonly recurringTransaction = input.required<View>();
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
   /** Why it wasn't deleted. `outdated`: it had changed, and this is its current state. */
@@ -62,8 +64,8 @@ export class RecurringTransactionDetails {
   readonly busy = input(false);
   /** The User wants to edit it. */
   readonly edit = output();
-  /** The User has confirmed it. */
-  readonly deleted = output();
+  /** The User has confirmed it, for the state that they were asked about. */
+  readonly deleted = output<View>();
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -96,12 +98,12 @@ export class RecurringTransactionDetails {
 
   protected async askToDelete(): Promise<void> {
     if (this.busy()) return;
-    const { title } = this.recurringTransaction();
+    const asked = this.recurringTransaction();
     const confirmed = await this.confirm({
-      question: this.t('deleteQuestion', { title }),
+      question: this.t('deleteQuestion', { title: asked.title }),
       explanation: [this.t('deleteExplanation')],
       confirmLabel: this.t('delete'),
     });
-    if (confirmed) this.deleted.emit();
+    if (confirmed) this.deleted.emit(asked);
   }
 }

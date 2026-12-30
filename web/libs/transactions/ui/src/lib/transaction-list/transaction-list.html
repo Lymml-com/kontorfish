@@ -34,7 +34,9 @@
                 >{{ payee.name }}</a
               >
             } @else if (transaction.type !== 'opening') {
-              <span class="transactions__payee">{{ t('unknownPayee') }}</span>
+              <span class="transactions__payee">{{
+                shared('unknownPayee')
+              }}</span>
             }
           </div>
           @if (transaction.recurringTransactionId) {

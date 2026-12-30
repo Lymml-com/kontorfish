@@ -208,7 +208,9 @@ export const TransferFromAnotherAccount = meta.story({
     );
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
-    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(args.deleted).toHaveBeenCalledExactlyOnceWith(args.transaction),
+    );
   },
 });
 
@@ -255,7 +257,9 @@ export const Delete = meta.story({
       await screen.findByRole('button', { name: 'Delete' }),
     );
 
-    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(args.deleted).toHaveBeenCalledExactlyOnceWith(args.transaction),
+    );
     await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
