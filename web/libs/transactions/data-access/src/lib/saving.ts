@@ -37,14 +37,14 @@ export interface DeletesOtherSideError {
   account: string;
 }
 
-/** Why a transaction or starting balance wasn't saved, or a starting balance wasn't deleted. */
+/** Why a transaction or starting balance wasn't saved. */
 export type TransactionsError = SavingError | BeforeStartError;
 
 /** The same for a transaction that can be one side of a transfer already. */
 export type TransactionEditError = TransactionsError | DeletesOtherSideError;
 
 /**
- * Saving and deleting for a form, which loads the page of an Account or a transaction again if one is shown. `OwnError` is what else can be in
+ * Saving for a form, which loads the page of an Account or a transaction again if one is shown. `OwnError` is what else can be in
  * the way.
  */
 export function withTransactionSaving<OwnError = never>() {

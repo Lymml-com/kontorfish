@@ -12,24 +12,15 @@
         <td class="transactions__date">{{ day(transaction) }}</td>
         <th scope="row" class="transactions__what">
           <div>
-            @if (transaction.type === 'opening') {
-              <a
-                class="transactions__title"
-                [routerLink]="[
-                  '/accounts',
-                  accountId(),
-                  'starting-balance',
-                  'edit',
-                ]"
-                >{{ shared('startingBalance') }}</a
-              >
-            } @else {
-              <a
-                class="transactions__title"
-                [routerLink]="['/transactions', transaction.id]"
-                >{{ transaction.title }}</a
-              >
-            }
+            <a
+              class="transactions__title"
+              [routerLink]="['/transactions', transaction.id]"
+              >{{
+                transaction.type === 'opening'
+                  ? shared('startingBalance')
+                  : transaction.title
+              }}</a
+            >
             @if (transaction.otherAccount; as other) {
               <kf-other-account
                 class="transactions__payee"

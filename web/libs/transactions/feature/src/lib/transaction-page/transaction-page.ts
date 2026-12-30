@@ -16,28 +16,46 @@ import {
 import { injectOpenFormDialog } from '@kontorfish/shared/ui';
 import {
   ShownTransaction,
+  StartingBalanceStore,
   TransactionPageStore,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
-import { TransactionDetails, Unavailable } from '@kontorfish/transactions/ui';
+import {
+  StartingBalanceDetails,
+  TransactionDetails,
+  Unavailable,
+} from '@kontorfish/transactions/ui';
+import { EditStartingBalanceDialog } from '../edit-starting-balance-dialog/edit-starting-balance-dialog';
 import { EditTransactionDialog } from '../edit-transaction-dialog/edit-transaction-dialog';
 import { accountAddress } from '../page';
 
 @Component({
   selector: 'kf-transaction-page',
-  imports: [TransactionDetails, Unavailable],
+  imports: [StartingBalanceDetails, TransactionDetails, Unavailable],
   template: `
     @if (store.transaction(); as transaction) {
-      <kf-transaction-details
-        [transaction]="transaction"
-        [today]="today()"
-        [format]="format"
-        [dateFormat]="dateFormat"
-        [error]="store.deletionError()"
-        [busy]="store.busy()"
-        (edit)="edit(transaction)"
-        (deleted)="delete(transaction)"
-      />
+      @if (transaction.type === 'opening') {
+        <kf-starting-balance-details
+          [startingBalance]="transaction"
+          [format]="format"
+          [dateFormat]="dateFormat"
+          [error]="store.deletionError()"
+          [busy]="store.busy()"
+          (edit)="edit(transaction)"
+          (deleted)="delete(transaction)"
+        />
+      } @else {
+        <kf-transaction-details
+          [transaction]="transaction"
+          [today]="today()"
+          [format]="format"
+          [dateFormat]="dateFormat"
+          [error]="store.deletionError()"
+          [busy]="store.busy()"
+          (edit)="edit(transaction)"
+          (deleted)="delete(transaction)"
+        />
+      }
     } @else {
       <kf-unavailable
         item="transaction"
@@ -54,6 +72,7 @@ export class TransactionPage {
   protected readonly dateFormat = inject(DATE_FORMAT);
   protected readonly today = injectToday();
   private readonly form = inject(TransactionsStore);
+  private readonly startingBalanceForm = inject(StartingBalanceStore);
   private readonly openDialog = injectOpenFormDialog();
   private readonly return = injectReturnAfter();
 
@@ -69,9 +88,13 @@ export class TransactionPage {
 
   protected async edit(transaction: ShownTransaction): Promise<void> {
     this.store.forgetDeletion();
-    await this.openDialog(EditTransactionDialog, transaction);
+    const isOpening = transaction.type === 'opening';
+    await (isOpening
+      ? this.openDialog(EditStartingBalanceDialog, transaction)
+      : this.openDialog(EditTransactionDialog, transaction));
+    const { errors } = isOpening ? this.startingBalanceForm : this.form;
     // It may have changed in the meantime, or been saved without an answer.
-    if (this.form.errors().length > 0) this.store.reload();
+    if (errors().length > 0) this.store.reload();
   }
 
   protected delete(transaction: ShownTransaction): Promise<void> {

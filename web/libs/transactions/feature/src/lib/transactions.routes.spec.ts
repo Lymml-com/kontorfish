@@ -28,7 +28,7 @@ const coffee = {
   type: 'ordinary',
   date: '2026-12-01',
   amount: -350,
-  title: 'Coffee',
+  title: 'Coffee' as string | null,
   payee: null,
   otherAccount: null as { id: string; name: string } | null,
   version: 1,
@@ -344,6 +344,50 @@ describe('transactionsRoutes', () => {
 
     await vi.waitFor(() => expect(dialog()).toBeNull());
     await answerDetails(transfer);
+  });
+
+  it("shows a corrected starting balance and leads to the Account's page after deleting it", async () => {
+    const {
+      router,
+      http,
+      page,
+      submit,
+      dialog,
+      settle,
+      answerDetails,
+      answerList,
+    } = await openForm();
+    const opening = { ...coffee, type: 'opening', amount: 10000, title: null };
+    const press = (name: string, within: ParentNode) =>
+      [...within.querySelectorAll('button')]
+        .find(({ textContent }) => textContent?.trim() === name)
+        ?.click();
+    await router.navigateByUrl('/transactions/a');
+    await answerDetails(opening);
+
+    press('Correct starting balance', page());
+    await settle();
+    submit('');
+    http
+      .expectOne({ method: 'PUT', url: '/api/accounts/1/starting-balance' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    await answerDetails({ ...opening, amount: 20000, version: 2 });
+    expect(page().querySelector('dl')?.textContent).toContain('200.00');
+
+    press('Delete starting balance', page());
+    await settle();
+    press('Delete', document.querySelector('[role=dialog]') as HTMLElement);
+    await vi.waitFor(() =>
+      http
+        .expectOne({
+          method: 'DELETE',
+          url: '/api/accounts/1/starting-balance?version=2',
+        })
+        .flush(null, { status: 204, statusText: 'No Content' }),
+    );
+    await vi.waitFor(() => expect(router.url).toBe('/accounts/1'));
+    await answerList(wallet, 0);
   });
 
   it('closes the dialog without asking when the User goes back', async () => {

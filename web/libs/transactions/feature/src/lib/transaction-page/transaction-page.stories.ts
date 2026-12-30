@@ -15,7 +15,10 @@ import { getGetTransactionMockHandler404 } from '@kontorfish/transactions/api-cl
 import {
   AccountPageStore,
   DeletionError,
+  OpeningTransaction,
+  OrdinaryTransaction,
   ShownTransaction,
+  StartingBalanceStore,
   TransactionPageStore,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
@@ -26,8 +29,9 @@ import { of } from 'rxjs';
 import { expect, fn, screen, waitFor } from 'storybook/test';
 import { TransactionPage } from './transaction-page';
 
-const coffee: ShownTransaction = {
+const coffee: OrdinaryTransaction = {
   id: 'a',
+  type: 'ordinary',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
   amount: -350,
   date: '2999-12-01',
@@ -41,11 +45,21 @@ const coffee: ShownTransaction = {
   otherVersion: null,
 };
 
+const opening: OpeningTransaction = {
+  ...coffee,
+  type: 'opening',
+  date: '2026-12-01',
+  title: null,
+  payee: null,
+};
+
 /** Stands in for TransactionPageStore, so the page renders a fixed state without calling the API. */
-function fakeStore(status: LoadStatus) {
+function fakeStore(status: LoadStatus, transaction: ShownTransaction = coffee) {
   return {
     status: signal(status).asReadonly(),
-    transaction: signal(status === 'loaded' ? coffee : undefined).asReadonly(),
+    transaction: signal(
+      status === 'loaded' ? transaction : undefined,
+    ).asReadonly(),
     deletionError: signal<DeletionError | null>(null).asReadonly(),
     busy: signal(false).asReadonly(),
     load: fn(),
@@ -60,10 +74,16 @@ const withFakeStore = (store: object) =>
     providers: [
       { provide: TransactionPageStore, useValue: store },
       { provide: TransactionsStore, useValue: {} },
+      { provide: StartingBalanceStore, useValue: {} },
     ],
   });
 const withRealStore = moduleMetadata({
-  providers: [AccountPageStore, TransactionPageStore, TransactionsStore],
+  providers: [
+    AccountPageStore,
+    TransactionPageStore,
+    TransactionsStore,
+    StartingBalanceStore,
+  ],
 });
 
 const params = { transactionId: 'a' };
@@ -113,6 +133,28 @@ export const Loaded = meta.story({
 
     await waitFor(() =>
       expect(loadedStore.delete).toHaveBeenCalledExactlyOnceWith(coffee),
+    );
+  },
+});
+
+const openingStore = fakeStore('loaded', opening);
+
+export const StartingBalance = meta.story({
+  decorators: [withFakeStore(openingStore)],
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Starting balance' }),
+    ).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Delete starting balance' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() =>
+      expect(openingStore.delete).toHaveBeenCalledExactlyOnceWith(opening),
     );
   },
 });

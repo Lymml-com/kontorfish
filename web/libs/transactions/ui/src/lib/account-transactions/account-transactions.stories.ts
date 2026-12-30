@@ -130,10 +130,7 @@ export const WithTransactions = meta.story({
     );
     await expect(
       canvas.getByRole('link', { name: 'Starting balance' }),
-    ).toHaveAttribute(
-      'href',
-      expect.stringMatching(/\/accounts\/1\/starting-balance\/edit$/),
-    );
+    ).toHaveAttribute('href', expect.stringMatching(/\/transactions\/a$/));
     await expect(
       canvas.queryByRole('link', { name: 'Add a starting balance' }),
     ).toBeNull();

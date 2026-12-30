@@ -19,7 +19,8 @@ import {
 import {
   AccountPageStore,
   DeletionError,
-  ShownTransaction,
+  OrdinaryTransaction,
+  StartingBalanceStore,
   TransactionEditError,
   TransactionPageStore,
   TransactionsStore,
@@ -43,8 +44,9 @@ import {
 } from 'storybook/test';
 import { TransactionPage } from '../transaction-page/transaction-page';
 
-const coffee: ShownTransaction = {
+const coffee: OrdinaryTransaction = {
   id: 'a',
+  type: 'ordinary',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
   amount: -350,
   date: '2026-12-01',
@@ -81,6 +83,7 @@ const withFakeStore = (store: object, transaction = coffee) =>
   moduleMetadata({
     providers: [
       { provide: TransactionsStore, useValue: store },
+      { provide: StartingBalanceStore, useValue: {} },
       {
         provide: TransactionPageStore,
         useValue: {
@@ -124,7 +127,12 @@ const closed = () =>
   waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
 const withRealStore = moduleMetadata({
-  providers: [AccountPageStore, TransactionPageStore, TransactionsStore],
+  providers: [
+    AccountPageStore,
+    TransactionPageStore,
+    TransactionsStore,
+    StartingBalanceStore,
+  ],
 });
 
 const params = { transactionId: 'a' };
@@ -249,7 +257,7 @@ export const PickAnotherPayee = meta.story({
   },
 });
 
-const transfer: ShownTransaction = {
+const transfer: OrdinaryTransaction = {
   ...coffee,
   payee: null,
   otherAccount: { id: '2', name: 'Visa' },
