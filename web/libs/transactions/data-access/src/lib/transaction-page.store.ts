@@ -24,7 +24,18 @@ import {
 import { AccountPageStore } from './account-page.store';
 
 /** An expense, income or one side of a transfer, with its Account. */
-export type ShownTransaction = GetTransactionResponse;
+export type OrdinaryTransaction = GetTransactionResponse & {
+  type: 'ordinary';
+  title: string;
+};
+
+/** An Account's starting balance. */
+export type OpeningTransaction = GetTransactionResponse & {
+  type: 'opening';
+  title: null;
+};
+
+export type ShownTransaction = OrdinaryTransaction | OpeningTransaction;
 
 /** `outdated`: it had changed, so it wasn't deleted, and what is shown is its current state. */
 export type DeletionError = 'notDeleted' | 'maybeDeleted' | 'outdated';
@@ -58,7 +69,10 @@ export const TransactionPageStore = signalStore(
       status: computed(() => statusOf(_transaction)),
       /** The transaction whose page is open. It stays while `reload` runs. */
       transaction: computed((): ShownTransaction | undefined =>
-        _transaction.hasValue() ? _transaction.value() : undefined,
+        // The API's contract can't express that the title depends on the type.
+        _transaction.hasValue()
+          ? (_transaction.value() as ShownTransaction)
+          : undefined,
       ),
       /** While it is being deleted or loaded again, so it can't be deleted now. */
       busy: computed(() => saving() || isReloading()),
@@ -106,18 +120,23 @@ export const TransactionPageStore = signalStore(
      */
     delete: async ({
       id,
+      type,
+      account,
       version,
       otherVersion,
-    }: Pick<
-      ShownTransaction,
-      'id' | 'version' | 'otherVersion'
-    >): Promise<boolean> => {
+    }: ShownTransaction): Promise<boolean> => {
       const isGone = await store._remove(
-        store._api.deleteTransaction(
-          id,
-          { version, otherVersion: otherVersion ?? undefined },
-          { timeout: saveTimeoutMs },
-        ),
+        type === 'opening'
+          ? store._api.deleteStartingBalance(
+              account.id,
+              { version },
+              { timeout: saveTimeoutMs },
+            )
+          : store._api.deleteTransaction(
+              id,
+              { version, otherVersion: otherVersion ?? undefined },
+              { timeout: saveTimeoutMs },
+            ),
       );
       if (store.errors().some(({ reason }) => reason === 'outdated')) {
         store.reload();

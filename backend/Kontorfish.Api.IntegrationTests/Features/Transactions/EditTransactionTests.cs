@@ -227,14 +227,12 @@ public sealed class EditTransactionTests(SharedApp sharedApp)
             var target = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Other");
             var opening = Assert.Single((await TransactionsApi.ReadAsync(browser, account, ct)).Transactions).GetProperty("id").GetGuid();
 
-            using var read = await TransactionsApi.GetTransactionAsync(browser, opening, ct);
             using var saved = await TransactionsApi.PutAsync(
                 browser,
                 opening,
                 new { accountId = target, amount = 1, date = "2026-12-01", title = "Not opening", timeZone = "UTC" },
                 ct);
 
-            Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, saved.StatusCode);
             Assert.Equal(500, await ReadBalanceAsync(browser, account, ct));
             Assert.Empty((await TransactionsApi.ReadAsync(browser, target, ct)).Transactions);

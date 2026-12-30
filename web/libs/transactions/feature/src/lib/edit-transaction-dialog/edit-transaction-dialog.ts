@@ -8,7 +8,7 @@ import {
 import { DATE_FORMAT, MONEY_FORMAT } from '@kontorfish/shared/data-access';
 import { FormDialog, injectTranslate } from '@kontorfish/shared/ui';
 import {
-  ShownTransaction,
+  OrdinaryTransaction,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import {
@@ -60,7 +60,7 @@ export class EditTransactionDialog {
    * As it was when the dialog was opened, even if the page behind loads a newer state: saving on top of that one would
    * overwrite a change that the User hasn't seen.
    */
-  protected readonly transaction = inject<ShownTransaction>(DIALOG_DATA);
+  protected readonly transaction = inject<OrdinaryTransaction>(DIALOG_DATA);
   protected readonly accounts = computed(() =>
     this.store.accountsFor(this.transaction),
   );

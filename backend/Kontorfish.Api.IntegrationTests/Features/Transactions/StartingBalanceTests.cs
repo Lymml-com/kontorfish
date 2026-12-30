@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Kontorfish.Api.IntegrationTests.Features.Accounts;
 using Kontorfish.Api.IntegrationTests.Features.Authentication;
@@ -39,6 +40,43 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
             Assert.Equal((-21_250, true, 2), await ReadAccountAsync(browser, account, ct));
             var after = await db.Transactions.AsNoTracking().SingleAsync(transaction => transaction.Title == null, ct);
             Assert.Equal((before.Id, before.CreatedAt, "UTC"), (after.Id, after.CreatedAt, after.TimeZone));
+        }
+    }
+
+    [Fact]
+    public async Task It_can_be_read_like_every_other_transaction_and_says_what_it_is()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var account = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: -500);
+            var groceries = await TransactionsApi.RecordAsync(browser, account, "Groceries", -1_250, TransactionsApi.Today, ct);
+            var id = await ReadIdAsync(browser, account, ct);
+
+            var opening = await TransactionsApi.ReadTransactionAsync(browser, id, ct);
+
+            Assert.Equal(("opening", id), (opening.GetProperty("type").GetString(), opening.GetProperty("id").GetGuid()));
+            Assert.Equal((-500, TransactionsApi.Today.ToString("O", CultureInfo.InvariantCulture)), Entered(opening));
+            Assert.Equal(
+                (account, "Wallet", "EUR"),
+                (opening.GetProperty("account").GetProperty("id").GetGuid(),
+                    opening.GetProperty("account").GetProperty("name").GetString(),
+                    opening.GetProperty("account").GetProperty("currency").GetString()));
+            foreach (var name in (string[])["title", "payee", "otherAccount", "otherSide", "description", "recurringTransaction", "otherVersion"])
+            {
+                Assert.Equal(JsonValueKind.Null, opening.GetProperty(name).ValueKind);
+            }
+
+            var ordinary = await TransactionsApi.ReadTransactionAsync(browser, groceries, ct);
+            Assert.Equal("ordinary", ordinary.GetProperty("type").GetString());
+
+            // Its version is the one that the endpoints for the starting balance need.
+            using var deleted = await TransactionsApi.DeleteStartingBalanceAsync(
+                browser, account, ct, opening.GetProperty("version").GetUInt32());
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+            using var gone = await TransactionsApi.GetTransactionAsync(browser, id, ct);
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
         }
     }
 
@@ -268,10 +306,16 @@ public sealed class StartingBalanceTests(SharedApp sharedApp)
                 Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
             }
 
+            using var transaction = await TransactionsApi.GetTransactionAsync(admin, await ReadIdAsync(other, with, ct), ct);
+            Assert.Equal(HttpStatusCode.NotFound, transaction.StatusCode);
             Assert.Equal((500, true, 1), await ReadAccountAsync(other, with, ct));
             Assert.Equal((0, false, 0), await ReadAccountAsync(other, without, ct));
         }
     }
+
+    /// <summary>The ID of the opening transaction, which is the last one in the list.</summary>
+    private static async Task<Guid> ReadIdAsync(HttpClient browser, Guid account, CancellationToken ct) =>
+        (await TransactionsApi.ReadAsync(browser, account, ct)).Transactions[^1].GetProperty("id").GetGuid();
 
     private static (long Amount, string? Date) Entered(JsonElement startingBalance) =>
         (startingBalance.GetProperty("amount").GetInt64(), startingBalance.GetProperty("date").GetString());

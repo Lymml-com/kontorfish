@@ -215,18 +215,15 @@ test('a User is warned about a transaction before the starting balance and saves
 
 test('a User is told that a transaction does not exist', async ({ page, browser }) => {
   const address = await createAccount(page, 'No such transaction', 500);
-  const listed = await page.request.get(`/api${address}/transactions`);
-  const [opening] = (await listed.json()).transactions;
   const rendered = await openWithoutJavaScript(browser, page);
 
-  // The starting balance is not an expense or income that these pages could show.
-  for (const id of [crypto.randomUUID(), 'not-an-id', opening.id]) {
+  for (const id of [crypto.randomUUID(), 'not-an-id']) {
     const response = await rendered.goto(`/transactions/${id}`);
     expect(response?.status()).toBe(404);
     await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
   }
   // Where the form for editing used to be.
-  await rendered.goto(`${address}/transactions/${opening.id}/edit`);
+  await rendered.goto(`${address}/transactions/${crypto.randomUUID()}/edit`);
   await expect(rendered.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await rendered.context().close();
 });

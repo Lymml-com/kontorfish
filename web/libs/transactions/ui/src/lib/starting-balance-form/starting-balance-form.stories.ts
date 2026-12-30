@@ -34,7 +34,7 @@ const meta = preview.meta({
     saving: false,
     returnTo: '/accounts/1',
     submitted: fn(),
-    deleted: fn(),
+    cancelled: fn(),
   },
 });
 
@@ -60,9 +60,6 @@ export const Add = meta.story({
       amount: -121250,
       date: '2026-12-31',
     });
-    await expect(
-      canvas.queryByRole('button', { name: 'Delete starting balance' }),
-    ).toBeNull();
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/accounts\/1$/),
@@ -151,12 +148,11 @@ export const Rejected = meta.story({
 
 const startingBalance = { amount: -123450, date: '2026-12-01' };
 
+/** In a dialog, which has the heading. */
 export const Correct = meta.story({
-  args: { startingBalance },
+  args: { startingBalance, returnTo: undefined },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByRole('heading', { name: 'Correct the starting balance' }),
-    ).toBeVisible();
+    await expect(canvas.queryByRole('heading')).toBeNull();
     const amount = canvas.getByLabelText('Amount');
     await expect(amount).toHaveValue('-1,234.50');
     await expect(canvas.getByLabelText('Date')).toHaveValue('2026-12-01');
@@ -171,36 +167,9 @@ export const Correct = meta.story({
       ...startingBalance,
       amount: 5000,
     });
-  },
-});
 
-export const Delete = meta.story({
-  args: { startingBalance },
-  play: async ({ args, canvas, userEvent }) => {
-    const open = canvas.getByRole('button', {
-      name: 'Delete starting balance',
-    });
-    await userEvent.click(open);
-    await expect(
-      await screen.findByRole('dialog', {
-        name: 'Delete the starting balance?',
-      }),
-    ).toHaveAccessibleDescription(
-      "The Account then starts at zero. This can't be undone.",
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await expect(args.deleted).not.toHaveBeenCalled();
-    await expect(open).toHaveFocus();
-
-    await userEvent.click(open);
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
-
-    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
-    await expect(screen.queryByRole('dialog')).toBeNull();
-    await expect(args.submitted).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(args.cancelled).toHaveBeenCalledOnce();
   },
 });
 
@@ -225,7 +194,7 @@ export const Failed = meta.story({
       "Your changes couldn't be saved, because this Account has no starting balance any more.",
       "The starting balance couldn't be deleted. Check your connection and try again.",
       'Kontorfish got no answer, so the starting balance may have been deleted or not. Try again.',
-      'The starting balance has been changed in the meantime, so nothing was saved or deleted. Go back to the Account and open it again to see its current state.',
+      'The starting balance has been changed in the meantime, so nothing was saved. Cancel to see its current state.',
     ]);
   },
 });
@@ -238,15 +207,7 @@ export const Saving = meta.story({
 
     await userEvent.click(save);
 
-    const open = canvas.getByRole('button', {
-      name: 'Delete starting balance',
-    });
-    await expect(open).toHaveAttribute('aria-disabled', 'true');
-
-    await userEvent.click(open);
-
     await expect(args.submitted).not.toHaveBeenCalled();
-    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 

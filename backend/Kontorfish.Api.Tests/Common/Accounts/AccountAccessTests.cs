@@ -38,7 +38,7 @@ public sealed class AccountAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task A_User_reaches_the_transactions_of_the_type_asked_for_in_their_Accounts_only()
+    public async Task A_User_reaches_the_transactions_of_all_types_or_the_one_asked_for_in_their_Accounts_only()
     {
         var home = await AddAccountAsync(await AddWorkspaceAsync(Alice), "Home");
         var bobs = await AddAccountAsync(await AddWorkspaceAsync(Bob), "Bob's");
@@ -47,9 +47,11 @@ public sealed class AccountAccessTests : IDisposable
         await AddTransactionAsync(bobs, TransactionType.Ordinary);
         await AddTransactionAsync(bobs, TransactionType.Opening);
 
+        var all = await IdsAsync(_db.TransactionsOf(Alice));
         var ordinary = await IdsAsync(_db.TransactionsOf(Alice, TransactionType.Ordinary));
         var openings = await IdsAsync(_db.TransactionsOf(Alice, TransactionType.Opening));
 
+        Assert.Equal(new[] { opening.Id, groceries.Id }.Order(), all.Order());
         Assert.Equal([groceries.Id], ordinary);
         Assert.Equal([opening.Id], openings);
     }

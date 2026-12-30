@@ -7,14 +7,21 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TIME_ZONE } from '@kontorfish/shared/data-access';
 import { AccountPageStore } from './account-page.store';
-import { TransactionPageStore } from './transaction-page.store';
+import { StartingBalanceStore } from './starting-balance.store';
+import {
+  OpeningTransaction,
+  OrdinaryTransaction,
+  ShownTransaction,
+  TransactionPageStore,
+} from './transaction-page.store';
 import { TransactionsStore } from './transactions.store';
 
 const origin = document.location.origin;
 const urlOf = (id: string) => `${origin}/api/transactions/${id}`;
 const listUrl = `${origin}/api/accounts/1/transactions?timeZone=UTC`;
-const groceries = {
+const groceries: OrdinaryTransaction = {
   id: 'a',
+  type: 'ordinary',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
   amount: -1250,
   date: '2026-12-01',
@@ -25,7 +32,12 @@ const groceries = {
   description: null,
   recurringTransaction: null,
   version: 7,
-  otherVersion: null as number | null,
+  otherVersion: null,
+};
+const opening: OpeningTransaction = {
+  ...groceries,
+  type: 'opening',
+  title: null,
 };
 const conflict = { status: 409, statusText: 'Conflict' };
 const noContent = { status: 204, statusText: 'No Content' };
@@ -42,11 +54,12 @@ describe('TransactionPageStore', () => {
         AccountPageStore,
         TransactionPageStore,
         TransactionsStore,
+        StartingBalanceStore,
       ],
     });
     const store = TestBed.inject(TransactionPageStore);
     const http = TestBed.inject(HttpTestingController);
-    const answer = async (body: typeof groceries) => {
+    const answer = async (body: ShownTransaction) => {
       TestBed.tick();
       http.expectOne(urlOf(body.id)).flush(body);
       await stable();
@@ -135,6 +148,26 @@ describe('TransactionPageStore', () => {
     const deleted = store.delete({ ...groceries, otherVersion: 8 });
     expectDeletion('?version=7&otherVersion=8').flush(null, noContent);
 
+    expect(await deleted).toBe(true);
+  });
+
+  it("deletes an opening transaction as its Account's starting balance", async () => {
+    const { store, http, answer } = setup();
+    store.load('a');
+    await answer(opening);
+    const url = '/api/accounts/1/starting-balance?version=7';
+
+    const outdated = store.delete(opening);
+    http.expectOne({ method: 'DELETE', url }).flush(null, conflict);
+    expect(await outdated).toBe(false);
+    await answer({ ...opening, amount: 500, version: 8 });
+    expect(store.transaction()?.amount).toBe(500);
+    expect(store.deletionError()).toBe('outdated');
+
+    const deleted = store.delete(opening);
+    http
+      .expectOne({ method: 'DELETE', url })
+      .flush(null, { status: 404, statusText: 'Not Found' });
     expect(await deleted).toBe(true);
   });
 
@@ -237,6 +270,24 @@ describe('TransactionPageStore', () => {
       await answer(bread);
       expect(store.transaction()?.title).toBe('Bread');
       expect(store.busy()).toBe(false);
+    });
+
+    it('shows a corrected starting balance', async () => {
+      const { store, http, answer } = setup();
+      store.load('a');
+      await answer(opening);
+
+      const saved = TestBed.inject(StartingBalanceStore).editStartingBalance(
+        '1',
+        { amount: 500, date: '2026-12-01', version: 7 },
+      );
+      http
+        .expectOne({ method: 'PUT', url: '/api/accounts/1/starting-balance' })
+        .flush(null, noContent);
+      await saved;
+
+      await answer({ ...opening, amount: 500, version: 8 });
+      expect(store.transaction()?.amount).toBe(500);
     });
 
     it('drops an answer that may be from before', async () => {
