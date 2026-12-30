@@ -17,6 +17,7 @@ import {
   DeletionError,
   ShownTransaction,
   TransactionPageStore,
+  TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
@@ -56,10 +57,13 @@ function fakeStore(status: LoadStatus) {
 
 const withFakeStore = (store: object) =>
   moduleMetadata({
-    providers: [{ provide: TransactionPageStore, useValue: store }],
+    providers: [
+      { provide: TransactionPageStore, useValue: store },
+      { provide: TransactionsStore, useValue: {} },
+    ],
   });
 const withRealStore = moduleMetadata({
-  providers: [AccountPageStore, TransactionPageStore],
+  providers: [AccountPageStore, TransactionPageStore, TransactionsStore],
 });
 
 const params = { transactionId: 'a' };

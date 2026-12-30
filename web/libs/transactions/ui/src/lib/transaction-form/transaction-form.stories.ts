@@ -83,6 +83,19 @@ export const Expense = meta.story({
   },
 });
 
+/** The dialog has the heading, and closes itself. */
+export const InDialog = meta.story({
+  args: { returnTo: undefined, cancelled: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByRole('heading')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+
+    await expect(args.cancelled).toHaveBeenCalledOnce();
+    await expect(args.submitted).not.toHaveBeenCalled();
+  },
+});
+
 export const Income = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByLabelText('Income'));
@@ -468,9 +481,6 @@ export const Edit = meta.story({
   args: { transaction: groceries },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.queryByText(/recurring/)).toBeNull();
-    await expect(
-      canvas.getByRole('heading', { name: 'Edit transaction' }),
-    ).toBeVisible();
     await expect(canvas.getByLabelText('Expense')).toBeChecked();
     await expect(canvas.getByLabelText('Amount')).toHaveValue('1,234.50');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
@@ -689,9 +699,6 @@ export const TransferFromRecurringTransaction = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('heading', { name: 'Edit transfer' }),
-    ).toBeVisible();
-    await expect(
       canvas.getByRole('link', { name: 'Monthly savings' }),
     ).toHaveAttribute(
       'href',
@@ -703,9 +710,6 @@ export const TransferFromRecurringTransaction = meta.story({
 export const EditTransfer = meta.story({
   args: { accounts: [savings, visa, wallet], transaction: toSavings },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByRole('heading', { name: 'Edit transfer' }),
-    ).toBeVisible();
     await expect(canvas.getByLabelText('Account')).toHaveDisplayValue('Wallet');
     await expect(canvas.getByLabelText('Payee')).toHaveValue('Savings');
     await expect(canvas.getByRole('status')).toHaveTextContent(

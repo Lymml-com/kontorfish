@@ -55,12 +55,15 @@ describe('transactionsRoutes', () => {
     const http = TestBed.inject(HttpTestingController);
     const router = TestBed.inject(Router);
     const page = () => harness.fixture.nativeElement as HTMLElement;
+    const dialog = () => document.querySelector<HTMLElement>('[role=dialog]');
+    /** Where the form is. */
+    const place = () => dialog() ?? page();
     const title = () =>
-      page().querySelector<HTMLInputElement>('input[name=title]');
+      place().querySelector<HTMLInputElement>('input[name=title]');
     const submit = (text: string) => {
       const input = title();
       if (input) input.value = text;
-      page()
+      place()
         .querySelector('form')
         ?.dispatchEvent(new Event('submit', { cancelable: true }));
     };
@@ -69,7 +72,7 @@ describe('transactionsRoutes', () => {
       harness.detectChanges();
     };
     const choose = (name: string) => {
-      const select = page().querySelector<HTMLSelectElement>('select');
+      const select = place().querySelector<HTMLSelectElement>('select');
       const option = [...(select?.options ?? [])].find(
         ({ text }) => text.trim() === name,
       );
@@ -120,15 +123,14 @@ describe('transactionsRoutes', () => {
       flushTransaction(transaction, account);
       await settle();
     };
-    /** Answers the requests of a transaction's form. */
-    const answerTransaction = async (transaction: typeof coffee) => {
-      flushTransaction(transaction);
+    /** Opens a transaction's page and there the dialog with its form. */
+    const edit = async (transaction: typeof coffee) => {
+      await router.navigateByUrl(`/transactions/${transaction.id}`);
+      await answerDetails(transaction);
+      [...page().querySelectorAll('button')]
+        .find(({ textContent }) => textContent?.includes('Edit'))
+        ?.click();
       await answerAccounts();
-    };
-    /** Opens the form for the coffee. */
-    const editCoffee = async () => {
-      await router.navigateByUrl('/accounts/1/transactions/a/edit');
-      await answerTransaction(coffee);
     };
     const expectSave = (accountId = '1') =>
       http.expectOne({
@@ -146,8 +148,8 @@ describe('transactionsRoutes', () => {
       answerAccounts,
       answerList,
       answerDetails,
-      answerTransaction,
-      editCoffee,
+      dialog,
+      edit,
       expectSave,
       http,
     };
@@ -187,36 +189,37 @@ describe('transactionsRoutes', () => {
     await answerList(wallet, 0);
   });
 
-  it('leads back to the details after editing a transaction, which show the new state', async () => {
-    const { router, page, http, submit, answerDetails, editCoffee } =
+  it('shows the new state after editing a transaction', async () => {
+    const { page, http, submit, dialog, answerDetails, edit } =
       await openForm();
-    await editCoffee();
+    await edit(coffee);
 
     submit('Espresso');
     http
       .expectOne({ method: 'PUT', url: '/api/transactions/a' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    await vi.waitFor(() => expect(router.url).toBe('/transactions/a'));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
     await answerDetails({ ...coffee, title: 'Espresso' });
 
     expect(page().querySelector('h2')?.textContent).toBe('Espresso');
   });
 
   it("leaves a User alone who has opened another transaction's form while one was being saved", async () => {
-    const { router, http, title, submit, settle, answerTransaction } =
+    const { http, title, submit, settle, dialog, answerDetails, edit } =
       await openForm();
-    await router.navigateByUrl('/accounts/1/transactions/a/edit');
-    await answerTransaction(coffee);
+    const tea = { ...coffee, id: 'b', title: 'Tea' };
+    await edit(coffee);
     submit('Espresso');
     const save = http.expectOne({ method: 'PUT', url: '/api/transactions/a' });
-    await router.navigateByUrl('/accounts/1/transactions/b/edit');
-    await answerTransaction({ ...coffee, id: 'b', title: 'Tea' });
-    expect(title()?.value).toBe('Tea');
+    await edit(tea);
 
     save.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
+    // The page behind can't tell that the change wasn't about its transaction.
+    await answerDetails(tea);
 
-    expect(router.url).toBe('/accounts/1/transactions/b/edit');
+    expect(dialog()).not.toBeNull();
+    expect(title()?.value).toBe('Tea');
   });
 
   it('keeps what was entered when the transaction is rejected', async () => {
@@ -278,10 +281,10 @@ describe('transactionsRoutes', () => {
       .flush({ account: { ...accounts[0] }, upcoming: [], transactions: [] });
   });
 
-  it('moves a transaction to another Account and leads back to its details', async () => {
-    const { router, page, http, submit, choose, answerDetails, editCoffee } =
+  it('moves a transaction to another Account and shows it there', async () => {
+    const { router, page, http, submit, choose, dialog, answerDetails, edit } =
       await openForm();
-    await editCoffee();
+    await edit(coffee);
 
     choose('Visa');
     submit('Coffee');
@@ -289,8 +292,9 @@ describe('transactionsRoutes', () => {
     expect(save.request.body.accountId).toBe('2');
     save.flush(null, { status: 204, statusText: 'No Content' });
 
-    await vi.waitFor(() => expect(router.url).toBe('/transactions/a'));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
     await answerDetails(coffee, visa);
+    expect(router.url).toBe('/transactions/a');
     expect(page().querySelector('dl')?.textContent).toContain('Visa');
   });
 
@@ -300,7 +304,9 @@ describe('transactionsRoutes', () => {
     await router.navigateByUrl('/transactions/a');
     await answerDetails(coffee, visa);
 
-    page().querySelector('button')?.click();
+    [...page().querySelectorAll('button')]
+      .find(({ textContent }) => textContent?.includes('Delete'))
+      ?.click();
     await settle();
     [...document.querySelectorAll<HTMLElement>('[role=dialog] button')]
       .find(({ textContent }) => textContent?.trim() === 'Delete')
@@ -315,17 +321,15 @@ describe('transactionsRoutes', () => {
     await answerList(visa, 0);
   });
 
-  it('edits a transfer with the versions and Accounts of both sides, and keeps what was entered if it is outdated', async () => {
-    const { router, page, http, title, submit, settle, answerTransaction } =
-      await openForm();
-    await router.navigateByUrl('/accounts/1/transactions/a/edit');
-    await answerTransaction({
+  it('edits a transfer with the versions and Accounts of both sides', async () => {
+    const { http, submit, dialog, answerDetails, edit } = await openForm();
+    const transfer = {
       ...coffee,
       otherAccount: { id: '2', name: 'Visa' },
       version: 7,
       otherVersion: 8,
-    });
-    expect(page().querySelector('h2')?.textContent).toContain('Edit transfer');
+    };
+    await edit(transfer);
 
     submit('Pay the card');
     const save = http.expectOne({ method: 'PUT', url: '/api/transactions/a' });
@@ -336,13 +340,19 @@ describe('transactionsRoutes', () => {
       version: 7,
       otherVersion: 8,
     });
-    save.flush(null, { status: 409, statusText: 'Conflict' });
-    await settle();
+    save.flush(null, { status: 204, statusText: 'No Content' });
 
-    expect(router.url).toBe('/accounts/1/transactions/a/edit');
-    expect(page().querySelector('[role=alert]')?.textContent).toContain(
-      'has been changed in the meantime',
-    );
-    expect(title()?.value).toBe('Pay the card');
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    await answerDetails(transfer);
+  });
+
+  it('closes the dialog without asking when the User goes back', async () => {
+    const { router, dialog, edit } = await openForm();
+    await edit(coffee);
+    expect(dialog()).not.toBeNull();
+
+    await router.navigateByUrl('/');
+
+    expect(dialog()).toBeNull();
   });
 });

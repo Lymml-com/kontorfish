@@ -112,14 +112,14 @@ test('a User edits a transfer from either Account', async ({ page }) => {
   // A new amount changes both sides, a new title only this one.
   await page.goto(savings);
   await page.getByRole('link', { name: 'Monthly plan' }).click();
-  await page.getByRole('link', { name: 'Edit transfer' }).click();
-  await expect(page.getByRole('heading', { name: 'Edit transfer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit transfer' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit transfer' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
   await expect(page.getByLabel('Payee')).toHaveValue('Edited checking');
   await page.getByLabel('Amount', { exact: true }).fill('250');
   await page.getByLabel('Title').fill('From checking');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'From checking' })).toBeVisible();
   await page.getByRole('link', { name: 'Edited savings' }).click();
   await expect(page).toHaveURL(savings);
@@ -130,11 +130,11 @@ test('a User edits a transfer from either Account', async ({ page }) => {
   await page.goto(checking);
   await expect(balances(page)).toHaveText(/^€\s250\.00$/);
   await page.getByRole('link', { name: 'Monthly plan' }).click();
-  await page.getByRole('link', { name: 'Edit transfer' }).click();
+  await page.getByRole('button', { name: 'Edit transfer' }).click();
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
   await page.getByLabel('Income').check();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('link', { name: 'Edited checking' }).click();
   await expect(page).toHaveURL(checking);
   await expect(balances(page)).toHaveText(/^€\s750\.00$/);
@@ -160,7 +160,7 @@ test('a User moves the other side of a transfer and then replaces it with a paye
   const open = async () => {
     await page.goto(checking);
     await page.getByRole('link', { name: 'Wrong Account' }).click();
-    await page.getByRole('link', { name: 'Edit transfer' }).click();
+    await page.getByRole('button', { name: 'Edit transfer' }).click();
     await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
   };
 
@@ -168,7 +168,7 @@ test('a User moves the other side of a transfer and then replaces it with a paye
   await page.getByLabel('Payee').click();
   await page.getByRole('listbox').getByRole('option', { name: 'Changed visa' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('link', { name: 'Changed checking' }).click();
   await expect(page).toHaveURL(checking);
   await expect(page.getByRole('row').filter({ hasText: 'Wrong Account' })).toContainText(/→\sChanged visa/);
@@ -184,7 +184,7 @@ test('a User moves the other side of a transfer and then replaces it with a paye
     name: 'Delete the transaction in “Changed visa”?',
   });
   await question.getByRole('button', { name: 'Save and delete' }).click();
-  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('definition').filter({ hasText: 'Bank' })).toBeVisible();
   await page.getByRole('link', { name: 'Changed checking' }).click();
   await expect(page).toHaveURL(checking);
@@ -211,14 +211,14 @@ test('a User turns a recorded expense into a transfer', async ({ page }) => {
 
   await page.goto(checking);
   await page.getByRole('link', { name: 'Put aside' }).click();
-  await page.getByRole('link', { name: 'Edit transaction' }).click();
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
   await expect(page.getByLabel('Payee')).toHaveValue('Bank');
   await page.getByLabel('Payee').click();
   await page.getByRole('listbox').getByRole('option', { name: 'Turned savings' }).click();
   await expect(page.getByRole('status')).toContainText('to “Turned savings”');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('link', { name: 'Turned checking' }).click();
 
   await expect(page).toHaveURL(checking);

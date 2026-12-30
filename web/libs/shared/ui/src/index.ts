@@ -1,6 +1,7 @@
 export * from './lib/confirmation/confirmation';
 export * from './lib/day/day';
 export * from './lib/dialog/dialog';
+export * from './lib/form-dialog/form-dialog';
 export * from './lib/interval/interval';
 export * from './lib/money/money';
 export * from './lib/name-key/name-key';

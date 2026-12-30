@@ -13,11 +13,14 @@ import {
   MONEY_FORMAT,
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
+import { injectOpenFormDialog } from '@kontorfish/shared/ui';
 import {
   ShownTransaction,
   TransactionPageStore,
+  TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { TransactionDetails, Unavailable } from '@kontorfish/transactions/ui';
+import { EditTransactionDialog } from '../edit-transaction-dialog/edit-transaction-dialog';
 import { accountAddress } from '../page';
 
 @Component({
@@ -32,6 +35,7 @@ import { accountAddress } from '../page';
         [dateFormat]="dateFormat"
         [error]="store.deletionError()"
         [busy]="store.busy()"
+        (edit)="edit(transaction)"
         (deleted)="delete(transaction)"
       />
     } @else {
@@ -49,6 +53,8 @@ export class TransactionPage {
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   protected readonly today = injectToday();
+  private readonly form = inject(TransactionsStore);
+  private readonly openDialog = injectOpenFormDialog();
   private readonly return = injectReturnAfter();
 
   constructor() {
@@ -59,6 +65,13 @@ export class TransactionPage {
     );
     inject(DestroyRef).onDestroy(() => this.store.unload());
     answerNotFoundWhen(() => this.store.status() === 'missing');
+  }
+
+  protected async edit(transaction: ShownTransaction): Promise<void> {
+    this.store.forgetDeletion();
+    await this.openDialog(EditTransactionDialog, transaction);
+    // It may have changed in the meantime, or been saved without an answer.
+    if (this.form.errors().length > 0) this.store.reload();
   }
 
   protected delete(transaction: ShownTransaction): Promise<void> {
