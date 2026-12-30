@@ -21,6 +21,7 @@ const groceries = {
   title: 'Groceries',
   payee: null,
   otherAccount: null,
+  otherSide: null,
   description: null,
   recurringTransaction: null,
   version: 7,

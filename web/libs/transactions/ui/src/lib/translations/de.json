@@ -12,6 +12,7 @@
   "transaction": "Transaktion",
   "type": "Art",
   "transfer": "Umbuchung",
+  "otherSide": "Transaktion im anderen Konto",
   "upcoming": "Anstehend",
   "recurringTransaction": "Wiederkehrende Transaktion",
   "newTransaction": "Neue Transaktion",

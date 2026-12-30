@@ -18,6 +18,7 @@ export * from './getAccountResponse';
 export * from './getStartingBalanceAccount';
 export * from './getStartingBalanceResponse';
 export * from './getTransactionAccount';
+export * from './getTransactionOtherSide';
 export * from './getTransactionRecurringTransaction';
 export * from './getTransactionResponse';
 export * from './inputError';

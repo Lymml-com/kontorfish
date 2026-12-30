@@ -40,6 +40,7 @@ const coffee: OpenedTransaction = {
   title: 'Coffee',
   payee: { id: 'p-corner-shop', name: 'Corner shop' },
   otherAccount: null,
+  otherSide: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Morning coffee' },
   version: 7,
@@ -198,6 +199,7 @@ const transfer: OpenedTransaction = {
   ...coffee,
   payee: null,
   otherAccount: { id: '2', name: 'Visa' },
+  otherSide: { id: 'b', date: '2026-12-01', title: 'Coffee' },
   recurringTransaction: null,
   otherVersion: 8,
 };
