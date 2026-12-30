@@ -34,7 +34,7 @@
   @if (recurringTransaction(); as recurring) {
     <p class="transaction__origin">
       {{ t('createdByRecurring') }}
-      <a [routerLink]="['/recurring-transactions', recurring.id, 'edit']">{{
+      <a [routerLink]="['/recurring-transactions', recurring.id]">{{
         recurring.title
       }}</a>
     </p>

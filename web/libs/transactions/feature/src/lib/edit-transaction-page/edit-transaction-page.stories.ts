@@ -319,7 +319,7 @@ export const LoadedFromApi = meta.story({
       canvas.getByRole('link', { name: 'Morning coffee' }),
     ).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/x$/),
     );
     // Only Accounts with its currency.
     const account = canvas.getByLabelText('Account');

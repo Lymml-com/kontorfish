@@ -28,7 +28,7 @@ export const Loading = meta.story({
   args: { status: 'loading' },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('heading', { name: 'Edit recurring transaction' }),
+      canvas.getByRole('heading', { name: 'Recurring transaction' }),
     ).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
   },

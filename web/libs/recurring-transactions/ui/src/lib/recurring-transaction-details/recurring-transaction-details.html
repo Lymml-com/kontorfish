@@ -1,0 +1,95 @@
+@let shown = recurringTransaction();
+<section aria-labelledby="recurring-details-title">
+  <h2 id="recurring-details-title">{{ shown.title }}</h2>
+
+  @if (error(); as reason) {
+    <p class="error" role="alert">
+      {{
+        t(reason === 'outdated' ? 'error.outdatedDeletion' : `error.${reason}`)
+      }}
+    </p>
+  }
+
+  <dl class="details">
+    <div>
+      <dt>{{ shared('amount') }}</dt>
+      <dd class="details__amount">{{ amount() }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('type') }}</dt>
+      <dd>
+        {{
+          t(
+            shown.otherAccount
+              ? 'transfer'
+              : shown.amount < 0
+                ? 'expense'
+                : 'income'
+          )
+        }}
+      </dd>
+    </div>
+    <div>
+      <dt>{{ shared('account') }}</dt>
+      <dd>
+        <a [routerLink]="['/accounts', shown.account.id]">{{
+          shown.account.name
+        }}</a>
+      </dd>
+    </div>
+    @if (shown.otherAccount; as other) {
+      <div>
+        <dt>{{ shared(shown.amount < 0 ? 'transferTo' : 'transferFrom') }}</dt>
+        <dd>
+          <a [routerLink]="['/accounts', other.id]">{{ other.name }}</a>
+        </dd>
+      </div>
+    } @else {
+      <div>
+        <dt>{{ shared('payee') }}</dt>
+        <dd>
+          @if (shown.payee; as payee) {
+            <a [routerLink]="['/payees', payee.id]">{{ payee.name }}</a>
+          } @else {
+            {{ t('unknownPayee') }}
+          }
+        </dd>
+      </div>
+    }
+    @if (shown.description) {
+      <div>
+        <dt>{{ t('description') }}</dt>
+        <dd class="details__description" [textContent]="shown.description"></dd>
+      </div>
+    }
+    <div>
+      <dt>{{ shared('interval') }}</dt>
+      <dd>{{ interval(shown) }}</dd>
+    </div>
+    <div>
+      <dt>{{ shared('nextDate') }}</dt>
+      <dd>{{ isEnded() ? shared('ended') : day(shown.nextDate) }}</dd>
+    </div>
+    @if (shown.endDate) {
+      <div>
+        <dt>{{ shared('endDate') }}</dt>
+        <dd>{{ day(shown.endDate) }}</dd>
+      </div>
+    }
+  </dl>
+
+  <div class="actions">
+    <a [routerLink]="['/recurring-transactions', shown.id, 'edit']">{{
+      t('editRecurringTransaction')
+    }}</a>
+    <!-- Not disabled while a request runs, which would take the focus from it. -->
+    <button
+      type="button"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+      (click)="askToDelete()"
+    >
+      {{ t('deleteRecurringTransaction') }}
+    </button>
+  </div>
+</section>

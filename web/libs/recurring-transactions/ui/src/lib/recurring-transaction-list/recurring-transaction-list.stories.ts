@@ -108,7 +108,7 @@ export const ActiveAndEnded = meta.story({
     ]);
     await expect(canvas.getByRole('link', { name: 'Gym' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/3\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/3$/),
     );
     await expect(
       canvas.getByRole('link', { name: 'Set up a recurring transaction' }),

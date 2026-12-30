@@ -4,7 +4,6 @@ import {
   ActivatedRoute,
   convertToParamMap,
   provideRouter,
-  Router,
 } from '@angular/router';
 import {
   getGetRecurringTransactionMockHandler,
@@ -15,6 +14,8 @@ import {
 import {
   ApplyToNeeded,
   OpenedRecurringTransaction,
+  RecurringTransactionListStore,
+  RecurringTransactionPageStore,
   RecurringTransactionsError,
   RecurringTransactionsStore,
 } from '@kontorfish/recurring-transactions/data-access';
@@ -28,7 +29,7 @@ import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, fireEvent, fn, screen, spyOn, waitFor } from 'storybook/test';
+import { expect, fireEvent, fn, screen, waitFor } from 'storybook/test';
 import { EditRecurringTransactionPage } from './edit-recurring-transaction-page';
 
 const rent: OpenedRecurringTransaction = {
@@ -62,7 +63,6 @@ function fakeStore(status: LoadStatus, opened = rent) {
     saving: signal(false).asReadonly(),
     openRecurringTransaction: fn(),
     edit: fn(async (): Promise<boolean | ApplyToNeeded> => false),
-    delete: fn(async () => false),
   };
 }
 
@@ -70,6 +70,13 @@ const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
   moduleMetadata({
     providers: [{ provide: RecurringTransactionsStore, useValue: store }],
   });
+const withRealStore = moduleMetadata({
+  providers: [
+    RecurringTransactionListStore,
+    RecurringTransactionPageStore,
+    RecurringTransactionsStore,
+  ],
+});
 
 const params = { recurringTransactionId: 'r' };
 
@@ -251,41 +258,6 @@ export const PickAnotherPayee = meta.story({
   },
 });
 
-const deletedStore = fakeStore('loaded');
-
-/** It stays on the form if that fails, and goes to the list once it has worked. */
-export const Delete = meta.story({
-  decorators: [withFakeStore(deletedStore)],
-  play: async ({ canvas, userEvent }) => {
-    const navigate = spyOn(Router.prototype, 'navigateByUrl').mockResolvedValue(
-      true,
-    );
-    const confirmDeletion = async () => {
-      await userEvent.click(
-        canvas.getByRole('button', { name: 'Delete recurring transaction' }),
-      );
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Delete' }),
-      );
-    };
-
-    await confirmDeletion();
-    await waitFor(() =>
-      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('r', 7),
-    );
-    await expect(navigate).not.toHaveBeenCalled();
-
-    deletedStore.delete.mockResolvedValueOnce(true);
-    await confirmDeletion();
-    await waitFor(() =>
-      expect(navigate).toHaveBeenCalledExactlyOnceWith(
-        '/recurring-transactions',
-      ),
-    );
-    await expect(deletedStore.edit).not.toHaveBeenCalled();
-  },
-});
-
 const failedStore = fakeStore('failed');
 
 export const Failed = meta.story({
@@ -302,7 +274,7 @@ export const Failed = meta.story({
 
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const LoadedFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(
       getGetRecurringTransactionMockHandler(rent),
@@ -335,7 +307,7 @@ export const LoadedFromApi = meta.story({
 });
 
 export const MissingFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(
       getGetRecurringTransactionMockHandler404(),
@@ -356,7 +328,7 @@ const sent = fn();
 
 /** The payee was merged since it was picked. Everything entered stays, and saving again adds the payee as a new one. */
 export const PayeeIsGoneFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     sent.mockClear();
     let payees = [{ id: 'p-rewe', name: 'Rewe' }, rent.payee];
@@ -415,7 +387,7 @@ export const PayeeIsGoneFromApi = meta.story({
 
 /** Without the payees, the field can't tell by itself that the saved payee is gone. */
 export const PayeeIsGoneAndPayeesFailFromApi = meta.story({
-  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     sent.mockClear();
     let isRejected = false;
@@ -469,7 +441,7 @@ const requested = fn();
 
 /** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
 export const ChangedMeanwhile = meta.story({
-  decorators: [moduleMetadata({ providers: [RecurringTransactionsStore] })],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     requested.mockClear();
     const reject = async ({ request }: { request: Request }) => {
@@ -483,10 +455,6 @@ export const ChangedMeanwhile = meta.story({
       getListAccountsMockHandler({ accounts: [] }),
       getListPayeesMockHandler({ payees: [] }),
       http.put('*/api/recurring-transactions/:recurringTransactionId', reject),
-      http.delete(
-        '*/api/recurring-transactions/:recurringTransactionId',
-        reject,
-      ),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -498,20 +466,5 @@ export const ChangedMeanwhile = meta.story({
     );
     await expect(save).toHaveFocus();
     await expect(requested).toHaveBeenCalledExactlyOnceWith('PUT');
-
-    const open = canvas.getByRole('button', {
-      name: 'Delete recurring transaction',
-    });
-    open.focus();
-    await userEvent.keyboard('{Enter}');
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
-    await waitFor(() => expect(requested).toHaveBeenLastCalledWith('DELETE'));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      'changed in the meantime',
-    );
-    await expect(open).toHaveFocus();
-    await expect(requested).toHaveBeenCalledTimes(2);
   },
 });
