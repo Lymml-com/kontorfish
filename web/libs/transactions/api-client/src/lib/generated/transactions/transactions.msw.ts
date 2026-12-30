@@ -439,6 +439,7 @@ export const getGetTransactionResponseMock = (
   overrideResponse: Partial<Extract<GetTransactionResponse, object>> = {},
 ): GetTransactionResponse => ({
   id: faker.string.uuid(),
+  type: faker.helpers.arrayElement(Object.values(TransactionType)),
   account: {
     id: faker.string.uuid(),
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
@@ -446,7 +447,10 @@ export const getGetTransactionResponseMock = (
   },
   amount: faker.number.int(),
   date: faker.date.past().toISOString().slice(0, 10),
-  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
   payee: faker.helpers.arrayElement([
     null,
     { ...getGetTransactionResponseNamedPayeeMock() },
@@ -476,6 +480,7 @@ export const getGetTransactionResponseMock200 = (
   overrideResponse: Partial<Extract<GetTransactionResponse, object>> = {},
 ): GetTransactionResponse => ({
   id: faker.string.uuid(),
+  type: faker.helpers.arrayElement(Object.values(TransactionType)),
   account: {
     id: faker.string.uuid(),
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
@@ -483,7 +488,10 @@ export const getGetTransactionResponseMock200 = (
   },
   amount: faker.number.int(),
   date: faker.date.past().toISOString().slice(0, 10),
-  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
   payee: faker.helpers.arrayElement([
     null,
     { ...getGetTransactionResponseNamedPayeeMock() },

@@ -4,10 +4,14 @@ using Kontorfish.Api.Common.Accounts;
 namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 
 /// <param name="Id">The transaction's ID.</param>
+/// <param name="Type">
+/// Whether it is the Account's opening transaction, which has no title, payee or description, and which
+/// <c>/accounts/{accountId}/starting-balance</c> corrects and deletes.
+/// </param>
 /// <param name="Account">The Account it belongs to.</param>
-/// <param name="Amount">In the minor unit of the Account's currency, negative for an expense.</param>
+/// <param name="Amount">In the minor unit of the Account's currency, negative for an expense or debt.</param>
 /// <param name="Date">The calendar day it counts for.</param>
-/// <param name="Title">What the User recognises it by.</param>
+/// <param name="Title">What the User recognises it by, or <c>null</c> if it is the opening transaction.</param>
 /// <param name="Payee">Who was paid or who paid, if the User has entered it.</param>
 /// <param name="OtherAccount">
 /// If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
@@ -23,10 +27,11 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// </param>
 public sealed record GetTransactionResponse(
     Guid Id,
+    TransactionType Type,
     GetTransactionAccount Account,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
     DateOnly Date,
-    string Title,
+    string? Title,
     NamedPayee? Payee,
     OtherAccount? OtherAccount,
     GetTransactionOtherSide? OtherSide,

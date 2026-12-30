@@ -2907,6 +2907,7 @@
       "GetTransactionResponse": {
         "required": [
           "id",
+          "type",
           "account",
           "amount",
           "date",
@@ -2926,13 +2927,17 @@
             "description": "The transaction's ID.",
             "format": "uuid"
           },
+          "type": {
+            "description": "Whether it is the Account's opening transaction, which has no title, payee or description, and which\n`/accounts/{accountId}/starting-balance` corrects and deletes.",
+            "$ref": "#/components/schemas/TransactionType"
+          },
           "account": {
             "description": "The Account it belongs to.",
             "$ref": "#/components/schemas/GetTransactionAccount"
           },
           "amount": {
             "type": "integer",
-            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "description": "In the minor unit of the Account's currency, negative for an expense or debt.",
             "format": "int64"
           },
           "date": {
@@ -2941,8 +2946,11 @@
             "format": "date"
           },
           "title": {
-            "type": "string",
-            "description": "What the User recognises it by."
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by, or `null` if it is the opening transaction."
           },
           "payee": {
             "oneOf": [

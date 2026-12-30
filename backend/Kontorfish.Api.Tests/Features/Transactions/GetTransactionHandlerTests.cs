@@ -26,6 +26,7 @@ public sealed class GetTransactionHandlerTests : IDisposable
         Assert.Equal(
             new GetTransactionResponse(
                 expense.Id,
+                TransactionType.Ordinary,
                 new GetTransactionAccount(account.Id, "Checking", "EUR"),
                 -1250,
                 new DateOnly(2026, 12, 1),
@@ -99,17 +100,36 @@ public sealed class GetTransactionHandlerTests : IDisposable
     {
         var account = await AddAccountAsync(Guid.NewGuid());
         var expense = await AddTransactionAsync(account, TransactionType.Ordinary, "Groceries");
+        var opening = await AddTransactionAsync(account, TransactionType.Opening, title: null);
 
         Assert.Null(await HandleAsync(Alice, expense.Id));
+        Assert.Null(await HandleAsync(Alice, opening.Id));
     }
 
     [Fact]
-    public async Task Returns_nothing_for_an_opening_transaction()
+    public async Task Returns_an_opening_transaction_without_a_title()
     {
         var account = await AddAccountAsync(Alice);
         var opening = await AddTransactionAsync(account, TransactionType.Opening, title: null);
 
-        Assert.Null(await HandleAsync(Alice, opening.Id));
+        var response = await HandleAsync(Alice, opening.Id);
+
+        Assert.Equal(
+            new GetTransactionResponse(
+                opening.Id,
+                TransactionType.Opening,
+                new GetTransactionAccount(account.Id, "Checking", "EUR"),
+                -1250,
+                new DateOnly(2026, 12, 1),
+                Title: null,
+                Payee: null,
+                OtherAccount: null,
+                OtherSide: null,
+                Description: null,
+                RecurringTransaction: null,
+                opening.Version,
+                OtherVersion: null),
+            response);
     }
 
     [Fact]
