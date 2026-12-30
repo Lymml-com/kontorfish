@@ -12,6 +12,7 @@
   "transaction": "Transaction",
   "type": "Type",
   "transfer": "Transfer",
+  "otherSide": "Transaction in the other Account",
   "upcoming": "Upcoming",
   "recurringTransaction": "Recurring transaction",
   "newTransaction": "New transaction",
