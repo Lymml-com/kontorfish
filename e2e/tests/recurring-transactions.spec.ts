@@ -281,7 +281,7 @@ test('a User deletes a recurring transaction, and what it has created stays', as
   await expect(page).toHaveURL('/recurring-transactions');
   await expect(page.getByRole('heading', { name: 'Recurring transactions' })).toBeVisible();
   await expect(row).toHaveCount(0);
-  await page.goto(details);
+  expect((await page.goto(details))?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'Recurring transaction not found' })).toBeVisible();
 
   await page.goto(account);
