@@ -16,6 +16,7 @@ import { FormDialog, injectOpenFormDialog } from './form-dialog';
 interface Shown {
   status: 'loading' | 'failed' | 'loaded';
   saving?: boolean;
+  note?: string;
   retry?: () => void;
 }
 
@@ -33,6 +34,7 @@ interface Shown {
     >
       @if (shown.status === 'loaded') {
         <form>
+          <textarea aria-label="Note" [textContent]="shown.note"></textarea>
           <button type="button" (click)="dialog.cancel()">Cancel</button>
         </form>
       }
@@ -96,6 +98,20 @@ export const Loading = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Edit' }));
     const dialog = within(await findDialog());
     await expect(dialog.getByRole('status')).toHaveTextContent('Loading…');
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(args.closed).toHaveBeenCalledOnce());
+  },
+});
+
+/** The API can return other line breaks than the field has. That is no change. */
+export const OtherLineBreaks = meta.story({
+  args: { shown: { status: 'loaded', note: 'Black\r\nNo sugar' } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit' }));
+    const dialog = within(await findDialog());
+    await expect(dialog.getByLabelText('Note')).toHaveValue('Black\nNo sugar');
 
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 

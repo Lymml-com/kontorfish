@@ -32,7 +32,15 @@ import {
 } from '@storybook/angular-vite';
 import { delay, http, HttpResponse } from 'msw';
 import { of } from 'rxjs';
-import { expect, fireEvent, fn, screen, waitFor, within } from 'storybook/test';
+import {
+  expect,
+  fireEvent,
+  fn,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
 import { TransactionPage } from '../transaction-page/transaction-page';
 
 const coffee: ShownTransaction = {
@@ -108,7 +116,7 @@ const pressEscape = () =>
   });
 
 const clickOutside = () =>
-  fireEvent.click(
+  userEvent.click(
     [...document.querySelectorAll('.cdk-overlay-backdrop')].at(-1) as Element,
   );
 
@@ -525,24 +533,190 @@ export const LoadedAtSecondAttemptFromApi = meta.story({
   },
 });
 
-/** Each way of closing leaves nothing behind and returns the focus. */
-export const ClosedWithoutSaving = meta.story({
+const waysToClose = [
+  pressEscape,
+  clickOutside,
+  () => userEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+];
+
+const findQuestion = () =>
+  screen.findByRole('dialog', { name: 'Discard your changes?' });
+
+/** Answers the question whether to discard the changes. */
+const answer = async (name: 'Keep editing' | 'Discard') =>
+  userEvent.click(within(await findQuestion()).getByRole('button', { name }));
+
+/** Also if every field is back to what it was. */
+export const ClosedWithoutChanges = meta.story({
   decorators: [withFakeStore(fakeStore('loaded'))],
   play: async (context) => {
-    for (const close of [
-      pressEscape,
-      clickOutside,
-      () =>
-        context.userEvent.click(screen.getByRole('button', { name: 'Cancel' })),
-    ]) {
+    for (const close of waysToClose) {
       const { button, form } = await open(context);
-      await expect(form.getByLabelText('Title')).toHaveValue('Coffee');
-      await context.userEvent.type(form.getByLabelText('Title'), ' to go');
+      const title = form.getByLabelText('Title');
+      await userEvent.type(title, 's');
+      await userEvent.type(title, '{Backspace}');
+      await userEvent.click(form.getByLabelText('Income'));
+      await userEvent.click(form.getByLabelText('Expense'));
+      const payee = form.getByLabelText('Payee');
+      await userEvent.click(payee);
+      await userEvent.click(form.getByRole('option', { name: 'Rewe' }));
+      await userEvent.clear(payee);
+      await userEvent.type(payee, 'Corner shop{Escape}');
 
       await close();
 
       await closed();
       await expect(button).toHaveFocus();
+    }
+  },
+});
+
+/** Each way of closing asks. Keeping the changes is the harmless answer, and Escape gives it, too. */
+export const AsksBeforeDiscarding = meta.story({
+  decorators: [withFakeStore(fakeStore('loaded'))],
+  play: async (context) => {
+    for (const close of waysToClose) {
+      const { button, dialog, form } = await open(context);
+      const title = form.getByLabelText('Title');
+      await expect(title).toHaveValue('Coffee');
+      await userEvent.type(title, ' to go');
+
+      for (const keep of [pressEscape, () => answer('Keep editing')]) {
+        await close();
+        const question = await findQuestion();
+        await expect(question).toHaveAccessibleDescription(
+          'What you entered in this form will be lost.',
+        );
+        await waitFor(() =>
+          expect(
+            within(question).getByRole('button', { name: 'Keep editing' }),
+          ).toHaveFocus(),
+        );
+
+        await keep();
+
+        await waitFor(() => expect(question).not.toBeInTheDocument());
+        await expect(dialog).toBeVisible();
+        await expect(title).toHaveValue('Coffee to go');
+        await expect(dialog).toContainElement(
+          document.activeElement as HTMLElement,
+        );
+      }
+
+      await close();
+      await answer('Discard');
+
+      await closed();
+      await expect(button).toHaveFocus();
+    }
+  },
+});
+
+type Form = Awaited<ReturnType<typeof open>>['form'];
+
+export const EveryFieldCounts = meta.story({
+  decorators: [withFakeStore(fakeStore('loaded'))],
+  play: async (context) => {
+    const changes: ((form: Form) => Promise<void>)[] = [
+      (form) => userEvent.selectOptions(form.getByLabelText('Account'), 'Visa'),
+      (form) => userEvent.click(form.getByLabelText('Income')),
+      (form) => userEvent.type(form.getByLabelText('Amount'), '1'),
+      (form) => userEvent.clear(form.getByLabelText('Date')),
+      (form) => userEvent.clear(form.getByLabelText('Title')),
+      (form) => userEvent.clear(form.getByLabelText('Payee')),
+      async (form) => {
+        await userEvent.click(form.getByLabelText('Payee'));
+        await userEvent.click(form.getByRole('option', { name: 'Rewe' }));
+      },
+      (form) => userEvent.type(form.getByLabelText('Description'), 'Black'),
+    ];
+    for (const change of changes) {
+      const { form } = await open(context);
+      await change(form);
+
+      await userEvent.click(form.getByRole('button', { name: 'Cancel' }));
+
+      await answer('Discard');
+      await closed();
+    }
+  },
+});
+
+/** The text is the same, but saving would end the transfer. */
+export const PayeeNamedLikeTheAccountCounts = meta.story({
+  decorators: [
+    withFakeStore(
+      {
+        ...fakeStore('loaded'),
+        payees: signal([{ id: 'p-visa', name: 'Visa' }]).asReadonly(),
+      },
+      {
+        ...coffee,
+        payee: null,
+        otherAccount: { id: '2', name: 'Visa' },
+        otherSide: { id: 'b', date: '2026-12-01', title: 'Coffee' },
+      },
+    ),
+  ],
+  play: async (context) => {
+    const { form } = await open(context, 'Edit transfer');
+    await userEvent.click(form.getByLabelText('Payee'));
+    await userEvent.click(
+      within(form.getByRole('group', { name: 'Payees' })).getByRole('option', {
+        name: 'Visa',
+      }),
+    );
+    await expect(form.getByLabelText('Payee')).toHaveValue('Visa');
+
+    await userEvent.click(form.getByRole('button', { name: 'Cancel' }));
+
+    await answer('Discard');
+    await closed();
+  },
+});
+
+const withRouteForLinks = applicationConfig({
+  providers: [provideRouter([{ path: '**', children: [] }])],
+});
+
+export const FollowsLinkWithoutChanges = meta.story({
+  decorators: [withFakeStore(fakeStore('loaded')), withRouteForLinks],
+  play: async (context) => {
+    const address = location.href;
+    const { form } = await open(context);
+    try {
+      await userEvent.click(form.getByRole('link', { name: 'Morning coffee' }));
+
+      await closed();
+      await expect(location.pathname).toMatch(/\/recurring-transactions\/x$/);
+    } finally {
+      history.replaceState(null, '', address);
+    }
+  },
+});
+
+/** The link leaves the page, so it asks, too. */
+export const AsksBeforeFollowingLink = meta.story({
+  decorators: [withFakeStore(fakeStore('loaded')), withRouteForLinks],
+  play: async (context) => {
+    const address = location.href;
+    const { dialog, form } = await open(context);
+    await userEvent.type(form.getByLabelText('Title'), ' to go');
+    const link = form.getByRole('link', { name: 'Morning coffee' });
+    try {
+      await userEvent.click(link);
+      await answer('Keep editing');
+      await waitFor(() => expect(link).toHaveFocus());
+      await expect(dialog).toBeVisible();
+      await expect(location.href).toBe(address);
+
+      await userEvent.click(link);
+      await answer('Discard');
+
+      await closed();
+      await expect(location.pathname).toMatch(/\/recurring-transactions\/x$/);
+    } finally {
+      history.replaceState(null, '', address);
     }
   },
 });
@@ -576,19 +750,23 @@ export const StaysOpenWhileSaving = meta.story({
     const cancel = form.getByRole('button', { name: 'Cancel' });
     await expect(cancel).toHaveAttribute('aria-disabled', 'true');
 
+    await context.userEvent.type(form.getByLabelText('Title'), ' to go');
     await context.userEvent.click(cancel);
+    await context.userEvent.click(form.getByRole('link'));
     await pressEscape();
     await clickOutside();
 
+    await expect(screen.getAllByRole('dialog')).toEqual([dialog]);
     await expect(dialog).toBeVisible();
   },
 });
 
-/** The browser's Back button closes it, even while saving. */
+/** The browser's Back button closes it without asking, even while saving. */
 export const ClosedByNavigation = meta.story({
   decorators: [withFakeStore(savingStore)],
   play: async (context) => {
-    await open(context);
+    const { form } = await open(context);
+    await userEvent.type(form.getByLabelText('Title'), ' to go');
     const address = location.href;
     history.pushState(null, '', '#elsewhere');
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -761,6 +939,7 @@ export const ChangedMeanwhileFromApi = meta.story({
     await expect(form.getByLabelText('Title')).toHaveValue('Coffee to go');
 
     await context.userEvent.click(form.getByRole('button', { name: 'Cancel' }));
+    await answer('Discard');
     await closed();
     await expect(
       await context.canvas.findByRole('heading', { name: 'Tea' }),
