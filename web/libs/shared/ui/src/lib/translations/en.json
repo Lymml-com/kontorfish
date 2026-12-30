@@ -2,6 +2,7 @@
   "loading": "Loading…",
   "preferences": "Preferences",
   "save": "Save",
+  "formLoadFailed": "The form couldn't be loaded. Check your connection and try again.",
   "tryAgain": "Try again",
   "inputRejected": "Kontorfish rejected your input. Check it and try again.",
   "accountNotFound": "Account not found",

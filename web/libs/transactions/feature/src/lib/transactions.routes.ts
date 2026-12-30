@@ -9,7 +9,6 @@ import {
 import { transactionsTranslations } from '@kontorfish/transactions/ui';
 import { AccountPage } from './account-page/account-page';
 import { EditStartingBalancePage } from './edit-starting-balance-page/edit-starting-balance-page';
-import { EditTransactionPage } from './edit-transaction-page/edit-transaction-page';
 import { NewStartingBalancePage } from './new-starting-balance-page/new-starting-balance-page';
 import { NewTransactionPage } from './new-transaction-page/new-transaction-page';
 import { TransactionPage } from './transaction-page/transaction-page';
@@ -34,10 +33,6 @@ export const transactionsRoutes: Route[] = [
       {
         path: 'accounts/:accountId/transactions/new',
         component: NewTransactionPage,
-      },
-      {
-        path: 'accounts/:accountId/transactions/:transactionId/edit',
-        component: EditTransactionPage,
       },
       {
         path: 'accounts/:accountId/starting-balance/new',

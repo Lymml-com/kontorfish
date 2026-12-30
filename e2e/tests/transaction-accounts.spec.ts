@@ -45,7 +45,7 @@ test('a User records a transaction from the overview in the Account they choose'
   await expect(page.getByRole('table')).toContainText('Lunch');
 });
 
-test('a User moves a transaction to another Account and both balances follow', async ({ page, browser }) => {
+test('a User moves a transaction to another Account and both balances follow', async ({ page }) => {
   const from = await createAccount(page, 'Moved from', 10000);
   const to = await createAccount(page, 'Moved to', 5000);
 
@@ -60,22 +60,11 @@ test('a User moves a transaction to another Account and both balances follow', a
   await page.getByRole('link', { name: 'Wrong Account' }).click();
   await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
   const details = page.url();
-  await page.getByRole('link', { name: 'Edit transaction' }).click();
-  await expect(page).toHaveURL(/\/edit$/);
-  const form = page.url();
-  // The server renders the transaction's own Account as chosen.
-  const rendered = await (
-    await browser.newContext({
-      javaScriptEnabled: false,
-      storageState: await page.context().storageState(),
-    })
-  ).newPage();
-  await rendered.goto(form);
-  await expect(rendered.getByLabel('Account').locator('option:checked')).toHaveText('Moved from');
-  await rendered.context().close();
-
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  await expect(page.getByLabel('Account').locator('option:checked')).toHaveText('Moved from');
   await record(page, '30', 'Right Account', 'Moved to');
 
+  await expect(page.getByRole('dialog')).toBeHidden();
   // Its address stays valid.
   await expect(page).toHaveURL(details);
   await expect(page.getByRole('link', { name: 'Moved to' })).toHaveAttribute('href', to);

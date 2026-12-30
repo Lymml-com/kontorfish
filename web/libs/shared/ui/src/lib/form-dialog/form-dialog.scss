@@ -1,0 +1,16 @@
+.description {
+  margin-top: 0;
+}
+
+.error {
+  color: #cf222e;
+}
+
+@media (max-width: 40rem) {
+  :host {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+  }
+}

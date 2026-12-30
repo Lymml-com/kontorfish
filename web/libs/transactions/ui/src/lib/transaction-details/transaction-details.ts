@@ -57,8 +57,10 @@ export class TransactionDetails {
   readonly error = input<'notDeleted' | 'maybeDeleted' | 'outdated' | null>(
     null,
   );
-  /** It can't be deleted at the moment, because a request is running. */
+  /** It can't be edited or deleted at the moment, because a request is running. */
   readonly busy = input(false);
+  /** The User wants to edit it. */
+  readonly edit = output();
   /** The User has confirmed it. */
   readonly deleted = output();
 
@@ -83,6 +85,10 @@ export class TransactionDetails {
 
   constructor() {
     afterNextRender(() => this.interactive.set(true));
+  }
+
+  protected askToEdit(): void {
+    if (!this.busy()) this.edit.emit();
   }
 
   protected async askToDelete(): Promise<void> {

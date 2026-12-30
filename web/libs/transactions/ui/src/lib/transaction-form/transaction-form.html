@@ -6,7 +6,7 @@
   class="transaction"
   novalidate
   autocomplete="off"
-  aria-labelledby="transaction-title"
+  [attr.aria-labelledby]="returnTo() ? 'transaction-form-title' : null"
   (submit)="
     $event.preventDefault();
     submit({
@@ -19,17 +19,9 @@
     })
   "
 >
-  <h2 id="transaction-title">
-    {{
-      t(
-        savedOtherAccount()
-          ? 'editTransfer'
-          : transaction()
-            ? 'editTransaction'
-            : 'newTransaction'
-      )
-    }}
-  </h2>
+  @if (returnTo()) {
+    <h2 id="transaction-form-title">{{ t('newTransaction') }}</h2>
+  }
 
   @if (recurringTransaction(); as recurring) {
     <p class="transaction__origin">
@@ -170,5 +162,15 @@
   >
     {{ shared('save') }}
   </button>
-  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
+  @if (returnTo(); as address) {
+    <a [routerLink]="address">{{ shared('cancel') }}</a>
+  } @else {
+    <button
+      type="button"
+      [attr.aria-disabled]="saving() || null"
+      (click)="cancelled.emit()"
+    >
+      {{ shared('cancel') }}
+    </button>
+  }
 </form>

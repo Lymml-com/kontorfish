@@ -311,7 +311,7 @@ test('a User recognises a created transaction and gets from it to its recurring 
 
   // The mark stays when the transaction is edited.
   await page.getByRole('link', { name: 'Marked subscription' }).click();
-  await page.getByRole('link', { name: 'Edit transaction' }).click();
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
   const save = page.getByRole('button', { name: 'Save' });
   await expect(save).toBeEnabled();
   await page.getByLabel('Title').fill('More expensive this month');

@@ -210,22 +210,46 @@ describe('TransactionPageStore', () => {
     expect(store.deletionError()).toBeNull();
   });
 
-  it('loads a page again that was opened before its transaction was saved', async () => {
-    const { store, http, answer } = await setupLoaded();
+  describe('when its transaction was saved', () => {
+    const save = async (http: HttpTestingController) => {
+      const saved = TestBed.inject(TransactionsStore).edit('a', {
+        accountId: '1',
+        amount: -1250,
+        date: '2026-12-01',
+        title: 'Bread',
+        version: 7,
+      });
+      http
+        .expectOne({ method: 'PUT', url: '/api/transactions/a' })
+        .flush(null, noContent);
+      await saved;
+    };
+    const bread = { ...groceries, title: 'Bread', version: 8 };
 
-    const saved = TestBed.inject(TransactionsStore).edit('a', {
-      accountId: '1',
-      amount: -1250,
-      date: '2026-12-01',
-      title: 'Bread',
-      version: 7,
+    it('keeps an open page until its new state is there', async () => {
+      const { store, http, answer } = await setupLoaded();
+
+      await save(http);
+
+      expect(store.transaction()?.title).toBe('Groceries');
+      expect(store.busy()).toBe(true);
+      await answer(bread);
+      expect(store.transaction()?.title).toBe('Bread');
+      expect(store.busy()).toBe(false);
     });
-    http
-      .expectOne({ method: 'PUT', url: '/api/transactions/a' })
-      .flush(null, noContent);
-    await saved;
 
-    await answer({ ...groceries, title: 'Bread', version: 8 });
-    expect(store.transaction()?.title).toBe('Bread');
+    it('drops an answer that may be from before', async () => {
+      const { store, http, answer } = setup();
+      store.load('a');
+      TestBed.tick();
+      const early = http.expectOne(urlOf('a'));
+
+      await save(http);
+      TestBed.tick();
+
+      expect(early.cancelled).toBe(true);
+      await answer(bread);
+      expect(store.transaction()?.title).toBe('Bread');
+    });
   });
 });

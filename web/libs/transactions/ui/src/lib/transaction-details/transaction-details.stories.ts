@@ -60,6 +60,7 @@ const meta = preview.meta({
     dateFormat: 'dayMonthYearPoint',
     error: null,
     busy: false,
+    edit: fn(),
     deleted: fn(),
   },
 });
@@ -88,13 +89,7 @@ export const Expense = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Corner shop' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/payees\/p$/));
-    await expect(
-      canvas.getByRole('link', { name: 'Edit transaction' }),
-    ).toHaveAttribute(
-      'href',
-      expect.stringMatching(/\/accounts\/1\/transactions\/a\/edit$/),
-    );
-    await expect(canvas.getAllByRole('link')).toHaveLength(3);
+    await expect(canvas.getAllByRole('link')).toHaveLength(2);
     await expect(canvas.queryByRole('alert')).toBeNull();
   },
 });
@@ -161,7 +156,7 @@ export const TransferToAnotherAccount = meta.story({
       expect.stringMatching(/\/accounts\/4$/),
     );
     await expect(
-      canvas.getByRole('link', { name: 'Edit transfer' }),
+      canvas.getByRole('button', { name: 'Edit transfer' }),
     ).toBeVisible();
     await expect(canvas.queryByText('Unknown payee')).toBeNull();
   },
@@ -185,6 +180,16 @@ export const TransferFromAnotherAccount = meta.story({
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
+  },
+});
+
+export const Edit = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Edit transaction' }),
+    );
+
+    await expect(args.edit).toHaveBeenCalledOnce();
   },
 });
 
@@ -212,12 +217,14 @@ export const Delete = meta.story({
 
 export const Busy = meta.story({
   args: { busy: true },
-  play: async ({ canvas, userEvent }) => {
-    const open = canvas.getByRole('button', { name: 'Delete transaction' });
-    await expect(open).toHaveAttribute('aria-disabled', 'true');
+  play: async ({ args, canvas, userEvent }) => {
+    for (const name of ['Edit transaction', 'Delete transaction']) {
+      const button = canvas.getByRole('button', { name });
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(button);
+    }
 
-    await userEvent.click(open);
-
+    await expect(args.edit).not.toHaveBeenCalled();
     await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
