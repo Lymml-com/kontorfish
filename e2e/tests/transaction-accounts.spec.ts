@@ -58,6 +58,9 @@ test('a User moves a transaction to another Account and both balances follow', a
   await expect(balance(page)).toHaveText(/^€\s70\.00$/);
 
   await page.getByRole('link', { name: 'Wrong Account' }).click();
+  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  const details = page.url();
+  await page.getByRole('link', { name: 'Edit transaction' }).click();
   await expect(page).toHaveURL(/\/edit$/);
   const form = page.url();
   // The server renders the transaction's own Account as chosen.
@@ -73,8 +76,10 @@ test('a User moves a transaction to another Account and both balances follow', a
 
   await record(page, '30', 'Right Account', 'Moved to');
 
-  // Back where the User came from, which no longer has the transaction.
-  await expect(page).toHaveURL(from);
+  // Its address stays valid.
+  await expect(page).toHaveURL(details);
+  await expect(page.getByRole('link', { name: 'Moved to' })).toHaveAttribute('href', to);
+  await page.goto(from);
   await expect(balance(page)).toHaveText(/^€\s100\.00$/);
   await expect(page.getByRole('row').filter({ hasText: 'Account' })).toHaveCount(0);
   await page.goto(to);

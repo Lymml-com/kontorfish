@@ -64,7 +64,7 @@ export const TransactionLoading = meta.story({
   args: { item: 'transaction', status: 'loading' },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('heading', { name: 'Edit transaction' }),
+      canvas.getByRole('heading', { name: 'Transaction' }),
     ).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
   },

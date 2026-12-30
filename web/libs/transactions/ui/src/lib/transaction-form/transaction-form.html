@@ -22,7 +22,7 @@
   <h2 id="transaction-title">
     {{
       t(
-        transfer()
+        savedOtherAccount()
           ? 'editTransfer'
           : transaction()
             ? 'editTransaction'
@@ -128,10 +128,10 @@
     [initial]="transaction()?.payee ?? null"
     [accounts]="otherAccounts()"
     [payees]="payees()"
-    [saved]="transfer()?.otherAccount ?? null"
+    [saved]="savedOtherAccount()"
     [errors]="errors()"
   >
-    @let saved = transfer()?.otherAccount;
+    @let saved = savedOtherAccount();
     @if (payee.account(); as account) {
       @if (saved) {
         {{
@@ -171,14 +171,4 @@
     {{ shared('save') }}
   </button>
   <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
-  @if (transaction()) {
-    <button
-      type="button"
-      [disabled]="!interactive()"
-      [attr.aria-disabled]="saving() || null"
-      (click)="askToDelete()"
-    >
-      {{ t(transfer() ? 'deleteTransfer' : 'deleteTransaction') }}
-    </button>
-  }
 </form>

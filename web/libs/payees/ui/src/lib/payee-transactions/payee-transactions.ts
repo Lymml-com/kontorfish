@@ -29,7 +29,7 @@ export interface PayeeTransactionView {
   recurringTransactionId: string | null;
 }
 
-/** A payee's transactions from all Accounts, which each section shows in parts. Each leads to its form. */
+/** A payee's transactions from all Accounts, which each section shows in parts. Each leads to its details. */
 @Component({
   selector: 'kf-payee-transactions',
   imports: [NgTemplateOutlet, RouterLink, ShowMore],

@@ -17,6 +17,7 @@ import {
 } from '@kontorfish/transactions/api-client/mocks';
 import {
   AccountPageStore,
+  TransactionPageStore,
   OpenedStartingBalance,
   TransactionsError,
   StartingBalanceStore,
@@ -54,6 +55,10 @@ const withFakeStore = (store: ReturnType<typeof fakeStore>) =>
   moduleMetadata({
     providers: [{ provide: StartingBalanceStore, useValue: store }],
   });
+
+const withRealStore = moduleMetadata({
+  providers: [AccountPageStore, TransactionPageStore, StartingBalanceStore],
+});
 
 const params = { accountId: '1' };
 
@@ -144,9 +149,7 @@ export const Failed = meta.story({
 
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const LoadedFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, StartingBalanceStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(getGetStartingBalanceMockHandler(startingBalance));
   },
@@ -159,9 +162,7 @@ export const LoadedFromApi = meta.story({
 
 /** Also if the Account has none. */
 export const MissingFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, StartingBalanceStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(getGetStartingBalanceMockHandler404());
   },
@@ -178,9 +179,7 @@ const requested = fn();
 
 /** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
 export const ChangedMeanwhile = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, StartingBalanceStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     requested.mockClear();
     const reject = async ({ request }: { request: Request }) => {

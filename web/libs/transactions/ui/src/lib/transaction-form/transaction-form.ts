@@ -76,11 +76,12 @@ export interface TransactionOriginView {
   title: string;
 }
 
-/** Why the transaction wasn't saved or deleted. */
+/** Why the transaction wasn't saved. */
 export type TransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
+  /** Not from this form, but the errors of a store that can also delete include them. */
   | { reason: 'notDeleted' | 'maybeDeleted' }
-  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
   | BeforeStartView
@@ -118,7 +119,7 @@ interface Entered {
 type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
 /**
- * The form for a new transaction or, if there is a `transaction`, for editing and deleting it. For a transfer, that is the
+ * The form for a new transaction or, if there is a `transaction`, for editing it. For a transfer, that is the
  * side that was opened.
  */
 @Component({
@@ -147,8 +148,6 @@ export class TransactionForm {
   /** The page that cancelling leads to. */
   readonly returnTo = input.required<string>();
   readonly submitted = output<TransactionFormValue>();
-  /** The User has confirmed it. */
-  readonly deleted = output();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -169,15 +168,10 @@ export class TransactionForm {
       this.initialAccount(),
   );
 
-  /** The other side of the `transaction` if it is a transfer, and the names of the Accounts that the saved money goes from and to. */
-  protected readonly transfer = computed(() => {
-    const { otherAccount, amount } = this.transaction() ?? {};
-    if (!otherAccount || amount === undefined) return null;
-    const own = this.initialAccount().name;
-    const [from, to] =
-      amount < 0 ? [own, otherAccount.name] : [otherAccount.name, own];
-    return { otherAccount, from, to };
-  });
+  /** The Account of the other side if the `transaction` is a transfer. */
+  protected readonly savedOtherAccount = computed(
+    () => this.transaction()?.otherAccount ?? null,
+  );
 
   /** To type or pick instead of a payee. */
   protected readonly otherAccounts = computed((): OtherAccountView[] => {
@@ -330,24 +324,6 @@ export class TransactionForm {
     return account === undefined
       ? this.t('beforeStartExplanation', { start: day })
       : this.t('beforeStartOf', { account, start: day });
-  }
-
-  protected async askToDelete(): Promise<void> {
-    if (this.saving()) return;
-    const transfer = this.transfer();
-    const confirmed = await this.confirm({
-      question: this.t('deleteQuestion', { title: this.initial().title }),
-      explanation: [
-        transfer
-          ? this.t('deleteTransferExplanation', {
-              from: transfer.from,
-              to: transfer.to,
-            })
-          : this.t('deleteExplanation'),
-      ],
-      confirmLabel: this.t('delete'),
-    });
-    if (confirmed) this.deleted.emit();
   }
 
   private message(

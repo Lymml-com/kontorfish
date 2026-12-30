@@ -88,7 +88,7 @@ export const BothSections = meta.story({
     ]);
     await expect(canvas.getByRole('link', { name: 'Refund' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/accounts\/2\/transactions\/r\/edit$/),
+      expect.stringMatching(/\/transactions\/r$/),
     );
     await expect(canvas.queryByRole('button')).toBeNull();
   },
