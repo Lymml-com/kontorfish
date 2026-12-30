@@ -110,7 +110,7 @@ test.describe('in a browser far ahead of UTC', () => {
     const response = await rendered.goto(details);
     expect(response?.status()).toBe(404);
     await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
-    // Where the form for correcting it used to be.
+    // The form for correcting it is a dialog without an address.
     await rendered.goto(`${address}/starting-balance/edit`);
     await expect(rendered.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     await rendered.context().close();
