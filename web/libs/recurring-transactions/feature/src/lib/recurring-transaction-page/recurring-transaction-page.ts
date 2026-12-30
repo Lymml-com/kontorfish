@@ -7,6 +7,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import {
   RecurringTransactionPageStore,
+  RecurringTransactionsStore,
   ShownRecurringTransaction,
 } from '@kontorfish/recurring-transactions/data-access';
 import {
@@ -20,6 +21,8 @@ import {
   MONEY_FORMAT,
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
+import { injectOpenFormDialog } from '@kontorfish/shared/ui';
+import { EditRecurringTransactionDialog } from '../edit-recurring-transaction-dialog/edit-recurring-transaction-dialog';
 import { listAddress } from '../page';
 
 @Component({
@@ -33,6 +36,7 @@ import { listAddress } from '../page';
         [dateFormat]="dateFormat"
         [error]="store.deletionError()"
         [busy]="store.busy()"
+        (edit)="edit(recurringTransaction)"
         (deleted)="delete(recurringTransaction)"
       />
     } @else {
@@ -48,6 +52,8 @@ export class RecurringTransactionPage {
   protected readonly store = inject(RecurringTransactionPageStore);
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
+  private readonly form = inject(RecurringTransactionsStore);
+  private readonly openDialog = injectOpenFormDialog();
   private readonly return = injectReturnAfter();
 
   constructor() {
@@ -58,6 +64,15 @@ export class RecurringTransactionPage {
     );
     inject(DestroyRef).onDestroy(() => this.store.unload());
     answerNotFoundWhen(() => this.store.status() === 'missing');
+  }
+
+  protected async edit(
+    recurringTransaction: ShownRecurringTransaction,
+  ): Promise<void> {
+    this.store.forgetDeletion();
+    await this.openDialog(EditRecurringTransactionDialog, recurringTransaction);
+    // It may have changed in the meantime, or been saved without an answer.
+    if (this.form.errors().length > 0) this.store.reload();
   }
 
   protected delete(

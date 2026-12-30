@@ -61,6 +61,7 @@ const meta = preview.meta({
     dateFormat: 'dayMonthYearPoint',
     error: null,
     busy: false,
+    edit: fn(),
     deleted: fn(),
   },
 });
@@ -86,13 +87,7 @@ export const Expense = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Landlord' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/payees\/p$/));
-    await expect(
-      canvas.getByRole('link', { name: 'Edit recurring transaction' }),
-    ).toHaveAttribute(
-      'href',
-      expect.stringMatching(/\/recurring-transactions\/r\/edit$/),
-    );
-    await expect(canvas.getAllByRole('link')).toHaveLength(3);
+    await expect(canvas.getAllByRole('link')).toHaveLength(2);
     await expect(canvas.queryByRole('alert')).toBeNull();
   },
 });
@@ -194,16 +189,29 @@ export const Delete = meta.story({
   },
 });
 
+export const Edit = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Edit recurring transaction' }),
+    );
+
+    await expect(args.edit).toHaveBeenCalledOnce();
+  },
+});
+
 export const Busy = meta.story({
   args: { busy: true },
-  play: async ({ canvas, userEvent }) => {
-    const open = canvas.getByRole('button', {
-      name: 'Delete recurring transaction',
-    });
-    await expect(open).toHaveAttribute('aria-disabled', 'true');
+  play: async ({ args, canvas, userEvent }) => {
+    for (const name of [
+      'Edit recurring transaction',
+      'Delete recurring transaction',
+    ]) {
+      const button = canvas.getByRole('button', { name });
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(button);
+    }
 
-    await userEvent.click(open);
-
+    await expect(args.edit).not.toHaveBeenCalled();
     await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });

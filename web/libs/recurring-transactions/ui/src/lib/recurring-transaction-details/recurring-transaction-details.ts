@@ -58,8 +58,10 @@ export class RecurringTransactionDetails {
   readonly error = input<'notDeleted' | 'maybeDeleted' | 'outdated' | null>(
     null,
   );
-  /** It can't be deleted at the moment, because a request is running. */
+  /** It can't be edited or deleted at the moment, because a request is running. */
   readonly busy = input(false);
+  /** The User wants to edit it. */
+  readonly edit = output();
   /** The User has confirmed it. */
   readonly deleted = output();
 
@@ -77,7 +79,7 @@ export class RecurringTransactionDetails {
     return endDate !== null && nextDate > endDate;
   });
 
-  // Until the app runs in the browser, the server-rendered button does nothing.
+  // Until the app runs in the browser, the server-rendered buttons do nothing.
   protected readonly interactive = signal(false);
 
   constructor() {
@@ -86,6 +88,10 @@ export class RecurringTransactionDetails {
 
   protected day(day: string): string {
     return formatDay(day, this.dateFormat());
+  }
+
+  protected askToEdit(): void {
+    if (!this.busy()) this.edit.emit();
   }
 
   protected async askToDelete(): Promise<void> {

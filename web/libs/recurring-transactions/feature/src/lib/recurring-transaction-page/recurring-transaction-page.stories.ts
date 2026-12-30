@@ -10,6 +10,7 @@ import {
   DeletionError,
   RecurringTransactionListStore,
   RecurringTransactionPageStore,
+  RecurringTransactionsStore,
   ShownRecurringTransaction,
 } from '@kontorfish/recurring-transactions/data-access';
 import { recurringTransactionsTranslations } from '@kontorfish/recurring-transactions/ui';
@@ -58,10 +59,17 @@ function fakeStore(status: LoadStatus) {
 
 const withFakeStore = (store: object) =>
   moduleMetadata({
-    providers: [{ provide: RecurringTransactionPageStore, useValue: store }],
+    providers: [
+      { provide: RecurringTransactionPageStore, useValue: store },
+      { provide: RecurringTransactionsStore, useValue: {} },
+    ],
   });
 const withRealStore = moduleMetadata({
-  providers: [RecurringTransactionListStore, RecurringTransactionPageStore],
+  providers: [
+    RecurringTransactionListStore,
+    RecurringTransactionPageStore,
+    RecurringTransactionsStore,
+  ],
 });
 
 const params = { recurringTransactionId: 'r' };

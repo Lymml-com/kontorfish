@@ -204,26 +204,62 @@ describe('RecurringTransactionPageStore', () => {
     expect(store.deletionError()).toBeNull();
   });
 
-  it('loads a page again that was opened before its changes were saved', async () => {
-    const { store, http, answer } = await setupLoaded();
+  it('forgets why it was not deleted when it is edited', async () => {
+    const { store, expectDeletion } = await setupLoaded();
+    const deleted = store.delete(rent);
+    expectDeletion().flush(null, { status: 500, statusText: 'Oops' });
+    await deleted;
 
-    const saved = TestBed.inject(RecurringTransactionsStore).edit('r', {
-      accountId: '1',
-      amount: -120000,
-      title: 'Flat',
-      intervalCount: 1,
-      intervalUnit: 'months',
-      nextDate: '2027-01-31',
-      endDate: null,
-      version: 7,
+    store.forgetDeletion();
+
+    expect(store.deletionError()).toBeNull();
+    expect(store.recurringTransaction()).toEqual(rent);
+  });
+
+  describe('when its changes were saved', () => {
+    const save = async (http: HttpTestingController) => {
+      const saved = TestBed.inject(RecurringTransactionsStore).edit('r', {
+        accountId: '1',
+        amount: -120000,
+        title: 'Flat',
+        intervalCount: 1,
+        intervalUnit: 'months',
+        nextDate: '2027-01-31',
+        endDate: null,
+        version: 7,
+      });
+      http
+        .expectOne({ method: 'PUT', url: '/api/recurring-transactions/r' })
+        .flush(null, noContent);
+      await saved;
+    };
+    const flat = { ...rent, title: 'Flat', version: 8 };
+
+    it('keeps an open page until its new state is there', async () => {
+      const { store, http, answer } = await setupLoaded();
+
+      await save(http);
+
+      expect(store.recurringTransaction()?.title).toBe('Rent');
+      expect(store.busy()).toBe(true);
+      await answer(flat);
+      expect(store.recurringTransaction()?.title).toBe('Flat');
+      expect(store.busy()).toBe(false);
     });
-    http
-      .expectOne({ method: 'PUT', url: '/api/recurring-transactions/r' })
-      .flush(null, noContent);
-    await saved;
 
-    await answer({ ...rent, title: 'Flat', version: 8 });
-    expect(store.recurringTransaction()?.title).toBe('Flat');
+    it('drops an answer that may be from before', async () => {
+      const { store, http, answer } = setup();
+      store.load('r');
+      TestBed.tick();
+      const early = http.expectOne(urlOf('r'));
+
+      await save(http);
+      TestBed.tick();
+
+      expect(early.cancelled).toBe(true);
+      await answer(flat);
+      expect(store.recurringTransaction()?.title).toBe('Flat');
+    });
   });
 
   it('gives up deleting after 10 seconds', async () => {
