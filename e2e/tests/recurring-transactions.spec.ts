@@ -130,10 +130,11 @@ test('a recurring transaction with another Account that is due today creates bot
 
   // Saving it again keeps the other Account.
   await row.getByRole('link', { name: 'Monthly plan' }).click();
-  await page.getByRole('link', { name: 'Edit recurring transaction' }).click();
-  await expect(page.getByLabel('Payee')).toHaveValue('Plan savings');
-  await expect(save).toBeEnabled();
+  await page.getByRole('button', { name: 'Edit recurring transaction' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit recurring transaction' });
+  await expect(dialog.getByLabel('Payee')).toHaveValue('Plan savings');
   await save.click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Monthly plan' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Plan savings' })).toBeVisible();
 
@@ -165,15 +166,16 @@ test('a User changes a recurring transaction, which leaves its transactions alon
   expect(created.status()).toBe(201);
   const row = page.getByRole('row').filter({ hasText: 'Changing rent' });
   const heading = page.getByRole('heading', { name: 'Changing rent' });
-  const edit = page.getByRole('link', { name: 'Edit recurring transaction' });
-  const save = page.getByRole('button', { name: 'Save' });
+  const edit = page.getByRole('button', { name: 'Edit recurring transaction' });
+  const form = page.getByRole('dialog', { name: 'Edit recurring transaction' });
+  const save = form.getByRole('button', { name: 'Save' });
 
   await page.goto('/recurring-transactions');
   await row.getByRole('link', { name: 'Changing rent' }).click();
   await edit.click();
-  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('800.00');
-  await expect(page.getByLabel('Account')).toHaveValue(account.replace('/accounts/', ''));
-  await expect(save).toBeEnabled();
+  await expect(form.getByLabel('Amount', { exact: true })).toHaveValue('800.00');
+  const details = page.url();
+  await expect(form.getByLabel('Account')).toHaveValue(account.replace('/accounts/', ''));
   await page.getByLabel('Amount', { exact: true }).fill('850');
   await page.getByLabel('Every').fill('2');
   await page.getByLabel('Weeks, months or years').selectOption({ label: 'weeks' });
@@ -193,21 +195,23 @@ test('a User changes a recurring transaction, which leaves its transactions alon
   await save.click();
   await question.getByRole('button', { name: 'Only future ones' }).click();
 
-  await expect(heading).toBeVisible();
+  await expect(form).toBeHidden();
+  await expect(edit).toBeFocused();
   await expect(page.getByText('-€\u00a0850.00')).toBeVisible();
   await expect(page.getByText('Every 2 weeks')).toBeVisible();
   await expect(page.getByText(shown(dayFromToday(10)))).toBeVisible();
 
-  // An end date before the next date ends it. The server renders the form with what was saved.
+  // An end date before the next date ends it.
   await edit.click();
-  await expect(page).toHaveURL(/\/recurring-transactions\/[^/]+\/edit$/);
-  await page.reload();
-  await expect(page.getByLabel('Next date')).toHaveValue(dayFromToday(10));
-  await expect(save).toBeEnabled();
+  await expect(form.getByLabel('Next date')).toHaveValue(dayFromToday(10));
   await page.getByLabel('End date').fill(dayFromToday(9));
   await save.click();
-  await expect(heading).toBeVisible();
+  await expect(form).toBeHidden();
   await expect(page.getByText('Ended')).toBeVisible();
+  await expect(page).toHaveURL(details);
+  await expect(heading).toBeVisible();
+  // The form had an address of its own once.
+  expect((await page.goto(`${details}/edit`))?.status()).toBe(404);
 
   await page.goto(account);
   const transaction = page.getByRole('row').filter({ hasText: 'Changing rent' });
@@ -230,15 +234,14 @@ test('a User changes a recurring transaction together with the transactions it h
   expect(created.status()).toBe(201);
 
   await page.goto(`/recurring-transactions/${(await created.json()).id}`);
-  await page.getByRole('link', { name: 'Edit recurring transaction' }).click();
-  const save = page.getByRole('button', { name: 'Save' });
-  // Enabled once the app runs in the browser.
-  await expect(save).toBeEnabled();
-  await page.getByLabel('Amount', { exact: true }).fill('12');
-  await page.getByLabel('Payee').fill('Provider');
-  await save.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit recurring transaction' }).click();
+  const form = page.getByRole('dialog', { name: 'Edit recurring transaction' });
+  await form.getByLabel('Amount', { exact: true }).fill('12');
+  await form.getByLabel('Payee').fill('Provider');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog', { name: 'Which transactions should change?' }).getByRole('button', { name: 'All', exact: true }).click();
 
+  await expect(form).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Streaming' })).toBeVisible();
   await expect(page.getByText('-€\u00a012.00')).toBeVisible();
   await page.goto(account);

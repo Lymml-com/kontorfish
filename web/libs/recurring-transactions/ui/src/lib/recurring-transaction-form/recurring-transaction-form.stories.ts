@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, screen, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, within } from 'storybook/test';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 import {
   EditedRecurringTransactionView,
@@ -49,6 +49,19 @@ const meta = preview.meta({
     saving: false,
     returnTo: '/recurring-transactions',
     submitted: fn(),
+  },
+});
+
+/** The dialog has the heading, and closes itself. */
+export const InDialog = meta.story({
+  args: { returnTo: undefined, cancelled: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByRole('heading')).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+
+    await expect(args.cancelled).toHaveBeenCalledOnce();
+    await expect(args.submitted).not.toHaveBeenCalled();
   },
 });
 
@@ -329,9 +342,6 @@ export const Edit = meta.story({
     recurringTransaction: salary,
   },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByRole('heading', { name: 'Edit recurring transaction' }),
-    ).toBeVisible();
     await expect(canvas.getByLabelText('Payee')).toHaveValue('Employer');
     await expect(canvas.getByRole('status')).toHaveTextContent(existing);
     await expect(canvas.queryByLabelText('First date')).toBeNull();

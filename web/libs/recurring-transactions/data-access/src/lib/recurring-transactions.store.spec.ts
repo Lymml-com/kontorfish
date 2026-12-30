@@ -31,11 +31,9 @@ const rent: NewRecurringTransaction = {
   endDate: null,
 };
 const listedRent = { id: 'r', title: 'Rent', account: wallet };
-const openedUrl = `${origin}/api/recurring-transactions/r`;
 const editUrl = '/api/recurring-transactions/r';
 const visa = { id: '2', name: 'Visa', currency: 'EUR' };
 const yen = { id: '3', name: 'Yen', currency: 'JPY' };
-const openedRent = { id: 'r', title: 'Rent', account: wallet };
 const changes: RecurringTransactionChanges = {
   accountId: '2',
   version: 7,
@@ -120,17 +118,16 @@ describe('RecurringTransactionsStore', () => {
       { id: 'p-landlord', name: 'Landlord' },
     ]);
 
-    store.openRecurringTransaction('r');
+    store.openForm();
     expect(store.payees()).toBeNull();
     TestBed.tick();
-    http.expectOne(openedUrl).flush(openedRent);
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
     http.expectOne(payeesUrl).flush({ payees: [] });
     await stable();
     expect(store.payees()).toEqual([]);
   });
 
-  it("opens both forms while the payees are loading and if they can't be loaded", async () => {
+  it("opens the form while the payees are loading and if they can't be loaded", async () => {
     const { store, http } = setup();
     store.openForm();
     TestBed.tick();
@@ -141,17 +138,6 @@ describe('RecurringTransactionsStore', () => {
     http.expectOne(payeesUrl).error(new ProgressEvent('error'));
     await stable();
     expect(store.formStatus()).toBe('loaded');
-    expect(store.payees()).toBeNull();
-
-    store.openRecurringTransaction('r');
-    TestBed.tick();
-    http.expectOne(openedUrl).flush(openedRent);
-    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http
-      .expectOne(payeesUrl)
-      .flush(null, { status: 500, statusText: 'Internal Server Error' });
-    await stable();
-    expect(store.openedStatus()).toBe('loaded');
     expect(store.payees()).toBeNull();
   });
 
@@ -203,11 +189,9 @@ describe('RecurringTransactionsStore', () => {
     "loads the payees again if the payee of the %s one doesn't exist any more",
     async (kind) => {
       const { store, http } = setup();
-      if (kind === 'new') store.openForm();
-      else store.openRecurringTransaction('r');
+      store.openForm();
       TestBed.tick();
       http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-      if (kind === 'edited') http.expectOne(openedUrl).flush(openedRent);
       const landlord = { id: 'p-landlord', name: 'Landlord' };
       http.expectOne(payeesUrl).flush({ payees: [landlord] });
       await stable();
@@ -237,8 +221,7 @@ describe('RecurringTransactionsStore', () => {
       http.expectOne(payeesUrl).flush({ payees: [] });
       await stable();
       expect(store.payees()).toEqual([]);
-      if (kind === 'edited') expect(store.openedStatus()).toBe('loaded');
-      else expect(store.formStatus()).toBe('loaded');
+      expect(store.formStatus()).toBe('loaded');
     },
   );
 
@@ -270,77 +253,35 @@ describe('RecurringTransactionsStore', () => {
     expect(store.errors()).toEqual([]);
   });
 
-  describe('for one that is opened', () => {
-    /** Opens it and answers both requests, or only the first if it fails. */
-    async function open(
-      { store, http }: ReturnType<typeof setup>,
-      {
-        status = 200,
-        accounts = [visa, wallet, yen],
-        title = 'Rent',
-        otherAccount = null as { id: string; name: string } | null,
-      } = {},
-    ) {
-      store.openRecurringTransaction('r');
-      expect(store.openedStatus()).toBe('loading');
-      expect(store.opened()).toBeUndefined();
-      TestBed.tick();
-      http
-        .expectOne(openedUrl)
-        .flush(status === 200 ? { ...openedRent, title, otherAccount } : null, {
-          status,
-          statusText: 'Answer',
-        });
-      http.expectOne(accountsUrl).flush({ accounts });
-      await stable();
-    }
-
-    it('loads it anew each time, with the Accounts in its currency', async () => {
-      const context = setup();
-      const { store } = context;
-      await open(context);
-      expect(store.openedStatus()).toBe('loaded');
-      expect(store.opened()).toEqual({ ...openedRent, otherAccount: null });
-      expect(store.openedAccounts()).toEqual([visa, wallet]);
-
-      await open(context, { title: 'Flat' });
-      expect(store.opened()?.title).toBe('Flat');
-    });
-
-    it('offers its own Account even if that is not in the list', async () => {
-      const context = setup();
-      await open(context, { accounts: [visa] });
-      expect(context.store.openedAccounts()).toEqual([wallet, visa]);
-    });
-
-    it('offers its other Account even if that is not in the list', async () => {
-      const context = setup();
-      await open(context, {
-        accounts: [wallet, yen],
-        otherAccount: { id: '2', name: 'Visa' },
-      });
-      expect(context.store.openedAccounts()).toEqual([visa, wallet]);
-    });
-
+  describe('for editing', () => {
     it.each([
-      [404, 'missing'],
-      [500, 'failed'],
-    ])('answers a %i with %s', async (status, expected) => {
-      const context = setup();
-      await open(context, { status });
-      expect(context.store.openedStatus()).toBe(expected);
-      expect(context.store.opened()).toBeUndefined();
-      expect(context.store.openedAccounts()).toEqual([]);
-    });
+      ['those in its currency', [visa, wallet, yen], null, [visa, wallet]],
+      [
+        'its own, even if that is not in the list',
+        [visa],
+        null,
+        [wallet, visa],
+      ],
+      [
+        'its other one, even if that is not in the list',
+        [wallet, yen],
+        { id: '2', name: 'Visa' },
+        [visa, wallet],
+      ],
+    ])(
+      'offers of the Accounts %s',
+      async (_which, accounts, other, offered) => {
+        const { store, http } = setup();
+        store.openForm();
+        TestBed.tick();
+        http.expectOne(accountsUrl).flush({ accounts });
+        await stable();
 
-    it('never lets the ID lead to another endpoint', () => {
-      const { store, http } = setup();
-      store.openRecurringTransaction('../accounts');
-      TestBed.tick();
-      http.expectOne(`${origin}/api/recurring-transactions/..%2Faccounts`);
-      http.expectOne(accountsUrl);
-      http.expectOne(payeesUrl);
-    });
+        expect(
+          store.accountsFor({ account: wallet, otherAccount: other }),
+        ).toEqual(offered);
+      },
+    );
 
     it('saves the changes and loads an open list again', async () => {
       const { store, list, http, answerList } = setup();
@@ -379,9 +320,8 @@ describe('RecurringTransactionsStore', () => {
       expect(store.saving()).toBe(false);
     });
 
-    it("says why the changes weren't saved, until it is opened again", async () => {
-      const context = setup();
-      const { store, http } = context;
+    it("says why the changes weren't saved, until the form is opened again", async () => {
+      const { store, http } = setup();
       const code = 'nextDate.beforeToday';
       const params = { min: '2027-01-15' };
       for (const [status, body, errors] of [
@@ -405,8 +345,11 @@ describe('RecurringTransactionsStore', () => {
       expect(await edited).toBe(false);
       expect(store.errors()).toEqual([{ reason: 'maybeSaved' }]);
 
-      await open(context);
+      store.openForm();
       expect(store.errors()).toEqual([]);
+      TestBed.tick();
+      http.expectOne(accountsUrl).flush({ accounts: [] });
+      await stable();
     });
   });
 });
@@ -440,15 +383,13 @@ describe('RecurringTransactionsStore against an API that never answers', () => {
 
   it('gives up loading after 5 seconds', async () => {
     const store = TestBed.inject(RecurringTransactionsStore);
-    store.openRecurringTransaction('r');
+    store.openForm();
     TestBed.tick();
 
     await vi.advanceTimersByTimeAsync(4_999);
     expect(store.formStatus()).toBe('loading');
-    expect(store.openedStatus()).toBe('loading');
     await vi.advanceTimersByTimeAsync(1);
     expect(store.formStatus()).toBe('failed');
-    expect(store.openedStatus()).toBe('failed');
   });
 
   it.each([
