@@ -119,9 +119,10 @@ export class RecurringTransactionForm {
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
   readonly saving = input(false);
-  /** The page that cancelling leads to. */
-  readonly returnTo = input.required<string>();
+  /** The page that cancelling leads to. None in a dialog, which has the heading and closes on `cancelled`. */
+  readonly returnTo = input<string>();
   readonly submitted = output<RecurringTransactionFormValue>();
+  readonly cancelled = output();
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);

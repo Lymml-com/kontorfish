@@ -79,10 +79,15 @@
   </dl>
 
   <div class="actions">
-    <a [routerLink]="['/recurring-transactions', shown.id, 'edit']">{{
-      t('editRecurringTransaction')
-    }}</a>
-    <!-- Not disabled while a request runs, which would take the focus from it. -->
+    <!-- Not disabled while a request runs, which would take the focus from them. -->
+    <button
+      type="button"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+      (click)="askToEdit()"
+    >
+      {{ t('editRecurringTransaction') }}
+    </button>
     <button
       type="button"
       [disabled]="!interactive()"

@@ -64,7 +64,7 @@ export const RecurringTransactionPageStore = signalStore(
             ? _recurringTransaction.value()
             : undefined,
       ),
-      /** While it is being deleted or loaded again, so it can't be deleted now. */
+      /** While it is being deleted or loaded again, so it can't be edited or deleted now. */
       busy: computed(() => saving() || isReloading()),
       /** Why the last attempt to delete it failed. Not before the state that it is about is shown. */
       deletionError: computed((): DeletionError | null => {
@@ -92,10 +92,15 @@ export const RecurringTransactionPageStore = signalStore(
       patchState(store, { _shown: undefined });
       store._clearErrors();
     },
-    /** After saving: for a page that was opened before the save was finished. */
+    /** For editing it, after which why it wasn't deleted no longer matters. */
+    forgetDeletion: () => store._clearErrors(),
+    /** After saving, for the page that is open by then. What it shows stays until then, like for `reload`. */
     loadIfShown: () => {
       const shown = store._shown();
-      if (shown) patchState(store, { _shown: { ...shown } });
+      // A request that is still running may have been answered before the save, so it is sent again.
+      if (shown && !store._recurringTransaction.reload()) {
+        patchState(store, { _shown: { ...shown } });
+      }
     },
   })),
   withMethods((store) => ({

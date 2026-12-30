@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
-/** Stands in for a recurring transaction's page or form, and says why there is nothing to see. */
+/** Stands in for a recurring transaction's page, and says why there is nothing to see. */
 @Component({
   selector: 'kf-recurring-transaction-unavailable',
   imports: [RouterLink],
