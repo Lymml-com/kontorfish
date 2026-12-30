@@ -17,6 +17,7 @@ import type {
   EditStartingBalanceRequest,
   EditTransactionRequest,
   GetStartingBalanceResponse,
+  GetTransactionOtherSide,
   GetTransactionRecurringTransaction,
   GetTransactionResponse,
   InvalidInputProblem,
@@ -413,6 +414,17 @@ export const getGetTransactionResponseOtherAccountMock = (
   ...overrideResponse,
 });
 
+export const getGetTransactionResponseGetTransactionOtherSideMock = (
+  overrideResponse: Partial<GetTransactionOtherSide> = {},
+): GetTransactionOtherSide => ({
+  ...{
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  },
+  ...overrideResponse,
+});
+
 export const getGetTransactionResponseGetTransactionRecurringTransactionMock = (
   overrideResponse: Partial<GetTransactionRecurringTransaction> = {},
 ): GetTransactionRecurringTransaction => ({
@@ -442,6 +454,10 @@ export const getGetTransactionResponseMock = (
   otherAccount: faker.helpers.arrayElement([
     null,
     { ...getGetTransactionResponseOtherAccountMock() },
+  ]),
+  otherSide: faker.helpers.arrayElement([
+    null,
+    { ...getGetTransactionResponseGetTransactionOtherSideMock() },
   ]),
   description: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),
@@ -475,6 +491,10 @@ export const getGetTransactionResponseMock200 = (
   otherAccount: faker.helpers.arrayElement([
     null,
     { ...getGetTransactionResponseOtherAccountMock() },
+  ]),
+  otherSide: faker.helpers.arrayElement([
+    null,
+    { ...getGetTransactionResponseGetTransactionOtherSideMock() },
   ]),
   description: faker.helpers.arrayElement([
     faker.string.alpha({ length: { min: 10, max: 20 } }),

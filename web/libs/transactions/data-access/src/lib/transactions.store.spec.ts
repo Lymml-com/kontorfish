@@ -50,6 +50,7 @@ const loadedTransaction = {
   title: 'Groceries',
   payee: null,
   otherAccount: null,
+  otherSide: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Weekly box' },
   version: 7,

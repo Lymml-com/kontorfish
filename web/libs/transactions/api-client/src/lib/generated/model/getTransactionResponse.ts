@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { GetTransactionAccount } from './getTransactionAccount';
+import type { GetTransactionOtherSide } from './getTransactionOtherSide';
 import type { GetTransactionRecurringTransaction } from './getTransactionRecurringTransaction';
 import type { NamedPayee } from './namedPayee';
 import type { OtherAccount } from './otherAccount';
@@ -22,6 +23,7 @@ export interface GetTransactionResponse {
   title: string;
   payee: null | NamedPayee;
   otherAccount: null | OtherAccount;
+  otherSide: null | GetTransactionOtherSide;
   /**
    * Anything else the User wanted to remember.
    * @nullable

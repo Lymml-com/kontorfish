@@ -18,6 +18,8 @@ public sealed class EditTransferTests(SharedApp sharedApp)
             await EditAsync(side, checking, savings, -250, "2026-12-02", "To savings", "Sent");
             await AssertSideAsync(side, -250, "2026-12-02", "To savings", "Sent", "Savings");
             await AssertSideAsync(other, 250, "2026-12-01", "Savings plan", null, "Checking");
+            await AssertOtherSideAsync(side, other, "2026-12-01", "Savings plan");
+            await AssertOtherSideAsync(other, side, "2026-12-02", "To savings");
 
             // The other way around, which also reverses the direction.
             await EditAsync(other, savings, checking, -300, "2026-12-03", "Back again", "Received");
@@ -47,6 +49,14 @@ public sealed class EditTransferTests(SharedApp sharedApp)
             Assert.Equal(title, read.GetProperty("title").GetString());
             Assert.Equal(description, read.GetProperty("description").GetString());
             Assert.Equal(otherAccount, read.GetProperty("otherAccount").GetProperty("name").GetString());
+        }
+
+        async Task AssertOtherSideAsync(Guid id, Guid expectedId, string date, string title)
+        {
+            var otherSide = (await TransactionsApi.ReadTransactionAsync(browser, id, ct)).GetProperty("otherSide");
+            Assert.Equal(expectedId, otherSide.GetProperty("id").GetGuid());
+            Assert.Equal(date, otherSide.GetProperty("date").GetString());
+            Assert.Equal(title, otherSide.GetProperty("title").GetString());
         }
     }
 
@@ -284,6 +294,7 @@ public sealed class EditTransferTests(SharedApp sharedApp)
             var left = await TransactionsApi.ReadTransactionAsync(browser, side, ct);
             Assert.Equal(payee, PayeesApi.NameIn(left));
             Assert.Equal(JsonValueKind.Null, left.GetProperty("otherAccount").ValueKind);
+            Assert.Equal(JsonValueKind.Null, left.GetProperty("otherSide").ValueKind);
             Assert.Equal(JsonValueKind.Null, left.GetProperty("otherVersion").ValueKind);
 
             // From now on, it is edited like any other expense, with nothing to accept.

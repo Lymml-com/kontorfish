@@ -12,6 +12,7 @@ namespace Kontorfish.Api.Features.Transactions.GetTransaction;
 /// <param name="OtherAccount">
 /// If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise <c>null</c>.
 /// </param>
+/// <param name="OtherSide">The other side if it is part of a transfer. Otherwise <c>null</c>.</param>
 /// <param name="Description">Anything else the User wanted to remember.</param>
 /// <param name="RecurringTransaction">
 /// The recurring transaction that created it or the other side of its transfer, or <c>null</c> if there is none.
@@ -28,6 +29,7 @@ public sealed record GetTransactionResponse(
     string Title,
     NamedPayee? Payee,
     OtherAccount? OtherAccount,
+    GetTransactionOtherSide? OtherSide,
     string? Description,
     GetTransactionRecurringTransaction? RecurringTransaction,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version,
@@ -37,6 +39,11 @@ public sealed record GetTransactionResponse(
 /// <param name="Name">The Account's name.</param>
 /// <param name="Currency">ISO 4217 code.</param>
 public sealed record GetTransactionAccount(Guid Id, string Name, string Currency);
+
+/// <param name="Id">The other side's ID.</param>
+/// <param name="Date">Its own date, which can differ from the transaction's.</param>
+/// <param name="Title">Its own title, which can differ from the transaction's.</param>
+public sealed record GetTransactionOtherSide(Guid Id, DateOnly Date, string Title);
 
 /// <param name="Id">The recurring transaction's ID.</param>
 /// <param name="Title">Its own title, which the transaction's can differ from.</param>
