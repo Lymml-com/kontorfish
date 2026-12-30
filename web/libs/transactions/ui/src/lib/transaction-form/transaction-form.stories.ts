@@ -49,7 +49,6 @@ const meta = preview.meta({
     saving: false,
     returnTo: '/accounts/1',
     submitted: fn(),
-    deleted: fn(),
   },
 });
 
@@ -77,9 +76,6 @@ export const Expense = meta.story({
       payeeName: 'Landlord',
       description: 'December',
     });
-    await expect(
-      canvas.queryByRole('button', { name: 'Delete transaction' }),
-    ).toBeNull();
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/accounts\/1$/),
@@ -939,25 +935,6 @@ export const OutdatedTransfer = meta.story({
   },
 });
 
-/** The confirmation names both Accounts in the direction that was saved. */
-export const DeleteTransfer = meta.story({
-  args: { transaction: { ...toSavings, amount: 20000 } },
-  play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByLabelText('Income')).toBeChecked();
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Delete transfer' }),
-    );
-    await expect(
-      await screen.findByRole('dialog', { name: 'Delete “Savings plan”?' }),
-    ).toHaveAccessibleDescription(
-      "This deletes the transaction in “Savings” and the one in “Wallet”. This can't be undone.",
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
-
-    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
-  },
-});
-
 /** The transaction can have another title than the recurring one by now. */
 export const FromRecurringTransaction = meta.story({
   args: {
@@ -998,42 +975,12 @@ export const EditIncome = meta.story({
   },
 });
 
-export const Delete = meta.story({
-  args: { transaction: groceries },
-  play: async ({ args, canvas, userEvent }) => {
-    const open = canvas.getByRole('button', { name: 'Delete transaction' });
-    await userEvent.click(open);
-    await expect(
-      await screen.findByRole('dialog', { name: 'Delete “Groceries”?' }),
-    ).toHaveAccessibleDescription("This can't be undone.");
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await expect(args.deleted).not.toHaveBeenCalled();
-    await expect(open).toHaveFocus();
-
-    await userEvent.click(open);
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
-
-    await waitFor(() => expect(args.deleted).toHaveBeenCalledOnce());
-    await expect(screen.queryByRole('dialog')).toBeNull();
-    await expect(args.submitted).not.toHaveBeenCalled();
-  },
-});
-
-export const NotDeleted = meta.story({
-  args: {
-    transaction: groceries,
-    errors: [{ reason: 'notDeleted' }, { reason: 'missing' }],
-  },
+export const Missing = meta.story({
+  args: { transaction: groceries, errors: [{ reason: 'missing' }] },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getAllByRole('listitem').map((item) => item.textContent?.trim()),
-    ).toEqual([
-      "Your transaction couldn't be deleted. Check your connection and try again.",
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
       "Your changes couldn't be saved, because this transaction doesn't exist any more.",
-    ]);
+    );
   },
 });
 
@@ -1042,15 +989,6 @@ export const Outdated = meta.story({
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       'This transaction has been changed in the meantime',
-    );
-  },
-});
-
-export const MaybeDeleted = meta.story({
-  args: { transaction: groceries, errors: [{ reason: 'maybeDeleted' }] },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'your transaction may have been deleted or not',
     );
   },
 });
@@ -1072,13 +1010,7 @@ export const Saving = meta.story({
 
     await userEvent.click(save);
 
-    const open = canvas.getByRole('button', { name: 'Delete transaction' });
-    await expect(open).toHaveAttribute('aria-disabled', 'true');
-
-    await userEvent.click(open);
-
     await expect(args.submitted).not.toHaveBeenCalled();
-    await expect(screen.queryByRole('dialog')).toBeNull();
   },
 });
 

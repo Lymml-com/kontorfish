@@ -51,7 +51,7 @@ export type OpenedTransaction = GetTransactionResponse;
 export type TransactionChanges = Omit<EditTransactionRequest, 'timeZone'>;
 
 /**
- * The forms to record, edit and delete an expense or income, with the Accounts it can belong to and the payees to
+ * The forms to record and edit an expense, income or transfer, with the Accounts it can belong to and the payees to
  * suggest.
  */
 export const TransactionsStore = signalStore(
@@ -188,22 +188,6 @@ export const TransactionsStore = signalStore(
           ),
         ),
         store._refreshPayeesFor(changes, transactionEditErrorsOf),
-      ),
-    /**
-     * Resolves to whether the transaction is gone, also if it already was. The versions are those of the opened
-     * transaction. If it is a transfer, the other side is gone, too.
-     */
-    delete: (
-      id: string,
-      version: number,
-      otherVersion: number | null,
-    ): Promise<boolean> =>
-      store._remove(
-        store._api.deleteTransaction(
-          id,
-          { version, otherVersion: otherVersion ?? undefined },
-          { timeout: saveTimeoutMs },
-        ),
       ),
   })),
 );

@@ -311,10 +311,13 @@ test('a User recognises a created transaction and gets from it to its recurring 
 
   // The mark stays when the transaction is edited.
   await page.getByRole('link', { name: 'Marked subscription' }).click();
+  await page.getByRole('link', { name: 'Edit transaction' }).click();
   const save = page.getByRole('button', { name: 'Save' });
   await expect(save).toBeEnabled();
   await page.getByLabel('Title').fill('More expensive this month');
   await save.click();
+  await expect(page.getByRole('heading', { name: 'More expensive this month' })).toBeVisible();
+  await page.getByRole('link', { name: 'Marked', exact: true }).click();
   await expect(page).toHaveURL(account);
   await expect(page.getByRole('rowheader').first()).toHaveText(/^\s*More expensive this month\s*Unknown payee\s*Recurring\s*$/);
 

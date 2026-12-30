@@ -31,7 +31,8 @@ export interface TransactionView {
 }
 
 /**
- * Transactions of one Account, in the order given. Each leads to its form and its payee's page. Those of a recurring one
+ * Transactions of one Account, in the order given. Each leads to its details, the opening one to its form, and to its
+ * payee's page. Those of a recurring one
  * are marked.
  */
 @Component({

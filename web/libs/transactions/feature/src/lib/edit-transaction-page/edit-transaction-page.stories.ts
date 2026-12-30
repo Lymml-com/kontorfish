@@ -21,6 +21,7 @@ import {
   AccountPageStore,
   OpenedTransaction,
   TransactionEditError,
+  TransactionPageStore,
   TransactionsError,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
@@ -63,7 +64,6 @@ function fakeStore(status: LoadStatus) {
     saving: signal(false).asReadonly(),
     openTransaction: fn(),
     edit: fn(async () => false),
-    delete: fn(async () => false),
   };
 }
 
@@ -71,6 +71,10 @@ const withFakeStore = (store: object) =>
   moduleMetadata({
     providers: [{ provide: TransactionsStore, useValue: store }],
   });
+
+const withRealStore = moduleMetadata({
+  providers: [AccountPageStore, TransactionPageStore, TransactionsStore],
+});
 
 const params = { accountId: '1', transactionId: 'a' };
 
@@ -108,6 +112,10 @@ export const Edit = meta.story({
     await expect(editedStore.openTransaction).toHaveBeenCalledExactlyOnceWith(
       '1',
       'a',
+    );
+    await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/transactions\/a$/),
     );
 
     await userEvent.type(canvas.getByLabelText('Title'), ' to go');
@@ -186,25 +194,6 @@ export const PickAnotherPayee = meta.story({
   },
 });
 
-const deletedStore = fakeStore('loaded');
-
-export const Delete = meta.story({
-  decorators: [withFakeStore(deletedStore)],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Delete transaction' }),
-    );
-    await expect(deletedStore.delete).not.toHaveBeenCalled();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
-
-    await waitFor(() =>
-      expect(deletedStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7, null),
-    );
-  },
-});
-
 const transfer: OpenedTransaction = {
   ...coffee,
   payee: null,
@@ -217,7 +206,7 @@ const transferStore = {
   opened: signal(transfer).asReadonly(),
 };
 
-/** Editing and deleting a transfer send the versions of both sides. */
+/** Editing a transfer sends the versions of both sides. */
 export const EditTransfer = meta.story({
   decorators: [withFakeStore(transferStore)],
   play: async ({ canvas, userEvent }) => {
@@ -273,22 +262,6 @@ export const ReplaceAccountWithPayee = meta.story({
   },
 });
 
-export const DeleteTransfer = meta.story({
-  decorators: [withFakeStore(transferStore)],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Delete transfer' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
-
-    await waitFor(() =>
-      expect(transferStore.delete).toHaveBeenCalledExactlyOnceWith('a', 7, 8),
-    );
-  },
-});
-
 const failedStore = fakeStore('failed');
 
 export const Failed = meta.story({
@@ -306,9 +279,7 @@ export const Failed = meta.story({
 
 /** The real store against the API mocked at the HTTP level with the generated MSW handlers. */
 export const LoadedFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(
       getGetTransactionMockHandler(coffee),
@@ -360,9 +331,7 @@ export const LoadedFromApi = meta.story({
 });
 
 export const MissingFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(getGetTransactionMockHandler404());
   },
@@ -375,9 +344,7 @@ export const MissingFromApi = meta.story({
 
 /** The address names the Wallet, but the transaction belongs to another Account. */
 export const InAnotherAccountFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     msw.use(
       getGetTransactionMockHandler({
@@ -398,9 +365,7 @@ const sent = fn();
 
 /** The payee was merged since it was picked. Everything entered stays, and saving again adds the payee as a new one. */
 export const PayeeIsGoneFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     sent.mockClear();
     let payees = [{ id: 'p-rewe', name: 'Rewe' }, coffee.payee];
@@ -456,9 +421,7 @@ export const PayeeIsGoneFromApi = meta.story({
 
 /** Without the payees, the field can't tell by itself that the saved payee is gone. */
 export const PayeeIsGoneAndPayeesFailFromApi = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     sent.mockClear();
     let isRejected = false;
@@ -509,9 +472,7 @@ const requested = fn();
 
 /** With the keyboard. Neither what was entered nor the focus gets lost, and nothing is sent twice. */
 export const ChangedMeanwhile = meta.story({
-  decorators: [
-    moduleMetadata({ providers: [AccountPageStore, TransactionsStore] }),
-  ],
+  decorators: [withRealStore],
   beforeEach: ({ msw }) => {
     requested.mockClear();
     const reject = async ({ request }: { request: Request }) => {
@@ -525,7 +486,6 @@ export const ChangedMeanwhile = meta.story({
       getListAccountsMockHandler({ accounts: [] }),
       getListPayeesMockHandler({ payees: [] }),
       http.put('*/api/transactions/:transactionId', reject),
-      http.delete('*/api/transactions/:transactionId', reject),
     );
   },
   play: async ({ canvas, userEvent }) => {
@@ -537,18 +497,5 @@ export const ChangedMeanwhile = meta.story({
     );
     await expect(save).toHaveFocus();
     await expect(requested).toHaveBeenCalledExactlyOnceWith('PUT');
-
-    const open = canvas.getByRole('button', { name: 'Delete transaction' });
-    open.focus();
-    await userEvent.keyboard('{Enter}');
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete' }),
-    );
-    await waitFor(() => expect(requested).toHaveBeenLastCalledWith('DELETE'));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      'changed in the meantime',
-    );
-    await expect(open).toHaveFocus();
-    await expect(requested).toHaveBeenCalledTimes(2);
   },
 });

@@ -1,0 +1,123 @@
+import { computed, inject } from '@angular/core';
+import {
+  injectRenderedAddress,
+  loadTimeoutMs,
+  Opened,
+  saveTimeoutMs,
+  statusOf,
+  toOpened,
+  withSaving,
+} from '@kontorfish/shared/data-access';
+import {
+  getTransactionResource,
+  GetTransactionResponse,
+  TransactionsService,
+} from '@kontorfish/transactions/api-client';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
+import { AccountPageStore } from './account-page.store';
+
+/** An expense, income or one side of a transfer, with its Account. */
+export type ShownTransaction = GetTransactionResponse;
+
+/** `outdated`: it had changed, so it wasn't deleted, and what is shown is its current state. */
+export type DeletionError = 'notDeleted' | 'maybeDeleted' | 'outdated';
+
+/** A transaction's page: its details, and deleting it. */
+export const TransactionPageStore = signalStore(
+  withState({ _shown: undefined as Opened | undefined }),
+  withProps(({ _shown }) => {
+    const atRenderedAddress = injectRenderedAddress();
+    return {
+      _api: inject(TransactionsService),
+      _transaction: getTransactionResource(
+        computed(() => _shown()?.id),
+        {
+          request: (request) => {
+            // Read here, because the ID alone stays the same when it is loaded again.
+            _shown();
+            return { ...atRenderedAddress(request), timeout: loadTimeoutMs };
+          },
+        },
+      ),
+    };
+  }),
+  withMethods((_store, accountPage = inject(AccountPageStore)) => ({
+    _loadIfShown: () => accountPage.loadIfShown(),
+  })),
+  withSaving(),
+  withComputed(({ _transaction, saving, errors }) => {
+    const isReloading = computed(() => _transaction.status() === 'reloading');
+    return {
+      status: computed(() => statusOf(_transaction)),
+      /** The transaction whose page is open. It stays while `reload` runs. */
+      transaction: computed((): ShownTransaction | undefined =>
+        _transaction.hasValue() ? _transaction.value() : undefined,
+      ),
+      /** While it is being deleted or loaded again, so it can't be deleted now. */
+      busy: computed(() => saving() || isReloading()),
+      /** Why the last attempt to delete it failed. Not before the state that it is about is shown. */
+      deletionError: computed((): DeletionError | null => {
+        const reason = isReloading() ? undefined : errors()[0]?.reason;
+        return reason === 'notDeleted' ||
+          reason === 'maybeDeleted' ||
+          reason === 'outdated'
+          ? reason
+          : null;
+      }),
+    };
+  }),
+  withMethods((store) => ({
+    /** Loads a transaction's page, without showing an earlier one. */
+    load: (id: string) => {
+      patchState(store, { _shown: toOpened(id) });
+      store._clearErrors();
+    },
+    /** Loads the current state of the open page, which stays until then, so that its buttons keep the focus. */
+    reload: () => {
+      store._transaction.reload();
+    },
+    /** For leaving the page: forgets the transaction, which may be another User's by the next visit. */
+    unload: () => {
+      patchState(store, { _shown: undefined });
+      store._clearErrors();
+    },
+    /** After saving: for a page that was opened before the save was finished. */
+    loadIfShown: () => {
+      const shown = store._shown();
+      if (shown) patchState(store, { _shown: { ...shown } });
+    },
+  })),
+  withMethods((store) => ({
+    /**
+     * Resolves to whether the transaction is gone, also if it already was. If it is a transfer, the other side is gone,
+     * too. If it has changed since it was loaded, nothing is deleted, and the page loads its current state.
+     */
+    delete: async ({
+      id,
+      version,
+      otherVersion,
+    }: Pick<
+      ShownTransaction,
+      'id' | 'version' | 'otherVersion'
+    >): Promise<boolean> => {
+      const isGone = await store._remove(
+        store._api.deleteTransaction(
+          id,
+          { version, otherVersion: otherVersion ?? undefined },
+          { timeout: saveTimeoutMs },
+        ),
+      );
+      if (store.errors().some(({ reason }) => reason === 'outdated')) {
+        store.reload();
+      }
+      return isGone;
+    },
+  })),
+);

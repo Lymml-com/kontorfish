@@ -26,13 +26,7 @@
             } @else {
               <a
                 class="transactions__title"
-                [routerLink]="[
-                  '/accounts',
-                  accountId(),
-                  'transactions',
-                  transaction.id,
-                  'edit',
-                ]"
+                [routerLink]="['/transactions', transaction.id]"
                 >{{ transaction.title }}</a
               >
             }

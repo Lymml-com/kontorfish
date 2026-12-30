@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChosenPreferences } from '@kontorfish/shared/data-access';
 import { AccountPageStore } from './account-page.store';
 import { StartingBalanceStore } from './starting-balance.store';
+import { TransactionPageStore } from './transaction-page.store';
 
 const url = '/api/accounts/1/transactions';
 const origin = document.location.origin;
@@ -51,6 +52,7 @@ describe('StartingBalanceStore', () => {
           useValue: { value: { timeZone } },
         },
         AccountPageStore,
+        TransactionPageStore,
         StartingBalanceStore,
       ],
     });

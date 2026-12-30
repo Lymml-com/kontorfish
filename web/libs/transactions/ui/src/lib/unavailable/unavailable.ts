@@ -67,7 +67,7 @@ export class Unavailable {
         return {
           notFound: this.t('transactionNotFound'),
           missing: this.t('transactionMissing'),
-          heading: this.t('editTransaction'),
+          heading: this.t('transaction'),
           loadFailed: this.t('transactionLoadFailed'),
         };
       case 'startingBalance':

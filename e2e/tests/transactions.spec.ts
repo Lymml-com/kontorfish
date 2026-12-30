@@ -136,11 +136,27 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await record(page, '1,012.50', 'Groceries', 'Corner shop');
 
   await page.getByRole('link', { name: 'Groceries' }).click();
+  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  const details = page.url();
+  const rendered = await openWithoutJavaScript(browser, page);
+  await rendered.goto(details);
+  for (const shown of [page, rendered]) {
+    await expect(shown.getByRole('heading', { name: 'Groceries' })).toBeVisible();
+    await expect(shown.getByRole('definition')).toHaveText([
+      /^-€\s1,012\.50$/,
+      'Expense',
+      '12/01/2026',
+      'Corrections',
+      'Corner shop',
+      /Stale\nbread$/,
+    ]);
+  }
+
+  await page.getByRole('link', { name: 'Edit transaction' }).click();
   await expect(page.getByLabel('Expense')).toBeChecked();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
   const form = page.url();
 
-  const rendered = await openWithoutJavaScript(browser, page);
   await rendered.goto(form);
   await expect(rendered.getByLabel('Expense')).toBeChecked();
   await expect(rendered.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
@@ -156,6 +172,10 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await page.getByLabel('Income').check();
   await record(page, '3', 'Refund');
 
+  await expect(page).toHaveURL(details);
+  await expect(page.getByRole('heading', { name: 'Refund' })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Income' })).toBeVisible();
+  await page.getByRole('link', { name: 'Corrections' }).click();
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^€\s103\.00$/);
   expect(await rows(page)).toContain('12/01/2026 Refund Unknown payee € 3.00');
@@ -171,7 +191,7 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^€\s100\.00$/);
   await expect(page.getByRole('row').filter({ hasText: 'Refund' })).toHaveCount(0);
-  await page.goto(form);
+  await page.goto(details);
   await expect(page.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
 });
 
@@ -207,11 +227,13 @@ test('a User is told that a transaction does not exist', async ({ page, browser 
   const [opening] = (await listed.json()).transactions;
   const rendered = await openWithoutJavaScript(browser, page);
 
-  // The starting balance is not an expense or income that this form could change.
+  // The starting balance is not an expense or income that these pages could show.
   for (const id of [crypto.randomUUID(), 'not-an-id', opening.id]) {
-    const response = await rendered.goto(`${address}/transactions/${id}/edit`);
-    expect(response?.status()).toBe(404);
-    await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+    for (const path of [`/transactions/${id}`, `${address}/transactions/${id}/edit`]) {
+      const response = await rendered.goto(path);
+      expect(response?.status()).toBe(404);
+      await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+    }
   }
   await rendered.context().close();
 });

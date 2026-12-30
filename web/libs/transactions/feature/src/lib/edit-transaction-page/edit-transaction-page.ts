@@ -8,12 +8,11 @@ import {
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
 import {
-  OpenedTransaction,
   TransactionChanges,
   TransactionsStore,
 } from '@kontorfish/transactions/data-access';
 import { TransactionForm, Unavailable } from '@kontorfish/transactions/ui';
-import { accountAddress } from '../page';
+import { transactionAddress } from '../page';
 
 @Component({
   selector: 'kf-edit-transaction-page',
@@ -38,7 +37,6 @@ import { accountAddress } from '../page';
             otherVersion: transaction.otherVersion,
           })
         "
-        (deleted)="delete(transaction)"
       />
     } @else {
       <kf-unavailable
@@ -67,26 +65,13 @@ export class EditTransactionPage {
     this.store.openTransaction(accountId, transactionId);
   }
 
-  /** The page of the Account in whose list the User opened the transaction, also if it belongs to another one by now. */
   protected returnTo(): string {
-    return accountAddress(this.route.snapshot.params['accountId']);
+    return transactionAddress(this.route.snapshot.params['transactionId']);
   }
 
   protected save(id: string, changes: TransactionChanges): Promise<void> {
-    return this.returnAfter(id, this.store.edit(id, changes));
-  }
-
-  protected delete({
-    id,
-    version,
-    otherVersion,
-  }: OpenedTransaction): Promise<void> {
-    return this.returnAfter(id, this.store.delete(id, version, otherVersion));
-  }
-
-  private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {
     return this.return(
-      succeeded,
+      this.store.edit(id, changes),
       this.returnTo(),
       () => this.store.opened()?.id === id,
     );

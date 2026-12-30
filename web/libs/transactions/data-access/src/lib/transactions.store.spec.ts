@@ -11,6 +11,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChosenPreferences, Preferences } from '@kontorfish/shared/data-access';
 import { AccountPageStore } from './account-page.store';
+import { TransactionPageStore } from './transaction-page.store';
 import { NewTransaction, TransactionsStore } from './transactions.store';
 
 const url = '/api/accounts/1/transactions';
@@ -41,7 +42,6 @@ const groceries = {
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
-const deletionUrl = `${transactionUrl}?version=7`;
 const loadedTransaction = {
   id: 'a',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
@@ -82,6 +82,7 @@ describe('TransactionsStore', () => {
           useValue: { value: { timeZone } },
         },
         AccountPageStore,
+        TransactionPageStore,
         TransactionsStore,
       ],
     });
@@ -469,72 +470,13 @@ describe('TransactionsStore', () => {
     expect(store.errors()).toEqual([{ reason: 'missing' }]);
   });
 
-  it('deletes a transaction and loads an open list again', async () => {
-    const { store, http } = await setupLoaded();
-
-    const deleted = store.delete('a', 7, null);
-    expect(store.saving()).toBe(true);
-    http
-      .expectOne({ method: 'DELETE', url: deletionUrl })
-      .flush(null, { status: 204, statusText: 'No Content' });
-
-    expect(await deleted).toBe(true);
-    expect(store.saving()).toBe(false);
-    TestBed.tick();
-    http
-      .expectOne({ method: 'GET', url: listUrl })
-      .flush({ account: wallet, transactions: [] });
-    await stable();
-  });
-
-  it('deletes a transfer with the versions of both sides', async () => {
-    const { store, http } = setup();
-
-    const deleted = store.delete('a', 7, 8);
-    http
-      .expectOne({ method: 'DELETE', url: `${deletionUrl}&otherVersion=8` })
-      .flush(null, { status: 204, statusText: 'No Content' });
-
-    expect(await deleted).toBe(true);
-  });
-
-  it('tells a failed deletion apart from one without an answer, after which trying again succeeds', async () => {
-    const { store, http } = setup();
-
-    const failed = store.delete('a', 7, null);
-    http
-      .expectOne(deletionUrl)
-      .flush(null, { status: 500, statusText: 'Internal Server Error' });
-    expect(await failed).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
-
-    const unanswered = store.delete('a', 7, null);
-    http
-      .expectOne(deletionUrl)
-      .error(new ProgressEvent('error'), { status: 0, statusText: '-' });
-    expect(await unanswered).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
-
-    const again = store.delete('a', 7, null);
-    http
-      .expectOne(deletionUrl)
-      .flush(null, { status: 404, statusText: 'Not Found' });
-    expect(await again).toBe(true);
-    expect(store.errors()).toEqual([]);
-  });
-
-  it('says that a transaction to edit or delete has changed since it was opened', async () => {
+  it('says that a transaction to edit has changed since it was opened', async () => {
     const { store, http } = setup();
     const conflict = { status: 409, statusText: 'Conflict' };
 
     const edited = store.edit('a', { ...coffee, accountId: '2', version: 7 });
     http.expectOne(transactionUrl).flush(null, conflict);
     expect(await edited).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'outdated' }]);
-
-    const deleted = store.delete('a', 7, null);
-    http.expectOne(deletionUrl).flush(null, conflict);
-    expect(await deleted).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'outdated' }]);
   });
 
@@ -712,6 +654,7 @@ describe("TransactionsStore, if the User's Preferences couldn't be loaded", () =
         provideHttpClient(),
         provideHttpClientTesting(),
         AccountPageStore,
+        TransactionPageStore,
         TransactionsStore,
       ],
     });
@@ -776,6 +719,7 @@ describe('TransactionsStore against an API that never answers', () => {
       providers: [
         provideHttpClient(withFetch()),
         AccountPageStore,
+        TransactionPageStore,
         TransactionsStore,
       ],
     });
