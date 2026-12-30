@@ -34,6 +34,8 @@ export interface TransactionDetailsView {
   payee: PayeeView | null;
   /** If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. */
   otherAccount: OtherAccountView | null;
+  /** The transaction in `otherAccount`, whose date and title can differ. */
+  otherSide: { id: string; date: string; title: string } | null;
   description: string | null;
   /** What created it or the other side of its transfer, if any. */
   recurringTransaction: { id: string; title: string } | null;
@@ -75,6 +77,10 @@ export class TransactionDetails {
   protected readonly day = computed(() =>
     formatDay(this.transaction().date, this.dateFormat()),
   );
+  protected readonly otherDay = computed(() => {
+    const other = this.transaction().otherSide;
+    return other && formatDay(other.date, this.dateFormat());
+  });
   protected readonly isUpcoming = computed(() => {
     const today = this.today();
     return today !== null && this.transaction().date > today;

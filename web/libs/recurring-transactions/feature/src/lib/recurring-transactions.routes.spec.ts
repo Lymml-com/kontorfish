@@ -157,20 +157,22 @@ describe('recurringTransactionsRoutes', () => {
     });
   }
 
-  it('leads from the form for editing to the list, which shows the changes', async () => {
+  it('leads from the form for editing to the details, which show the new state', async () => {
     const context = await submitForm('Rent');
     const { http, page, settle, router } = context;
 
     const save = await edit(context, 'r', 'Flat');
     save.flush(null, { status: 204, statusText: 'No Content' });
-    await vi.waitFor(() => expect(router.url).toBe('/recurring-transactions'));
+    await vi.waitFor(() =>
+      expect(router.url).toBe('/recurring-transactions/r'),
+    );
     TestBed.tick();
     http
-      .expectOne(`${origin}/api/recurring-transactions`)
-      .flush({ recurringTransactions: [{ ...rent, title: 'Flat' }] });
+      .expectOne(`${origin}/api/recurring-transactions/r`)
+      .flush({ ...rent, title: 'Flat' });
     await settle();
 
-    expect(page().querySelector('tbody')?.textContent).toContain('Flat');
+    expect(page().querySelector('h2')?.textContent).toBe('Flat');
   });
 
   it('leaves a User alone who has opened another one while the changes were being saved', async () => {
@@ -192,5 +194,38 @@ describe('recurringTransactionsRoutes', () => {
     await settle();
 
     expect(router.url).toBe('/recurring-transactions/s/edit');
+  });
+
+  it('leads to the list after deleting one', async () => {
+    const { http, page, settle, router, save } = await submitForm('Rent');
+    save.flush(null, { status: 500, statusText: 'Error' });
+    await router.navigateByUrl('/recurring-transactions/r');
+    TestBed.tick();
+    http
+      .expectOne(`${origin}/api/recurring-transactions/r`)
+      .flush({ ...rent, version: 7 });
+    await settle();
+
+    page().querySelector('button')?.click();
+    await settle();
+    [...document.querySelectorAll<HTMLElement>('[role=dialog] button')]
+      .find(({ textContent }) => textContent?.trim() === 'Delete')
+      ?.click();
+    await vi.waitFor(() =>
+      http
+        .expectOne({
+          method: 'DELETE',
+          url: '/api/recurring-transactions/r?version=7',
+        })
+        .flush(null, { status: 204, statusText: 'No Content' }),
+    );
+
+    await vi.waitFor(() => expect(router.url).toBe('/recurring-transactions'));
+    TestBed.tick();
+    http
+      .expectOne(`${origin}/api/recurring-transactions`)
+      .flush({ recurringTransactions: [] });
+    await settle();
+    expect(page().textContent).toContain('any recurring transactions yet');
   });
 });

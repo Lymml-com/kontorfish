@@ -45,6 +45,17 @@ test('a User records a transfer, sees it in both Accounts and deletes it from th
 
   await page.getByRole('link', { name: 'Savings plan' }).click();
   await expect(page.getByRole('definition').filter({ hasText: 'Transfer checking' })).toBeVisible();
+
+  // Each side leads to the other one.
+  const otherSide = page.getByRole('region', { name: 'Transaction in the other Account' });
+  const address = page.url();
+  await otherSide.getByRole('link', { name: 'Savings plan' }).click();
+  await expect(otherSide).toContainText('Transfer savings');
+  await expect(page).not.toHaveURL(address);
+  await otherSide.getByRole('link', { name: 'Savings plan' }).click();
+  await expect(otherSide).toContainText('Transfer checking');
+  await expect(page).toHaveURL(address);
+
   await page.getByRole('button', { name: 'Delete transfer' }).click();
   const question = page.getByRole('dialog', { name: 'Delete “Savings plan”?' });
   await expect(question).toContainText('“Transfer checking”');

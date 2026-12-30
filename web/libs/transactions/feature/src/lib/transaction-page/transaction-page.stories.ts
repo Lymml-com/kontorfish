@@ -34,6 +34,7 @@ const coffee: ShownTransaction = {
   title: 'Coffee',
   payee: { id: 'p-corner-shop', name: 'Corner shop' },
   otherAccount: null,
+  otherSide: null,
   description: null,
   recurringTransaction: null,
   version: 7,

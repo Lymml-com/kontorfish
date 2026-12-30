@@ -46,14 +46,7 @@
         }}</a>
       </dd>
     </div>
-    @if (shown.otherAccount; as other) {
-      <div>
-        <dt>{{ shared(shown.amount < 0 ? 'transferTo' : 'transferFrom') }}</dt>
-        <dd>
-          <a [routerLink]="['/accounts', other.id]">{{ other.name }}</a>
-        </dd>
-      </div>
-    } @else {
+    @if (!shown.otherAccount) {
       <div>
         <dt>{{ shared('payee') }}</dt>
         <dd>
@@ -75,13 +68,45 @@
       <div>
         <dt>{{ t('recurringTransaction') }}</dt>
         <dd>
-          <a [routerLink]="['/recurring-transactions', recurring.id, 'edit']">{{
+          <a [routerLink]="['/recurring-transactions', recurring.id]">{{
             recurring.title
           }}</a>
         </dd>
       </div>
     }
   </dl>
+
+  @if (shown.otherAccount; as otherAccount) {
+    <section aria-labelledby="other-side-title">
+      <h3 id="other-side-title">{{ t('otherSide') }}</h3>
+      <dl class="details">
+        <div>
+          <dt>
+            {{ shared(shown.amount < 0 ? 'transferTo' : 'transferFrom') }}
+          </dt>
+          <dd>
+            <a [routerLink]="['/accounts', otherAccount.id]">{{
+              otherAccount.name
+            }}</a>
+          </dd>
+        </div>
+        @if (shown.otherSide; as other) {
+          <div>
+            <dt>{{ shared('date') }}</dt>
+            <dd>{{ otherDay() }}</dd>
+          </div>
+          <div>
+            <dt>{{ shared('title') }}</dt>
+            <dd>
+              <a [routerLink]="['/transactions', other.id]">{{
+                other.title
+              }}</a>
+            </dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
 
   <div class="actions">
     <!-- Not disabled while a request runs, which would take the focus from them. -->

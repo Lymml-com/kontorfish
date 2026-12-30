@@ -23,8 +23,7 @@ import {
   MONEY_FORMAT,
   openForEachAddress,
 } from '@kontorfish/shared/data-access';
-
-const listAddress = '/recurring-transactions';
+import { recurringTransactionAddress } from '../page';
 
 @Component({
   selector: 'kf-edit-recurring-transaction-page',
@@ -39,9 +38,8 @@ const listAddress = '/recurring-transactions';
         [format]="format"
         [dateFormat]="dateFormat"
         [saving]="store.saving()"
-        [returnTo]="returnTo"
+        [returnTo]="returnTo()"
         (submitted)="save(recurringTransaction, $event)"
-        (deleted)="delete(recurringTransaction)"
       />
     } @else {
       <kf-recurring-transaction-unavailable
@@ -56,7 +54,6 @@ export class EditRecurringTransactionPage {
   protected readonly store = inject(RecurringTransactionsStore);
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
-  protected readonly returnTo = listAddress;
   private readonly askApplyTo = injectAskApplyTo();
   private readonly route = inject(ActivatedRoute);
   private readonly return = injectReturnAfter();
@@ -73,14 +70,21 @@ export class EditRecurringTransactionPage {
     );
   }
 
+  protected returnTo(): string {
+    return recurringTransactionAddress(
+      this.route.snapshot.params['recurringTransactionId'],
+    );
+  }
+
   protected save(
     opened: OpenedRecurringTransaction,
     { date, ...changes }: RecurringTransactionFormValue,
   ): Promise<void> {
     const { id, version } = opened;
-    return this.returnAfter(
-      id,
+    return this.return(
       this.edit(opened, { ...changes, nextDate: date, version }),
+      this.returnTo(),
+      () => this.isStillOpen(id),
     );
   }
 
@@ -101,15 +105,6 @@ export class EditRecurringTransactionPage {
     return applyTo && this.isStillOpen(id)
       ? this.edit(opened, { ...changes, applyTo })
       : false;
-  }
-
-  protected delete({ id, version }: OpenedRecurringTransaction): Promise<void> {
-    return this.returnAfter(id, this.store.delete(id, version));
-  }
-
-  /** Goes to the list once it has succeeded, unless the User has moved on in the meantime. */
-  private returnAfter(id: string, succeeded: Promise<boolean>): Promise<void> {
-    return this.return(succeeded, listAddress, () => this.isStillOpen(id));
   }
 
   private isStillOpen(id: string): boolean {

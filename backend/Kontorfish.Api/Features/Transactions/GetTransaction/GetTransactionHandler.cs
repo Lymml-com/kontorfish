@@ -27,6 +27,7 @@ public sealed class GetTransactionHandler(KontorfishDbContext db)
                     sides.Transaction.Title!,
                     sides.Transaction.Payee == null ? null : new NamedPayee(sides.Transaction.Payee.Id, sides.Transaction.Payee.Name),
                     sides.OtherAccount == null ? null : new OtherAccount(sides.OtherAccount.Id, sides.OtherAccount.Name),
+                    sides.Other == null ? null : new GetTransactionOtherSide(sides.Other.Id, sides.Other.Date, sides.Other.Title!),
                     sides.Transaction.Description,
                     recurringTransactions
                         .Where(recurring => recurring.Id == sides.RecurringTransactionId)

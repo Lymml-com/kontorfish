@@ -2862,6 +2862,30 @@
           }
         }
       },
+      "GetTransactionOtherSide": {
+        "required": [
+          "id",
+          "date",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The other side's ID.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "Its own date, which can differ from the transaction's.",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its own title, which can differ from the transaction's."
+          }
+        }
+      },
       "GetTransactionRecurringTransaction": {
         "required": [
           "id",
@@ -2889,6 +2913,7 @@
           "title",
           "payee",
           "otherAccount",
+          "otherSide",
           "description",
           "recurringTransaction",
           "version",
@@ -2938,6 +2963,17 @@
               {
                 "description": "If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
                 "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
+          },
+          "otherSide": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The other side if it is part of a transfer. Otherwise `null`.",
+                "$ref": "#/components/schemas/GetTransactionOtherSide"
               }
             ]
           },

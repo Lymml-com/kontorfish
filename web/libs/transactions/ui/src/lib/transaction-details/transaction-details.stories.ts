@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, screen, waitFor } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { transactionsTranslations } from '../translations/transactions.translations';
 import { TransactionDetails } from './transaction-details';
 
@@ -14,6 +14,7 @@ const groceries = {
   title: 'Groceries',
   payee: { id: 'p', name: 'Corner shop' },
   otherAccount: null,
+  otherSide: null,
   description: 'For the party:\nbread and cheese',
   recurringTransaction: null,
 };
@@ -22,10 +23,22 @@ const toSavings = {
   title: 'Savings plan',
   payee: null,
   otherAccount: { id: '4', name: 'Savings' },
+  otherSide: { id: 'b', date: '2027-01-02', title: 'From wallet' },
 };
 
+interface Queries {
+  getAllByRole: (role: string) => HTMLElement[];
+  getByRole: (role: string, options: { name: string }) => HTMLElement;
+}
+
+/** The section about the other side of a transfer. */
+const otherSide = (canvas: Queries) =>
+  within(
+    canvas.getByRole('region', { name: 'Transaction in the other Account' }),
+  );
+
 /** Each term with its text, as the page lists them. */
-const details = (canvas: { getAllByRole: (role: string) => HTMLElement[] }) => {
+const details = (canvas: Pick<Queries, 'getAllByRole'>) => {
   const texts = (role: string) =>
     canvas
       .getAllByRole(role)
@@ -90,6 +103,11 @@ export const Expense = meta.story({
       canvas.getByRole('link', { name: 'Corner shop' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/payees\/p$/));
     await expect(canvas.getAllByRole('link')).toHaveLength(2);
+    await expect(
+      canvas.queryByRole('region', {
+        name: 'Transaction in the other Account',
+      }),
+    ).toBeNull();
     await expect(canvas.queryByRole('alert')).toBeNull();
   },
 });
@@ -136,7 +154,7 @@ export const FromRecurringTransaction = meta.story({
       canvas.getByRole('link', { name: 'Weekly box' }),
     ).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/x$/),
     );
   },
 });
@@ -144,17 +162,25 @@ export const FromRecurringTransaction = meta.story({
 export const TransferToAnotherAccount = meta.story({
   args: { transaction: toSavings },
   play: async ({ canvas }) => {
-    await expect(details(canvas).slice(0, 5)).toEqual([
+    await expect(details(canvas).slice(0, 4)).toEqual([
       ['Amount', '-€ 1,212.50'],
       ['Type', 'Transfer'],
       ['Date', '31.12.2026'],
       ['Account', 'Wallet'],
-      ['To', 'Savings'],
     ]);
-    await expect(canvas.getByRole('link', { name: 'Savings' })).toHaveAttribute(
+    const other = otherSide(canvas);
+    await expect(details(other)).toEqual([
+      ['To', 'Savings'],
+      ['Date', '02.01.2027'],
+      ['Title', 'From wallet'],
+    ]);
+    await expect(other.getByRole('link', { name: 'Savings' })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/accounts\/4$/),
     );
+    await expect(
+      other.getByRole('link', { name: 'From wallet' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/transactions\/b$/));
     await expect(
       canvas.getByRole('button', { name: 'Edit transfer' }),
     ).toBeVisible();
@@ -167,7 +193,10 @@ export const TransferFromAnotherAccount = meta.story({
   args: { transaction: { ...toSavings, amount: 20000 } },
   play: async ({ args, canvas, userEvent }) => {
     await expect(details(canvas)).toContainEqual(['Type', 'Transfer']);
-    await expect(details(canvas)).toContainEqual(['From', 'Savings']);
+    await expect(details(otherSide(canvas))).toContainEqual([
+      'From',
+      'Savings',
+    ]);
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete transfer' }),
@@ -190,6 +219,22 @@ export const Edit = meta.story({
     );
 
     await expect(args.edit).toHaveBeenCalledOnce();
+  },
+});
+
+export const TransferWithTheSameDateAndTitle = meta.story({
+  args: {
+    transaction: {
+      ...toSavings,
+      otherSide: { id: 'b', date: toSavings.date, title: toSavings.title },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(details(otherSide(canvas))).toEqual([
+      ['To', 'Savings'],
+      ['Date', '31.12.2026'],
+      ['Title', 'Savings plan'],
+    ]);
   },
 });
 

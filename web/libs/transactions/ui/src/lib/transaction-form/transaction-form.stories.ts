@@ -702,7 +702,7 @@ export const TransferFromRecurringTransaction = meta.story({
       canvas.getByRole('link', { name: 'Monthly savings' }),
     ).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/x$/),
     );
   },
 });
@@ -953,7 +953,7 @@ export const FromRecurringTransaction = meta.story({
       canvas.getByRole('link', { name: 'Weekly box' }),
     ).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/x$/),
     );
     await expect(canvas.getByLabelText('Title')).toHaveValue('Groceries');
   },

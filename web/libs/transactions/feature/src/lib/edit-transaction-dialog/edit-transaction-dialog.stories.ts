@@ -43,6 +43,7 @@ const coffee: ShownTransaction = {
   title: 'Coffee',
   payee: { id: 'p-corner-shop', name: 'Corner shop' },
   otherAccount: null,
+  otherSide: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Morning coffee' },
   version: 7,
@@ -244,6 +245,7 @@ const transfer: ShownTransaction = {
   ...coffee,
   payee: null,
   otherAccount: { id: '2', name: 'Visa' },
+  otherSide: { id: 'b', date: '2026-12-01', title: 'Coffee' },
   recurringTransaction: null,
   otherVersion: 8,
 };
@@ -350,7 +352,7 @@ export const LoadedFromApi = meta.story({
       form.getByRole('link', { name: 'Morning coffee' }),
     ).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/x\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/x$/),
     );
     // Only Accounts with its currency.
     const account = form.getByLabelText('Account');
@@ -692,6 +694,7 @@ export const SavedFromApi = meta.story({
           account: visa,
           payee: null,
           otherAccount: { id: '4', name: 'Savings' },
+          otherSide: { id: 'b', date: '2026-12-01', title: 'From Visa' },
           version: 8,
           otherVersion: 9,
         };
