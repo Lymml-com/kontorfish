@@ -31,8 +31,8 @@ export interface TransactionView {
 }
 
 /**
- * Transactions of one Account, in the order given. Each leads to its form and its payee's page. Those of a recurring one
- * are marked.
+ * Transactions of one Account, in the order given. Each leads to its details and to its payee's page. Those of a
+ * recurring one are marked.
  */
 @Component({
   selector: 'kf-transaction-list',
@@ -43,7 +43,6 @@ export interface TransactionView {
 })
 export class TransactionList {
   readonly transactions = input.required<readonly TransactionView[]>();
-  readonly accountId = input.required<string>();
   /** ISO 4217 code of the Account's currency. */
   readonly currency = input.required<string>();
   readonly format = input.required<MoneyFormat>();

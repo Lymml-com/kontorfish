@@ -64,7 +64,7 @@ export const TransactionLoading = meta.story({
   args: { item: 'transaction', status: 'loading' },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('heading', { name: 'Edit transaction' }),
+      canvas.getByRole('heading', { name: 'Transaction' }),
     ).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
   },
@@ -90,45 +90,6 @@ export const TransactionFailed = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       "Your transaction couldn't be loaded.",
-    );
-
-    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
-
-    await expect(args.retry).toHaveBeenCalledOnce();
-  },
-});
-
-export const StartingBalanceLoading = meta.story({
-  args: { item: 'startingBalance', status: 'loading' },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('heading', { name: 'Correct the starting balance' }),
-    ).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent('Loading');
-  },
-});
-
-/** Also if the Account doesn't exist or the User can't reach it. */
-export const StartingBalanceMissing = meta.story({
-  args: { item: 'startingBalance', status: 'missing' },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole('heading', { name: 'Starting balance not found' }),
-    ).toBeVisible();
-    await expect(
-      canvas.getByText('This Account has no starting balance.'),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole('link', { name: 'Go to your Accounts' }),
-    ).toHaveAttribute('href', expect.stringMatching(/\/$/));
-  },
-});
-
-export const StartingBalanceFailed = meta.story({
-  args: { item: 'startingBalance', status: 'failed' },
-  play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent(
-      "The starting balance couldn't be loaded.",
     );
 
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));

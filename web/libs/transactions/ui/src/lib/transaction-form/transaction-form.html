@@ -6,7 +6,7 @@
   class="transaction"
   novalidate
   autocomplete="off"
-  aria-labelledby="transaction-title"
+  [attr.aria-labelledby]="returnTo() ? 'transaction-form-title' : null"
   (submit)="
     $event.preventDefault();
     submit({
@@ -19,22 +19,14 @@
     })
   "
 >
-  <h2 id="transaction-title">
-    {{
-      t(
-        transfer()
-          ? 'editTransfer'
-          : transaction()
-            ? 'editTransaction'
-            : 'newTransaction'
-      )
-    }}
-  </h2>
+  @if (returnTo()) {
+    <h2 id="transaction-form-title">{{ t('newTransaction') }}</h2>
+  }
 
   @if (recurringTransaction(); as recurring) {
     <p class="transaction__origin">
       {{ t('createdByRecurring') }}
-      <a [routerLink]="['/recurring-transactions', recurring.id, 'edit']">{{
+      <a [routerLink]="['/recurring-transactions', recurring.id]">{{
         recurring.title
       }}</a>
     </p>
@@ -128,10 +120,10 @@
     [initial]="transaction()?.payee ?? null"
     [accounts]="otherAccounts()"
     [payees]="payees()"
-    [saved]="transfer()?.otherAccount ?? null"
+    [saved]="savedOtherAccount()"
     [errors]="errors()"
   >
-    @let saved = transfer()?.otherAccount;
+    @let saved = savedOtherAccount();
     @if (payee.account(); as account) {
       @if (saved) {
         {{
@@ -170,15 +162,15 @@
   >
     {{ shared('save') }}
   </button>
-  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
-  @if (transaction()) {
+  @if (returnTo(); as address) {
+    <a [routerLink]="address">{{ shared('cancel') }}</a>
+  } @else {
     <button
       type="button"
-      [disabled]="!interactive()"
       [attr.aria-disabled]="saving() || null"
-      (click)="askToDelete()"
+      (click)="cancelled.emit()"
     >
-      {{ t(transfer() ? 'deleteTransfer' : 'deleteTransaction') }}
+      {{ shared('cancel') }}
     </button>
   }
 </form>

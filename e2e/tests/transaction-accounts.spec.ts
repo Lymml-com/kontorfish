@@ -19,7 +19,7 @@ async function record(page: Page, amount: string, title: string, account?: strin
   const button = page.getByRole('button', { name: 'Save' });
   // Enabled once the app runs in the browser.
   await expect(button).toBeEnabled();
-  if (account) await page.getByLabel('Account').selectOption({ label: account });
+  if (account) await page.getByLabel('Account', { exact: true }).selectOption({ label: account });
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByLabel('Title').fill(title);
   await button.click();
@@ -45,36 +45,30 @@ test('a User records a transaction from the overview in the Account they choose'
   await expect(page.getByRole('table')).toContainText('Lunch');
 });
 
-test('a User moves a transaction to another Account and both balances follow', async ({ page, browser }) => {
+test('a User moves a transaction to another Account and both balances follow', async ({ page }) => {
   const from = await createAccount(page, 'Moved from', 10000);
   const to = await createAccount(page, 'Moved to', 5000);
 
   await page.goto(from);
   await page.getByRole('link', { name: 'Record a transaction' }).click();
   // Opened from an Account's page, the form has that Account chosen.
-  await expect(page.getByLabel('Account').locator('option:checked')).toHaveText('Moved from');
+  await expect(page.getByLabel('Account', { exact: true }).locator('option:checked')).toHaveText('Moved from');
   await record(page, '30', 'Wrong Account');
   await expect(page).toHaveURL(from);
   await expect(balance(page)).toHaveText(/^€\s70\.00$/);
 
   await page.getByRole('link', { name: 'Wrong Account' }).click();
-  await expect(page).toHaveURL(/\/edit$/);
-  const form = page.url();
-  // The server renders the transaction's own Account as chosen.
-  const rendered = await (
-    await browser.newContext({
-      javaScriptEnabled: false,
-      storageState: await page.context().storageState(),
-    })
-  ).newPage();
-  await rendered.goto(form);
-  await expect(rendered.getByLabel('Account').locator('option:checked')).toHaveText('Moved from');
-  await rendered.context().close();
-
+  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  const details = page.url();
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  await expect(page.getByLabel('Account', { exact: true }).locator('option:checked')).toHaveText('Moved from');
   await record(page, '30', 'Right Account', 'Moved to');
 
-  // Back where the User came from, which no longer has the transaction.
-  await expect(page).toHaveURL(from);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  // Its address stays valid.
+  await expect(page).toHaveURL(details);
+  await expect(page.getByRole('link', { name: 'Moved to' })).toHaveAttribute('href', to);
+  await page.goto(from);
   await expect(balance(page)).toHaveText(/^€\s100\.00$/);
   await expect(page.getByRole('row').filter({ hasText: 'Account' })).toHaveCount(0);
   await page.goto(to);

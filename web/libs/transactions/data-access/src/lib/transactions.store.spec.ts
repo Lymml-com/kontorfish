@@ -11,6 +11,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChosenPreferences, Preferences } from '@kontorfish/shared/data-access';
 import { AccountPageStore } from './account-page.store';
+import { TransactionPageStore } from './transaction-page.store';
 import { NewTransaction, TransactionsStore } from './transactions.store';
 
 const url = '/api/accounts/1/transactions';
@@ -41,7 +42,6 @@ const groceries = {
 };
 const rent = { ...groceries, id: 'r', date: '2027-01-01', amount: -120000 };
 const transactionUrl = '/api/transactions/a';
-const deletionUrl = `${transactionUrl}?version=7`;
 const loadedTransaction = {
   id: 'a',
   account: { id: '1', name: 'Wallet', currency: 'EUR' },
@@ -50,6 +50,7 @@ const loadedTransaction = {
   title: 'Groceries',
   payee: null,
   otherAccount: null,
+  otherSide: null,
   description: null,
   recurringTransaction: { id: 'x', title: 'Weekly box' },
   version: 7,
@@ -82,6 +83,7 @@ describe('TransactionsStore', () => {
           useValue: { value: { timeZone } },
         },
         AccountPageStore,
+        TransactionPageStore,
         TransactionsStore,
       ],
     });
@@ -173,17 +175,16 @@ describe('TransactionsStore', () => {
       { id: 'p-bakery', name: 'Bakery' },
     ]);
 
-    store.openTransaction('1', 'a');
+    store.openForm();
     expect(store.payees()).toBeNull();
     TestBed.tick();
-    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
     http.expectOne(accountsUrl).flush({ accounts: [wallet] });
     http.expectOne(payeesUrl).flush({ payees: [] });
     await stable();
     expect(store.payees()).toEqual([]);
   });
 
-  it("opens both forms while the payees are loading and if they can't be loaded", async () => {
+  it("opens the form while the payees are loading and if they can't be loaded", async () => {
     const { store, http } = setup();
     store.openForm('1');
     TestBed.tick();
@@ -194,17 +195,6 @@ describe('TransactionsStore', () => {
     http.expectOne(payeesUrl).error(new ProgressEvent('error'));
     await stable();
     expect(store.formStatus()).toBe('loaded');
-    expect(store.payees()).toBeNull();
-
-    store.openTransaction('1', 'a');
-    TestBed.tick();
-    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
-    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    http
-      .expectOne(payeesUrl)
-      .flush(null, { status: 500, statusText: 'Internal Server Error' });
-    await stable();
-    expect(store.openedStatus()).toBe('loaded');
     expect(store.payees()).toBeNull();
   });
 
@@ -286,13 +276,9 @@ describe('TransactionsStore', () => {
     "loads the payees again if the payee of the %s transaction doesn't exist any more",
     async (kind) => {
       const { store, http } = setup();
-      if (kind === 'new') store.openForm();
-      else store.openTransaction('1', 'a');
+      store.openForm();
       TestBed.tick();
       http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-      if (kind === 'edited') {
-        http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
-      }
       const rewe = { id: 'p-rewe', name: 'Rewe' };
       http.expectOne(payeesUrl).flush({ payees: [rewe] });
       await stable();
@@ -321,8 +307,7 @@ describe('TransactionsStore', () => {
       http.expectOne(payeesUrl).flush({ payees: [] });
       await stable();
       expect(store.payees()).toEqual([]);
-      if (kind === 'edited') expect(store.openedStatus()).toBe('loaded');
-      else expect(store.formStatus()).toBe('loaded');
+      expect(store.formStatus()).toBe('loaded');
     },
   );
 
@@ -347,91 +332,39 @@ describe('TransactionsStore', () => {
     await stable();
   });
 
-  it('loads the transaction to edit each time, without the one before', async () => {
-    const { store, http } = setup();
-    store.openTransaction('1', 'a');
-    TestBed.tick();
-    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
-    http.expectOne(accountsUrl).flush({ accounts: [visa, wallet, yen] });
-    await stable();
-    expect(store.openedStatus()).toBe('loaded');
-    expect(store.opened()).toEqual(loadedTransaction);
-
-    store.openTransaction('1', 'a');
-    expect(store.openedStatus()).toBe('loading');
-    expect(store.opened()).toBeUndefined();
-    TestBed.tick();
-    http
-      .expectOne(`${origin}${transactionUrl}`)
-      .flush({ ...loadedTransaction, title: 'Bread' });
-    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    await stable();
-    expect(store.opened()?.title).toBe('Bread');
-  });
-
-  it("says that a transaction doesn't exist if the page's address names another Account", async () => {
-    const { store, http } = setup();
-    store.openTransaction('2', 'a');
-    TestBed.tick();
-    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
-    http.expectOne(accountsUrl).flush({ accounts: [visa, wallet] });
-    await stable();
-
-    expect(store.openedStatus()).toBe('missing');
-    expect(store.opened()).toBeUndefined();
-  });
-
   it('offers to move a transaction only to Accounts with its currency, and always its own', async () => {
     const { store, http } = setup();
-    const openWith = async (accounts: object[]) => {
-      store.openTransaction('1', 'a');
+    const offeredWith = async (accounts: object[]) => {
+      store.openForm();
       TestBed.tick();
-      http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
       http.expectOne(accountsUrl).flush({ accounts });
       await stable();
-      return store.openedAccounts().map(({ name }) => name);
+      return store.accountsFor(loadedTransaction).map(({ name }) => name);
     };
 
-    expect(await openWith([visa, wallet, yen])).toEqual(['Visa', 'Wallet']);
+    expect(await offeredWith([visa, wallet, yen])).toEqual(['Visa', 'Wallet']);
     // Otherwise the form would show another one, and saving would move the transaction there.
-    expect(await openWith([visa])).toEqual(['Wallet', 'Visa']);
+    expect(await offeredWith([visa])).toEqual(['Wallet', 'Visa']);
   });
 
   it("always offers the Account of a transfer's other side, so that saving doesn't delete that side", async () => {
     const { store, http } = setup();
-    const openWith = async (accounts: object[]) => {
-      store.openTransaction('1', 'a');
+    const offeredWith = async (accounts: object[]) => {
+      store.openForm();
       TestBed.tick();
-      http.expectOne(`${origin}${transactionUrl}`).flush({
-        ...loadedTransaction,
-        otherAccount: { id: '2', name: 'Visa' },
-        otherVersion: 8,
-      });
       http.expectOne(accountsUrl).flush({ accounts });
       await stable();
-      return store.openedAccounts();
+      return store.accountsFor({
+        ...loadedTransaction,
+        otherAccount: { id: '2', name: 'Visa' },
+      });
     };
 
     const own = { id: '1', name: 'Wallet', currency: 'EUR' };
     const other = { id: '2', name: 'Visa', currency: 'EUR' };
-    expect(await openWith([])).toEqual([other, own]);
-    expect(await openWith([wallet])).toEqual([other, wallet]);
-    expect(await openWith([visa, wallet])).toEqual([visa, wallet]);
-  });
-
-  it("doesn't open a transaction without the Accounts to choose from", async () => {
-    const { store, http } = setup();
-    store.openTransaction('1', 'a');
-    TestBed.tick();
-    http.expectOne(`${origin}${transactionUrl}`).flush(loadedTransaction);
-    TestBed.tick();
-    expect(store.openedStatus()).toBe('loading');
-    expect(store.opened()).toBeUndefined();
-
-    http.expectOne(accountsUrl).error(new ProgressEvent('error'));
-    await stable();
-    expect(store.openedStatus()).toBe('failed');
-    expect(store.opened()).toBeUndefined();
+    expect(await offeredWith([])).toEqual([other, own]);
+    expect(await offeredWith([wallet])).toEqual([other, wallet]);
+    expect(await offeredWith([visa, wallet])).toEqual([visa, wallet]);
   });
 
   it("edits a transaction with the User's time zone, and loads an open list again", async () => {
@@ -469,61 +402,7 @@ describe('TransactionsStore', () => {
     expect(store.errors()).toEqual([{ reason: 'missing' }]);
   });
 
-  it('deletes a transaction and loads an open list again', async () => {
-    const { store, http } = await setupLoaded();
-
-    const deleted = store.delete('a', 7, null);
-    expect(store.saving()).toBe(true);
-    http
-      .expectOne({ method: 'DELETE', url: deletionUrl })
-      .flush(null, { status: 204, statusText: 'No Content' });
-
-    expect(await deleted).toBe(true);
-    expect(store.saving()).toBe(false);
-    TestBed.tick();
-    http
-      .expectOne({ method: 'GET', url: listUrl })
-      .flush({ account: wallet, transactions: [] });
-    await stable();
-  });
-
-  it('deletes a transfer with the versions of both sides', async () => {
-    const { store, http } = setup();
-
-    const deleted = store.delete('a', 7, 8);
-    http
-      .expectOne({ method: 'DELETE', url: `${deletionUrl}&otherVersion=8` })
-      .flush(null, { status: 204, statusText: 'No Content' });
-
-    expect(await deleted).toBe(true);
-  });
-
-  it('tells a failed deletion apart from one without an answer, after which trying again succeeds', async () => {
-    const { store, http } = setup();
-
-    const failed = store.delete('a', 7, null);
-    http
-      .expectOne(deletionUrl)
-      .flush(null, { status: 500, statusText: 'Internal Server Error' });
-    expect(await failed).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'notDeleted' }]);
-
-    const unanswered = store.delete('a', 7, null);
-    http
-      .expectOne(deletionUrl)
-      .error(new ProgressEvent('error'), { status: 0, statusText: '-' });
-    expect(await unanswered).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'maybeDeleted' }]);
-
-    const again = store.delete('a', 7, null);
-    http
-      .expectOne(deletionUrl)
-      .flush(null, { status: 404, statusText: 'Not Found' });
-    expect(await again).toBe(true);
-    expect(store.errors()).toEqual([]);
-  });
-
-  it('says that a transaction to edit or delete has changed since it was opened', async () => {
+  it('says that a transaction to edit has changed since it was opened', async () => {
     const { store, http } = setup();
     const conflict = { status: 409, statusText: 'Conflict' };
 
@@ -531,25 +410,6 @@ describe('TransactionsStore', () => {
     http.expectOne(transactionUrl).flush(null, conflict);
     expect(await edited).toBe(false);
     expect(store.errors()).toEqual([{ reason: 'outdated' }]);
-
-    const deleted = store.delete('a', 7, null);
-    http.expectOne(deletionUrl).flush(null, conflict);
-    expect(await deleted).toBe(false);
-    expect(store.errors()).toEqual([{ reason: 'outdated' }]);
-  });
-
-  it('asks only for a transaction, whatever the address of the page contains', async () => {
-    const { store, http } = setup();
-
-    store.openTransaction('1', '../health');
-    TestBed.tick();
-
-    http
-      .expectOne(`${origin}/api/transactions/..%2Fhealth`)
-      .flush(null, { status: 404, statusText: 'Not Found' });
-    http.expectOne(accountsUrl).flush({ accounts: [wallet] });
-    await stable();
-    expect(store.openedStatus()).toBe('missing');
   });
 
   describe('before the starting balance', () => {
@@ -712,6 +572,7 @@ describe("TransactionsStore, if the User's Preferences couldn't be loaded", () =
         provideHttpClient(),
         provideHttpClientTesting(),
         AccountPageStore,
+        TransactionPageStore,
         TransactionsStore,
       ],
     });
@@ -776,6 +637,7 @@ describe('TransactionsStore against an API that never answers', () => {
       providers: [
         provideHttpClient(withFetch()),
         AccountPageStore,
+        TransactionPageStore,
         TransactionsStore,
       ],
     });

@@ -6,7 +6,7 @@
   class="recurring"
   novalidate
   autocomplete="off"
-  aria-labelledby="recurring-title"
+  [attr.aria-labelledby]="returnTo() ? 'recurring-title' : null"
   (submit)="
     $event.preventDefault();
     submit({
@@ -22,15 +22,9 @@
     })
   "
 >
-  <h2 id="recurring-title">
-    {{
-      t(
-        recurringTransaction()
-          ? 'editRecurringTransaction'
-          : 'newRecurringTransaction'
-      )
-    }}
-  </h2>
+  @if (returnTo()) {
+    <h2 id="recurring-title">{{ t('newRecurringTransaction') }}</h2>
+  }
 
   @if (messages().length > 0) {
     <ul class="recurring__errors" role="alert">
@@ -199,15 +193,15 @@
   >
     {{ shared('save') }}
   </button>
-  <a [routerLink]="returnTo()">{{ shared('cancel') }}</a>
-  @if (recurringTransaction()) {
+  @if (returnTo(); as address) {
+    <a [routerLink]="address">{{ shared('cancel') }}</a>
+  } @else {
     <button
       type="button"
-      [disabled]="!interactive()"
       [attr.aria-disabled]="saving() || null"
-      (click)="askToDelete()"
+      (click)="cancelled.emit()"
     >
-      {{ t('deleteRecurringTransaction') }}
+      {{ shared('cancel') }}
     </button>
   }
 </form>

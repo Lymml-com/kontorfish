@@ -19,30 +19,27 @@ export type EditError =
   | SaveError
   /** What was to be edited has been deleted in the meantime. */
   | { reason: 'missing' }
-  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' };
 
-/** Why something wasn't saved or deleted. */
-export type SavingError =
-  | EditError
-  /** `maybeDeleted`: no answer came. */
-  | { reason: 'notDeleted' | 'maybeDeleted' };
+/** Why something wasn't deleted. `maybeDeleted`: no answer came. `outdated`: it has changed since it was loaded. */
+export type DeletionError = 'notDeleted' | 'maybeDeleted' | 'outdated';
 
 /**
- * Saving and deleting for a form: `saving` while a request runs, and `errors` for why the last attempt failed. A
- * success, or a request without an answer, calls the store's `_loadIfShown`, for a page that was opened before it was
- * finished. `ownError` is what the store's own `errorsOf` can say in addition, given as a value like in `withEntities`:
- * with an explicit type argument, `signalStore` can't infer the store's type.
+ * Sending a request: `saving` while it runs, and `errors` for why the last attempt failed. A success, or a request
+ * without an answer, calls the store's `_loadIfShown`, for a page that was opened before it was finished.
  */
-export function withSaving<OwnError = never>(_own?: { ownError: OwnError }) {
-  type Failure = SavingError | OwnError;
+function withSending<Failure>() {
   return signalStoreFeature(
     { methods: type<{ _loadIfShown: () => void }>() },
     withState({ saving: false, errors: [] as Failure[] }),
-    withMethods((store) => {
-      const send = async (
+    withMethods((store) => ({
+      /** For opening a form or page, which must not show why an earlier attempt failed. */
+      _clearErrors: () => patchState(store, { errors: [] }),
+      /** Resolves to whether it succeeded. `unanswered` is the error if no answer came. */
+      _send: async (
         request: Observable<unknown>,
-        unanswered: SavingError,
+        unanswered: Failure,
         errorsOf: (error: unknown) => Failure[],
       ): Promise<boolean> => {
         const errors: Failure[] = [];
@@ -64,32 +61,49 @@ export function withSaving<OwnError = never>(_own?: { ownError: OwnError }) {
         } finally {
           patchState(store, { saving: false });
         }
-      };
+      },
+    })),
+  );
+}
 
-      return {
-        /** For opening a form, which must not show why an earlier one failed. */
-        _clearErrors: () => patchState(store, { errors: [] }),
-        /** Resolves to whether it was saved. `errorsOf` says why it was rejected. */
-        _save: (
-          request: Observable<unknown>,
-          errorsOf: (error: unknown) => Failure[],
-        ): Promise<boolean> =>
-          send(request, { reason: 'maybeSaved' }, errorsOf),
-        /** Resolves to whether it is gone, also if it already was. */
-        _remove: (request: Observable<unknown>): Promise<boolean> =>
-          send(
-            request.pipe(
-              catchError((error) =>
-                isNotFound(error) ? of(null) : throwError(() => error),
-              ),
+/**
+ * Saving for a form. `ownError` is what the store's own `errorsOf` can say in addition, given as a value like in
+ * `withEntities`: with an explicit type argument, `signalStore` can't infer the store's type.
+ */
+export function withSaving<OwnError = never>(_own?: { ownError: OwnError }) {
+  type Failure = EditError | OwnError;
+  return signalStoreFeature(
+    { methods: type<{ _loadIfShown: () => void }>() },
+    withSending<Failure>(),
+    withMethods((store) => ({
+      /** Resolves to whether it was saved. `errorsOf` says why it was rejected. */
+      _save: (
+        request: Observable<unknown>,
+        errorsOf: (error: unknown) => Failure[],
+      ): Promise<boolean> =>
+        store._send(request, { reason: 'maybeSaved' }, errorsOf),
+    })),
+  );
+}
+
+/** Deleting what a page shows. */
+export function withDeleting() {
+  return signalStoreFeature(
+    { methods: type<{ _loadIfShown: () => void }>() },
+    withSending<DeletionError>(),
+    withMethods((store) => ({
+      /** Resolves to whether it is gone, also if it already was. */
+      _remove: (request: Observable<unknown>): Promise<boolean> =>
+        store._send(
+          request.pipe(
+            catchError((error) =>
+              isNotFound(error) ? of(null) : throwError(() => error),
             ),
-            { reason: 'maybeDeleted' },
-            (error) => [
-              { reason: isOutdated(error) ? 'outdated' : 'notDeleted' },
-            ],
           ),
-      };
-    }),
+          'maybeDeleted',
+          (error) => [isOutdated(error) ? 'outdated' : 'notDeleted'],
+        ),
+    })),
   );
 }
 

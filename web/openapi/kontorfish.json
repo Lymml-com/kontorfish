@@ -2862,6 +2862,30 @@
           }
         }
       },
+      "GetTransactionOtherSide": {
+        "required": [
+          "id",
+          "date",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The other side's ID.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "Its own date, which can differ from the transaction's.",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its own title, which can differ from the transaction's."
+          }
+        }
+      },
       "GetTransactionRecurringTransaction": {
         "required": [
           "id",
@@ -2883,12 +2907,14 @@
       "GetTransactionResponse": {
         "required": [
           "id",
+          "type",
           "account",
           "amount",
           "date",
           "title",
           "payee",
           "otherAccount",
+          "otherSide",
           "description",
           "recurringTransaction",
           "version",
@@ -2901,13 +2927,17 @@
             "description": "The transaction's ID.",
             "format": "uuid"
           },
+          "type": {
+            "description": "Whether it is the Account's opening transaction, which has no title, payee or description, and which\n`/accounts/{accountId}/starting-balance` corrects and deletes.",
+            "$ref": "#/components/schemas/TransactionType"
+          },
           "account": {
             "description": "The Account it belongs to.",
             "$ref": "#/components/schemas/GetTransactionAccount"
           },
           "amount": {
             "type": "integer",
-            "description": "In the minor unit of the Account's currency, negative for an expense.",
+            "description": "In the minor unit of the Account's currency, negative for an expense or debt.",
             "format": "int64"
           },
           "date": {
@@ -2916,8 +2946,11 @@
             "format": "date"
           },
           "title": {
-            "type": "string",
-            "description": "What the User recognises it by."
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the User recognises it by, or `null` if it is the opening transaction."
           },
           "payee": {
             "oneOf": [
@@ -2938,6 +2971,17 @@
               {
                 "description": "If it is one side of a transfer, where the money goes to or, if the amount is positive, comes from. Otherwise `null`.",
                 "$ref": "#/components/schemas/OtherAccount"
+              }
+            ]
+          },
+          "otherSide": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The other side if it is part of a transfer. Otherwise `null`.",
+                "$ref": "#/components/schemas/GetTransactionOtherSide"
               }
             ]
           },

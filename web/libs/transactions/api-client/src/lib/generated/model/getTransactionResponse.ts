@@ -5,23 +5,34 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { GetTransactionAccount } from './getTransactionAccount';
+import type { GetTransactionOtherSide } from './getTransactionOtherSide';
 import type { GetTransactionRecurringTransaction } from './getTransactionRecurringTransaction';
 import type { NamedPayee } from './namedPayee';
 import type { OtherAccount } from './otherAccount';
+import type { TransactionType } from './transactionType';
 
 export interface GetTransactionResponse {
   /** The transaction's ID. */
   id: string;
+  /**
+   * Whether it is the Account's opening transaction, which has no title, payee or description, and which
+   * `/accounts/{accountId}/starting-balance` corrects and deletes.
+   */
+  type: TransactionType;
   /** The Account it belongs to. */
   account: GetTransactionAccount;
-  /** In the minor unit of the Account's currency, negative for an expense. */
+  /** In the minor unit of the Account's currency, negative for an expense or debt. */
   amount: number;
   /** The calendar day it counts for. */
   date: string;
-  /** What the User recognises it by. */
-  title: string;
+  /**
+   * What the User recognises it by, or `null` if it is the opening transaction.
+   * @nullable
+   */
+  title: string | null;
   payee: null | NamedPayee;
   otherAccount: null | OtherAccount;
+  otherSide: null | GetTransactionOtherSide;
   /**
    * Anything else the User wanted to remember.
    * @nullable

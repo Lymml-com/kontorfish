@@ -1,0 +1,126 @@
+@let shown = transaction();
+<section aria-labelledby="transaction-title">
+  <h2 id="transaction-title">{{ shown.title }}</h2>
+
+  @if (error(); as reason) {
+    <p class="error" role="alert">
+      {{
+        t(reason === 'outdated' ? 'error.outdatedDeletion' : `error.${reason}`)
+      }}
+    </p>
+  }
+
+  <dl class="details">
+    <div>
+      <dt>{{ shared('amount') }}</dt>
+      <dd class="details__amount">{{ amount() }}</dd>
+    </div>
+    <div>
+      <dt>{{ shared('type') }}</dt>
+      <dd>
+        {{
+          shown.otherAccount
+            ? shared('transfer')
+            : t(shown.amount < 0 ? 'expense' : 'income')
+        }}
+      </dd>
+    </div>
+    <div>
+      <dt>{{ shared('date') }}</dt>
+      <dd>
+        {{ day() }}
+        @if (isUpcoming()) {
+          <span class="details__mark">{{ t('upcoming') }}</span>
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>{{ shared('account') }}</dt>
+      <dd>
+        <a [routerLink]="['/accounts', shown.account.id]">{{
+          shown.account.name
+        }}</a>
+      </dd>
+    </div>
+    @if (!shown.otherAccount) {
+      <div>
+        <dt>{{ shared('payee') }}</dt>
+        <dd>
+          @if (shown.payee; as payee) {
+            <a [routerLink]="['/payees', payee.id]">{{ payee.name }}</a>
+          } @else {
+            {{ shared('unknownPayee') }}
+          }
+        </dd>
+      </div>
+    }
+    @if (shown.description) {
+      <div>
+        <dt>{{ t('description') }}</dt>
+        <dd class="details__description" [textContent]="shown.description"></dd>
+      </div>
+    }
+    @if (shown.recurringTransaction; as recurring) {
+      <div>
+        <dt>{{ shared('recurringTransaction') }}</dt>
+        <dd>
+          <a [routerLink]="['/recurring-transactions', recurring.id]">{{
+            recurring.title
+          }}</a>
+        </dd>
+      </div>
+    }
+  </dl>
+
+  @if (shown.otherAccount; as otherAccount) {
+    <section aria-labelledby="other-side-title">
+      <h3 id="other-side-title">{{ t('otherSide') }}</h3>
+      <dl class="details">
+        <div>
+          <dt>
+            {{ shared(shown.amount < 0 ? 'transferTo' : 'transferFrom') }}
+          </dt>
+          <dd>
+            <a [routerLink]="['/accounts', otherAccount.id]">{{
+              otherAccount.name
+            }}</a>
+          </dd>
+        </div>
+        @if (shown.otherSide; as other) {
+          <div>
+            <dt>{{ shared('date') }}</dt>
+            <dd>{{ otherDay() }}</dd>
+          </div>
+          <div>
+            <dt>{{ shared('title') }}</dt>
+            <dd>
+              <a [routerLink]="['/transactions', other.id]">{{
+                other.title
+              }}</a>
+            </dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+
+  <div class="actions">
+    <!-- Not disabled while a request runs, which would take the focus from them. -->
+    <button
+      type="button"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+      (click)="askToEdit()"
+    >
+      {{ t(shown.otherAccount ? 'editTransfer' : 'editTransaction') }}
+    </button>
+    <button
+      type="button"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+      (click)="askToDelete()"
+    >
+      {{ t(shown.otherAccount ? 'deleteTransfer' : 'deleteTransaction') }}
+    </button>
+  </div>
+</section>

@@ -41,11 +41,7 @@
                 <tr>
                   <th scope="row">
                     <a
-                      [routerLink]="[
-                        '/recurring-transactions',
-                        recurring.id,
-                        'edit',
-                      ]"
+                      [routerLink]="['/recurring-transactions', recurring.id]"
                       >{{ recurring.title }}</a>&ngsp;
                     @if (recurring.otherAccount; as other) {
                       <kf-other-account

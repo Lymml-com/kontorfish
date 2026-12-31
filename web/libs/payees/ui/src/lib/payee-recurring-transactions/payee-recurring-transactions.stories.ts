@@ -77,11 +77,11 @@ export const ActiveAndEnded = meta.story({
       canvas.getByRole('link', { name: 'Membership' }),
     ).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/1\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/1$/),
     );
     await expect(canvas.getByRole('link', { name: 'Sauna' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/recurring-transactions\/2\/edit$/),
+      expect.stringMatching(/\/recurring-transactions\/2$/),
     );
   },
 });

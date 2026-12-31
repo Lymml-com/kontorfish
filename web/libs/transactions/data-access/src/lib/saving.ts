@@ -1,10 +1,10 @@
 import { inject } from '@angular/core';
 import {
+  EditError,
   editErrorsOf as sharedEditErrorsOf,
   injectInTimeZone,
   readInputErrors,
   saveErrorsOf as sharedSaveErrorsOf,
-  SavingError,
   withSaving,
 } from '@kontorfish/shared/data-access';
 import { TransactionsService } from '@kontorfish/transactions/api-client';
@@ -15,13 +15,14 @@ import {
   withProps,
 } from '@ngrx/signals';
 import { AccountPageStore } from './account-page.store';
+import { TransactionPageStore } from './transaction-page.store';
 
 /**
  * Saving would put a transaction before the starting balance, which may already include it. Sending it again with
  * `acceptBeforeStart` saves it anyway. `start` is the day the Account starts, such as `2026-12-01`, and `account` its name if it
  * is a transfer, which can be before the start of either Account.
  */
-interface BeforeStartError {
+export interface BeforeStartError {
   reason: 'beforeStart';
   start: string;
   account?: string;
@@ -36,25 +37,31 @@ export interface DeletesOtherSideError {
   account: string;
 }
 
-/** Why a transaction or starting balance wasn't saved or deleted. */
-export type TransactionsError = SavingError | BeforeStartError;
+/** Why a transaction or starting balance wasn't saved. */
+export type TransactionsError = EditError | BeforeStartError;
 
 /** The same for a transaction that can be one side of a transfer already. */
 export type TransactionEditError = TransactionsError | DeletesOtherSideError;
 
-/**
- * Saving and deleting for a form, which loads the Account's page again if one is shown. `OwnError` is what else can be in
- * the way.
- */
+/** Saving for a form, which also loads an open page again. `OwnError` is what else can be in the way. */
 export function withTransactionSaving<OwnError = never>() {
   return signalStoreFeature(
     withProps(() => ({
       _api: inject(TransactionsService),
       _inTimeZone: injectInTimeZone(),
     })),
-    withMethods((_store, page = inject(AccountPageStore)) => ({
-      _loadIfShown: () => page.loadIfShown(),
-    })),
+    withMethods(
+      (
+        _store,
+        accountPage = inject(AccountPageStore),
+        transactionPage = inject(TransactionPageStore),
+      ) => ({
+        _loadIfShown: () => {
+          accountPage.loadIfShown();
+          transactionPage.loadIfShown();
+        },
+      }),
+    ),
     withSaving({ ownError: type<BeforeStartError | OwnError>() }),
   );
 }

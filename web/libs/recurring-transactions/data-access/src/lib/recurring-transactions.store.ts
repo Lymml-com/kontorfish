@@ -2,35 +2,26 @@ import { computed, inject } from '@angular/core';
 import {
   CreateRecurringTransactionRequest,
   EditRecurringTransactionRequest,
-  getRecurringTransactionResource,
-  GetRecurringTransactionResponse,
   ListAccountsParams,
   listAccountsResource,
   ListedAccount,
-  ListedRecurringTransaction,
   ListPayeesParams,
   listPayeesResource,
   NamedPayee,
-  ListRecurringTransactionsParams,
-  listRecurringTransactionsResource,
   RecurringTransactionsService,
 } from '@kontorfish/recurring-transactions/api-client';
 import {
-  choicesInCurrencyOf,
+  choicesForSaved,
   currentValueOf,
+  EditError,
   editErrorsOf,
   injectInTimeZone,
-  injectRenderedAddress,
-  LoadStatus,
-  loadTimeoutMs,
-  Opened,
+  injectLoadOptions,
   readInputErrors,
   refreshingPayees,
   saveErrorsOf,
   saveTimeoutMs,
-  SavingError,
   statusOf,
-  toOpened,
   UnknownPayeeError,
   withSaving,
 } from '@kontorfish/shared/data-access';
@@ -43,17 +34,18 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-
-export type RecurringTransaction = ListedRecurringTransaction;
+import { withoutMissing } from './loading';
+import { RecurringTransactionListStore } from './recurring-transaction-list.store';
+import {
+  RecurringTransactionPageStore,
+  ShownRecurringTransaction,
+} from './recurring-transaction-page.store';
 
 /** The amount is negative for an expense, and `null` if there is none that can be read. */
 export type NewRecurringTransaction = Omit<
   CreateRecurringTransactionRequest,
   'timeZone'
 >;
-
-/** One that can be edited, with its Account. */
-export type OpenedRecurringTransaction = GetRecurringTransactionResponse;
 
 /**
  * Replaces everything that was saved, unless it has changed since the `version` that was opened. The amount is as in
@@ -72,50 +64,26 @@ export interface ApplyToNeeded {
 /** An Account to choose in the form. */
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
-/** Why a recurring transaction wasn't saved or deleted. */
-export type RecurringTransactionsError = SavingError | UnknownPayeeError;
+/** Why a recurring transaction wasn't saved. */
+export type RecurringTransactionsError = EditError | UnknownPayeeError;
 
-/** The recurring transactions of the User's Workspace, and the forms to set one up and to edit or delete it. */
+/** The forms to set up a recurring transaction and to edit one. */
 export const RecurringTransactionsStore = signalStore(
   withState({
     // A new object is a new request. Unlike `reload()`, that drops the old value and an answer still to come.
-    _listParams: undefined as ListRecurringTransactionsParams | undefined,
     _accountsParams: undefined as ListAccountsParams | undefined,
     _payeesParams: undefined as ListPayeesParams | undefined,
-    _opened: undefined as Opened | undefined,
   }),
-  withProps(({ _listParams, _accountsParams, _payeesParams, _opened }) => {
-    const atRenderedAddress = injectRenderedAddress();
-    const options = {
-      request: (request: Parameters<typeof atRenderedAddress>[0]) => ({
-        ...atRenderedAddress(request),
-        timeout: loadTimeoutMs,
-      }),
-    };
+  withProps(({ _accountsParams, _payeesParams }) => {
+    const options = injectLoadOptions();
     return {
       _api: inject(RecurringTransactionsService),
       _inTimeZone: injectInTimeZone(),
-      _list: listRecurringTransactionsResource(_listParams, options),
       _accounts: listAccountsResource(_accountsParams, options),
       _payees: listPayeesResource(_payeesParams, options),
-      _recurringTransaction: getRecurringTransactionResource(
-        computed(() => _opened()?.id),
-        {
-          request: (request) => {
-            // Read here, because the ID alone stays the same when it is loaded again.
-            _opened();
-            return options.request(request);
-          },
-        },
-      ),
     };
   }),
-  withComputed(({ _list, _accounts, _payees }) => ({
-    status: computed(() => withoutMissing(statusOf(_list))),
-    recurringTransactions: computed(
-      (): RecurringTransaction[] =>
-        currentValueOf(_list)?.recurringTransactions ?? [],
-    ),
+  withComputed(({ _accounts, _payees }) => ({
     formStatus: computed(() => withoutMissing(statusOf(_accounts))),
     /** Every Account that can be chosen. */
     formAccounts: computed(
@@ -130,57 +98,27 @@ export const RecurringTransactionsStore = signalStore(
         currentValueOf(_payees)?.payees ?? null,
     ),
   })),
-  withComputed(({ _recurringTransaction, formStatus, formAccounts }) => {
-    const openedStatus = computed((): LoadStatus => {
-      const status = statusOf(_recurringTransaction);
-      return status === 'loaded' ? formStatus() : status;
-    });
-    /** The recurring transaction whose form is open. */
-    const opened = computed((): OpenedRecurringTransaction | undefined =>
-      openedStatus() === 'loaded'
-        ? currentValueOf(_recurringTransaction)
-        : undefined,
-    );
-    return {
-      openedStatus,
-      opened,
-      /** The Accounts that the opened one can belong to or make transfers with: those with its currency. */
-      openedAccounts: computed((): AccountChoice[] => {
-        const { account, otherAccount } = opened() ?? {};
-        const choices = choicesInCurrencyOf(account, formAccounts());
-        // Without its other Account, the form couldn't show it, and saving would remove it.
-        return account && otherAccount
-          ? choicesInCurrencyOf(
-              { ...otherAccount, currency: account.currency },
-              choices,
-            )
-          : choices;
-      }),
-    };
-  }),
-  withMethods((store) => {
-    const load = () => patchState(store, { _listParams: {} });
-    return {
-      /** Loads the list for its page, without showing an earlier one. */
-      load,
-      /** For leaving the list's page: forgets the list, which may be another User's by the next visit. */
-      unload: () => patchState(store, { _listParams: undefined }),
-      /** For a list that was opened before a save was finished. */
+  withMethods(
+    (
+      _store,
+      list = inject(RecurringTransactionListStore),
+      page = inject(RecurringTransactionPageStore),
+    ) => ({
       _loadIfShown: () => {
-        if (store._listParams()) load();
+        list.loadIfShown();
+        page.loadIfShown();
       },
-    };
-  }),
+    }),
+  ),
   withSaving({ ownError: type<UnknownPayeeError>() }),
   withMethods((store) => {
-    /** Loads the Accounts and payees for the form, which must not show why an earlier one failed. */
-    const openForm = () => {
-      patchState(store, { _accountsParams: {}, _payeesParams: {} });
-      store._clearErrors();
-    };
     const loadPayees = () => patchState(store, { _payeesParams: {} });
     return {
-      openForm,
+      /** Loads the Accounts and payees for a form, which must not show why an earlier one failed. */
+      openForm: () => {
+        patchState(store, { _accountsParams: {}, _payeesParams: {} });
+        store._clearErrors();
+      },
       /** Resolves to whether the recurring transaction was saved. */
       create: (
         accountId: string,
@@ -200,11 +138,10 @@ export const RecurringTransactionsStore = signalStore(
             saveErrorsOf,
           ),
         ),
-      /** Loads a recurring transaction and the Accounts and payees for its form. */
-      openRecurringTransaction: (id: string) => {
-        patchState(store, { _opened: toOpened(id) });
-        openForm();
-      },
+      /** The Accounts that a saved one can belong to or make transfers with: those with its currency. */
+      accountsFor: (
+        saved: Pick<ShownRecurringTransaction, 'account' | 'otherAccount'>,
+      ): AccountChoice[] => choicesForSaved(saved, store.formAccounts()),
       /** Resolves to whether the changes were saved, or to what has to be chosen first, which is no error. */
       edit: async (
         id: string,
@@ -222,18 +159,6 @@ export const RecurringTransactionsStore = signalStore(
         );
         return needed ?? saved;
       },
-      /**
-       * Resolves to whether the recurring transaction is gone, also if it already was. `version` is that of the opened
-       * one.
-       */
-      delete: (id: string, version: number): Promise<boolean> =>
-        store._remove(
-          store._api.deleteRecurringTransaction(
-            id,
-            { version },
-            { timeout: saveTimeoutMs },
-          ),
-        ),
     };
   }),
 );
@@ -243,9 +168,4 @@ function applyToNeededBy(error: unknown): ApplyToNeeded | undefined {
     ({ code }) => code === 'applyTo.missing',
   )?.params?.['count'];
   return typeof count === 'number' ? { transactionCount: count } : undefined;
-}
-
-/** For a whole list, which can't be missing: the API answers 404 only if the User has no Workspace of their own. */
-function withoutMissing(status: ReturnType<typeof statusOf>) {
-  return status === 'missing' ? 'failed' : status;
 }

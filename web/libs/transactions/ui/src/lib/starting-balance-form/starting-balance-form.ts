@@ -50,11 +50,10 @@ export interface EditedStartingBalanceView {
   date: string;
 }
 
-/** Why the starting balance wasn't saved or deleted. `missing`: the Account has none any more. */
+/** Why the starting balance wasn't saved. `missing`: the Account has none any more. */
 export type StartingBalanceFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
-  | { reason: 'notDeleted' | 'maybeDeleted' }
-  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   /** It puts transactions before it. `start` is its day, such as `2026-12-01`. */
   | BeforeStartView
@@ -62,7 +61,7 @@ export type StartingBalanceFormError =
 
 type AmountError = Extract<ParsedMoney, { error: string }>['error'];
 
-/** The form for adding a starting balance or, if there is a `startingBalance`, for correcting and deleting it. */
+/** The form for adding a starting balance or, if there is a `startingBalance`, for correcting it. */
 @Component({
   selector: 'kf-starting-balance-form',
   imports: [RouterLink],
@@ -79,11 +78,10 @@ export class StartingBalanceForm {
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
   readonly saving = input(false);
-  /** The page that cancelling leads to. */
-  readonly returnTo = input.required<string>();
+  /** The page that cancelling leads to. None in a dialog, which has the heading and closes on `cancelled`. */
+  readonly returnTo = input<string>();
   readonly submitted = output<StartingBalanceFormValue>();
-  /** The User has confirmed it. */
-  readonly deleted = output();
+  readonly cancelled = output();
 
   protected readonly t = injectTranslate(transactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
@@ -178,19 +176,12 @@ export class StartingBalanceForm {
     }
   }
 
-  protected async askToDelete(): Promise<void> {
-    if (this.saving()) return;
-    const confirmed = await this.confirm({
-      question: this.t('deleteStartingBalanceQuestion'),
-      explanation: [this.t('deleteStartingBalanceExplanation')],
-      confirmLabel: this.t('delete'),
-    });
-    if (confirmed) this.deleted.emit();
-  }
-
   private message(
     error: Exclude<StartingBalanceFormError, BeforeStartView>,
   ): string {
+    if (error.reason === 'maybeSaved' && this.startingBalance()) {
+      return this.shared('changesMaybeSaved');
+    }
     if (error.reason !== 'invalidInput') {
       return this.t(`startingBalanceError.${error.reason}`);
     }

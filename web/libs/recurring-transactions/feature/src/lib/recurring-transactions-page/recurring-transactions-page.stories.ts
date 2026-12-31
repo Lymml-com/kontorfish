@@ -4,7 +4,7 @@ import {
   getListRecurringTransactionsMockHandler,
   getListRecurringTransactionsMockHandler404,
 } from '@kontorfish/recurring-transactions/api-client/mocks';
-import { RecurringTransactionsStore } from '@kontorfish/recurring-transactions/data-access';
+import { RecurringTransactionListStore } from '@kontorfish/recurring-transactions/data-access';
 import { recurringTransactionsTranslations } from '@kontorfish/recurring-transactions/ui';
 import { FORMAT_LANGUAGE, provideApi } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
@@ -28,7 +28,7 @@ const meta = preview.meta({
         { provide: FORMAT_LANGUAGE, useValue: 'en-US' },
       ],
     }),
-    moduleMetadata({ providers: [RecurringTransactionsStore] }),
+    moduleMetadata({ providers: [RecurringTransactionListStore] }),
   ],
 });
 

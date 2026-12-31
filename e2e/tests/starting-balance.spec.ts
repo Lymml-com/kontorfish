@@ -32,6 +32,14 @@ async function save(page: Page, amount: string, date?: string): Promise<void> {
   await button.click();
 }
 
+/** Opens the details of the starting balance from its Account's page. */
+async function openStartingBalance(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await page.getByRole('link', { name: 'Starting balance', exact: true }).click();
+  await expect(page).toHaveURL(/\/transactions\/[\da-f-]+$/);
+  await expect(page.getByRole('heading', { name: 'Starting balance' })).toBeVisible();
+}
+
 /** The texts of each transaction's row, from top to bottom. */
 const rows = async (page: Page) =>
   (await page.getByRole('table').locator('tbody tr').allInnerTexts()).map((row) =>
@@ -49,28 +57,30 @@ async function openWithoutJavaScript(browser: Browser, page: Page): Promise<Page
 
 test('a User corrects the amount and date of a starting balance', async ({ page, browser }) => {
   const address = await createAccount(page, 'Mistyped', 10000);
-  await page.goto(address);
-  await expect(page.getByRole('link', { name: 'Add a starting balance' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Starting balance' }).click();
-  await expect(page).toHaveURL(`${address}/starting-balance/edit`);
-  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('100.00');
-  await expect(page.getByLabel('Title')).toHaveCount(0);
+  await openStartingBalance(page, address);
 
   const rendered = await openWithoutJavaScript(browser, page);
   await rendered.goto(page.url());
-  await expect(rendered.getByLabel('Amount', { exact: true })).toHaveValue('100.00');
+  await expect(rendered.getByRole('definition').first()).toHaveText(/^€\s100\.00$/);
   await rendered.context().close();
 
+  await page.getByRole('button', { name: 'Correct starting balance' }).click();
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('100.00');
   await save(page, '-1,000.75', '2026-11-01');
 
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('definition')).toHaveText([/^-€\s1,000\.75$/, '11/01/2026', 'Mistyped']);
+  await page.getByRole('link', { name: 'Mistyped' }).click();
   await expect(page).toHaveURL(address);
+  await expect(page.getByRole('link', { name: 'Add a starting balance' })).toHaveCount(0);
   await expect(page.getByRole('definition')).toHaveText(/^-€\s1,013\.25$/);
   expect(await rows(page)).toEqual(['12/01/2026 Groceries Unknown payee -€ 12.50', '11/01/2026 Starting balance -€ 1,000.75']);
 });
 
 test('a User sees what is wrong with a starting balance', async ({ page }) => {
   const address = await createAccount(page, 'Wrong start', 10000);
-  await page.goto(`${address}/starting-balance/edit`);
+  await openStartingBalance(page, address);
+  await page.getByRole('button', { name: 'Correct starting balance' }).click();
   await save(page, '0', '2099-01-01');
 
   await expect(page.getByRole('alert').getByRole('listitem')).toHaveText([
@@ -86,8 +96,8 @@ test.describe('in a browser far ahead of UTC', () => {
 
   test('a User deletes the starting balance and adds another one, dated today there', async ({ page, browser }) => {
     const address = await createAccount(page, 'Fresh start', 10000);
-    await page.goto(`${address}/starting-balance/edit`);
-    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await openStartingBalance(page, address);
+    const details = page.url();
     await page.getByRole('button', { name: 'Delete starting balance' }).click();
     await expect(page.getByRole('dialog', { name: 'Delete the starting balance?' })).toBeVisible();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -97,9 +107,12 @@ test.describe('in a browser far ahead of UTC', () => {
     expect(await rows(page)).toEqual(['12/01/2026 Groceries Unknown payee -€ 12.50']);
 
     const rendered = await openWithoutJavaScript(browser, page);
-    const response = await rendered.goto(`${address}/starting-balance/edit`);
+    const response = await rendered.goto(details);
     expect(response?.status()).toBe(404);
-    await expect(rendered.getByRole('heading', { name: 'Starting balance not found' })).toBeVisible();
+    await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+    // The form for correcting it is a dialog without an address.
+    await rendered.goto(`${address}/starting-balance/edit`);
+    await expect(rendered.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     await rendered.context().close();
 
     await page.getByRole('link', { name: 'Add a starting balance' }).click();

@@ -4,14 +4,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
+  inject,
   input,
   linkedSignal,
   signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { FormDialog } from '../form-dialog/form-dialog';
 import { nameKey } from '../name-key/name-key';
 import { sharedTranslations } from '../translations/shared.translations';
 import { injectTranslate } from '../translations/translations';
@@ -210,6 +213,11 @@ export class PayeeField {
   private readonly options = viewChildren<ElementRef<HTMLElement>>('option');
 
   constructor() {
+    // A payee can have the same name as an Account, so the text alone doesn't tell every change.
+    const forget = inject(FormDialog, { optional: true })?.alsoCount(() =>
+      this.isOtherThanSaved(),
+    );
+    if (forget) inject(DestroyRef).onDestroy(forget);
     afterNextRender(() => {
       // The User may have typed before the app ran in the browser.
       const entered = this.field().nativeElement.value;
@@ -249,6 +257,15 @@ export class PayeeField {
     if (payeeId !== undefined) return { payeeId };
     const payeeName = this.field().nativeElement.value;
     return nameKey(payeeName) === '' ? {} : { payeeName };
+  }
+
+  private isOtherThanSaved(): boolean {
+    const entry = this.entry();
+    if (!entry) return false;
+    return (
+      this.account()?.id !== this.saved()?.id ||
+      entry.payeeId !== this.initial()?.id
+    );
   }
 
   protected onInput(text: string): void {

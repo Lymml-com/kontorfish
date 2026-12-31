@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import {
   currentValueOf,
-  injectRenderedAddress,
+  injectLoadOptions,
   loadTimeoutMs,
   Opened,
   statusOf,
@@ -30,7 +30,7 @@ export type Transaction = ListedTransaction;
 export const AccountPageStore = signalStore(
   withState({ _listed: undefined as Opened | undefined }),
   withProps(({ _listed }) => {
-    const atRenderedAddress = injectRenderedAddress();
+    const options = injectLoadOptions();
     const timeZone = inject(TIME_ZONE);
     return {
       // The resource keeps server-side rendering waiting until the API has answered.
@@ -42,7 +42,7 @@ export const AccountPageStore = signalStore(
           request: (request) => {
             // Read here, because the ID alone stays the same when it is loaded again.
             _listed();
-            return { ...atRenderedAddress(request), timeout: loadTimeoutMs };
+            return options.request(request);
           },
         },
       ),

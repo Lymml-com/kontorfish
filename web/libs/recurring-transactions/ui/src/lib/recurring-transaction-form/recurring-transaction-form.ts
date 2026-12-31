@@ -19,7 +19,6 @@ import {
   formatDay,
   formatMoney,
   formatUnsigned,
-  injectConfirm,
   injectInputErrorMessage,
   injectTranslate,
   IntervalUnit,
@@ -74,11 +73,10 @@ export interface EditedRecurringTransactionView {
   endDate: string | null;
 }
 
-/** Why the recurring transaction wasn't saved or deleted. */
+/** Why the recurring transaction wasn't saved. */
 export type RecurringTransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
-  | { reason: 'notDeleted' | 'maybeDeleted' }
-  /** It has changed since it was opened, so it was neither saved nor deleted. */
+  /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
   | UnknownPayeeView
   | ({ reason: 'invalidInput' } & InputErrorView);
@@ -98,7 +96,7 @@ interface Entered {
 /** Why the amount can't be read. */
 type AmountError = Extract<ParsedUnsigned, { error: string }>['error'];
 
-/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing and deleting it. */
+/** The form for a new recurring transaction or, if there is a `recurringTransaction`, for editing it. */
 @Component({
   selector: 'kf-recurring-transaction-form',
   imports: [PayeeField, RouterLink],
@@ -119,15 +117,13 @@ export class RecurringTransactionForm {
   readonly format = input.required<MoneyFormat>();
   readonly dateFormat = input.required<DateFormat>();
   readonly saving = input(false);
-  /** The page that cancelling leads to. */
-  readonly returnTo = input.required<string>();
+  /** The page that cancelling leads to. None in a dialog, which has the heading and closes on `cancelled`. */
+  readonly returnTo = input<string>();
   readonly submitted = output<RecurringTransactionFormValue>();
-  /** The User has confirmed it. */
-  readonly deleted = output();
+  readonly cancelled = output();
 
   protected readonly t = injectTranslate(recurringTransactionsTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
-  private readonly confirm = injectConfirm();
   private readonly inputErrorMessage = injectInputErrorMessage(
     recurringTransactionsTranslations,
   );
@@ -242,19 +238,12 @@ export class RecurringTransactionForm {
     });
   }
 
-  protected async askToDelete(): Promise<void> {
-    if (this.saving()) return;
-    const confirmed = await this.confirm({
-      question: this.t('deleteQuestion', { title: this.initial().title }),
-      explanation: [this.t('deleteExplanation')],
-      confirmLabel: this.t('delete'),
-    });
-    if (confirmed) this.deleted.emit();
-  }
-
   private message(
     error: Exclude<RecurringTransactionFormError, UnknownPayeeView>,
   ): string {
+    if (error.reason === 'maybeSaved' && this.recurringTransaction()) {
+      return this.shared('changesMaybeSaved');
+    }
     if (error.reason !== 'invalidInput') return this.t(`error.${error.reason}`);
 
     const amountError = this.amountError();

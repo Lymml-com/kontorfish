@@ -136,19 +136,26 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await record(page, '1,012.50', 'Groceries', 'Corner shop');
 
   await page.getByRole('link', { name: 'Groceries' }).click();
-  await expect(page.getByLabel('Expense')).toBeChecked();
-  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
-  const form = page.url();
-
+  await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+  const details = page.url();
   const rendered = await openWithoutJavaScript(browser, page);
-  await rendered.goto(form);
-  await expect(rendered.getByLabel('Expense')).toBeChecked();
-  await expect(rendered.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
-  await expect(rendered.getByLabel('Description')).toHaveValue(/Stale\nbread$/);
+  await rendered.goto(details);
+  for (const shown of [page, rendered]) {
+    await expect(shown.getByRole('heading', { name: 'Groceries' })).toBeVisible();
+    await expect(shown.getByRole('definition')).toHaveText([
+      /^-€\s1,012\.50$/,
+      'Expense',
+      '12/01/2026',
+      'Corrections',
+      'Corner shop',
+      /Stale\nbread$/,
+    ]);
+  }
   await rendered.context().close();
 
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  await expect(page.getByLabel('Expense')).toBeChecked();
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1,012.50');
   await expect(page.getByLabel('Date')).toHaveValue('2026-12-01');
   await expect(page.getByLabel('Title')).toHaveValue('Groceries');
   await expect(page.getByLabel('Payee')).toHaveValue('Corner shop');
@@ -156,6 +163,11 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await page.getByLabel('Income').check();
   await record(page, '3', 'Refund');
 
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveURL(details);
+  await expect(page.getByRole('heading', { name: 'Refund' })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Income' })).toBeVisible();
+  await page.getByRole('link', { name: 'Corrections' }).click();
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^€\s103\.00$/);
   expect(await rows(page)).toContain('12/01/2026 Refund Unknown payee € 3.00');
@@ -171,7 +183,7 @@ test('a User turns an expense into income and then deletes it', async ({ page, b
   await expect(page).toHaveURL(address);
   await expect(page.getByRole('definition')).toHaveText(/^€\s100\.00$/);
   await expect(page.getByRole('row').filter({ hasText: 'Refund' })).toHaveCount(0);
-  await page.goto(form);
+  await page.goto(details);
   await expect(page.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
 });
 
@@ -203,35 +215,41 @@ test('a User is warned about a transaction before the starting balance and saves
 
 test('a User is told that a transaction does not exist', async ({ page, browser }) => {
   const address = await createAccount(page, 'No such transaction', 500);
-  const listed = await page.request.get(`/api${address}/transactions`);
-  const [opening] = (await listed.json()).transactions;
   const rendered = await openWithoutJavaScript(browser, page);
 
-  // The starting balance is not an expense or income that this form could change.
-  for (const id of [crypto.randomUUID(), 'not-an-id', opening.id]) {
-    const response = await rendered.goto(`${address}/transactions/${id}/edit`);
+  for (const id of [crypto.randomUUID(), 'not-an-id']) {
+    const response = await rendered.goto(`/transactions/${id}`);
     expect(response?.status()).toBe(404);
     await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
   }
+  // The form for editing is a dialog without an address.
+  await rendered.goto(`${address}/transactions/${crypto.randomUUID()}/edit`);
+  await expect(rendered.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await rendered.context().close();
 });
 
-test("a User is told that a transaction does not exist in another Account's address", async ({ page, browser }) => {
-  const address = await createAccount(page, 'Owner of the transaction');
-  const other = await createAccount(page, 'Not its Account');
+test('a User goes back from the form of a transaction, which keeps nothing', async ({ page }) => {
+  const address = await createAccount(page, 'Left the form');
   const recorded = await page.request.post(`/api${address}/transactions`, {
-    data: { amount: -100, date: '2026-12-01', title: 'Elsewhere', description: null, timeZone: 'UTC' },
+    data: { amount: -100, date: '2026-12-01', title: 'Unchanged', timeZone: 'UTC', acceptBeforeStart: true },
   });
-  const { id } = await recorded.json();
-  const rendered = await openWithoutJavaScript(browser, page);
+  expect(recorded.status()).toBe(201);
+  // The form has to fill a phone's screen and scroll there.
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.goto(address);
+  await page.getByRole('link', { name: 'Unchanged' }).click();
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 480 });
+  await page.getByLabel('Title').fill('Changed');
+  await page.getByRole('button', { name: 'Cancel' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeInViewport();
 
-  const response = await rendered.goto(`${other}/transactions/${id}/edit`);
-  expect(response?.status()).toBe(404);
-  await expect(rendered.getByRole('heading', { name: 'Transaction not found' })).toBeVisible();
+  await page.goBack();
 
-  await rendered.goto(`${address}/transactions/${id}/edit`);
-  await expect(rendered.getByLabel('Title')).toHaveValue('Elsewhere');
-  await rendered.context().close();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(address);
+  await expect(page.getByRole('link', { name: 'Unchanged' })).toBeVisible();
 });
 
 test.describe('in a German browser far ahead of UTC', () => {

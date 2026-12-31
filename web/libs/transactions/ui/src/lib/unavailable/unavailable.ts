@@ -9,7 +9,7 @@ import { injectTranslate, sharedTranslations } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
 /** What a page or form was about to show. */
-export type UnavailableItem = 'account' | 'transaction' | 'startingBalance';
+export type UnavailableItem = 'account' | 'transaction';
 
 /** Stands in for a page or form, and says why there is nothing to see. */
 @Component({
@@ -41,10 +41,7 @@ export type UnavailableItem = 'account' | 'transaction' | 'startingBalance';
 })
 export class Unavailable {
   readonly item = input.required<UnavailableItem>();
-  /**
-   * Only `loaded` for the moment before the item itself is shown. A starting balance is also `missing` if the Account
-   * has none.
-   */
+  /** Only `loaded` for the moment before the item itself is shown. */
   readonly status = input.required<
     'loading' | 'missing' | 'failed' | 'loaded'
   >();
@@ -67,15 +64,8 @@ export class Unavailable {
         return {
           notFound: this.t('transactionNotFound'),
           missing: this.t('transactionMissing'),
-          heading: this.t('editTransaction'),
+          heading: this.t('transaction'),
           loadFailed: this.t('transactionLoadFailed'),
-        };
-      case 'startingBalance':
-        return {
-          notFound: this.t('startingBalanceNotFound'),
-          missing: this.t('startingBalanceMissing'),
-          heading: this.t('correctStartingBalance'),
-          loadFailed: this.t('startingBalanceLoadFailed'),
         };
     }
   }

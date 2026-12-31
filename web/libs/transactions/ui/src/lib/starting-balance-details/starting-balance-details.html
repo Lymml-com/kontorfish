@@ -1,0 +1,54 @@
+@let account = startingBalance().account;
+<section aria-labelledby="starting-balance-title">
+  <h2 id="starting-balance-title">{{ shared('startingBalance') }}</h2>
+
+  @if (error(); as reason) {
+    <p class="error" role="alert">
+      {{
+        t(
+          reason === 'outdated'
+            ? 'startingBalanceError.outdatedDeletion'
+            : `startingBalanceError.${reason}`
+        )
+      }}
+    </p>
+  }
+
+  <dl class="details">
+    <div>
+      <dt>{{ shared('amount') }}</dt>
+      <dd class="details__amount">{{ amount() }}</dd>
+    </div>
+    <div>
+      <dt>{{ shared('date') }}</dt>
+      <dd>{{ day() }}</dd>
+    </div>
+    <div>
+      <dt>{{ shared('account') }}</dt>
+      <dd>
+        <a [routerLink]="['/accounts', account.id]">{{ account.name }}</a>
+      </dd>
+    </div>
+  </dl>
+  <p>{{ t('startingBalanceExplanation') }}</p>
+
+  <div class="actions">
+    <!-- Not disabled while a request runs, which would take the focus from them. -->
+    <button
+      type="button"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+      (click)="askToEdit()"
+    >
+      {{ t('correctStartingBalance') }}
+    </button>
+    <button
+      type="button"
+      [disabled]="!interactive()"
+      [attr.aria-disabled]="busy() || null"
+      (click)="askToDelete()"
+    >
+      {{ t('deleteStartingBalance') }}
+    </button>
+  </div>
+</section>
