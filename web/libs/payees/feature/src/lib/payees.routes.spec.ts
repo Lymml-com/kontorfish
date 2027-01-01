@@ -1,12 +1,14 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { TIME_ZONE } from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { payeesRoutes } from './payees.routes';
 
@@ -67,6 +69,80 @@ describe('payeesRoutes', () => {
       router: TestBed.inject(Router),
     };
   }
+
+  it("keeps a payee's period in the address, from which Back brings the one before", async () => {
+    vi.useFakeTimers({
+      now: new Date('2027-01-01T12:00Z'),
+      toFake: ['Date'],
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+        { provide: TIME_ZONE, useValue: signal('UTC') },
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees/p');
+    const http = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    // The app's first navigation does this, which the harness leaves out.
+    router.setUpLocationChangeListener();
+    const page = harness.fixture.nativeElement as HTMLElement;
+    const field = () => page.querySelector('select');
+    const answer = async (from: string | null, to: string | null) => {
+      TestBed.tick();
+      const sent = http.expectOne(({ url }) =>
+        url.endsWith('/api/payees/p/overview'),
+      );
+      const { params } = sent.request;
+      expect([params.get('from'), params.get('to')]).toEqual([from, to]);
+      sent.flush({
+        id: 'p',
+        name: 'Rewe',
+        totals: [],
+        recurringTransactions: [],
+        upcoming: [],
+        moreUpcoming: null,
+        transactions: [],
+        moreTransactions: null,
+      });
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    const openedAt = (address: string) =>
+      vi.waitFor(() => {
+        TestBed.tick();
+        harness.detectChanges();
+        expect(page.textContent).toContain('Loading');
+        expect(router.url).toBe(address);
+      });
+    await answer('2026-01-02', '2027-01-01');
+    expect(field()?.value).toBe('last12Months');
+
+    const chosenIn = field();
+    if (chosenIn) chosenIn.value = 'thisMonth';
+    chosenIn?.dispatchEvent(new Event('change'));
+    await openedAt('/payees/p?period=thisMonth');
+    // Not a new one, which wouldn't have the focus.
+    expect(field()).toBe(chosenIn);
+    await answer('2027-01-01', '2027-01-31');
+
+    [...page.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Show all time')
+      ?.click();
+    await openedAt('/payees/p?period=allTime');
+    await answer(null, null);
+    expect(field()?.value).toBe('allTime');
+    expect(document.activeElement).toBe(field());
+
+    TestBed.inject(Location).back();
+    await openedAt('/payees/p?period=thisMonth');
+    await answer('2027-01-01', '2027-01-31');
+    expect(field()?.value).toBe('thisMonth');
+  });
 
   it("loads a payee's page anew with each visit and never shows what an earlier one did", async () => {
     TestBed.configureTestingModule({
@@ -162,7 +238,10 @@ describe('payeesRoutes', () => {
     await settle();
   }
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(HttpTestingController).verify();
+  });
 
   it('leads from the form to the list, which shows the new name', async () => {
     const opened = await rename('Rewe Markt');

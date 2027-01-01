@@ -13,6 +13,8 @@
   "income": "Einnahmen",
   "difference": "Differenz",
   "nothingCounted": "Bisher gibt es keine Ausgaben oder Einnahmen mit diesem Zahlungspartner.",
+  "nothingInPeriod": "In diesem Zeitraum gibt es keine Ausgaben oder Einnahmen mit diesem Zahlungspartner.",
+  "showAllTime": "Gesamte Zeit anzeigen",
   "error.notSaved": "Der neue Name konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "error.maybeSaved": "Kontorfish hat keine Antwort bekommen. Vielleicht wurde der neue Name gespeichert, vielleicht auch nicht. Sieh bei deinen Zahlungspartnern nach, bevor du es noch einmal versuchst.",
   "error.missing": "Der neue Name konnte nicht gespeichert werden, weil es diesen Zahlungspartner nicht mehr gibt.",

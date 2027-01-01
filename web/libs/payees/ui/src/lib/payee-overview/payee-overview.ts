@@ -3,12 +3,14 @@ import {
   Component,
   computed,
   input,
+  output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   formatMoney,
   injectTranslate,
   MoneyFormat,
+  sharedTranslations,
 } from '@kontorfish/shared/ui';
 import { payeesTranslations } from '../translations/payees.translations';
 
@@ -22,11 +24,14 @@ export interface PayeeTotalView {
 export interface PayeeOverviewView {
   id: string;
   name: string;
-  /** One for each currency, and none if no transaction counts yet. */
-  totals: readonly PayeeTotalView[];
+  /** One for each currency, and none if no transaction counts. Missing until those of the period are loaded. */
+  totals?: readonly PayeeTotalView[];
 }
 
-/** A payee with its expenses and income, and below them the sections given as content. */
+/**
+ * A payee with its expenses and income in a period. The field for the period, given as content, is above them, and other
+ * content is below.
+ */
 @Component({
   selector: 'kf-payee-overview',
   imports: [RouterLink],
@@ -37,10 +42,18 @@ export interface PayeeOverviewView {
 export class PayeeOverview {
   readonly payee = input.required<PayeeOverviewView>();
   readonly format = input.required<MoneyFormat>();
+  /** Whether the period covers all time, so that there is nothing outside of it. */
+  readonly allTime = input(false);
+  /** Whether the totals couldn't be loaded. */
+  readonly failed = input(false);
+  /** The User wants to see all time, because nothing counts in the period. */
+  readonly showAllTime = output();
+  readonly retry = output();
 
   protected readonly t = injectTranslate(payeesTranslations);
+  protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly totals = computed(() =>
-    this.payee().totals.map(({ currency, expenses, income }) => {
+    this.payee().totals?.map(({ currency, expenses, income }) => {
       const show = (amount: number) =>
         formatMoney({ amount, currency }, this.format());
       return {

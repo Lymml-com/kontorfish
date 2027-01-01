@@ -5,11 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TIME_ZONE } from '@kontorfish/shared/data-access';
+import { Period, TIME_ZONE } from '@kontorfish/shared/data-access';
 import { PayeePageStore } from './payee-page.store';
 
-const urlOf = (id: string, timeZone = 'America/New_York') =>
-  `${document.location.origin}/api/payees/${id}/overview?timeZone=${timeZone}`;
+const urlOf = (id: string, timeZone = 'America/New_York', days = '') =>
+  `${document.location.origin}/api/payees/${id}/overview?timeZone=${timeZone}${days}`;
 const rewe = {
   id: 'p',
   name: 'Rewe',
@@ -34,6 +34,7 @@ describe('PayeePageStore', () => {
 
   function setup() {
     const timeZone = signal('America/New_York');
+    const period = signal<Period>('allTime');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -49,14 +50,14 @@ describe('PayeePageStore', () => {
       http.expectOne(url).flush(body);
       await stable();
     };
-    return { store, http, timeZone, answer };
+    return { store, http, timeZone, period, answer };
   }
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('loads the payee anew with every visit, without showing an earlier one', async () => {
-    const { store, answer } = setup();
-    store.load('p');
+    const { store, period, answer } = setup();
+    store.load('p', period);
     expect(store.status()).toBe('loading');
     await answer(rewe);
     expect(store.status()).toBe('loaded');
@@ -64,21 +65,21 @@ describe('PayeePageStore', () => {
 
     store.unload();
     expect(store.payee()).toBeUndefined();
-    store.load('p');
+    store.load('p', period);
     expect(store.status()).toBe('loading');
     expect(store.payee()).toBeUndefined();
     await answer({ ...rewe, name: 'Rewe Markt' });
     expect(store.payee()?.name).toBe('Rewe Markt');
 
-    store.load('p');
+    store.load('p', period);
     expect(store.payee()).toBeUndefined();
     await answer(rewe);
     expect(store.payee()).toEqual(rewe);
   });
 
   it('loads it again when another time zone decides which day is today', async () => {
-    const { store, timeZone, answer } = setup();
-    store.load('p');
+    const { store, timeZone, period, answer } = setup();
+    store.load('p', period);
     await answer(rewe);
 
     timeZone.set('UTC');
@@ -87,12 +88,117 @@ describe('PayeePageStore', () => {
     expect(store.payee()?.totals).toEqual([]);
   });
 
+  describe('in a period', () => {
+    beforeEach(() =>
+      vi.useFakeTimers({
+        now: new Date('2027-01-01T04:30Z'),
+        toFake: ['Date'],
+      }),
+    );
+    afterEach(() => vi.useRealTimers());
+
+    it('asks for its days in the time zone that applies, which it shows', async () => {
+      const { store, period, timeZone, answer } = setup();
+      period.set('thisMonth');
+      store.load('p', period);
+      expect(store.days()).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+      await answer(
+        rewe,
+        urlOf('p', undefined, '&from=2026-12-01&to=2026-12-31'),
+      );
+
+      timeZone.set('UTC');
+      await answer(rewe, urlOf('p', 'UTC', '&from=2027-01-01&to=2027-01-31'));
+      expect(store.days()).toEqual({ from: '2027-01-01', to: '2027-01-31' });
+    });
+
+    it('works out anew which day is today with each visit', async () => {
+      const { store, period, answer } = setup();
+      period.set('today');
+      store.load('p', period);
+      await answer(
+        rewe,
+        urlOf('p', undefined, '&from=2026-12-31&to=2026-12-31'),
+      );
+
+      store.unload();
+      vi.setSystemTime(new Date('2027-01-05T12:00Z'));
+      store.load('p', period);
+      await answer(
+        rewe,
+        urlOf('p', undefined, '&from=2027-01-05&to=2027-01-05'),
+      );
+    });
+
+    it('keeps only what the payee is called while another one is loaded, and can try that again', async () => {
+      const { store, http, period, answer } = setup();
+      store.load('p', period);
+      await answer({ ...rewe, transactions: [transaction('first')] });
+      expect(store.named()?.name).toBe('Rewe');
+
+      period.set('yesterday');
+      const url = urlOf('p', undefined, '&from=2026-12-30&to=2026-12-30');
+      TestBed.tick();
+      expect(store.status()).toBe('loading');
+      expect(store.named()).toEqual({ id: 'p', name: 'Rewe' });
+      expect(store.payee()).toBeUndefined();
+      expect(store.transactions()).toEqual([]);
+
+      http.expectOne(url).error(new ProgressEvent('error'));
+      await stable();
+      expect(store.status()).toBe('failed');
+      expect(store.named()?.name).toBe('Rewe');
+
+      store.retry();
+      await answer({ ...rewe, totals: [] }, url);
+      expect(store.payee()?.totals).toEqual([]);
+    });
+
+    it('no longer knows a payee that has disappeared, nor one of an earlier visit', async () => {
+      const { store, http, period, answer } = setup();
+      store.load('p', period);
+      await answer(rewe);
+      expect(store.named()).toBeDefined();
+      store.load('q', period);
+      expect(store.named()).toBeUndefined();
+      await answer(rewe, urlOf('q'));
+      expect(store.named()).toBeDefined();
+
+      period.set('today');
+      TestBed.tick();
+      http
+        .expectOne(urlOf('q', undefined, '&from=2026-12-31&to=2026-12-31'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await stable();
+      expect(store.status()).toBe('missing');
+      expect(store.named()).toBeUndefined();
+    });
+
+    it('loads further parts of the same days', async () => {
+      const { store, http, period, answer } = setup();
+      period.set('previousMonth');
+      store.load('p', period);
+      const days = '&from=2026-11-01&to=2026-11-30';
+      await answer(
+        { ...rewe, moreTransactions: 't1' },
+        urlOf('p', undefined, days),
+      );
+
+      store.loadMore('transactions');
+      http
+        .expectOne(`/api/payees/p/transactions/more?after=t1${days}`)
+        .flush({ transactions: [transaction('second')], more: null });
+      await stable();
+      expect(store.transactions()).toEqual([transaction('second')]);
+    });
+  });
+
   it.each([
     [404, 'missing'],
     [500, 'failed'],
   ])("says after a %i that it is '%s'", async (status, expected) => {
-    const { store, http } = setup();
-    store.load('p');
+    const { store, http, period } = setup();
+    store.load('p', period);
     TestBed.tick();
     http.expectOne(urlOf('p')).flush(null, { status, statusText: 'Error' });
     await stable();
@@ -121,7 +227,7 @@ describe('PayeePageStore', () => {
 
     async function setupWithMore() {
       const context = setup();
-      context.store.load('p');
+      context.store.load('p', context.period);
       await context.answer(withMore);
       return context;
     }
@@ -176,14 +282,14 @@ describe('PayeePageStore', () => {
     });
 
     it('are forgotten with the page, and so is a part that arrives later', async () => {
-      const { store, http, answer } = await setupWithMore();
+      const { store, http, period, answer } = await setupWithMore();
       store.loadMore('transactions');
       const late = http.expectOne(moreUrl('t1'));
 
       store.unload();
       expect(store.upcoming()).toEqual([]);
       expect(store.transactions()).toEqual([]);
-      store.load('p');
+      store.load('p', period);
       await answer({ ...withMore });
       late.flush({ transactions: [second], more: null });
       await stable();
@@ -194,8 +300,8 @@ describe('PayeePageStore', () => {
   });
 
   it('never lets the ID lead to another endpoint', () => {
-    const { store, http } = setup();
-    store.load('../accounts');
+    const { store, http, period } = setup();
+    store.load('../accounts', period);
     TestBed.tick();
     http.expectOne(urlOf('..%2Faccounts'));
   });

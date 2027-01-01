@@ -2,7 +2,7 @@ import preview from '#storybook/preview';
 import { provideRouter } from '@angular/router';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import { payeesTranslations } from '../translations/payees.translations';
 import { PayeeOverview } from './payee-overview';
 
@@ -33,6 +33,8 @@ const meta = preview.meta({
       currencyPosition: 'before',
       currencyDisplay: 'symbol',
     },
+    showAllTime: fn(),
+    retry: fn(),
   },
 });
 
@@ -143,8 +145,9 @@ export const SeveralCurrencies = meta.story({
 });
 
 export const NothingCounted = meta.story({
-  args: { payee: { id: '1', name: 'Gym', totals: [] } },
+  args: { payee: { id: '1', name: 'Gym', totals: [] }, allTime: true },
   play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.queryByRole('button')).toBeNull();
     await expect(
       canvas.getByText('There are no expenses or income with this payee yet.'),
     ).toBeVisible();
@@ -152,6 +155,42 @@ export const NothingCounted = meta.story({
     await expect(
       canvas.getByRole('link', { name: 'Edit payee' }),
     ).toBeVisible();
+  },
+});
+
+export const NothingInPeriod = meta.story({
+  args: { payee: { id: '1', name: 'Gym', totals: [] } },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByText(
+        'There are no expenses or income with this payee in this period.',
+      ),
+    ).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show all time' }),
+    );
+    await expect(args.showAllTime).toHaveBeenCalledOnce();
+  },
+});
+
+/** Another period was chosen. */
+export const LoadingPeriod = meta.story({
+  args: { payee: { id: '1', name: 'Rewe' } },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('heading', { name: 'Rewe' })).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading…');
+    await expect(amounts(canvasElement)).toEqual([]);
+  },
+});
+
+export const PeriodNotLoaded = meta.story({
+  args: { payee: { id: '1', name: 'Rewe' }, failed: true },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "Your payee couldn't be loaded.",
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.retry).toHaveBeenCalledOnce();
   },
 });
 
