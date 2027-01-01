@@ -9,6 +9,7 @@ const automatic = {
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  firstDayOfWeek: 'monday',
 };
 
 test.afterEach(async ({ request }) => {

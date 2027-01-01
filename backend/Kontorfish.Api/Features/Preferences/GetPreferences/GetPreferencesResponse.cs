@@ -9,4 +9,5 @@ public sealed record GetPreferencesResponse(
     CurrencyPositionPreference CurrencyPosition,
     CurrencyDisplayPreference CurrencyDisplay,
     DateFormatPreference DateFormat,
-    string TimeZone);
+    string TimeZone,
+    FirstDayOfWeekPreference FirstDayOfWeek);

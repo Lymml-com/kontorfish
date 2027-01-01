@@ -294,6 +294,7 @@ describe('AccountsStore', () => {
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'monday',
         timeZone: 'America/New_York',
       }));
 

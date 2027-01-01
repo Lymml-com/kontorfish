@@ -12,6 +12,7 @@ export * from './lib/money-format';
 export * from './lib/number-format';
 export * from './lib/outcome';
 export * from './lib/page';
+export * from './lib/first-day-of-week';
 export * from './lib/period';
 export * from './lib/preferences';
 export * from './lib/provide-api';

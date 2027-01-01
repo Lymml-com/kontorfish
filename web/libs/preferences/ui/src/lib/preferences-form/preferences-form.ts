@@ -39,6 +39,16 @@ interface SelectedPreferences {
   dateFormat: DateFormat;
 }
 
+/** The first day of the week. This library declares its own view type, like the other Preferences above. */
+export type FirstDayOfWeek =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
+
 /** What "Automatic" currently results in, for each Preference. */
 export interface AutomaticPreferencesView extends SelectedPreferences {
   timeZone: string;
@@ -51,6 +61,8 @@ type SelectedView = {
 export interface PreferencesView extends SelectedView {
   /** `automatic` or an IANA name, which this browser may not know. */
   timeZone: string;
+  /** No "Automatic" (ADR 0024). */
+  firstDayOfWeek: FirstDayOfWeek;
 }
 
 /** Why the Preferences weren't saved. */
@@ -68,6 +80,16 @@ const currencyPositionNames = {
 const currencyDisplayNames = {
   symbol: 'currencyDisplay.symbol',
   code: 'currencyDisplay.code',
+} as const;
+
+const firstDayOfWeekNames = {
+  monday: 'firstDayOfWeek.monday',
+  tuesday: 'firstDayOfWeek.tuesday',
+  wednesday: 'firstDayOfWeek.wednesday',
+  thursday: 'firstDayOfWeek.thursday',
+  friday: 'firstDayOfWeek.friday',
+  saturday: 'firstDayOfWeek.saturday',
+  sunday: 'firstDayOfWeek.sunday',
 } as const;
 
 const exampleDay = '2026-12-31';
@@ -116,6 +138,14 @@ export class PreferencesForm {
     this.field('dateFormat', dateFormats, (format) =>
       formatDay(exampleDay, format),
     ),
+    // No "Automatic" for the first day of the week (ADR 0024).
+    {
+      name: 'firstDayOfWeek',
+      options: keysOf(firstDayOfWeekNames).map((day) => ({
+        value: day,
+        text: this.t(firstDayOfWeekNames[day]),
+      })),
+    } as const,
   ]);
 
   /** Empty for "Automatic", so that typing searches right away. */

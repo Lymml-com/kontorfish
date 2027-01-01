@@ -7,6 +7,7 @@
 import type { CurrencyDisplayPreference } from './currencyDisplayPreference';
 import type { CurrencyPositionPreference } from './currencyPositionPreference';
 import type { DateFormatPreference } from './dateFormatPreference';
+import type { FirstDayOfWeekPreference } from './firstDayOfWeekPreference';
 import type { LanguagePreference } from './languagePreference';
 import type { NumberFormatPreference } from './numberFormatPreference';
 
@@ -21,4 +22,5 @@ export interface SavePreferencesRequest {
   dateFormat: DateFormatPreference;
   /** An IANA name, such as `Europe/Berlin`, or `automatic`. */
   timeZone: string;
+  firstDayOfWeek: FirstDayOfWeekPreference;
 }

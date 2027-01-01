@@ -3,6 +3,7 @@ import { PreferencesService } from '@kontorfish/preferences/api-client';
 import {
   ChosenPreferences,
   DATE_FORMAT,
+  FIRST_DAY_OF_WEEK,
   MONEY_FORMAT,
   TIME_ZONE,
 } from '@kontorfish/shared/data-access';
@@ -23,4 +24,5 @@ export async function loadPreferences(): Promise<void> {
   // The server hands over only what it has resolved, and a later page can need it even if this one doesn't.
   injector.get(MONEY_FORMAT);
   injector.get(DATE_FORMAT);
+  injector.get(FIRST_DAY_OF_WEEK);
 }
