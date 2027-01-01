@@ -44,7 +44,6 @@ const meta = preview.meta({
   args: {
     status: 'loaded',
     payees: [rewe, gym, employer, bookshop, aldi],
-    language: 'en',
     format: {
       numbers: 'commaPoint',
       currencyPosition: 'before',
@@ -215,7 +214,6 @@ export const KeepsFilterAndOrder = meta.story({
       <kf-payee-list
         [status]="loading ? 'loading' : 'loaded'"
         [payees]="loading ? [] : payees"
-        [language]="language"
         [format]="format"
       />`,
   }),
@@ -266,7 +264,6 @@ export const NothingMatches = meta.story({
 });
 
 export const InGerman = meta.story({
-  args: { language: 'de' },
   decorators: [translatedInto('de')],
   play: async ({ canvas, userEvent }) => {
     await expect(

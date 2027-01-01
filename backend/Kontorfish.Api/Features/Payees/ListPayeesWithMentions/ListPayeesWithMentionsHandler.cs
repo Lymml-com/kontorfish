@@ -32,11 +32,12 @@ public sealed class ListPayeesWithMentionsHandler(KontorfishDbContext db, TimePr
             .Select(payee => new PayeeWithMentions(
                 payee.Id,
                 payee.Name,
+                // The same sums as in TotalsUpTo, which can't be translated to SQL for a payee that the query itself finds.
                 counted
                     .Where(transaction => transaction.PayeeId == payee.Id)
                     .GroupBy(transaction => transaction.Currency)
                     .OrderBy(inCurrency => inCurrency.Key)
-                    .Select(inCurrency => new PayeeTotalInPeriod(
+                    .Select(inCurrency => new PayeeTotal(
                         inCurrency.Key,
                         inCurrency.Sum(transaction => transaction.Amount < 0 ? -transaction.Amount : 0),
                         inCurrency.Sum(transaction => transaction.Amount > 0 ? transaction.Amount : 0)))

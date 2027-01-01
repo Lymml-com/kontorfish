@@ -13,7 +13,6 @@ import { Payee, PayeesStore } from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
 import {
   DATE_FORMAT,
-  LANGUAGE,
   MONEY_FORMAT,
   PeriodDays,
   provideApi,
@@ -70,7 +69,6 @@ const meta = preview.meta({
       providers: [
         provideRouter([]),
         provideTranslations(() => 'en', sharedTranslations, payeesTranslations),
-        { provide: LANGUAGE, useValue: 'en' },
         {
           provide: MONEY_FORMAT,
           useValue: {

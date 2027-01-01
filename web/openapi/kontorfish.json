@@ -4078,30 +4078,6 @@
           }
         }
       },
-      "PayeeTotalInPeriod": {
-        "required": [
-          "currency",
-          "expenses",
-          "income"
-        ],
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "description": "ISO 4217 code of the currency of both sums."
-          },
-          "expenses": {
-            "type": "integer",
-            "description": "The sum of the expenses in the currency's minor unit, without a sign: 0 or more.",
-            "format": "int64"
-          },
-          "income": {
-            "type": "integer",
-            "description": "The sum of the income in the currency's minor unit, 0 or more.",
-            "format": "int64"
-          }
-        }
-      },
       "PayeeTransaction": {
         "required": [
           "id",
@@ -4173,7 +4149,7 @@
           "totals": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PayeeTotalInPeriod"
+              "$ref": "#/components/schemas/PayeeTotal"
             },
             "description": "What went to the payee and came from it in the period, up to and including today and in all Accounts of the Workspace:\none entry for each currency, sorted by its code. Empty if no transaction counts."
           },

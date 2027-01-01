@@ -4,7 +4,7 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
-import type { PayeeTotalInPeriod } from './payeeTotalInPeriod';
+import type { PayeeTotal } from './payeeTotal';
 
 export interface PayeeWithMentions {
   /** The payee's ID. */
@@ -15,7 +15,7 @@ export interface PayeeWithMentions {
    * What went to the payee and came from it in the period, up to and including today and in all Accounts of the Workspace:
    * one entry for each currency, sorted by its code. Empty if no transaction counts.
    */
-  totals: PayeeTotalInPeriod[];
+  totals: PayeeTotal[];
   /** How many transactions the totals count. */
   countedTransactions: number;
   /** How many transactions name it, whatever the period and including upcoming ones. */

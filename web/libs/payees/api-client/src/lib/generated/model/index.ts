@@ -26,7 +26,6 @@ export * from './mergePayeesRequest';
 export * from './payeeRecurringTransaction';
 export * from './payeeRecurringTransactionAccount';
 export * from './payeeTotal';
-export * from './payeeTotalInPeriod';
 export * from './payeeTransaction';
 export * from './payeeWithMentions';
 export * from './renamePayeeRequest';

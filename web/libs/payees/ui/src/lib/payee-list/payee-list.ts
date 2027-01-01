@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import {
   formatMoney,
+  injectTextLanguage,
   injectTranslate,
   MoneyFormat,
   nameKey,
@@ -52,8 +53,6 @@ export interface PayeeView {
 export class PayeeList {
   readonly status = input.required<'loading' | 'failed' | 'loaded'>();
   readonly payees = input.required<readonly PayeeView[]>();
-  /** The User's language, which decides how names are sorted. */
-  readonly language = input.required<string>();
   readonly format = input.required<MoneyFormat>();
   readonly retry = output();
 
@@ -63,6 +62,7 @@ export class PayeeList {
   protected readonly filter = signal('');
   protected readonly order = signal(initialOrder);
   protected readonly columns = payeeColumns;
+  private readonly language = injectTextLanguage();
   private readonly byName = computed(
     () => new Intl.Collator(this.language()).compare,
   );

@@ -9,7 +9,6 @@ import { PayeeList } from '@kontorfish/payees/ui';
 import {
   DATE_FORMAT,
   injectPagePeriod,
-  LANGUAGE,
   MONEY_FORMAT,
 } from '@kontorfish/shared/data-access';
 import { PeriodField } from '@kontorfish/shared/ui';
@@ -21,7 +20,6 @@ import { PeriodField } from '@kontorfish/shared/ui';
     <kf-payee-list
       [status]="store.status()"
       [payees]="store.payees()"
-      [language]="language"
       [format]="format"
       (retry)="load()"
     >
@@ -39,7 +37,6 @@ import { PeriodField } from '@kontorfish/shared/ui';
 })
 export class PayeesPage {
   protected readonly store = inject(PayeesStore);
-  protected readonly language = inject(LANGUAGE);
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly pagePeriod = injectPagePeriod();

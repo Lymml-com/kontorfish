@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Kontorfish.Api.Common.Accounts;
 
 namespace Kontorfish.Api.Features.Payees.ListPayeesWithMentions;
 
@@ -18,16 +19,8 @@ public sealed record ListPayeesWithMentionsResponse(IReadOnlyList<PayeeWithMenti
 public sealed record PayeeWithMentions(
     Guid Id,
     string Name,
-    IReadOnlyList<PayeeTotalInPeriod> Totals,
+    IReadOnlyList<PayeeTotal> Totals,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int CountedTransactions,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int TransactionCount,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] int RecurringTransactionCount,
     [property: JsonNumberHandling(JsonNumberHandling.Strict)] uint Version);
-
-/// <param name="Currency">ISO 4217 code of the currency of both sums.</param>
-/// <param name="Expenses">The sum of the expenses in the currency's minor unit, without a sign: 0 or more.</param>
-/// <param name="Income">The sum of the income in the currency's minor unit, 0 or more.</param>
-public sealed record PayeeTotalInPeriod(
-    string Currency,
-    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Expenses,
-    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Income);
