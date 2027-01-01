@@ -8,4 +8,8 @@
 export type GetPayeeOverviewParams = {
   /** IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown. */
   timeZone?: string;
+  /** The first day of the period, included. Without it, the period has no beginning. */
+  from?: string;
+  /** The last day of the period, included. Without it, the period goes on. Transactions after today never count, even if it is later. */
+  to?: string;
 };

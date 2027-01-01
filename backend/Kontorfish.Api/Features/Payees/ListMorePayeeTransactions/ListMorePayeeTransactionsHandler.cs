@@ -10,21 +10,30 @@ public sealed class ListMorePayeeTransactionsHandler(KontorfishDbContext db)
 {
     /// <summary>
     /// Continues after the position alone, without asking which day is today: the section keeps the transactions it had
-    /// when its first part was loaded, even if the day has changed since.
+    /// when its first part was loaded, even if the day has changed since. The period limits only the section up to today.
     /// </summary>
     public async Task<Results<Ok<ListMorePayeeTransactionsResponse>, NotFound, InvalidInput>> HandleAsync(
-        Guid userId, Guid payeeId, string? after, CancellationToken cancellationToken)
+        Guid userId, Guid payeeId, string? after, Period period, CancellationToken cancellationToken)
     {
         var payee = db.PayeesOf(userId).Where(payee => payee.Id == payeeId);
+        List<InputError> errors = [];
         if (!TransactionPosition.TryParse(after, out var position))
         {
-            return await payee.AnyAsync(cancellationToken)
-                ? new InvalidInput(new InputError(
-                    "#/after", "after.invalid", "The position isn't one that a list of transactions returned."))
-                : TypedResults.NotFound();
+            errors.Add(new InputError("#/after", "after.invalid", "The position isn't one that a list of transactions returned."));
         }
 
-        var part = db.Transactions.Where(transaction => transaction.PayeeId == payeeId).PartOfPayeeAfter(db, position);
+        if (period.Error is { } error)
+        {
+            errors.Add(error);
+        }
+
+        if (position is null || errors.Count > 0)
+        {
+            return await payee.AnyAsync(cancellationToken) ? new InvalidInput(errors) : TypedResults.NotFound();
+        }
+
+        var transactions = db.Transactions.Where(transaction => transaction.PayeeId == payeeId);
+        var part = (position.Upcoming ? transactions : transactions.In(period)).PartOfPayeeAfter(db, position);
         var loaded = await payee.Select(payee => part.ToList()).SingleOrDefaultAsync(cancellationToken);
         if (loaded is null)
         {

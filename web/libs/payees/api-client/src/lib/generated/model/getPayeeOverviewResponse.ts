@@ -14,18 +14,18 @@ export interface GetPayeeOverviewResponse {
   /** The payee's name, unique in the Workspace. */
   name: string;
   /**
-   * What went to the payee and came from it, up to and including today and in all Accounts of the Workspace: one entry for
-   * each currency, sorted by its code. Empty if no transaction counts yet.
+   * What went to the payee and came from it in the period, up to and including today and in all Accounts of the Workspace:
+   * one entry for each currency, sorted by its code. Empty if no transaction counts.
    */
   totals: PayeeTotal[];
   /**
-   * Those that name the payee, which don't count towards the totals. The active ones first, the nearest next date at the top,
+   * Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the nearest next date at the top,
    * then the ended ones, the one that ended last at the top.
    */
   recurringTransactions: PayeeRecurringTransaction[];
   /**
-   * The first 50 transactions after today that name the payee, from all Accounts of the Workspace, the nearest day first.
-   * Within a day, the one entered last comes first.
+   * The first 50 transactions after today that name the payee, whatever the period, from all Accounts of the Workspace, the
+   * nearest day first. Within a day, the one entered last comes first.
    */
   upcoming: PayeeTransaction[];
   /**
@@ -35,12 +35,12 @@ export interface GetPayeeOverviewResponse {
    */
   moreUpcoming: string | null;
   /**
-   * The first 50 up to today, which are those that the totals count, the newest first. Within a day, the one entered last
+   * The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one entered last
    * comes first.
    */
   transactions: PayeeTransaction[];
   /**
-   * The same as `moreUpcoming`, for the transactions up to today.
+   * The same as `moreUpcoming`, for the transactions up to today. The next part takes the same period.
    * @nullable
    */
   moreTransactions: string | null;

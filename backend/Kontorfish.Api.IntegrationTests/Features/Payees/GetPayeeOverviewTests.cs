@@ -100,6 +100,59 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Limits_what_has_happened_to_a_period_that_includes_its_first_and_last_day()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var today = TransactionsApi.Today;
+            var wallet = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var checking = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Checking");
+            await RecordAsync(browser, wallet, "Rewe", -1, today.AddDays(-10), ct);
+            await RecordAsync(browser, wallet, "Rewe", -10, today.AddDays(-9), ct);
+            await RecordAsync(browser, checking, "Rewe", 20, today.AddDays(-5), ct);
+            await RecordAsync(browser, wallet, "Rewe", -40, today, ct);
+            await RecordAsync(browser, wallet, "Rewe", -80, today.AddDays(1), ct);
+            await RecurringTransactionsApi.SetUpAsync(
+                browser, wallet, RecurringTransactionsApi.Weekly("Rewe", today.AddDays(30)), ct);
+            var id = await PayeesApi.FindIdAsync(browser, "Rewe", ct);
+
+            await CheckAsync(today.AddDays(-9), today.AddDays(-5), [20, -10], [("EUR", 10, 20)]);
+            await CheckAsync(today.AddDays(-5), null, [-40, 20], [("EUR", 40, 20)]);
+            await CheckAsync(null, today.AddDays(-9), [-10, -1], [("EUR", 11, 0)]);
+            await CheckAsync(today, today.AddDays(9), [-40], [("EUR", 40, 0)]);
+            await CheckAsync(today.AddDays(-4), today.AddDays(-1), [], []);
+
+            async Task CheckAsync(
+                DateOnly? from, DateOnly? to, long[] amounts, (string?, long, long)[] totals)
+            {
+                var overview = await ReadAsync(browser, id, "UTC", ct, from, to);
+                Assert.Equal(amounts, AmountsOf(overview, "transactions"));
+                Assert.Equal(totals, TotalsOf(overview));
+                Assert.Equal([-80], AmountsOf(overview, "upcoming"));
+                Assert.Equal(1, overview.GetProperty("recurringTransactions").GetArrayLength());
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Rejects_a_period_that_ends_before_it_starts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            await PayeesApi.RecordAsync(browser, await TransactionsApi.CreateAccountAsync(browser, ct), "Rewe", ct);
+            var id = await PayeesApi.FindIdAsync(browser, "Rewe", ct);
+
+            using var response = await GetAsync(browser, id, "UTC", ct, new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 1));
+
+            Assert.Equal(["#/to period.endBeforeStart {}"], await InputErrors.ReadAsync(response, ct));
+        }
+    }
+
+    [Fact]
     public async Task A_payee_in_another_Users_Workspace_is_as_unknown_as_one_that_does_not_exist()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -127,12 +180,18 @@ public sealed class GetPayeeOverviewTests(SharedApp sharedApp)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
-    private static Task<HttpResponseMessage> GetAsync(HttpClient browser, Guid id, string timeZone, CancellationToken ct) =>
-        browser.GetAsync(new Uri($"/api/payees/{id}/overview?timeZone={Uri.EscapeDataString(timeZone)}", UriKind.Relative), ct);
-
-    private static async Task<JsonElement> ReadAsync(HttpClient browser, Guid id, string timeZone, CancellationToken ct)
+    private static Task<HttpResponseMessage> GetAsync(
+        HttpClient browser, Guid id, string timeZone, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
     {
-        using var response = await GetAsync(browser, id, timeZone, ct);
+        var period = (from is null ? "" : $"&from={from:yyyy-MM-dd}") + (to is null ? "" : $"&to={to:yyyy-MM-dd}");
+        return browser.GetAsync(
+            new Uri($"/api/payees/{id}/overview?timeZone={Uri.EscapeDataString(timeZone)}{period}", UriKind.Relative), ct);
+    }
+
+    private static async Task<JsonElement> ReadAsync(
+        HttpClient browser, Guid id, string timeZone, CancellationToken ct, DateOnly? from = null, DateOnly? to = null)
+    {
+        using var response = await GetAsync(browser, id, timeZone, ct, from, to);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
