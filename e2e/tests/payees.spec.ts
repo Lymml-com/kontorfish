@@ -8,11 +8,21 @@ async function createAccount(page: Page, name: string): Promise<string> {
   return `/accounts/${(await response.json()).id}`;
 }
 
-async function record(page: Page, address: string, title: string, payee: string): Promise<void> {
+async function record(
+  page: Page,
+  address: string,
+  title: string,
+  payee: string,
+  { amount = -1000, date = daysAgo(5) } = {},
+): Promise<void> {
   const response = await page.request.post(`/api${address}/transactions`, {
-    data: { title, amount: -1000, date: '2026-12-01', payeeName: payee, timeZone: 'UTC' },
+    data: { title, amount, date, payeeName: payee, timeZone: 'UTC', acceptBeforeStart: true },
   });
   expect(response.status()).toBe(201);
+}
+
+function daysAgo(count: number): string {
+  return new Date(Date.now() - count * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 /** Opens a payee's page from the list, goes on to its form and saves another name for it. */
@@ -53,7 +63,7 @@ test('a User renames a payee and then merges it into the one that has the new na
 
   await expect(page).toHaveURL('/payees');
   const kept = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Bakery Mill', exact: true }) });
-  await expect(kept.getByRole('cell')).toHaveText(['2', '0']);
+  await expect(kept.getByRole('cell')).toHaveText([/^€\s20\.00$/, /^€\s0\.00$/, /^-€\s20\.00$/, '2']);
   await expect(page.getByRole('link', { name: 'Bakery Mill Lane' })).toHaveCount(0);
 
   await page.goto(address);
@@ -83,4 +93,33 @@ test("a User opens a payee from an Account's page and sees what was spent there 
   await expect(transactions).toHaveCount(2);
   await expect(transactions.filter({ hasText: 'Money back' })).toContainText(/Shoes\s*€\s30\.50/);
   await expect(transactions.filter({ hasText: 'Sneakers' })).toContainText(/Shoes\s*-€\s80\.00/);
+});
+
+test('a User compares two payees in a period and opens one with the same period', async ({ page }) => {
+  const address = await createAccount(page, 'Presents');
+  await record(page, address, 'Puzzle', 'Harbour toys', { amount: -8000 });
+  await record(page, address, 'Puzzle returned', 'Harbour toys', { amount: 5000, date: daysAgo(4) });
+  await record(page, address, 'Dollhouse', 'Harbour toys', { amount: -50000, date: daysAgo(60) });
+  await record(page, address, 'Tulips', 'Harbour flowers', { amount: -4000 });
+
+  await page.goto('/payees');
+  // The tests of other payees run at the same time.
+  await page.getByLabel('Filter by name').fill('harbour');
+  const rows = page.getByRole('table', { name: 'Payees' }).locator('tbody tr');
+  await expect(rows).toHaveText([/^\s*Harbour toys.*-€\s530\.00\s*3\s*$/s, /^\s*Harbour flowers.*-€\s40\.00\s*1\s*$/s]);
+
+  await page.getByLabel('Period').selectOption('Last 30 days');
+  await expect(rows).toHaveText([/^\s*Harbour flowers.*-€\s40\.00\s*1\s*$/s, /^\s*Harbour toys.*-€\s30\.00\s*2\s*$/s]);
+  await page.getByRole('button', { name: 'Expenses' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Expenses' })).toHaveAttribute('aria-sort', 'descending');
+  await expect(rows).toHaveText([/Harbour toys/, /Harbour flowers/]);
+
+  await page.getByRole('link', { name: 'Harbour toys' }).click();
+  await expect(page).toHaveURL(/\/payees\/[^/]+\?period=last30Days$/);
+  await expect(page.getByRole('definition')).toHaveText([/^€\s80\.00$/, /^€\s50\.00$/, /^-€\s30\.00$/]);
+  await expect(page.getByRole('link', { name: 'Dollhouse' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Go to your payees' }).click();
+  await expect(page).toHaveURL('/payees?period=last30Days');
+  await expect(page.getByLabel('Period')).toHaveValue('last30Days');
 });
