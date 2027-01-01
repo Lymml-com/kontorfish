@@ -1,9 +1,8 @@
 using System.Text.Json.Serialization;
 using Kontorfish.Api.Common.Database;
-using Kontorfish.Api.Common.RecurringTransactions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Kontorfish.Api.Features.Payees.GetPayeeOverview;
+namespace Kontorfish.Api.Common.RecurringTransactions;
 
 /// <param name="Id">The recurring transaction's ID.</param>
 /// <param name="Account">The Account it adds transactions to.</param>
@@ -30,15 +29,17 @@ public sealed record PayeeRecurringTransaction(
 /// <param name="Currency">ISO 4217 code.</param>
 public sealed record PayeeRecurringTransactionAccount(Guid Id, string Name, string Currency);
 
-internal static class PayeeRecurringTransactions
+public static class PayeeRecurringTransactions
 {
-    /// <summary>All that name the payee. Whether the User can reach the payee has to be checked before.</summary>
-    public static async Task<IReadOnlyList<PayeeRecurringTransaction>> ReadRecurringTransactionsOfAsync(
-        this KontorfishDbContext db, Guid payeeId, CancellationToken cancellationToken)
+    /// <summary>Reads them as a payee's page lists them, in their order.</summary>
+    /// <param name="recurringTransactions">Those of one payee that the User can reach.</param>
+    /// <param name="db">Where to look up their Accounts.</param>
+    /// <param name="cancellationToken">Cancels reading.</param>
+    public static async Task<IReadOnlyList<PayeeRecurringTransaction>> ReadForPayeeAsync(
+        this IQueryable<RecurringTransaction> recurringTransactions, KontorfishDbContext db, CancellationToken cancellationToken)
     {
-        var found = await db.RecurringTransactions
+        var found = await recurringTransactions
             .AsNoTracking()
-            .Where(recurring => recurring.PayeeId == payeeId)
             .Join(
                 db.Accounts,
                 recurring => recurring.AccountId,

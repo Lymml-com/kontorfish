@@ -981,6 +981,78 @@
         }
       }
     },
+    "/api/payees/unknown/transactions/more": {
+      "get": {
+        "tags": [
+          "Payees"
+        ],
+        "operationId": "ListMoreUnknownPayeeTransactions",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Where the part to load starts, as the previous part of the same section returned it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day of the period, included. Without it, the period has no beginning. It doesn't limit upcoming transactions.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day of the period, included. Without it, the period goes on. Transactions after today never count, even if it is later. It doesn't limit upcoming transactions.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMoreUnknownPayeeTransactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/payees/{payeeId}/transactions/more": {
       "get": {
         "tags": [
@@ -1031,6 +1103,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListMorePayeeTransactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/payees/unknown/overview": {
+      "get": {
+        "tags": [
+          "Payees"
+        ],
+        "operationId": "GetUnknownPayeeOverview",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day of the period, included. Without it, the period has no beginning.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day of the period, included. Without it, the period goes on. Transactions after today never count, even if it is later.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetUnknownPayeeOverviewResponse"
                 }
               }
             }
@@ -3064,6 +3208,66 @@
           }
         }
       },
+      "GetUnknownPayeeOverviewResponse": {
+        "required": [
+          "exists",
+          "totals",
+          "recurringTransactions",
+          "upcoming",
+          "moreUpcoming",
+          "transactions",
+          "moreTransactions"
+        ],
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean",
+            "description": "Whether at least one expense, income or recurring transaction in the Workspace names no payee, whatever the period.\nTransfers and starting balances never count as such, here and in everything below."
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTotal"
+            },
+            "description": "The expenses and income without a payee in the period, up to and including today and in all Accounts of the Workspace:\none entry for each currency, sorted by its code. Empty if no transaction counts."
+          },
+          "recurringTransactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeRecurringTransaction"
+            },
+            "description": "Those without a payee, whatever the period, which don't count towards the totals. The active ones first, the nearest next\ndate at the top, then the ended ones, the one that ended last at the top."
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTransaction"
+            },
+            "description": "The first 50 transactions after today without a payee, whatever the period, from all Accounts of the Workspace, the\nnearest day first. Within a day, the one entered last comes first."
+          },
+          "moreUpcoming": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "If there are more upcoming transactions, where the next part starts: pass it to\n`/payees/unknown/transactions/more`. Otherwise `null`."
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTransaction"
+            },
+            "description": "The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one\nentered last comes first."
+          },
+          "moreTransactions": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The same as `moreUpcoming`, for the transactions up to today. The next part takes the same period."
+          }
+        }
+      },
       "GetUserExistsResponse": {
         "required": [
           "userExists"
@@ -3507,6 +3711,29 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContinuedTransaction"
+            },
+            "description": "Up to 50 transactions that come right after the previous part, in the same order. Transactions added before that\nposition since the first part are left out, so that none is listed twice."
+          },
+          "more": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the next part starts, or `null` if this is the last one."
+          }
+        }
+      },
+      "ListMoreUnknownPayeeTransactionsResponse": {
+        "required": [
+          "transactions",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTransaction"
             },
             "description": "Up to 50 transactions that come right after the previous part, in the same order. Transactions added before that\nposition since the first part are left out, so that none is listed twice."
           },

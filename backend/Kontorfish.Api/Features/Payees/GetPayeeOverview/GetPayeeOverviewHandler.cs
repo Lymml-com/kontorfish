@@ -1,6 +1,7 @@
 using Kontorfish.Api.Common.Accounts;
 using Kontorfish.Api.Common.Database;
 using Kontorfish.Api.Common.Errors;
+using Kontorfish.Api.Common.RecurringTransactions;
 using Kontorfish.Api.Common.TimeZones;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,7 @@ public sealed class GetPayeeOverviewHandler(KontorfishDbContext db, TimeProvider
         var upcomingPart = transactions.FirstPartOfPayee(db, upcoming: true, today);
         var inPeriod = transactions.In(period);
         var transactionsPart = inPeriod.FirstPartOfPayee(db, upcoming: false, today);
+        var totals = inPeriod.TotalsUpTo(today);
         // One SQL statement, so that the totals always match the transactions.
         var found = await db.PayeesOf(userId)
             .Where(payee => payee.Id == payeeId)
@@ -33,16 +35,7 @@ public sealed class GetPayeeOverviewHandler(KontorfishDbContext db, TimeProvider
             {
                 payee.Id,
                 payee.Name,
-                Totals = inPeriod
-                    // The same comparison as in Balances.IsUpcoming, which can't be translated to SQL.
-                    .Where(transaction => transaction.Date <= today)
-                    .GroupBy(transaction => transaction.Currency)
-                    .OrderBy(inCurrency => inCurrency.Key)
-                    .Select(inCurrency => new PayeeTotal(
-                        inCurrency.Key,
-                        inCurrency.Sum(transaction => transaction.Amount < 0 ? -transaction.Amount : 0),
-                        inCurrency.Sum(transaction => transaction.Amount > 0 ? transaction.Amount : 0)))
-                    .ToList(),
+                Totals = totals.ToList(),
                 Upcoming = upcomingPart.ToList(),
                 Transactions = transactionsPart.ToList(),
             })
@@ -53,7 +46,9 @@ public sealed class GetPayeeOverviewHandler(KontorfishDbContext db, TimeProvider
         }
 
         // A query of its own, because joining them to the totals would multiply the rows.
-        var recurringTransactions = await db.ReadRecurringTransactionsOfAsync(payeeId, cancellationToken);
+        var recurringTransactions = await db.RecurringTransactions
+            .Where(recurring => recurring.PayeeId == payeeId)
+            .ReadForPayeeAsync(db, cancellationToken);
         var (upcoming, moreUpcoming) = TransactionPosition.Split(found.Upcoming, loaded => loaded.PositionIn(upcoming: true));
         var (listed, moreTransactions) = TransactionPosition.Split(found.Transactions, loaded => loaded.PositionIn(upcoming: false));
         return TypedResults.Ok(new GetPayeeOverviewResponse(
@@ -61,12 +56,9 @@ public sealed class GetPayeeOverviewHandler(KontorfishDbContext db, TimeProvider
             found.Name,
             found.Totals,
             recurringTransactions,
-            [.. upcoming.Select(Listed)],
+            [.. upcoming.Select(PayeeTransaction.From)],
             moreUpcoming,
-            [.. listed.Select(Listed)],
+            [.. listed.Select(PayeeTransaction.From)],
             moreTransactions));
     }
-
-    private static PayeeTransaction Listed(LoadedPayeeTransaction loaded) =>
-        new(loaded.Id, loaded.Date, loaded.Amount, loaded.Title, loaded.Account, loaded.RecurringTransactionId);
 }
