@@ -66,13 +66,110 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
         }
     }
 
-    private static Task<HttpResponseMessage> GetAsync(HttpClient browser, CancellationToken ct, Guid? workspaceId = null) =>
-        browser.GetAsync(
-            new Uri("/api/payees/with-mentions" + (workspaceId is null ? "" : $"?workspaceId={workspaceId}"), UriKind.Relative), ct);
-
-    private static async Task<List<JsonElement>> ListAsync(HttpClient browser, CancellationToken ct, Guid? workspaceId = null)
+    [Fact]
+    public async Task Adds_up_what_each_payee_got_and_gave_in_all_Accounts_in_a_period_that_includes_its_first_and_last_day()
     {
-        using var response = await GetAsync(browser, ct, workspaceId);
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var today = TransactionsApi.Today;
+            var wallet = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var checking = await TransactionsApi.CreateAccountAsync(browser, ct, name: "Checking");
+            await RecordAsync(browser, wallet, "Rewe", -1, today.AddDays(-10), ct);
+            await RecordAsync(browser, wallet, "Rewe", -10, today.AddDays(-9), ct);
+            await RecordAsync(browser, checking, "Rewe", 20, today.AddDays(-5), ct);
+            await RecordAsync(browser, wallet, "Rewe", -40, today, ct);
+            await RecordAsync(browser, wallet, "Rewe", -80, today.AddDays(1), ct);
+            await RecordAsync(browser, checking, "Edeka", -7, today.AddDays(-5), ct);
+            await RecordAsync(browser, checking, null, -500, today.AddDays(-5), ct);
+            await RecurringTransactionsApi.SetUpAsync(
+                browser, wallet, RecurringTransactionsApi.Weekly("Gym", today.AddDays(1)), ct);
+
+            await CheckAsync(today.AddDays(-9), today.AddDays(-5), edeka: (7, 0, 1), rewe: (10, 20, 2));
+            await CheckAsync(today.AddDays(-4), null, edeka: null, rewe: (40, 0, 1));
+            await CheckAsync(null, today.AddDays(-9), edeka: null, rewe: (11, 0, 2));
+            await CheckAsync(today, today.AddDays(9), edeka: null, rewe: (40, 0, 1));
+            await CheckAsync(today.AddDays(-4), today.AddDays(-1), edeka: null, rewe: null);
+            await CheckAsync(null, null, edeka: (7, 0, 1), rewe: (51, 20, 4));
+
+            async Task CheckAsync(DateOnly? from, DateOnly? to, (long, long, int)? edeka, (long, long, int)? rewe)
+            {
+                var payees = await ListAsync(browser, ct, from: from, to: to);
+                Assert.Equal([("Edeka", edeka), ("Gym", null), ("Rewe", rewe)], Counted(payees));
+                // Whatever the period, because a merge moves them all.
+                Assert.Equal([("Edeka", 1, 0), ("Gym", 0, 1), ("Rewe", 5, 0)], Mentions(payees));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Counts_up_to_today_in_the_time_zone_of_the_request()
+    {
+        // Both have the same offset from UTC all year. Midway is 25 hours behind, so the two are never on the same day.
+        const string kiritimati = "Pacific/Kiritimati";
+        const string midway = "Pacific/Midway";
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(14));
+            await RecordAsync(browser, await TransactionsApi.CreateAccountAsync(browser, ct), "Rewe", -40, today, ct);
+
+            Assert.Equal([("Rewe", (40, 0, 1))], Counted(await ListAsync(browser, ct, timeZone: kiritimati)));
+            Assert.Equal([("Rewe", null)], Counted(await ListAsync(browser, ct, timeZone: midway)));
+        }
+    }
+
+    [Fact]
+    public async Task Rejects_a_period_that_ends_before_it_starts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var (from, to) = (new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 1));
+
+            using var response = await GetAsync(browser, ct, from: from, to: to);
+            Assert.Equal(["#/to period.endBeforeStart {}"], await InputErrors.ReadAsync(response, ct));
+
+            using var outOfReach = await GetAsync(browser, ct, Guid.NewGuid(), from, to);
+            Assert.Equal(HttpStatusCode.NotFound, outOfReach.StatusCode);
+        }
+    }
+
+    private static async Task RecordAsync(
+        HttpClient browser, Guid account, string? payee, long amount, DateOnly date, CancellationToken ct)
+    {
+        using var response = await TransactionsApi.PostAsync(
+            browser, account, new { amount, date, title = "Shopping", payeeName = payee, timeZone = "UTC", acceptBeforeStart = true }, ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> GetAsync(
+        HttpClient browser,
+        CancellationToken ct,
+        Guid? workspaceId = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string timeZone = "UTC")
+    {
+        var query = $"?timeZone={Uri.EscapeDataString(timeZone)}"
+            + (workspaceId is null ? "" : $"&workspaceId={workspaceId}")
+            + (from is null ? "" : $"&from={from:yyyy-MM-dd}")
+            + (to is null ? "" : $"&to={to:yyyy-MM-dd}");
+        return browser.GetAsync(new Uri("/api/payees/with-mentions" + query, UriKind.Relative), ct);
+    }
+
+    private static async Task<List<JsonElement>> ListAsync(
+        HttpClient browser,
+        CancellationToken ct,
+        Guid? workspaceId = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string timeZone = "UTC")
+    {
+        using var response = await GetAsync(browser, ct, workspaceId, from, to, timeZone);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return [.. (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("payees").EnumerateArray()];
     }
@@ -84,4 +181,25 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
             payee.GetProperty("transactionCount").GetInt32(),
             payee.GetProperty("recurringTransactionCount").GetInt32()))
         .OrderBy(payee => payee.Name, StringComparer.Ordinal);
+
+    /// <summary>The names, by name, with the expenses, the income and how many transactions they count, if any does.</summary>
+    private static IEnumerable<(string?, (long, long, int)?)> Counted(IEnumerable<JsonElement> payees)
+    {
+        foreach (var payee in payees.OrderBy(payee => payee.GetProperty("name").GetString(), StringComparer.Ordinal))
+        {
+            var name = payee.GetProperty("name").GetString();
+            var count = payee.GetProperty("countedTransactions").GetInt32();
+            var totals = payee.GetProperty("totals").EnumerateArray().ToList();
+            if (count == 0)
+            {
+                Assert.Empty(totals);
+                yield return (name, null);
+                continue;
+            }
+
+            var total = Assert.Single(totals);
+            Assert.Equal("EUR", total.GetProperty("currency").GetString());
+            yield return (name, (total.GetProperty("expenses").GetInt64(), total.GetProperty("income").GetInt64(), count));
+        }
+    }
 }

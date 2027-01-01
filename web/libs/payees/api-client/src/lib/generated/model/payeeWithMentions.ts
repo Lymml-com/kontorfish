@@ -4,15 +4,23 @@
  * Kontorfish.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { PayeeTotalInPeriod } from './payeeTotalInPeriod';
 
 export interface PayeeWithMentions {
   /** The payee's ID. */
   id: string;
   /** The payee's name, unique in the Workspace. */
   name: string;
-  /** How many transactions name it, including upcoming ones. */
+  /**
+   * What went to the payee and came from it in the period, up to and including today and in all Accounts of the Workspace:
+   * one entry for each currency, sorted by its code. Empty if no transaction counts.
+   */
+  totals: PayeeTotalInPeriod[];
+  /** How many transactions the totals count. */
+  countedTransactions: number;
+  /** How many transactions name it, whatever the period and including upcoming ones. */
   transactionCount: number;
-  /** How many recurring transactions name it, including ended ones. */
+  /** How many recurring transactions name it, whatever the period and including ended ones. */
   recurringTransactionCount: number;
   /** To send along when merging it, which fails if it has changed since. */
   version: number;

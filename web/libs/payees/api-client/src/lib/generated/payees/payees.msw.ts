@@ -121,6 +121,15 @@ export const getListPayeesWithMentionsResponseMock = (
   ).map(() => ({
     id: faker.string.uuid(),
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    totals: Array.from(
+      { length: faker.number.int({ min: 1, max: 10 }) },
+      (_, i) => i + 1,
+    ).map(() => ({
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      expenses: faker.number.int(),
+      income: faker.number.int(),
+    })),
+    countedTransactions: faker.number.int(),
     transactionCount: faker.number.int(),
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
@@ -139,9 +148,54 @@ export const getListPayeesWithMentionsResponseMock200 = (
   ).map(() => ({
     id: faker.string.uuid(),
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    totals: Array.from(
+      { length: faker.number.int({ min: 1, max: 10 }) },
+      (_, i) => i + 1,
+    ).map(() => ({
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      expenses: faker.number.int(),
+      income: faker.number.int(),
+    })),
+    countedTransactions: faker.number.int(),
     transactionCount: faker.number.int(),
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
+
+export const getListPayeesWithMentionsResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
   })),
   ...overrideResponse,
 });
@@ -930,6 +984,33 @@ export const getListPayeesWithMentionsMockHandler200 = (
             : overrideResponse
           : getListPayeesWithMentionsResponseMock200(),
         { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListPayeesWithMentionsMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/with-mentions',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListPayeesWithMentionsResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
       );
     },
     options,

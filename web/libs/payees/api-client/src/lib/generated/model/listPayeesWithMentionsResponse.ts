@@ -7,6 +7,6 @@
 import type { PayeeWithMentions } from './payeeWithMentions';
 
 export interface ListPayeesWithMentionsResponse {
-  /** All payees of the Workspace, in no particular order. */
+  /** All payees of the Workspace, whatever the period, in no particular order. */
   payees: PayeeWithMentions[];
 }

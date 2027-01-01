@@ -959,6 +959,32 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "description": "IANA name of the User's time zone, which decides which day is today. UTC if it is missing or unknown.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day of the period, included. Without it, the period has no beginning.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day of the period, included. Without it, the period goes on. Transactions after today never count, even if it is later.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -968,6 +994,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListPayeesWithMentionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidInputProblem"
                 }
               }
             }
@@ -3545,7 +3581,7 @@
             "items": {
               "$ref": "#/components/schemas/PayeeWithMentions"
             },
-            "description": "All payees of the Workspace, in no particular order."
+            "description": "All payees of the Workspace, whatever the period, in no particular order."
           }
         }
       },
@@ -3815,6 +3851,30 @@
           }
         }
       },
+      "PayeeTotalInPeriod": {
+        "required": [
+          "currency",
+          "expenses",
+          "income"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the currency of both sums."
+          },
+          "expenses": {
+            "type": "integer",
+            "description": "The sum of the expenses in the currency's minor unit, without a sign: 0 or more.",
+            "format": "int64"
+          },
+          "income": {
+            "type": "integer",
+            "description": "The sum of the income in the currency's minor unit, 0 or more.",
+            "format": "int64"
+          }
+        }
+      },
       "PayeeTransaction": {
         "required": [
           "id",
@@ -3866,6 +3926,8 @@
         "required": [
           "id",
           "name",
+          "totals",
+          "countedTransactions",
           "transactionCount",
           "recurringTransactionCount",
           "version"
@@ -3881,14 +3943,26 @@
             "type": "string",
             "description": "The payee's name, unique in the Workspace."
           },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTotalInPeriod"
+            },
+            "description": "What went to the payee and came from it in the period, up to and including today and in all Accounts of the Workspace:\none entry for each currency, sorted by its code. Empty if no transaction counts."
+          },
+          "countedTransactions": {
+            "type": "integer",
+            "description": "How many transactions the totals count.",
+            "format": "int32"
+          },
           "transactionCount": {
             "type": "integer",
-            "description": "How many transactions name it, including upcoming ones.",
+            "description": "How many transactions name it, whatever the period and including upcoming ones.",
             "format": "int32"
           },
           "recurringTransactionCount": {
             "type": "integer",
-            "description": "How many recurring transactions name it, including ended ones.",
+            "description": "How many recurring transactions name it, whatever the period and including ended ones.",
             "format": "int32"
           },
           "version": {
