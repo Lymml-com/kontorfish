@@ -1,0 +1,12 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-block: 1rem;
+}
+
+p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

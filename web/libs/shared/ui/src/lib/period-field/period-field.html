@@ -1,0 +1,27 @@
+<label for="period">{{ shared('period') }}</label>
+<!-- Without autocomplete="off", some browsers bring back the choice from before a reload. -->
+<select
+  #select
+  id="period"
+  autocomplete="off"
+  aria-describedby="period-days"
+  (change)="choose(select.value)"
+>
+  @for (group of groups; track group.label) {
+    <optgroup [attr.label]="shared(group.label)">
+      @for (option of group.periods; track option) {
+        <option
+          [value]="option"
+          [attr.selected]="option === period() ? '' : null"
+          [textContent]="shared(`period.${option}`)"
+        ></option>
+      }
+    </optgroup>
+  }
+  <option
+    value="allTime"
+    [attr.selected]="period() === 'allTime' ? '' : null"
+    [textContent]="shared('period.allTime')"
+  ></option>
+</select>
+<p id="period-days" aria-live="polite">{{ covered() }}</p>
