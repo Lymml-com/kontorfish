@@ -1,15 +1,26 @@
 import preview from '#storybook/preview';
 import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import {
   getListPayeesWithMentionsMockHandler,
   getListPayeesWithMentionsMockHandler404,
 } from '@kontorfish/payees/api-client/mocks';
 import { Payee, PayeesStore } from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
-import { provideApi } from '@kontorfish/shared/data-access';
+import {
+  DATE_FORMAT,
+  LANGUAGE,
+  MONEY_FORMAT,
+  PeriodDays,
+  provideApi,
+} from '@kontorfish/shared/data-access';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig, moduleMetadata } from '@storybook/angular-vite';
+import { of } from 'rxjs';
 import { expect, fn } from 'storybook/test';
 import { PayeesPage } from './payees-page';
 
@@ -17,6 +28,8 @@ const payees: Payee[] = [
   {
     id: '2',
     name: 'Gym',
+    totals: [],
+    countedTransactions: 0,
     transactionCount: 0,
     recurringTransactionCount: 1,
     version: 2,
@@ -24,6 +37,8 @@ const payees: Payee[] = [
   {
     id: '1',
     name: 'Rewe',
+    totals: [{ currency: 'EUR', expenses: 123_456, income: 2_000 }],
+    countedTransactions: 2,
     transactionCount: 3,
     recurringTransactionCount: 0,
     version: 1,
@@ -35,6 +50,10 @@ function fakePayeesStore(status: 'loaded' | 'failed', list: Payee[]) {
   return {
     status: signal(status).asReadonly(),
     payees: signal(list).asReadonly(),
+    days: signal<PeriodDays>({
+      from: '2026-01-01',
+      to: '2026-12-31',
+    }).asReadonly(),
     load: fn(),
     unload: fn(),
   };
@@ -51,6 +70,22 @@ const meta = preview.meta({
       providers: [
         provideRouter([]),
         provideTranslations(() => 'en', sharedTranslations, payeesTranslations),
+        { provide: LANGUAGE, useValue: 'en' },
+        {
+          provide: MONEY_FORMAT,
+          useValue: {
+            numbers: 'pointComma',
+            currencyPosition: 'after',
+            currencyDisplay: 'code',
+          },
+        },
+        { provide: DATE_FORMAT, useValue: 'yearMonthDay' },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({ period: 'previousYear' })),
+          },
+        },
       ],
     }),
   ],
@@ -65,6 +100,10 @@ export const Loaded = meta.story({
     await expect(
       canvas.getAllByRole('link').map((link) => link.textContent?.trim()),
     ).toEqual(expect.arrayContaining(['Gym', 'Rewe']));
+    await expect(
+      canvas.getByRole('combobox', { name: 'Period' }),
+    ).toHaveDisplayValue('Previous year');
+    await expect(canvas.getByText(/2026-01-01.*2026-12-31/)).toBeVisible();
   },
 });
 
@@ -106,8 +145,10 @@ export const RecoversFromApiFailure = meta.story({
       canvas.getAllByRole('row').map((row) => row.textContent?.trim()),
     ).toEqual([
       expect.stringMatching(/^Name/),
-      expect.stringMatching(/^Gym\s*0\s*1$/),
-      expect.stringMatching(/^Rewe\s*3\s*0$/),
+      expect.stringMatching(
+        /^Rewe\s*1\.234,56\sEUR\s*20,00\sEUR\s*-1\.214,56\sEUR\s*2$/,
+      ),
+      expect.stringMatching(/^Gym\s*0$/),
     ]);
   },
 });

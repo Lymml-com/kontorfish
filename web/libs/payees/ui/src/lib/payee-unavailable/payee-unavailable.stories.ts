@@ -45,7 +45,7 @@ export const Missing = meta.story({
     ).toBeVisible();
     await expect(
       canvas.getByRole('link', { name: 'Go to your payees' }),
-    ).toHaveAttribute('href', expect.stringMatching(/\/payees$/));
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees(\?|$)/));
   },
 });
 

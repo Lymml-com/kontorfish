@@ -50,12 +50,16 @@ const meta = preview.meta({
 const payee: OpenedPayee = { id: '1', name: 'Rwe', version: 7 };
 const listed: Payee = {
   ...payee,
+  totals: [],
+  countedTransactions: 0,
   transactionCount: 3,
   recurringTransactionCount: 1,
 };
 const rewe: Payee = {
   id: '2',
   name: 'Rewe',
+  totals: [],
+  countedTransactions: 0,
   transactionCount: 5,
   recurringTransactionCount: 0,
   version: 8,

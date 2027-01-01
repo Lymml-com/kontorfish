@@ -18,6 +18,8 @@ const listUrl = `${origin}/api/payees/with-mentions`;
 const listed = (id: string, name: string, version: number) => ({
   id,
   name,
+  totals: [],
+  countedTransactions: 0,
   transactionCount: 2,
   recurringTransactionCount: 1,
   version,
@@ -185,11 +187,109 @@ describe('payeesRoutes', () => {
     expect(text()).toContain('Edeka');
 
     await harness.navigateByUrl('/payees');
-    http.expectOne(listUrl).flush({ payees: [] });
+    http.expectOne(({ url }) => url === listUrl).flush({ payees: [] });
     await harness.navigateByUrl('/payees/q');
     expect(text()).not.toContain('Edeka');
     await answer('q', 'Edeka', 700);
     expect(text()).toContain('7.00');
+  });
+
+  it('keeps the period from the list to a payee, to its form and back to the list', async () => {
+    vi.useFakeTimers({
+      now: new Date('2027-01-01T12:00Z'),
+      toFake: ['Date'],
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+        { provide: TIME_ZONE, useValue: signal('UTC') },
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees');
+    const http = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    const page = harness.fixture.nativeElement as HTMLElement;
+    const respond = async (url: string, body: object, from?: string) => {
+      const sent = await vi.waitFor(() => {
+        TestBed.tick();
+        return http.expectOne((request) => request.url === url);
+      });
+      expect(sent.request.params.get('from')).toBe(from ?? null);
+      sent.flush(body);
+    };
+    const answer = async (...response: Parameters<typeof respond>) => {
+      await respond(...response);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    const follow = (text: string) =>
+      [...page.querySelectorAll('a')]
+        .find((link) => link.textContent?.trim() === text)
+        ?.click();
+    const list = { payees: [listed('p', 'Rwe', 7)] };
+    const overview = {
+      id: 'p',
+      name: 'Rwe',
+      totals: [],
+      recurringTransactions: [],
+      upcoming: [],
+      moreUpcoming: null,
+      transactions: [],
+      moreTransactions: null,
+    };
+    await answer(listUrl, list, '2026-01-02');
+
+    const field = page.querySelector('select');
+    if (field) field.value = 'previousMonth';
+    field?.dispatchEvent(new Event('change'));
+    await answer(listUrl, list, '2026-12-01');
+    expect(router.url).toBe('/payees?period=previousMonth');
+    // Not a new one, which wouldn't have the focus.
+    expect(page.querySelector('select')).toBe(field);
+
+    follow('Rwe');
+    const overviewUrl = `${origin}/api/payees/p/overview`;
+    await answer(overviewUrl, overview, '2026-12-01');
+    expect(router.url).toBe('/payees/p?period=previousMonth');
+    follow('Go to your payees');
+    await answer(listUrl, list, '2026-12-01');
+    expect(router.url).toBe('/payees?period=previousMonth');
+
+    follow('Rwe');
+    await answer(overviewUrl, overview, '2026-12-01');
+    follow('Edit payee');
+    await respond(`${origin}/api/payees/p`, {
+      id: 'p',
+      name: 'Rwe',
+      version: 7,
+    });
+    // The merge needs no totals.
+    await answer(listUrl, list);
+    follow('Cancel');
+    await answer(listUrl, list, '2026-12-01');
+    expect(router.url).toBe('/payees?period=previousMonth');
+
+    await harness.navigateByUrl('/payees/p/edit?period=previousMonth');
+    await respond(`${origin}/api/payees/p`, {
+      id: 'p',
+      name: 'Rwe',
+      version: 7,
+    });
+    await answer(listUrl, list);
+    page
+      .querySelector('kf-payee-form form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    http
+      .expectOne({ method: 'PUT' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() =>
+      expect(router.url).toBe('/payees?period=previousMonth'),
+    );
+    await answer(listUrl, list, '2026-12-01');
   });
 
   /** Opens the page and submits its form with this name. */
@@ -234,7 +334,7 @@ describe('payeesRoutes', () => {
     payees: unknown[],
   ) {
     TestBed.tick();
-    http.expectOne(listUrl).flush({ payees });
+    http.expectOne(({ url }) => url === listUrl).flush({ payees });
     await settle();
   }
 

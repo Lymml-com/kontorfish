@@ -1,6 +1,10 @@
 <section aria-labelledby="payee-name">
   <h2 id="payee-name">{{ payee().name }}</h2>
-  <a [routerLink]="['/payees', payee().id, 'edit']">{{ t('editPayee') }}</a>
+  <a
+    [routerLink]="['/payees', payee().id, 'edit']"
+    queryParamsHandling="preserve"
+    >{{ t('editPayee') }}</a
+  >
 
   <ng-content select="kf-period-field" />
 
@@ -42,6 +46,8 @@
   }
   <ng-content />
   <p>
-    <a routerLink="/payees">{{ t('goToPayees') }}</a>
+    <a routerLink="/payees" queryParamsHandling="preserve">{{
+      t('goToPayees')
+    }}</a>
   </p>
 </section>

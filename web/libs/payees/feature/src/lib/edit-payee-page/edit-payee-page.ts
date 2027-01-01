@@ -5,7 +5,7 @@ import {
   DestroyRef,
   inject,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   OpenedPayee,
   PayeeMergeOffer,
@@ -57,6 +57,7 @@ import { askWhile } from '@kontorfish/shared/ui';
 export class EditPayeePage {
   protected readonly store = inject(PayeesStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly returnAfter = injectReturnAfter();
   private readonly confirmMerge = injectConfirmMerge();
 
@@ -93,11 +94,14 @@ export class EditPayeePage {
     await this.returnToList(payee.id, this.store.merge(payee, kept));
   }
 
-  /** Goes to the list once it has succeeded, unless the User has opened something else in the meantime. */
+  /** Goes to the list, which keeps its period, once it has succeeded, unless the User has opened something else in the meantime. */
   private returnToList(id: string, succeeded: Promise<boolean>): Promise<void> {
+    const list = this.router.createUrlTree(['/payees'], {
+      queryParamsHandling: 'preserve',
+    });
     return this.returnAfter(
       succeeded,
-      '/payees',
+      this.router.serializeUrl(list),
       () => this.store.opened()?.id === id,
     );
   }

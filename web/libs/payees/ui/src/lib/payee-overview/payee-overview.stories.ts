@@ -55,10 +55,10 @@ export const ExpensesAndIncome = meta.story({
     ]);
     await expect(
       canvas.getByRole('link', { name: 'Edit payee' }),
-    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/1\/edit$/));
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/1\/edit(\?|$)/));
     await expect(
       canvas.getByRole('link', { name: 'Go to your payees' }),
-    ).toHaveAttribute('href', expect.stringMatching(/\/payees$/));
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees(\?|$)/));
   },
 });
 
