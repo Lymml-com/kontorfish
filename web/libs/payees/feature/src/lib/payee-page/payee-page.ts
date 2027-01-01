@@ -22,6 +22,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { PeriodField } from '@kontorfish/shared/ui';
 
+/** The page of a payee or, if its address has no ID, of the unknown payee. */
 @Component({
   selector: 'kf-payee-page',
   imports: [
@@ -45,6 +46,8 @@ import { PeriodField } from '@kontorfish/shared/ui';
           [period]="period()"
           [days]="store.days()"
           [dateFormat]="dateFormat"
+          [today]="today()"
+          [neighbours]="neighbours()"
           (chosen)="choosePeriod($event)"
         />
         @if (store.payee(); as payee) {
@@ -81,6 +84,8 @@ export class PayeePage {
   private readonly route = inject(ActivatedRoute);
   private readonly pagePeriod = injectPagePeriod();
   protected readonly period = this.pagePeriod.period;
+  protected readonly today = this.pagePeriod.today;
+  protected readonly neighbours = this.pagePeriod.neighbours;
   protected readonly choosePeriod = this.pagePeriod.choose;
   private readonly periodField = viewChild(PeriodField);
 
@@ -98,6 +103,6 @@ export class PayeePage {
   }
 
   private load(): void {
-    this.store.load(this.route.snapshot.params['payeeId'], this.period);
+    this.store.load(this.route.snapshot.params['payeeId'] ?? null, this.period);
   }
 }

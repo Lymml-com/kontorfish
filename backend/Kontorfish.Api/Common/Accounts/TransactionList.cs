@@ -28,7 +28,7 @@ public sealed record LoadedPayeeTransaction(
     Guid? RecurringTransactionId,
     DateTimeOffset CreatedAt)
 {
-    /// <summary>An opening transaction has no payee, so it is never one.</summary>
+    /// <summary>No payee's list has an opening transaction, not even the one of the unknown payee.</summary>
     public TransactionPosition PositionIn(bool upcoming) => new(upcoming, Date, Opening: false, CreatedAt, Id);
 }
 

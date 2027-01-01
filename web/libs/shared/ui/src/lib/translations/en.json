@@ -72,5 +72,15 @@
   "period.allTime": "All time",
   "period.days": "{{ from }} to {{ to }}",
   "period.everything": "Everything up to today",
+  "period.back": "Previous period",
+  "period.forward": "Next period",
+  "period.week": "Week from {{ day }}",
+  "period.custom": "Custom period",
+  "period.firstDay": "First day",
+  "period.lastDay": "Last day",
+  "period.show": "Show period",
+  "period.error.missing": "Enter both days.",
+  "period.error.endBeforeStart": "The last day can't be before the first.",
+  "period.error.afterToday": "The last day can't be after today.",
   "moreTransactionsNotLoaded": "More transactions couldn't be loaded. Check your connection and try again."
 }

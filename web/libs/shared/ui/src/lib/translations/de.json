@@ -72,5 +72,15 @@
   "period.allTime": "Gesamte Zeit",
   "period.days": "{{ from }} bis {{ to }}",
   "period.everything": "Alles bis heute",
+  "period.back": "Voriger Zeitraum",
+  "period.forward": "Nächster Zeitraum",
+  "period.week": "Woche ab {{ day }}",
+  "period.custom": "Eigener Zeitraum",
+  "period.firstDay": "Erster Tag",
+  "period.lastDay": "Letzter Tag",
+  "period.show": "Zeitraum anzeigen",
+  "period.error.missing": "Gib beide Tage ein.",
+  "period.error.endBeforeStart": "Der letzte Tag kann nicht vor dem ersten liegen.",
+  "period.error.afterToday": "Der letzte Tag kann nicht nach heute liegen.",
   "moreTransactionsNotLoaded": "Weitere Transaktionen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal."
 }

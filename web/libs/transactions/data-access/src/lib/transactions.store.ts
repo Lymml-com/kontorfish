@@ -5,7 +5,7 @@ import {
   injectLoadOptions,
   refreshingPayees,
   saveTimeoutMs,
-  UnknownPayeeError,
+  GonePayeeError,
 } from '@kontorfish/shared/data-access';
 import {
   CreateTransactionRequest,
@@ -51,7 +51,7 @@ export const TransactionsStore = signalStore(
     _payeesParams: undefined as ListPayeesParams | undefined,
   }),
   withAccountChoice(),
-  withTransactionSaving<DeletesOtherSideError | UnknownPayeeError>(),
+  withTransactionSaving<DeletesOtherSideError | GonePayeeError>(),
   withProps(({ _payeesParams }) => ({
     _payees: listPayeesResource(_payeesParams, injectLoadOptions()),
   })),

@@ -184,16 +184,19 @@ export const LinksToPayees = meta.story({
       'href',
       expect.stringMatching(/\/payees\/p-employer$/),
     );
-    await expect(canvas.getByText('Unknown payee')).toBeVisible();
-    await expect(
-      canvas.queryByRole('link', { name: /Unknown payee/ }),
-    ).toBeNull();
+    const unknown = canvas.getByRole('link', { name: 'Unknown payee' });
+    await expect(unknown).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/payees\/unknown$/),
+    );
 
     canvas.getByRole('link', { name: 'Salary' }).focus();
     await userEvent.tab();
     await expect(employer).toHaveFocus();
     await userEvent.tab();
     await expect(canvas.getByRole('link', { name: 'Groceries' })).toHaveFocus();
+    await userEvent.tab();
+    await expect(unknown).toHaveFocus();
   },
 });
 

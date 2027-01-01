@@ -8,8 +8,12 @@ import type {
   GetPayeeOverviewParams,
   GetPayeeOverviewResponse,
   GetPayeeResponse,
+  GetUnknownPayeeOverviewParams,
+  GetUnknownPayeeOverviewResponse,
   ListMorePayeeTransactionsParams,
   ListMorePayeeTransactionsResponse,
+  ListMoreUnknownPayeeTransactionsParams,
+  ListMoreUnknownPayeeTransactionsResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
 } from '../model';
@@ -229,6 +233,38 @@ export function listPayeesWithMentionsResource(
   }, options);
 }
 
+export function listMoreUnknownPayeeTransactionsResource(
+  params:
+    Signal<ListMoreUnknownPayeeTransactionsParams | undefined> | undefined,
+  options: OrvalHttpResourceOptions<
+    ListMoreUnknownPayeeTransactionsResponse,
+    unknown
+  > & { defaultValue: NoInfer<ListMoreUnknownPayeeTransactionsResponse> },
+): HttpResourceRef<ListMoreUnknownPayeeTransactionsResponse>;
+export function listMoreUnknownPayeeTransactionsResource(
+  params?: Signal<ListMoreUnknownPayeeTransactionsParams | undefined>,
+  options?: OrvalHttpResourceOptions<
+    ListMoreUnknownPayeeTransactionsResponse,
+    unknown
+  >,
+): HttpResourceRef<ListMoreUnknownPayeeTransactionsResponse | undefined>;
+export function listMoreUnknownPayeeTransactionsResource(
+  params?: Signal<ListMoreUnknownPayeeTransactionsParams | undefined>,
+  options?: OrvalHttpResourceOptions<
+    ListMoreUnknownPayeeTransactionsResponse,
+    unknown
+  >,
+): HttpResourceRef<ListMoreUnknownPayeeTransactionsResponse | undefined> {
+  return httpResource<ListMoreUnknownPayeeTransactionsResponse>(() => {
+    if (params && params() === undefined) return undefined;
+    const request = {
+      url: `/api/payees/unknown/transactions/more`,
+      params: filterParams(params?.() ?? {}, new Set<string>([])),
+    };
+    return applyOrvalRequestExtension(request, options);
+  }, options);
+}
+
 export function listMorePayeeTransactionsResource(
   payeeId: Signal<string | undefined>,
   params: Signal<ListMorePayeeTransactionsParams | undefined> | undefined,
@@ -258,6 +294,31 @@ export function listMorePayeeTransactionsResource(
     if (params && params() === undefined) return undefined;
     const request = {
       url: `/api/payees/${payeeId()}/transactions/more`,
+      params: filterParams(params?.() ?? {}, new Set<string>([])),
+    };
+    return applyOrvalRequestExtension(request, options);
+  }, options);
+}
+
+export function getUnknownPayeeOverviewResource(
+  params: Signal<GetUnknownPayeeOverviewParams | undefined> | undefined,
+  options: OrvalHttpResourceOptions<
+    GetUnknownPayeeOverviewResponse,
+    unknown
+  > & { defaultValue: NoInfer<GetUnknownPayeeOverviewResponse> },
+): HttpResourceRef<GetUnknownPayeeOverviewResponse>;
+export function getUnknownPayeeOverviewResource(
+  params?: Signal<GetUnknownPayeeOverviewParams | undefined>,
+  options?: OrvalHttpResourceOptions<GetUnknownPayeeOverviewResponse, unknown>,
+): HttpResourceRef<GetUnknownPayeeOverviewResponse | undefined>;
+export function getUnknownPayeeOverviewResource(
+  params?: Signal<GetUnknownPayeeOverviewParams | undefined>,
+  options?: OrvalHttpResourceOptions<GetUnknownPayeeOverviewResponse, unknown>,
+): HttpResourceRef<GetUnknownPayeeOverviewResponse | undefined> {
+  return httpResource<GetUnknownPayeeOverviewResponse>(() => {
+    if (params && params() === undefined) return undefined;
+    const request = {
+      url: `/api/payees/unknown/overview`,
       params: filterParams(params?.() ?? {}, new Set<string>([])),
     };
     return applyOrvalRequestExtension(request, options);
@@ -295,8 +356,12 @@ export function getPayeeOverviewResource(
 export type GetPayeeResourceResult = NonNullable<GetPayeeResponse>;
 export type ListPayeesWithMentionsResourceResult =
   NonNullable<ListPayeesWithMentionsResponse>;
+export type ListMoreUnknownPayeeTransactionsResourceResult =
+  NonNullable<ListMoreUnknownPayeeTransactionsResponse>;
 export type ListMorePayeeTransactionsResourceResult =
   NonNullable<ListMorePayeeTransactionsResponse>;
+export type GetUnknownPayeeOverviewResourceResult =
+  NonNullable<GetUnknownPayeeOverviewResponse>;
 export type GetPayeeOverviewResourceResult =
   NonNullable<GetPayeeOverviewResponse>;
 

@@ -24,7 +24,7 @@ import {
   IntervalUnit,
   intervalUnits,
   InputErrorView,
-  isUnknownPayee,
+  isGonePayee,
   MoneyFormat,
   OtherAccountView,
   ParsedUnsigned,
@@ -33,7 +33,7 @@ import {
   PayeeValue,
   PayeeView,
   sharedTranslations,
-  UnknownPayeeView,
+  GonePayeeView,
 } from '@kontorfish/shared/ui';
 import { recurringTransactionsTranslations } from '../translations/recurring-transactions.translations';
 
@@ -78,7 +78,7 @@ export type RecurringTransactionFormError =
   | { reason: 'notSaved' | 'maybeSaved' | 'missing' }
   /** It has changed since it was opened, so it wasn't saved. */
   | { reason: 'outdated' }
-  | UnknownPayeeView
+  | GonePayeeView
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 /** What the fields hold, except the one for the payee. */
@@ -186,7 +186,7 @@ export class RecurringTransactionForm {
   private readonly amountError = signal<AmountError | null>(null);
   protected readonly messages = computed(() =>
     distinctMessages(
-      this.errors().filter((error) => !isUnknownPayee(error)),
+      this.errors().filter((error) => !isGonePayee(error)),
       (error) => this.message(error),
     ),
   );
@@ -239,7 +239,7 @@ export class RecurringTransactionForm {
   }
 
   private message(
-    error: Exclude<RecurringTransactionFormError, UnknownPayeeView>,
+    error: Exclude<RecurringTransactionFormError, GonePayeeView>,
   ): string {
     if (error.reason === 'maybeSaved' && this.recurringTransaction()) {
       return this.shared('changesMaybeSaved');

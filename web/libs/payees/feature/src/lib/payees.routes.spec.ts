@@ -132,6 +132,18 @@ describe('payeesRoutes', () => {
     expect(field()).toBe(chosenIn);
     await answer('2027-01-01', '2027-01-31');
 
+    const december = '/payees/p?period=month&from=2026-12-01&to=2026-12-31';
+    const shownName = () => field()?.selectedOptions[0].textContent;
+    const back = page.querySelector<HTMLElement>(
+      'button[aria-label="Previous period"]',
+    );
+    back?.focus();
+    back?.click();
+    await openedAt(december);
+    await answer('2026-12-01', '2026-12-31');
+    expect(shownName()).toBe('December 2026');
+    expect(document.activeElement).toBe(back);
+
     [...page.querySelectorAll('button')]
       .find((button) => button.textContent?.trim() === 'Show all time')
       ?.click();
@@ -139,6 +151,11 @@ describe('payeesRoutes', () => {
     await answer(null, null);
     expect(field()?.value).toBe('allTime');
     expect(document.activeElement).toBe(field());
+
+    TestBed.inject(Location).back();
+    await openedAt(december);
+    await answer('2026-12-01', '2026-12-31');
+    expect(shownName()).toBe('December 2026');
 
     TestBed.inject(Location).back();
     await openedAt('/payees/p?period=thisMonth');
@@ -192,6 +209,78 @@ describe('payeesRoutes', () => {
     expect(text()).not.toContain('Edeka');
     await answer('q', 'Edeka', 700);
     expect(text()).toContain('7.00');
+  });
+
+  it('has a page for the unknown payee, which no longer has on the next visit what has got a payee', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees/unknown');
+    const http = TestBed.inject(HttpTestingController);
+    const text = () => harness.fixture.nativeElement.textContent as string;
+    const answer = async (titles: string[]) => {
+      TestBed.tick();
+      http
+        .expectOne(({ url }) => url === `${origin}/api/payees/unknown/overview`)
+        .flush({
+          exists: titles.length > 0,
+          totals: [],
+          recurringTransactions: [],
+          upcoming: titles.map((title) => ({
+            id: title,
+            date: '2027-01-02',
+            amount: -1290,
+            title,
+            account: { id: 'a', name: 'Wallet', currency: 'EUR' },
+            recurringTransactionId: null,
+          })),
+          moreUpcoming: null,
+          transactions: [],
+          moreTransactions: null,
+        });
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    await answer(['Groceries']);
+    expect(text()).toContain('Unknown payee');
+    expect(text()).toContain('Groceries');
+
+    await harness.navigateByUrl('/payees');
+    http.expectOne(({ url }) => url === listUrl).flush({ payees: [] });
+    await harness.navigateByUrl('/payees/unknown');
+    expect(text()).not.toContain('Groceries');
+    await answer([]);
+    expect(text()).toContain('All expenses and income have a payee');
+  });
+
+  it("can't edit the unknown payee", async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees/unknown/edit');
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne(`${origin}/api/payees/unknown`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(listUrl).flush({ payees: [] });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(harness.fixture.nativeElement.textContent).toContain(
+      'Payee not found',
+    );
   });
 
   it('keeps the period from the list to a payee, to its form and back to the list', async () => {

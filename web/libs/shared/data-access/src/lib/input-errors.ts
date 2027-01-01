@@ -9,8 +9,8 @@ export interface InputError {
 }
 
 /** The payee that was sent by its ID doesn't exist any more. */
-export interface UnknownPayeeError {
-  reason: 'unknownPayee';
+export interface GonePayeeError {
+  reason: 'payeeGone';
   payeeId: string;
 }
 
@@ -22,18 +22,18 @@ export function refreshingPayees<E extends { reason: string; code?: string }>(
   payeeId: string | null | undefined,
   loadPayees: () => void,
   errorsOf: (error: unknown) => E[],
-): (error: unknown) => (E | UnknownPayeeError)[] {
+): (error: unknown) => (E | GonePayeeError)[] {
   return (error) => {
     const errors = errorsOf(error);
-    if (!payeeId || !errors.some(isPayeeUnknown)) return errors;
+    if (!payeeId || !errors.some(isPayeeGone)) return errors;
     loadPayees();
     return errors.map((each) =>
-      isPayeeUnknown(each) ? { reason: 'unknownPayee', payeeId } : each,
+      isPayeeGone(each) ? { reason: 'payeeGone', payeeId } : each,
     );
   };
 }
 
-function isPayeeUnknown({ code }: { code?: string }): boolean {
+function isPayeeGone({ code }: { code?: string }): boolean {
   return code === 'payee.unknown';
 }
 

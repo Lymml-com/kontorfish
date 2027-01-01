@@ -29,6 +29,8 @@ import { PeriodField } from '@kontorfish/shared/ui';
         [period]="period()"
         [days]="store.days()"
         [dateFormat]="dateFormat"
+        [today]="today()"
+        [neighbours]="neighbours()"
         (chosen)="choosePeriod($event)"
       />
     </kf-payee-list>
@@ -42,6 +44,8 @@ export class PayeesPage {
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly pagePeriod = injectPagePeriod();
   protected readonly period = this.pagePeriod.period;
+  protected readonly today = this.pagePeriod.today;
+  protected readonly neighbours = this.pagePeriod.neighbours;
   protected readonly choosePeriod = this.pagePeriod.choose;
 
   constructor() {

@@ -124,6 +124,9 @@ export const IncomeWithoutPayeeAndDescription = meta.story({
       ['Account', 'Wallet'],
       ['Payee', 'Unknown payee'],
     ]);
+    await expect(
+      canvas.getByRole('link', { name: 'Unknown payee' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/unknown$/));
   },
 });
 

@@ -1,0 +1,47 @@
+using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.Database;
+using Kontorfish.Api.Common.Errors;
+using Kontorfish.Api.Common.Workspaces;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kontorfish.Api.Features.Payees.ListMoreUnknownPayeeTransactions;
+
+public sealed class ListMoreUnknownPayeeTransactionsHandler(KontorfishDbContext db)
+{
+    /// <summary>
+    /// Continues after the position alone, without asking which day is today: the section keeps the transactions it had
+    /// when its first part was loaded, even if the day has changed since. The period limits only the section up to today.
+    /// </summary>
+    public async Task<Results<Ok<ListMoreUnknownPayeeTransactionsResponse>, NotFound, InvalidInput>> HandleAsync(
+        Guid userId, Guid? workspaceId, string? after, Period period, CancellationToken cancellationToken)
+    {
+        if (await db.FindWorkspaceAsync(userId, workspaceId, cancellationToken) is not { } foundWorkspaceId)
+        {
+            return TypedResults.NotFound();
+        }
+
+        List<InputError> errors = [];
+        if (!TransactionPosition.TryParse(after, out var position))
+        {
+            errors.Add(new InputError("#/after", "after.invalid", "The position isn't one that a list of transactions returned."));
+        }
+
+        if (period.Error is { } error)
+        {
+            errors.Add(error);
+        }
+
+        if (position is null || errors.Count > 0)
+        {
+            return new InvalidInput(errors);
+        }
+
+        var transactions = db.TransactionsOfUnknownPayeeIn(foundWorkspaceId);
+        var loaded = await (position.Upcoming ? transactions : transactions.In(period))
+            .PartOfPayeeAfter(db, position)
+            .ToListAsync(cancellationToken);
+        var (continued, more) = TransactionPosition.Split(loaded, transaction => transaction.PositionIn(position.Upcoming));
+        return TypedResults.Ok(new ListMoreUnknownPayeeTransactionsResponse([.. continued.Select(PayeeTransaction.From)], more));
+    }
+}

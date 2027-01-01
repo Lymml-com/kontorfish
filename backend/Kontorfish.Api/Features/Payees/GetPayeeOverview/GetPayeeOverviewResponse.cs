@@ -1,5 +1,5 @@
-using System.Text.Json.Serialization;
 using Kontorfish.Api.Common.Accounts;
+using Kontorfish.Api.Common.RecurringTransactions;
 
 namespace Kontorfish.Api.Features.Payees.GetPayeeOverview;
 
@@ -35,25 +35,3 @@ public sealed record GetPayeeOverviewResponse(
     string? MoreUpcoming,
     IReadOnlyList<PayeeTransaction> Transactions,
     string? MoreTransactions);
-
-/// <param name="Currency">ISO 4217 code of the currency of both sums.</param>
-/// <param name="Expenses">The sum of the expenses in the currency's minor unit, without a sign: 0 or more.</param>
-/// <param name="Income">The sum of the income in the currency's minor unit, 0 or more.</param>
-public sealed record PayeeTotal(
-    string Currency,
-    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Expenses,
-    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Income);
-
-/// <param name="Id">The transaction's ID.</param>
-/// <param name="Date">The calendar day it counts for.</param>
-/// <param name="Amount">In the minor unit of the Account's currency, negative for an expense.</param>
-/// <param name="Title">What the User recognises it by.</param>
-/// <param name="Account">The Account it belongs to.</param>
-/// <param name="RecurringTransactionId">The recurring transaction that created it, or <c>null</c> if there is none.</param>
-public sealed record PayeeTransaction(
-    Guid Id,
-    DateOnly Date,
-    [property: JsonNumberHandling(JsonNumberHandling.Strict)] long Amount,
-    string? Title,
-    AccountOfTransaction Account,
-    Guid? RecurringTransactionId);

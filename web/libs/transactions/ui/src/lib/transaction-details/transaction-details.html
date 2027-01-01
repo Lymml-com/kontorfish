@@ -49,7 +49,7 @@
           @if (shown.payee; as payee) {
             <a [routerLink]="['/payees', payee.id]">{{ payee.name }}</a>
           } @else {
-            {{ shared('unknownPayee') }}
+            <a routerLink="/payees/unknown">{{ shared('unknownPayee') }}</a>
           }
         </dd>
       </div>

@@ -7,7 +7,9 @@ import {
 import {
   getGetPayeeOverviewMockHandler,
   getGetPayeeOverviewMockHandler404,
+  getGetUnknownPayeeOverviewMockHandler,
   getListMorePayeeTransactionsMockHandler,
+  getListMoreUnknownPayeeTransactionsMockHandler,
 } from '@kontorfish/payees/api-client/mocks';
 import { PayeePageStore } from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
@@ -149,7 +151,9 @@ export const ShowsMore = meta.story({
       await canvas.findByRole('link', { name: 'Refund' }),
     ).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Groceries' })).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: 'Show more' }),
+    ).toBeNull();
   },
 });
 
@@ -211,5 +215,91 @@ export const RecoversFromApiFailure = meta.story({
     await expect(
       await canvas.findByRole('heading', { name: 'Rewe' }),
     ).toBeVisible();
+  },
+});
+
+/** Its address has no ID. */
+const openUnknown = applicationConfig({
+  providers: [
+    {
+      provide: ActivatedRoute,
+      useValue: {
+        paramMap: of(convertToParamMap({})),
+        queryParamMap: of(convertToParamMap({ period: 'previousYear' })),
+        snapshot: { params: {} },
+      },
+    },
+  ],
+});
+
+const withoutPayee = {
+  exists: true,
+  totals: rewe.totals,
+  recurringTransactions: rewe.recurringTransactions,
+  upcoming: rewe.upcoming,
+  moreUpcoming: null,
+  transactions: rewe.transactions,
+  moreTransactions: 't1',
+};
+
+/** Like a payee's page, but without the link for editing. */
+export const UnknownPayee = meta.story({
+  decorators: [openUnknown],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetUnknownPayeeOverviewMockHandler(withoutPayee),
+      getListMoreUnknownPayeeTransactionsMockHandler({
+        transactions: [{ ...groceries, id: 'r', title: 'Refund' }],
+        more: null,
+      }),
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByRole('link', { name: 'Groceries' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/transactions\/g$/));
+    await expect(
+      canvas.getByRole('heading', { name: 'Unknown payee' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('combobox', { name: 'Period' }),
+    ).toHaveDisplayValue('Previous year');
+    await expect(canvas.getByText(/^-1\.214,56\sEUR$/)).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Delivery' })).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: 'Delivery pass' }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Edit payee' })).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Show more' }));
+    await expect(
+      await canvas.findByRole('link', { name: 'Refund' }),
+    ).toBeVisible();
+  },
+});
+
+export const NothingLacksPayee = meta.story({
+  decorators: [openUnknown],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getGetUnknownPayeeOverviewMockHandler({
+        exists: false,
+        totals: [],
+        recurringTransactions: [],
+        upcoming: [],
+        moreUpcoming: null,
+        transactions: [],
+        moreTransactions: null,
+      }),
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByText(
+        'All expenses and income have a payee, including the recurring ones.',
+      ),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(canvas.queryByRole('table')).toBeNull();
   },
 });
