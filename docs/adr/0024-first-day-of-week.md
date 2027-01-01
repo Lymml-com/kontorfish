@@ -21,7 +21,7 @@ ADR 0013 lists the first day of the week among the Preferences, as "any day", an
 - **Keep Monday only**: simplest, but leaves Users in countries with another first day with sums that don't match how they think of a week.
 
 ## Consequences
-- No migration is needed: the zero value of the enum is Monday, so existing rows default to Monday.
+- A migration adds the `FirstDayOfWeek` column to `UserPreferences` with a default of `"Monday"`, so existing rows are backfilled to Monday. The column is stored as a string, so the enum's zero value plays no part in the default.
 - Changing the first day of the week invalidates previously valid fixed week URLs under the old start day; they fall back to the default Period through the existing invalid-URL path, with no special handling.
 - Date pickers are unchanged: native date inputs are browser-rendered and cannot follow the first day of the week.
 - ADR 0013 and ADR 0023 stay untouched as the historical record; this ADR supersedes their implications for the first day of the week.
