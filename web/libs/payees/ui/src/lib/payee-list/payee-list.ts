@@ -11,13 +11,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  formatMoney,
   injectTextLanguage,
   injectTranslate,
   MoneyFormat,
   nameKey,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
+import { formatTotal, PayeeTotalView } from '../payee-total';
 import { payeesTranslations } from '../translations/payees.translations';
 import {
   comparePayees,
@@ -30,11 +30,8 @@ import {
 export interface PayeeView {
   id: string;
   name: string;
-  /**
-   * What went to the payee and came from it in the period, in the currency's minor unit and without a sign: one for each
-   * currency, and none if no transaction counts.
-   */
-  totals: readonly { currency: string; expenses: number; income: number }[];
+  /** Those in the period: one for each currency, and none if no transaction counts. */
+  totals: readonly PayeeTotalView[];
   /** How many transactions the totals count. */
   countedTransactions: number;
 }
@@ -89,16 +86,7 @@ export class PayeeList {
       .map(({ id, name, totals, countedTransactions }) => ({
         id,
         name,
-        totals: totals.map(({ currency, expenses, income }) => {
-          const show = (amount: number) =>
-            formatMoney({ amount, currency }, this.format());
-          return {
-            currency,
-            expenses: show(expenses),
-            income: show(income),
-            difference: show(income - expenses),
-          };
-        }),
+        totals: totals.map((total) => formatTotal(total, this.format())),
         countedTransactions,
       }));
   });

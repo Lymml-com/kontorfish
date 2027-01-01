@@ -7,19 +7,12 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  formatMoney,
   injectTranslate,
   MoneyFormat,
   sharedTranslations,
 } from '@kontorfish/shared/ui';
+import { formatTotal, PayeeTotalView } from '../payee-total';
 import { payeesTranslations } from '../translations/payees.translations';
-
-/** What went to a payee and came from it in one currency, both in its minor unit and without a sign. */
-export interface PayeeTotalView {
-  currency: string;
-  expenses: number;
-  income: number;
-}
 
 export interface PayeeOverviewView {
   /** `null` for the unknown payee, which can't be edited. */
@@ -33,8 +26,8 @@ export interface PayeeOverviewView {
 }
 
 /**
- * A payee, or the unknown one, with its expenses and income in a period. The field for the period, given as content, is above them, and other
- * content is below.
+ * A payee, or the unknown one, with its expenses and income in a period. The field for the period, given as content, is
+ * above them, and other content is below.
  */
 @Component({
   selector: 'kf-payee-overview',
@@ -58,15 +51,11 @@ export class PayeeOverview {
   protected readonly shared = injectTranslate(sharedTranslations);
   protected readonly isUnknown = computed(() => this.payee().id === null);
   protected readonly totals = computed(() =>
-    this.payee().totals?.map(({ currency, expenses, income }) => {
-      const show = (amount: number) =>
-        formatMoney({ amount, currency }, this.format());
-      return {
-        currency,
-        expenses: show(expenses),
-        income: show(income),
-        difference: expenses && income ? show(income - expenses) : null,
-      };
+    this.payee().totals?.map((total) => {
+      const shown = formatTotal(total, this.format());
+      return total.expenses && total.income
+        ? shown
+        : { ...shown, difference: null };
     }),
   );
 }
