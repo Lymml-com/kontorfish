@@ -206,13 +206,19 @@ describe("the period in a page's address", () => {
     readonly period = injectPagePeriod();
   }
 
+  beforeEach(() =>
+    vi.useFakeTimers({
+      now: new Date('2027-01-01T10:30Z'),
+      toFake: ['Date'],
+    }),
+  );
   afterEach(() => vi.useRealTimers());
 
-  async function open(address: string) {
+  async function open(address: string, timeZone = signal('UTC')) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'page', component: Page }]),
-        { provide: TIME_ZONE, useValue: signal('UTC') },
+        { provide: TIME_ZONE, useValue: timeZone },
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -245,6 +251,11 @@ describe("the period in a page's address", () => {
       'period=custom&from=2026-12-12&to=2026-12-12',
       { kind: 'custom', from: '2026-12-12', to: '2026-12-12' },
     ],
+    // Shifting forward can lead to it.
+    [
+      'period=custom&from=2027-01-01&to=2027-01-20',
+      { kind: 'custom', from: '2027-01-01', to: '2027-01-20' },
+    ],
   ])('is fixed for %s', async (params, expected) => {
     expect((await open(`/page?${params}`)).period()).toEqual(expected);
   });
@@ -269,8 +280,26 @@ describe("the period in a page's address", () => {
     '/page?period=month&from=2026-11-01&to=2026-12-31',
     `/page?period=week&${holiday}`,
     `/page?period=twelveMonths&${december}`,
+    // They begin after today.
+    '/page?period=custom&from=2027-01-02&to=2027-01-20',
+    '/page?period=month&from=2027-02-01&to=2027-02-28',
   ])('is the last 12 months for %s', async (address) => {
     expect((await open(address)).period()).toBe('last12Months');
+  });
+
+  it("can't begin after today in the User's time zone", async () => {
+    const timeZone = signal('Pacific/Kiritimati');
+    const { period } = await open(
+      '/page?period=day&from=2027-01-02&to=2027-01-02',
+      timeZone,
+    );
+    expect(period()).toEqual({
+      kind: 'day',
+      from: '2027-01-02',
+      to: '2027-01-02',
+    });
+    timeZone.set('UTC');
+    expect(period()).toBe('last12Months');
   });
 
   it('changes with the choice, which keeps the rest of the address', async () => {
@@ -291,10 +320,6 @@ describe("the period in a page's address", () => {
   });
 
   it('leads to the ones next to it, and to none after today', async () => {
-    vi.useFakeTimers({
-      now: new Date('2027-01-01T10:30Z'),
-      toFake: ['Date'],
-    });
     const { period, choose, today, neighbours } = await open(
       '/page?period=thisMonth',
     );
@@ -322,8 +347,7 @@ describe("the period in a page's address", () => {
     { kind: 'twelveMonths', from: '2027-03-01', to: '2028-02-29' },
     { kind: 'twelveMonths', from: '2027-03-01', to: '2028-02-28' },
   ])('reads back %o as it was written', (period) => {
-    expect(readPeriod(new Map(Object.entries(toPeriodParams(period))))).toEqual(
-      period,
-    );
+    const params = new Map(Object.entries(toPeriodParams(period)));
+    expect(readPeriod(params, '2029-02-28')).toEqual(period);
   });
 });

@@ -10,7 +10,7 @@ Users want to see what they spent in a period, first for payees ([#153](https://
 - **A User chooses from rolling periods** (such as the last 30 days, including today), **calendar periods** (such as this or the previous month), **all time and a custom one** with a first and a last day.
 - **A chosen period follows today; a shifted one is fixed.** A bookmark of "this month" always opens the current month, but one of November 2026 stays there.
 - **Shifting moves by a whole period.** A calendar period becomes the calendar period next to it, and any other moves by its own length. All time can't be shifted.
-- **Periods choose only what has happened.** Shifting forward stops at the period that contains today, and a custom one can't end after today. Upcoming transactions don't depend on the period.
+- **Periods choose only what has happened.** Shifting forward stops at the period that contains today, and a User can't enter a day after today. A period in the address can end after today, because shifting forward can lead to one, but one that begins after today is invalid. Upcoming transactions don't depend on the period.
 - **Weeks start on Monday.**
 - **The period is part of the page's address**, and links between views that have one pass it on. It isn't remembered for the User. Without one, a view shows the last 12 months.
 - **The API takes only the first and the last day**, both optional. The web app works them out from the chosen period in the User's time zone. This logic and the control are shared by all domains.

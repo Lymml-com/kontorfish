@@ -172,14 +172,20 @@ const isDay = (value: string): boolean =>
   // Some browsers take February 30 for a day in March.
   toDay(Date.parse(value)) === value;
 
-/** The fixed period with these values, unless they aren't days, or not those of what it is said to be. */
+/**
+ * The fixed period with these values, unless they aren't days, not those of what it is said to be, or all after today.
+ * Its last day can be after today, because shifting forward can lead to such a period.
+ */
 function toFixedPeriod(
   value: string | null | undefined,
   from: string,
   to: string,
+  today: string,
 ): FixedPeriod | undefined {
   const kind = fixedKinds.find((kind) => kind === value);
-  if (!kind || !isDay(from) || !isDay(to) || from > to) return undefined;
+  if (!kind || !isDay(from) || !isDay(to) || from > to || from > today) {
+    return undefined;
+  }
   const isWhole =
     kind === 'custom' ||
     (kind === 'twelveMonths'
@@ -190,13 +196,19 @@ function toFixedPeriod(
 }
 
 /** The period in the query parameters of an address, or the default if there is none or an invalid one. */
-export function readPeriod(params: {
-  get(name: string): string | null | undefined;
-}): Period {
+export function readPeriod(
+  params: { get(name: string): string | null | undefined },
+  today: string,
+): Period {
   const value = params.get('period');
   return (
     readyMadePeriods.find((period) => period === value) ??
-    toFixedPeriod(value, params.get('from') ?? '', params.get('to') ?? '') ??
+    toFixedPeriod(
+      value,
+      params.get('from') ?? '',
+      params.get('to') ?? '',
+      today,
+    ) ??
     defaultPeriod
   );
 }
@@ -219,7 +231,7 @@ function isSamePeriod(a: Period, b: Period): boolean {
 /** What `kf-period-field` shows and offers on the page that calls it, which has the period in its address. */
 export function injectPagePeriod(): {
   period: Signal<Period>;
-  /** Today in the User's time zone, after which no custom period can end. */
+  /** Today in the User's time zone, the latest day that a User can enter. */
   today: Signal<string>;
   /** What the period becomes if it is shifted, where that is possible. */
   neighbours: Signal<{ back?: FixedPeriod; forward?: FixedPeriod }>;
@@ -229,8 +241,10 @@ export function injectPagePeriod(): {
   const route = inject(ActivatedRoute);
   const router = inject(Router);
   const params = toSignal(route.queryParamMap, { requireSync: true });
-  const period = computed(() => readPeriod(params()), { equal: isSamePeriod });
-  const today = injectTodayFor(period);
+  const today = injectTodayFor(params);
+  const period = computed(() => readPeriod(params(), today()), {
+    equal: isSamePeriod,
+  });
   return {
     period,
     today,
@@ -248,13 +262,13 @@ export function injectPagePeriod(): {
 }
 
 /**
- * Today in the User's time zone. It is worked out again whenever `period` or a signal that it reads changes, because a
+ * Today in the User's time zone. It is worked out again whenever `choice` or a signal that it reads changes, because a
  * store or a page can stay open for days.
  */
-function injectTodayFor(period: () => Period): Signal<string> {
+function injectTodayFor(choice: () => unknown): Signal<string> {
   const timeZone = inject(TIME_ZONE);
   return computed(() => {
-    period();
+    choice();
     // Like the API, which uses UTC for a time zone that it doesn't know.
     return todayIn(timeZone()) ?? toDay(Date.now());
   });
