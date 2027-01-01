@@ -6,7 +6,6 @@
  */
 
 export * from './accountOfTransaction';
-export * from './continuedPayeeTransaction';
 export * from './getPayeeOverviewParams';
 export * from './getPayeeOverviewResponse';
 export * from './getPayeeResponse';

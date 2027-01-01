@@ -2048,53 +2048,6 @@
           null
         ]
       },
-      "ContinuedPayeeTransaction": {
-        "required": [
-          "id",
-          "date",
-          "amount",
-          "title",
-          "account",
-          "recurringTransactionId"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The transaction's ID.",
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "description": "The calendar day it counts for.",
-            "format": "date"
-          },
-          "amount": {
-            "type": "integer",
-            "description": "In the minor unit of the Account's currency, negative for an expense.",
-            "format": "int64"
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What the User recognises it by."
-          },
-          "account": {
-            "description": "The Account it belongs to.",
-            "$ref": "#/components/schemas/AccountOfTransaction"
-          },
-          "recurringTransactionId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The recurring transaction that created it, or `null` if there is none.",
-            "format": "uuid"
-          }
-        }
-      },
       "ContinuedTransaction": {
         "required": [
           "id",
@@ -2808,7 +2761,7 @@
             "items": {
               "$ref": "#/components/schemas/PayeeRecurringTransaction"
             },
-            "description": "Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the nearest next date at the top,\nthen the ended ones, the one that ended last at the top."
+            "description": "Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the\nnearest next date at the top, then the ended ones, the one that ended last at the top."
           },
           "upcoming": {
             "type": "array",
@@ -2829,7 +2782,7 @@
             "items": {
               "$ref": "#/components/schemas/PayeeTransaction"
             },
-            "description": "The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one entered last\ncomes first."
+            "description": "The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one\nentered last comes first."
           },
           "moreTransactions": {
             "type": [
@@ -3723,7 +3676,7 @@
           "transactions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ContinuedPayeeTransaction"
+              "$ref": "#/components/schemas/PayeeTransaction"
             },
             "description": "Up to 50 transactions that come right after the previous part, in the same order. Transactions added before that\nposition since the first part are left out, so that none is listed twice."
           },

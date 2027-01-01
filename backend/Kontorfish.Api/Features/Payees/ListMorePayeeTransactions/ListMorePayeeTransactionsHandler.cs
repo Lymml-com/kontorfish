@@ -41,14 +41,6 @@ public sealed class ListMorePayeeTransactionsHandler(KontorfishDbContext db)
         }
 
         var (continued, more) = TransactionPosition.Split(loaded, transaction => transaction.PositionIn(position.Upcoming));
-        return TypedResults.Ok(new ListMorePayeeTransactionsResponse(
-            [.. continued.Select(transaction => new ContinuedPayeeTransaction(
-                transaction.Id,
-                transaction.Date,
-                transaction.Amount,
-                transaction.Title,
-                transaction.Account,
-                transaction.RecurringTransactionId))],
-            more));
+        return TypedResults.Ok(new ListMorePayeeTransactionsResponse([.. continued.Select(PayeeTransaction.From)], more));
     }
 }

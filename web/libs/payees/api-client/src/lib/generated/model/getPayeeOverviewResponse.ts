@@ -19,8 +19,8 @@ export interface GetPayeeOverviewResponse {
    */
   totals: PayeeTotal[];
   /**
-   * Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the nearest next date at the top,
-   * then the ended ones, the one that ended last at the top.
+   * Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the
+   * nearest next date at the top, then the ended ones, the one that ended last at the top.
    */
   recurringTransactions: PayeeRecurringTransaction[];
   /**
@@ -35,8 +35,8 @@ export interface GetPayeeOverviewResponse {
    */
   moreUpcoming: string | null;
   /**
-   * The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one entered last
-   * comes first.
+   * The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one
+   * entered last comes first.
    */
   transactions: PayeeTransaction[];
   /**

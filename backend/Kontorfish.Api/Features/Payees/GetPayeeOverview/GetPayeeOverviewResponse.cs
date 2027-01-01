@@ -10,8 +10,8 @@ namespace Kontorfish.Api.Features.Payees.GetPayeeOverview;
 /// one entry for each currency, sorted by its code. Empty if no transaction counts.
 /// </param>
 /// <param name="RecurringTransactions">
-/// Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the nearest next date at the top,
-/// then the ended ones, the one that ended last at the top.
+/// Those that name the payee, whatever the period, which don't count towards the totals. The active ones first, the
+/// nearest next date at the top, then the ended ones, the one that ended last at the top.
 /// </param>
 /// <param name="Upcoming">
 /// The first 50 transactions after today that name the payee, whatever the period, from all Accounts of the Workspace, the
@@ -22,10 +22,12 @@ namespace Kontorfish.Api.Features.Payees.GetPayeeOverview;
 /// <c>/payees/{payeeId}/transactions/more</c>. Otherwise <c>null</c>.
 /// </param>
 /// <param name="Transactions">
-/// The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one entered last
-/// comes first.
+/// The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one
+/// entered last comes first.
 /// </param>
-/// <param name="MoreTransactions">The same as <c>moreUpcoming</c>, for the transactions up to today. The next part takes the same period.</param>
+/// <param name="MoreTransactions">
+/// The same as <c>moreUpcoming</c>, for the transactions up to today. The next part takes the same period.
+/// </param>
 public sealed record GetPayeeOverviewResponse(
     Guid Id,
     string Name,

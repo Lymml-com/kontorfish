@@ -27,7 +27,9 @@ namespace Kontorfish.Api.Features.Payees.GetUnknownPayeeOverview;
 /// The first 50 in the period up to today, which are those that the totals count, the newest first. Within a day, the one
 /// entered last comes first.
 /// </param>
-/// <param name="MoreTransactions">The same as <c>moreUpcoming</c>, for the transactions up to today. The next part takes the same period.</param>
+/// <param name="MoreTransactions">
+/// The same as <c>moreUpcoming</c>, for the transactions up to today. The next part takes the same period.
+/// </param>
 public sealed record GetUnknownPayeeOverviewResponse(
     bool Exists,
     IReadOnlyList<PayeeTotal> Totals,
