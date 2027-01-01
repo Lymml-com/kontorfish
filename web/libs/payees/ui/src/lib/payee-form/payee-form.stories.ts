@@ -45,7 +45,7 @@ export const Rename = meta.story({
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith('Rewe');
     await expect(canvas.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/payees$/),
+      expect.stringMatching(/\/payees(\?|$)/),
     );
   },
 });

@@ -1,0 +1,34 @@
+:host,
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+:host {
+  margin-block: 1rem;
+}
+
+form {
+  flex-basis: 100%;
+}
+
+.choice {
+  display: flex;
+  gap: 0.25rem;
+}
+
+button[aria-disabled='true'] {
+  color: GrayText;
+}
+
+p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  flex-basis: 100%;
+  color: #cf222e;
+}

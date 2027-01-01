@@ -22,7 +22,7 @@ import {
   saveErrorsOf,
   saveTimeoutMs,
   statusOf,
-  UnknownPayeeError,
+  GonePayeeError,
   withSaving,
 } from '@kontorfish/shared/data-access';
 import {
@@ -65,7 +65,7 @@ export interface ApplyToNeeded {
 export type AccountChoice = Pick<ListedAccount, 'id' | 'name' | 'currency'>;
 
 /** Why a recurring transaction wasn't saved. */
-export type RecurringTransactionsError = EditError | UnknownPayeeError;
+export type RecurringTransactionsError = EditError | GonePayeeError;
 
 /** The forms to set up a recurring transaction and to edit one. */
 export const RecurringTransactionsStore = signalStore(
@@ -110,7 +110,7 @@ export const RecurringTransactionsStore = signalStore(
       },
     }),
   ),
-  withSaving({ ownError: type<UnknownPayeeError>() }),
+  withSaving({ ownError: type<GonePayeeError>() }),
   withMethods((store) => {
     const loadPayees = () => patchState(store, { _payeesParams: {} });
     return {

@@ -1,0 +1,94 @@
+<label for="period">{{ shared('period') }}</label>
+<div class="choice">
+  <button
+    type="button"
+    [attr.aria-label]="shared('period.back')"
+    [attr.aria-disabled]="neighbours().back ? null : true"
+    (click)="shift(neighbours().back)"
+  >
+    <span aria-hidden="true">←</span>
+  </button>
+  <!-- Without autocomplete="off", some browsers bring back the choice from before a reload. -->
+  <select
+    #select
+    id="period"
+    autocomplete="off"
+    aria-describedby="period-days"
+    (change)="choose(select.value)"
+  >
+    @if (shiftedName(); as name) {
+      <option
+        value="shifted"
+        [attr.selected]="selected() === 'shifted' ? '' : null"
+        [textContent]="name"
+      ></option>
+    }
+    @for (group of groups; track group.label) {
+      <optgroup [attr.label]="shared(group.label)">
+        @for (option of group.periods; track option) {
+          <option
+            [value]="option"
+            [attr.selected]="option === selected() ? '' : null"
+            [textContent]="shared(`period.${option}`)"
+          ></option>
+        }
+      </optgroup>
+    }
+    <option
+      value="allTime"
+      [attr.selected]="selected() === 'allTime' ? '' : null"
+      [textContent]="shared('period.allTime')"
+    ></option>
+    <option
+      value="custom"
+      [attr.selected]="selected() === 'custom' ? '' : null"
+      [textContent]="shared('period.custom')"
+    ></option>
+  </select>
+  <button
+    type="button"
+    [attr.aria-label]="shared('period.forward')"
+    [attr.aria-disabled]="neighbours().forward ? null : true"
+    (click)="shift(neighbours().forward)"
+  >
+    <span aria-hidden="true">→</span>
+  </button>
+</div>
+<p id="period-days" aria-live="polite">{{ covered() }}</p>
+
+@if (selected() === 'custom') {
+  <!-- Checked here instead of by the browser (novalidate), for messages in the User's language. -->
+  <form
+    novalidate
+    autocomplete="off"
+    (submit)="$event.preventDefault(); enter(first.value, last.value)"
+  >
+    <!-- Attributes, because properties would replace what was entered before the app runs in the browser. -->
+    <label for="period-first-day">{{ shared('period.firstDay') }}</label>
+    <input
+      #first
+      id="period-first-day"
+      type="date"
+      [max]="today()"
+      [attr.value]="initial().from"
+    />
+    <label for="period-last-day">{{ shared('period.lastDay') }}</label>
+    <input
+      #last
+      id="period-last-day"
+      type="date"
+      [max]="today()"
+      [attr.value]="initial().to"
+      [attr.aria-invalid]="error() ? true : null"
+      [attr.aria-describedby]="error() ? 'period-error' : null"
+    />
+    <button type="submit" [disabled]="!interactive()">
+      {{ shared('period.show') }}
+    </button>
+    @if (error(); as error) {
+      <p id="period-error" class="error" role="alert">
+        {{ shared(`period.error.${error}`) }}
+      </p>
+    }
+  </form>
+}

@@ -13,11 +13,14 @@ import { IntervalUnit } from '../model';
 import type {
   GetPayeeOverviewResponse,
   GetPayeeResponse,
+  GetUnknownPayeeOverviewResponse,
   InvalidInputProblem,
   ListMorePayeeTransactionsResponse,
+  ListMoreUnknownPayeeTransactionsResponse,
   ListPayeesWithMentionsResponse,
   MergePayeesRequest,
   RenamePayeeRequest,
+  UnknownPayeeInPeriod,
 } from '../model';
 
 export const getRenamePayeeResponseMock400 = (
@@ -110,6 +113,23 @@ export const getMergePayeesResponseMock400 = (
   ...overrideResponse,
 });
 
+export const getListPayeesWithMentionsResponseUnknownPayeeInPeriodMock = (
+  overrideResponse: Partial<UnknownPayeeInPeriod> = {},
+): UnknownPayeeInPeriod => ({
+  ...{
+    totals: Array.from(
+      { length: faker.number.int({ min: 1, max: 10 }) },
+      (_, i) => i + 1,
+    ).map(() => ({
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      expenses: faker.number.int(),
+      income: faker.number.int(),
+    })),
+    countedTransactions: faker.number.int(),
+  },
+  ...overrideResponse,
+});
+
 export const getListPayeesWithMentionsResponseMock = (
   overrideResponse: Partial<
     Extract<ListPayeesWithMentionsResponse, object>
@@ -121,10 +141,23 @@ export const getListPayeesWithMentionsResponseMock = (
   ).map(() => ({
     id: faker.string.uuid(),
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    totals: Array.from(
+      { length: faker.number.int({ min: 1, max: 10 }) },
+      (_, i) => i + 1,
+    ).map(() => ({
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      expenses: faker.number.int(),
+      income: faker.number.int(),
+    })),
+    countedTransactions: faker.number.int(),
     transactionCount: faker.number.int(),
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
   })),
+  unknownPayee: faker.helpers.arrayElement([
+    null,
+    { ...getListPayeesWithMentionsResponseUnknownPayeeInPeriodMock() },
+  ]),
   ...overrideResponse,
 });
 
@@ -139,9 +172,160 @@ export const getListPayeesWithMentionsResponseMock200 = (
   ).map(() => ({
     id: faker.string.uuid(),
     name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    totals: Array.from(
+      { length: faker.number.int({ min: 1, max: 10 }) },
+      (_, i) => i + 1,
+    ).map(() => ({
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      expenses: faker.number.int(),
+      income: faker.number.int(),
+    })),
+    countedTransactions: faker.number.int(),
     transactionCount: faker.number.int(),
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
+  })),
+  unknownPayee: faker.helpers.arrayElement([
+    null,
+    { ...getListPayeesWithMentionsResponseUnknownPayeeInPeriodMock() },
+  ]),
+  ...overrideResponse,
+});
+
+export const getListPayeesWithMentionsResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getListMoreUnknownPayeeTransactionsResponseMock = (
+  overrideResponse: Partial<
+    Extract<ListMoreUnknownPayeeTransactionsResponse, object>
+  > = {},
+): ListMoreUnknownPayeeTransactionsResponse => ({
+  transactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    recurringTransactionId: faker.helpers.arrayElement([
+      faker.string.uuid(),
+      null,
+    ]),
+  })),
+  more: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getListMoreUnknownPayeeTransactionsResponseMock200 = (
+  overrideResponse: Partial<
+    Extract<ListMoreUnknownPayeeTransactionsResponse, object>
+  > = {},
+): ListMoreUnknownPayeeTransactionsResponse => ({
+  transactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    recurringTransactionId: faker.helpers.arrayElement([
+      faker.string.uuid(),
+      null,
+    ]),
+  })),
+  more: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getListMoreUnknownPayeeTransactionsResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
   })),
   ...overrideResponse,
 });
@@ -213,6 +397,218 @@ export const getListMorePayeeTransactionsResponseMock200 = (
 });
 
 export const getListMorePayeeTransactionsResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getGetUnknownPayeeOverviewResponseMock = (
+  overrideResponse: Partial<
+    Extract<GetUnknownPayeeOverviewResponse, object>
+  > = {},
+): GetUnknownPayeeOverviewResponse => ({
+  exists: faker.datatype.boolean(),
+  totals: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    expenses: faker.number.int(),
+    income: faker.number.int(),
+  })),
+  recurringTransactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    amount: faker.number.int(),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    intervalCount: faker.number.int(),
+    intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
+    nextDate: faker.date.past().toISOString().slice(0, 10),
+    endDate: faker.helpers.arrayElement([
+      faker.date.past().toISOString().slice(0, 10),
+      null,
+    ]),
+    isEnded: faker.datatype.boolean(),
+  })),
+  upcoming: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    recurringTransactionId: faker.helpers.arrayElement([
+      faker.string.uuid(),
+      null,
+    ]),
+  })),
+  moreUpcoming: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  transactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    recurringTransactionId: faker.helpers.arrayElement([
+      faker.string.uuid(),
+      null,
+    ]),
+  })),
+  moreTransactions: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getGetUnknownPayeeOverviewResponseMock200 = (
+  overrideResponse: Partial<
+    Extract<GetUnknownPayeeOverviewResponse, object>
+  > = {},
+): GetUnknownPayeeOverviewResponse => ({
+  exists: faker.datatype.boolean(),
+  totals: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    expenses: faker.number.int(),
+    income: faker.number.int(),
+  })),
+  recurringTransactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    amount: faker.number.int(),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    intervalCount: faker.number.int(),
+    intervalUnit: faker.helpers.arrayElement(Object.values(IntervalUnit)),
+    nextDate: faker.date.past().toISOString().slice(0, 10),
+    endDate: faker.helpers.arrayElement([
+      faker.date.past().toISOString().slice(0, 10),
+      null,
+    ]),
+    isEnded: faker.datatype.boolean(),
+  })),
+  upcoming: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    recurringTransactionId: faker.helpers.arrayElement([
+      faker.string.uuid(),
+      null,
+    ]),
+  })),
+  moreUpcoming: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  transactions: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    id: faker.string.uuid(),
+    date: faker.date.past().toISOString().slice(0, 10),
+    amount: faker.number.int(),
+    title: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    account: {
+      id: faker.string.uuid(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    },
+    recurringTransactionId: faker.helpers.arrayElement([
+      faker.string.uuid(),
+      null,
+    ]),
+  })),
+  moreTransactions: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getGetUnknownPayeeOverviewResponseMock400 = (
   overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
 ): InvalidInputProblem => ({
   type: faker.helpers.arrayElement([
@@ -419,6 +815,42 @@ export const getGetPayeeOverviewResponseMock200 = (
     faker.string.alpha({ length: { min: 10, max: 20 } }),
     null,
   ]),
+  ...overrideResponse,
+});
+
+export const getGetPayeeOverviewResponseMock400 = (
+  overrideResponse: Partial<Extract<InvalidInputProblem, object>> = {},
+): InvalidInputProblem => ({
+  type: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  title: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  status: faker.helpers.arrayElement([
+    null,
+    faker.number.int(),
+    faker.helpers.fromRegExp('^-?(?:0|[1-9]\\d*)$'),
+  ]),
+  detail: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  instance: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  errors: Array.from(
+    { length: faker.number.int({ min: 1, max: 10 }) },
+    (_, i) => i + 1,
+  ).map(() => ({
+    pointer: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    code: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    params: {},
+    detail: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
   ...overrideResponse,
 });
 
@@ -900,6 +1332,33 @@ export const getListPayeesWithMentionsMockHandler200 = (
   );
 };
 
+export const getListPayeesWithMentionsMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/with-mentions',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListPayeesWithMentionsResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
 export const getListPayeesWithMentionsMockHandler401 = (
   overrideResponse?:
     | void
@@ -927,6 +1386,123 @@ export const getListPayeesWithMentionsMockHandler404 = (
 ) => {
   return http.get(
     '*/api/payees/with-mentions',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
+export const getListMoreUnknownPayeeTransactionsMockHandler = (
+  overrideResponse?:
+    | ListMoreUnknownPayeeTransactionsResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) =>
+        | Promise<ListMoreUnknownPayeeTransactionsResponse>
+        | ListMoreUnknownPayeeTransactionsResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/transactions/more',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListMoreUnknownPayeeTransactionsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListMoreUnknownPayeeTransactionsMockHandler200 = (
+  overrideResponse?:
+    | ListMoreUnknownPayeeTransactionsResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) =>
+        | Promise<ListMoreUnknownPayeeTransactionsResponse>
+        | ListMoreUnknownPayeeTransactionsResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/transactions/more',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListMoreUnknownPayeeTransactionsResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getListMoreUnknownPayeeTransactionsMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/transactions/more',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getListMoreUnknownPayeeTransactionsResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
+export const getListMoreUnknownPayeeTransactionsMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/transactions/more',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getListMoreUnknownPayeeTransactionsMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/transactions/more',
     async (info: Parameters<HttpResponseResolver>[0]) => {
       if (typeof overrideResponse === 'function') {
         await overrideResponse(info);
@@ -1059,6 +1635,123 @@ export const getListMorePayeeTransactionsMockHandler404 = (
   );
 };
 
+export const getGetUnknownPayeeOverviewMockHandler = (
+  overrideResponse?:
+    | GetUnknownPayeeOverviewResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) =>
+        | Promise<GetUnknownPayeeOverviewResponse>
+        | GetUnknownPayeeOverviewResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/overview',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetUnknownPayeeOverviewResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetUnknownPayeeOverviewMockHandler200 = (
+  overrideResponse?:
+    | GetUnknownPayeeOverviewResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) =>
+        | Promise<GetUnknownPayeeOverviewResponse>
+        | GetUnknownPayeeOverviewResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/overview',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetUnknownPayeeOverviewResponseMock200(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetUnknownPayeeOverviewMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/overview',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetUnknownPayeeOverviewResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetUnknownPayeeOverviewMockHandler401 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/overview',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 401 });
+    },
+    options,
+  );
+};
+
+export const getGetUnknownPayeeOverviewMockHandler404 = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/payees/unknown/overview',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 404 });
+    },
+    options,
+  );
+};
+
 export const getGetPayeeOverviewMockHandler = (
   overrideResponse?:
     | GetPayeeOverviewResponse
@@ -1101,6 +1794,33 @@ export const getGetPayeeOverviewMockHandler200 = (
             : overrideResponse
           : getGetPayeeOverviewResponseMock200(),
         { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetPayeeOverviewMockHandler400 = (
+  overrideResponse?:
+    | InvalidInputProblem
+    | ((
+        info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0],
+      ) => Promise<InvalidInputProblem> | InvalidInputProblem),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ payeeId: string }>(
+    '*/api/payees/:payeeId/overview',
+    async (info: Parameters<HttpResponseResolver<{ payeeId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetPayeeOverviewResponseMock400(),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
       );
     },
     options,
@@ -1153,6 +1873,8 @@ export const getPayeesMock = () => [
   getGetPayeeMockHandler(),
   getMergePayeesMockHandler(),
   getListPayeesWithMentionsMockHandler(),
+  getListMoreUnknownPayeeTransactionsMockHandler(),
   getListMorePayeeTransactionsMockHandler(),
+  getGetUnknownPayeeOverviewMockHandler(),
   getGetPayeeOverviewMockHandler(),
 ];

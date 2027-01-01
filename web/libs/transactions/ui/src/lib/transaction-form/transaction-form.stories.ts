@@ -540,7 +540,7 @@ const missingPayee = {
   // Loaded again after the payee was rejected.
   payees: [{ id: 'p-rewe', name: 'Rewe' }],
   transaction: groceries,
-  errors: [{ reason: 'unknownPayee' as const, payeeId: 'p-corner-shop' }],
+  errors: [{ reason: 'payeeGone' as const, payeeId: 'p-corner-shop' }],
 };
 
 /** The message is at the field, and saving again adds the payee as a new one. */

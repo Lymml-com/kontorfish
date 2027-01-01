@@ -1,29 +1,65 @@
 <section aria-labelledby="payee-name">
-  <h2 id="payee-name">{{ payee().name }}</h2>
-  <a [routerLink]="['/payees', payee().id, 'edit']">{{ t('editPayee') }}</a>
+  <h2 id="payee-name">{{ payee().name ?? shared('unknownPayee') }}</h2>
+  @if (payee().id; as id) {
+    <a [routerLink]="['/payees', id, 'edit']" queryParamsHandling="preserve">{{
+      t('editPayee')
+    }}</a>
+  }
 
-  @for (total of totals(); track total.currency) {
-    <dl class="totals">
-      <div>
-        <dt>{{ t('expenses') }}</dt>
-        <dd>{{ total.expenses }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('income') }}</dt>
-        <dd>{{ total.income }}</dd>
-      </div>
-      @if (total.difference) {
+  <ng-content select="kf-period-field" />
+
+  @if (totals(); as totals) {
+    @for (total of totals; track total.currency) {
+      <dl class="totals">
         <div>
-          <dt>{{ t('difference') }}</dt>
-          <dd>{{ total.difference }}</dd>
+          <dt>{{ t('expenses') }}</dt>
+          <dd>{{ total.expenses }}</dd>
         </div>
+        <div>
+          <dt>{{ t('income') }}</dt>
+          <dd>{{ total.income }}</dd>
+        </div>
+        @if (total.difference) {
+          <div>
+            <dt>{{ t('difference') }}</dt>
+            <dd>{{ total.difference }}</dd>
+          </div>
+        }
+      </dl>
+    } @empty {
+      @if (payee().exists === false) {
+        <p>{{ t('unknownPayee.nothingWithoutPayee') }}</p>
+      } @else if (allTime()) {
+        <p>
+          {{
+            t(isUnknown() ? 'unknownPayee.nothingCounted' : 'nothingCounted')
+          }}
+        </p>
+      } @else {
+        <p>
+          {{
+            t(isUnknown() ? 'unknownPayee.nothingInPeriod' : 'nothingInPeriod')
+          }}
+        </p>
+        <button type="button" (click)="showAllTime.emit()">
+          {{ t('showAllTime') }}
+        </button>
       }
-    </dl>
-  } @empty {
-    <p>{{ t('nothingCounted') }}</p>
+    }
+  } @else if (failed()) {
+    <p class="error" role="alert">
+      {{ t(isUnknown() ? 'unknownPayee.loadFailed' : 'payeeLoadFailed') }}
+    </p>
+    <button type="button" (click)="retry.emit()">
+      {{ shared('tryAgain') }}
+    </button>
+  } @else {
+    <p role="status">{{ shared('loading') }}</p>
   }
   <ng-content />
   <p>
-    <a routerLink="/payees">{{ t('goToPayees') }}</a>
+    <a routerLink="/payees" queryParamsHandling="preserve">{{
+      t('goToPayees')
+    }}</a>
   </p>
 </section>

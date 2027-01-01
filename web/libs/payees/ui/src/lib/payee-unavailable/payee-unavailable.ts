@@ -16,7 +16,9 @@ import { payeesTranslations } from '../translations/payees.translations';
     @if (status() === 'missing') {
       <h2>{{ t('payeeNotFound') }}</h2>
       <p>{{ t('payeeMissing') }}</p>
-      <a routerLink="/payees">{{ t('goToPayees') }}</a>
+      <a routerLink="/payees" queryParamsHandling="preserve">{{
+        t('goToPayees')
+      }}</a>
     } @else {
       <h2>{{ page() === 'edit' ? t('editPayee') : shared('payee') }}</h2>
       @if (status() === 'failed') {

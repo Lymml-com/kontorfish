@@ -5,8 +5,10 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { PayeeWithMentions } from './payeeWithMentions';
+import type { UnknownPayeeInPeriod } from './unknownPayeeInPeriod';
 
 export interface ListPayeesWithMentionsResponse {
-  /** All payees of the Workspace, in no particular order. */
+  /** All payees of the Workspace, whatever the period, in no particular order. */
   payees: PayeeWithMentions[];
+  unknownPayee: null | UnknownPayeeInPeriod;
 }

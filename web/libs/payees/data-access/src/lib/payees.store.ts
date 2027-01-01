@@ -7,18 +7,23 @@ import {
   PayeesService,
   PayeeWithMentions,
   RenamePayeeRequest,
+  UnknownPayeeInPeriod,
 } from '@kontorfish/payees/api-client';
 import {
   currentValueOf,
+  defaultPeriod,
   EditError,
   editErrorsOf,
+  injectPeriodDays,
   injectRenderedAddress,
   LANGUAGE,
   LoadStatus,
   loadTimeoutMs,
   Opened,
+  Period,
   saveTimeoutMs,
   statusOf,
+  TIME_ZONE,
   toOpened,
   withSaving,
 } from '@kontorfish/shared/data-access';
@@ -31,8 +36,11 @@ import {
   withState,
 } from '@ngrx/signals';
 
-/** A payee with its version and the numbers of transactions and recurring transactions that name it. */
+/** A payee with its version, its totals in the period, and the numbers of everything that names it. */
 export type Payee = PayeeWithMentions;
+
+/** What the expenses and income without a payee come to in the period. */
+export type UnknownPayee = UnknownPayeeInPeriod;
 
 /** The payee whose page is open. */
 export type OpenedPayee = GetPayeeResponse;
@@ -49,11 +57,16 @@ export interface PayeeMergeOffer {
   kept: Payee;
 }
 
+/** The open list, with the period that the User has chosen on its page, which can change meanwhile. */
+interface ShownList {
+  period?: () => Period;
+}
+
 /** The payees of the User's Workspace: the list, and the page for each one. */
 export const PayeesStore = signalStore(
   withState({
     // A new object is a new request. Unlike `reload()`, that drops the old value and an answer still to come.
-    _listParams: undefined as ListPayeesWithMentionsParams | undefined,
+    _shownList: undefined as ShownList | undefined,
     _openedParams: undefined as Opened | undefined,
     /** What the errors of the last attempt to save are about. */
     _attempt: 'rename' as 'rename' | 'merge',
@@ -62,8 +75,20 @@ export const PayeesStore = signalStore(
       | { payee: VersionOfPayee; kept: { id: string; name?: string } }
       | undefined,
   }),
-  withProps(({ _listParams, _openedParams }) => {
+  withProps(({ _shownList, _openedParams }) => {
     const atRenderedAddress = injectRenderedAddress();
+    const timeZone = inject(TIME_ZONE);
+    const days = injectPeriodDays(
+      () => _shownList()?.period?.() ?? defaultPeriod,
+    );
+    const listParams = computed(
+      (): ListPayeesWithMentionsParams | undefined => {
+        const shown = _shownList();
+        if (!shown) return undefined;
+        // The time zone decides which day is today, so the totals are loaded again when it changes.
+        return shown.period ? { timeZone: timeZone(), ...days() } : {};
+      },
+    );
     const options = {
       request: (request: Parameters<typeof atRenderedAddress>[0]) => ({
         ...atRenderedAddress(request),
@@ -73,7 +98,9 @@ export const PayeesStore = signalStore(
     return {
       _api: inject(PayeesService),
       _byName: new Intl.Collator(inject(LANGUAGE)).compare,
-      _list: listPayeesWithMentionsResource(_listParams, options),
+      /** The days that the chosen period covers. */
+      days,
+      _list: listPayeesWithMentionsResource(listParams, options),
       _payee: getPayeeResource(
         computed(() => _openedParams()?.id),
         {
@@ -98,20 +125,29 @@ export const PayeesStore = signalStore(
         _byName(a.name, b.name),
       ),
     ),
+    /** Apart from the payees, because nothing can be merged into it, or `null` if nothing lacks a payee. */
+    unknownPayee: computed(
+      (): UnknownPayee | null => currentValueOf(_list)?.unknownPayee ?? null,
+    ),
     openedStatus: computed(() => statusOf(_payee)),
     /** The payee whose page is open, and never an earlier state of it. */
     opened: computed((): OpenedPayee | undefined => currentValueOf(_payee)),
   })),
   withMethods((store) => {
-    const load = () => patchState(store, { _listParams: {} });
+    const show = (_shownList: ShownList | undefined) =>
+      patchState(store, { _shownList });
     return {
-      /** Loads the list for its page, without showing an earlier one. */
-      load,
+      /**
+       * Loads the list for its page, without showing an earlier one. Without a period, nobody sees the totals, and they
+       * cover all time.
+       */
+      load: (period?: () => Period) => show({ period }),
       /** For leaving the list's page: forgets the list, which may be another User's by the next visit. */
-      unload: () => patchState(store, { _listParams: undefined }),
+      unload: () => show(undefined),
       /** For a list that was opened before a save was finished. */
       _loadIfShown: () => {
-        if (store._listParams()) load();
+        const shown = store._shownList();
+        if (shown) show({ ...shown });
       },
     };
   }),

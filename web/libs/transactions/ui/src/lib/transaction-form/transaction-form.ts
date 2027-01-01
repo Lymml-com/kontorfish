@@ -25,7 +25,7 @@ import {
   injectInputErrorMessage,
   injectTranslate,
   InputErrorView,
-  isUnknownPayee,
+  isGonePayee,
   MoneyFormat,
   OtherAccountView,
   ParsedUnsigned,
@@ -34,7 +34,7 @@ import {
   PayeeValue,
   PayeeView,
   sharedTranslations,
-  UnknownPayeeView,
+  GonePayeeView,
 } from '@kontorfish/shared/ui';
 import { transactionsTranslations } from '../translations/transactions.translations';
 
@@ -84,7 +84,7 @@ export type TransactionFormError =
   /** It is dated before the starting balance. `start` is that day, such as `2026-12-01`. */
   | BeforeStartView
   | DeletesOtherSideView
-  | UnknownPayeeView
+  | GonePayeeView
   | ({ reason: 'invalidInput' } & InputErrorView);
 
 export interface BeforeStartView {
@@ -213,7 +213,7 @@ export class TransactionForm {
     distinctMessages(
       this.errors()
         .filter((error) => !isWarning(error))
-        .filter((error) => !isUnknownPayee(error)),
+        .filter((error) => !isGonePayee(error)),
       (error) => this.message(error),
     ),
   );
@@ -326,7 +326,7 @@ export class TransactionForm {
   }
 
   private message(
-    error: Exclude<TransactionFormError, WarningView | UnknownPayeeView>,
+    error: Exclude<TransactionFormError, WarningView | GonePayeeView>,
   ): string {
     if (error.reason === 'maybeSaved' && this.transaction()) {
       return this.shared('changesMaybeSaved');

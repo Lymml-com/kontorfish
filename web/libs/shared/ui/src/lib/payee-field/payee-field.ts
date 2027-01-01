@@ -55,16 +55,14 @@ export interface PayeeValue {
 }
 
 /** The payee that was sent by its ID doesn't exist any more. */
-export interface UnknownPayeeView {
-  reason: 'unknownPayee';
+export interface GonePayeeView {
+  reason: 'payeeGone';
   payeeId: string;
 }
 
 /** Whether a form leaves an error to its payee field. */
-export function isUnknownPayee(error: {
-  reason: string;
-}): error is UnknownPayeeView {
-  return error.reason === 'unknownPayee';
+export function isGonePayee(error: { reason: string }): error is GonePayeeView {
+  return error.reason === 'payeeGone';
 }
 
 /**
@@ -89,9 +87,7 @@ export class PayeeField {
    */
   readonly payees = input<readonly PayeeView[] | null>(null);
   /** The form's errors. The field shows only that its payee is gone, until the User enters another one. */
-  readonly errors = input<readonly (UnknownPayeeView | { reason: string })[]>(
-    [],
-  );
+  readonly errors = input<readonly (GonePayeeView | { reason: string })[]>([]);
 
   /** The Account of a saved transfer's other side, which it starts with. It has to be among the `accounts`. */
   readonly saved = input<OtherAccountView | null>(null);
@@ -106,7 +102,7 @@ export class PayeeField {
     payeeId?: string;
   } | null>(null);
   protected readonly showsError = linkedSignal(() =>
-    this.errors().some(isUnknownPayee),
+    this.errors().some(isGonePayee),
   );
   /** The IDs that the API has rejected, which are never used again. */
   private readonly goneIds = signal<ReadonlySet<string>>(new Set());
@@ -228,7 +224,7 @@ export class PayeeField {
     // The errors are cleared before the form is saved again.
     effect(() => {
       const ids = this.errors()
-        .filter(isUnknownPayee)
+        .filter(isGonePayee)
         .map(({ payeeId }) => payeeId);
       if (ids.length > 0) {
         this.goneIds.update((gone) => new Set([...gone, ...ids]));

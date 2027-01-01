@@ -36,5 +36,7 @@
   >
     {{ shared('save') }}
   </button>
-  <a routerLink="/payees">{{ shared('cancel') }}</a>
+  <a routerLink="/payees" queryParamsHandling="preserve">{{
+    shared('cancel')
+  }}</a>
 </form>

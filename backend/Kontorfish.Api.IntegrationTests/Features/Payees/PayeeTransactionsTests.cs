@@ -49,6 +49,38 @@ public sealed class PayeeTransactionsTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Further_parts_up_to_today_stay_within_the_period()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var wallet = await TransactionsApi.CreateAccountAsync(browser, ct);
+            var today = TransactionsApi.Today;
+            await RecordAsync(browser, wallet, "Before the period", today.AddDays(-2), ct);
+            await RecordAsync(browser, wallet, "First day", today.AddDays(-1), ct);
+            for (var i = 0; i < PartSize; i++)
+            {
+                await RecordAsync(browser, wallet, "Today", today, ct);
+            }
+
+            var id = await PayeesApi.FindIdAsync(browser, "Rewe", ct);
+            var period = $"&from={today.AddDays(-1):yyyy-MM-dd}&to={today:yyyy-MM-dd}";
+            var overview = await browser.GetFromJsonAsync<JsonElement>(
+                new Uri($"/api/payees/{id}/overview?timeZone=UTC{period}", UriKind.Relative), ct);
+            var after = overview.GetProperty("moreTransactions").GetString()!;
+
+            using var response = await GetMoreAsync(browser, id, after, ct, period);
+            var next = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            using var backwards = await GetMoreAsync(browser, id, after, ct, "&from=2026-12-02&to=2026-12-01");
+
+            Assert.Equal(["First day"], Shown(next.GetProperty("transactions")).Select(transaction => transaction.Title));
+            Assert.Equal(JsonValueKind.Null, next.GetProperty("more").ValueKind);
+            Assert.Equal(["#/to period.endBeforeStart {}"], await InputErrors.ReadAsync(backwards, ct));
+        }
+    }
+
+    [Fact]
     public async Task A_part_of_another_Users_payee_is_not_found_and_an_unknown_position_is_rejected()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -75,9 +107,10 @@ public sealed class PayeeTransactionsTests(SharedApp sharedApp)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
-    private static Task<HttpResponseMessage> GetMoreAsync(HttpClient browser, Guid payee, string after, CancellationToken ct) =>
+    private static Task<HttpResponseMessage> GetMoreAsync(
+        HttpClient browser, Guid payee, string after, CancellationToken ct, string period = "") =>
         browser.GetAsync(
-            new Uri($"/api/payees/{payee}/transactions/more?after={Uri.EscapeDataString(after)}", UriKind.Relative), ct);
+            new Uri($"/api/payees/{payee}/transactions/more?after={Uri.EscapeDataString(after)}{period}", UriKind.Relative), ct);
 
     private static List<(string? Title, string? Account, Guid AccountId)> Shown(JsonElement transactions) =>
     [

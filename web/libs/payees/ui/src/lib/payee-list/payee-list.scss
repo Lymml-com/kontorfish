@@ -9,6 +9,10 @@
   box-sizing: border-box;
 }
 
+.scroller {
+  overflow-x: auto;
+}
+
 .payees th,
 .payees td {
   padding-block: 0.25rem;
@@ -18,17 +22,35 @@
 }
 
 .payees tbody th {
+  min-inline-size: 8rem;
   font-weight: normal;
-}
-
-.payees th {
   overflow-wrap: anywhere;
 }
 
-.payees .payees__count {
+.payees .payees__number {
   text-align: end;
-  overflow-wrap: normal;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.payees button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.payees button:hover {
+  text-decoration: underline;
+}
+
+/* As wide without the arrow, so that the columns don't move. */
+.payees__order {
+  display: inline-block;
+  inline-size: 1em;
 }
 
 [role='alert'] {

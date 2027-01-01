@@ -19,8 +19,12 @@ import type {
   GetPayeeOverviewParams,
   GetPayeeOverviewResponse,
   GetPayeeResponse,
+  GetUnknownPayeeOverviewParams,
+  GetUnknownPayeeOverviewResponse,
   ListMorePayeeTransactionsParams,
   ListMorePayeeTransactionsResponse,
+  ListMoreUnknownPayeeTransactionsParams,
+  ListMoreUnknownPayeeTransactionsResponse,
   ListPayeesWithMentionsParams,
   ListPayeesWithMentionsResponse,
   MergePayeesRequest,
@@ -195,6 +199,23 @@ export class PayeesService {
       params: filteredParams,
     });
   }
+  listMoreUnknownPayeeTransactions<
+    TData = ListMoreUnknownPayeeTransactionsResponse,
+  >(
+    params?: ListMoreUnknownPayeeTransactionsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
+    return this.http.get<TData>(`/api/payees/unknown/transactions/more`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
   listMorePayeeTransactions<TData = ListMorePayeeTransactionsResponse>(
     payeeId: string,
     params?: ListMorePayeeTransactionsParams,
@@ -206,6 +227,21 @@ export class PayeesService {
     );
 
     return this.http.get<TData>(`/api/payees/${payeeId}/transactions/more`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  getUnknownPayeeOverview<TData = GetUnknownPayeeOverviewResponse>(
+    params?: GetUnknownPayeeOverviewParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData> {
+    const filteredParams = filterParams(
+      { ...params, ...paramsToObject(options?.params) },
+      new Set<string>([]),
+    );
+
+    return this.http.get<TData>(`/api/payees/unknown/overview`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
@@ -234,7 +270,11 @@ export type GetPayeeClientResult = NonNullable<GetPayeeResponse>;
 export type MergePayeesClientResult = NonNullable<void>;
 export type ListPayeesWithMentionsClientResult =
   NonNullable<ListPayeesWithMentionsResponse>;
+export type ListMoreUnknownPayeeTransactionsClientResult =
+  NonNullable<ListMoreUnknownPayeeTransactionsResponse>;
 export type ListMorePayeeTransactionsClientResult =
   NonNullable<ListMorePayeeTransactionsResponse>;
+export type GetUnknownPayeeOverviewClientResult =
+  NonNullable<GetUnknownPayeeOverviewResponse>;
 export type GetPayeeOverviewClientResult =
   NonNullable<GetPayeeOverviewResponse>;

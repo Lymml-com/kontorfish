@@ -3,15 +3,17 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LANGUAGE } from '@kontorfish/shared/data-access';
+import { LANGUAGE, Period, TIME_ZONE } from '@kontorfish/shared/data-access';
 import { PayeesStore } from './payees.store';
 
 const listUrl = `${document.location.origin}/api/payees/with-mentions`;
 const payee = (name: string) => ({
   id: name,
   name,
+  totals: [{ currency: 'EUR', expenses: 1290, income: 0 }],
+  countedTransactions: 1,
   transactionCount: 2,
   recurringTransactionCount: 1,
   version: 3,
@@ -21,11 +23,13 @@ describe('PayeesStore', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
 
   function setup() {
+    const timeZone = signal('UTC');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: LANGUAGE, useValue: 'de' },
+        { provide: TIME_ZONE, useValue: timeZone },
         PayeesStore,
       ],
     });
@@ -36,10 +40,13 @@ describe('PayeesStore', () => {
       http.expectOne({ method: 'GET', url: listUrl }).flush({ payees });
       await stable();
     };
-    return { store, http, answerList };
+    return { store, http, answerList, timeZone };
   }
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(HttpTestingController).verify();
+  });
 
   it('loads the list each time, without the one before', async () => {
     const { store, answerList } = setup();
@@ -57,6 +64,79 @@ describe('PayeesStore', () => {
     expect(store.status()).toBe('loaded');
   });
 
+  describe('with a period', () => {
+    function setupWithPeriod() {
+      vi.useFakeTimers({
+        now: new Date('2027-01-01T12:00Z'),
+        toFake: ['Date'],
+      });
+      const context = setup();
+      const { store, http } = context;
+      const period = signal<Period>('thisMonth');
+      store.load(period);
+      /** Answers the only request, and returns the parameters that it had. */
+      const answer = async (payees: unknown[] = [payee('Rewe')]) => {
+        TestBed.tick();
+        expect(store.status()).toBe('loading');
+        expect(store.payees()).toEqual([]);
+        const sent = http.expectOne(({ url }) => url === listUrl);
+        sent.flush({ payees });
+        await stable();
+        const { params } = sent.request;
+        return Object.fromEntries(
+          params.keys().map((key) => [key, params.get(key)]),
+        );
+      };
+      return { ...context, period, answer };
+    }
+
+    it('asks for its days, and again when the User chooses another one', async () => {
+      const { store, period, answer } = setupWithPeriod();
+      expect(store.days()).toEqual({ from: '2027-01-01', to: '2027-01-31' });
+      expect(await answer()).toEqual({
+        timeZone: 'UTC',
+        from: '2027-01-01',
+        to: '2027-01-31',
+      });
+      expect(store.payees()).toEqual([payee('Rewe')]);
+
+      period.set('previousMonth');
+      expect(await answer()).toEqual({
+        timeZone: 'UTC',
+        from: '2026-12-01',
+        to: '2026-12-31',
+      });
+
+      period.set('allTime');
+      expect(await answer()).toEqual({ timeZone: 'UTC' });
+    });
+
+    it('asks again when another time zone applies, even if the days stay the same', async () => {
+      const { timeZone, answer } = setupWithPeriod();
+      await answer();
+
+      timeZone.set('Europe/Berlin');
+
+      expect(await answer()).toMatchObject({
+        timeZone: 'Europe/Berlin',
+        from: '2027-01-01',
+      });
+    });
+
+    it('keeps it when a save that was still running loads the list again', async () => {
+      const { store, http, answer } = setupWithPeriod();
+      await answer();
+
+      const renamed = store.rename('p', { name: 'Rewe', version: 7 });
+      http
+        .expectOne('/api/payees/p')
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await renamed;
+
+      expect(await answer()).toMatchObject({ from: '2027-01-01' });
+    });
+  });
+
   it("sorts the payees by name in the User's language", async () => {
     const { store, answerList } = setup();
     store.load();
@@ -72,6 +152,28 @@ describe('PayeesStore', () => {
       'rewe Markt',
       'Zoo',
     ]);
+  });
+
+  it('has the unknown payee apart from the payees, and nothing if all have one', async () => {
+    const { store, http } = setup();
+    const answer = async (unknownPayee: object | null) => {
+      TestBed.tick();
+      http.expectOne(listUrl).flush({ payees: [payee('Rewe')], unknownPayee });
+      await stable();
+    };
+    const unknownPayee = {
+      totals: [{ currency: 'EUR', expenses: 700, income: 50 }],
+      countedTransactions: 2,
+    };
+    store.load();
+    await answer(unknownPayee);
+    expect(store.unknownPayee()).toEqual(unknownPayee);
+    expect(store.payees()).toEqual([payee('Rewe')]);
+
+    store.load();
+    expect(store.unknownPayee()).toBeNull();
+    await answer(null);
+    expect(store.unknownPayee()).toBeNull();
   });
 
   it.each([404, 500])(

@@ -82,6 +82,40 @@ public sealed class PayeeTransactionsInPartsTests : IDisposable
         Assert.Equal(["Wallet", "Checking"], third.Transactions.Take(2).Select(transaction => transaction.Account.Name));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task Further_parts_stay_within_the_period_up_to_today_but_not_after_it(int direction)
+    {
+        var payee = await _db.AddPayeeAsync(Alice, "Rewe");
+        var wallet = AddAccount(payee, "Wallet", "EUR");
+        for (var i = 1; i <= 70; i++)
+        {
+            Add(wallet, payee, $"{i}", Today.AddDays(direction * i), -1);
+        }
+
+        await SaveAsync();
+        var period = new Period(Today.AddDays(-60), Today.AddDays(-2));
+
+        var overview = (await ReadAsync(Alice, payee.Id, period))!;
+        var more = await MoreAsync(payee.Id, direction < 0 ? overview.MoreTransactions : overview.MoreUpcoming, period);
+
+        Assert.Equal(direction < 0 ? ("52", "60") : ("51", "70"), (more.Transactions[0].Title, more.Transactions[^1].Title));
+        Assert.Null(more.More);
+    }
+
+    [Fact]
+    public async Task Rejects_a_further_part_of_a_period_that_ends_before_it_starts()
+    {
+        var payee = await _db.AddPayeeAsync(Alice, "Rewe");
+
+        var answer = await HandleMoreAsync(payee.Id, "nonsense", new Period(Today, Today.AddDays(-1)));
+
+        Assert.Equal(
+            ["after.invalid", "period.endBeforeStart"],
+            Assert.IsType<InvalidInput>(answer.Result).Errors.Select(error => error.Code));
+    }
+
     [Fact]
     public async Task Another_Users_payee_is_not_found_whatever_the_position()
     {
@@ -105,15 +139,16 @@ public sealed class PayeeTransactionsInPartsTests : IDisposable
     public async Task Rejects_a_position_that_no_list_returned() =>
         Assert.IsType<InvalidInput>((await HandleMoreAsync((await _db.AddPayeeAsync(Alice, "Rewe")).Id, "nonsense")).Result);
 
-    private Task<GetPayeeOverviewResponse?> ReadAsync(Guid userId, Guid payeeId) =>
-        new GetPayeeOverviewHandler(_db, new FakeTimeProvider(new DateTimeOffset(Today, new TimeOnly(12, 0), TimeSpan.Zero)))
-            .HandleAsync(userId, payeeId, "UTC", TestContext.Current.CancellationToken);
+    private async Task<GetPayeeOverviewResponse?> ReadAsync(Guid userId, Guid payeeId, Period period = default) =>
+        ((await new GetPayeeOverviewHandler(_db, new FakeTimeProvider(new DateTimeOffset(Today, new TimeOnly(12, 0), TimeSpan.Zero)))
+            .HandleAsync(userId, payeeId, "UTC", period, TestContext.Current.CancellationToken)).Result as Ok<GetPayeeOverviewResponse>)?.Value;
 
-    private Task<Results<Ok<ListMorePayeeTransactionsResponse>, NotFound, InvalidInput>> HandleMoreAsync(Guid payeeId, string? after) =>
-        new ListMorePayeeTransactionsHandler(_db).HandleAsync(Alice, payeeId, after, TestContext.Current.CancellationToken);
+    private Task<Results<Ok<ListMorePayeeTransactionsResponse>, NotFound, InvalidInput>> HandleMoreAsync(
+        Guid payeeId, string? after, Period period = default) =>
+        new ListMorePayeeTransactionsHandler(_db).HandleAsync(Alice, payeeId, after, period, TestContext.Current.CancellationToken);
 
-    private async Task<ListMorePayeeTransactionsResponse> MoreAsync(Guid payeeId, string? after) =>
-        Assert.IsType<Ok<ListMorePayeeTransactionsResponse>>((await HandleMoreAsync(payeeId, after)).Result).Value!;
+    private async Task<ListMorePayeeTransactionsResponse> MoreAsync(Guid payeeId, string? after, Period period = default) =>
+        Assert.IsType<Ok<ListMorePayeeTransactionsResponse>>((await HandleMoreAsync(payeeId, after, period)).Result).Value!;
 
     private Account AddAccount(Payee payee, string name, string currency) =>
         _db.Accounts.Add(new Account { WorkspaceId = payee.WorkspaceId, Name = name, Type = AccountType.Checking, Currency = currency }).Entity;

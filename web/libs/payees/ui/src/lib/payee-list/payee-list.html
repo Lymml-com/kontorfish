@@ -1,6 +1,8 @@
 <section aria-labelledby="payees-title">
   <h2 id="payees-title">{{ shared('payees') }}</h2>
 
+  <ng-content select="kf-period-field" />
+
   @switch (status()) {
     @case ('loading') {
       <p role="status">{{ shared('loading') }}</p>
@@ -12,16 +14,18 @@
       </button>
     }
     @case ('loaded') {
-      @if (payees().length === 0) {
+      @if (rows().length === 0) {
         <p>{{ t('empty') }}</p>
       } @else {
         <div class="filter">
           <label for="payee-filter">{{ t('filter') }}</label>
+          <!-- The attribute brings back the text in a new field, after another period was loaded. -->
           <input
             #field
             id="payee-filter"
             type="search"
             autocomplete="off"
+            [attr.value]="filter()"
             (input)="filter.set(field.value)"
           />
         </div>
@@ -32,32 +36,69 @@
           }
         </p>
         @if (shown().length > 0) {
-          <table class="payees" aria-labelledby="payees-title">
-            <thead>
-              <tr>
-                <th scope="col">{{ shared('name') }}</th>
-                <th scope="col" class="payees__count">
-                  {{ shared('transactions') }}
-                </th>
-                <th scope="col" class="payees__count">
-                  {{ shared('recurringTransactions') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (payee of shown(); track payee.id) {
+          <div class="scroller">
+            <table class="payees" aria-labelledby="payees-title">
+              <thead>
                 <tr>
-                  <th scope="row">
-                    <a [routerLink]="['/payees', payee.id]">{{ payee.name }}</a>
-                  </th>
-                  <td class="payees__count">{{ payee.transactionCount }}</td>
-                  <td class="payees__count">
-                    {{ payee.recurringTransactionCount }}
-                  </td>
+                  @for (column of columns; track column) {
+                    <th
+                      scope="col"
+                      [class.payees__number]="column !== 'name'"
+                      [attr.aria-sort]="
+                        column !== order().column
+                          ? null
+                          : order().descending
+                            ? 'descending'
+                            : 'ascending'
+                      "
+                    >
+                      <button type="button" (click)="sortBy(column)">
+                        {{ heading(column) }}
+                        <span class="payees__order" aria-hidden="true">{{
+                          column !== order().column
+                            ? ''
+                            : order().descending
+                              ? '▼'
+                              : '▲'
+                        }}</span>
+                      </button>
+                    </th>
+                  }
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (payee of shown(); track payee.id) {
+                  <tr>
+                    <th scope="row">
+                      <a
+                        [routerLink]="['/payees', payee.id]"
+                        queryParamsHandling="preserve"
+                        >{{ payee.name }}</a
+                      >
+                    </th>
+                    <td class="payees__number">
+                      @for (total of payee.totals; track total.currency) {
+                        <div>{{ total.expenses }}</div>
+                      }
+                    </td>
+                    <td class="payees__number">
+                      @for (total of payee.totals; track total.currency) {
+                        <div>{{ total.income }}</div>
+                      }
+                    </td>
+                    <td class="payees__number">
+                      @for (total of payee.totals; track total.currency) {
+                        <div>{{ total.difference }}</div>
+                      }
+                    </td>
+                    <td class="payees__number">
+                      {{ payee.countedTransactions }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
       }
     }

@@ -8,4 +8,8 @@
 export type ListMorePayeeTransactionsParams = {
   /** Where the part to load starts, as the previous part of the same section returned it. */
   after?: string;
+  /** The first day of the period, included. Without it, the period has no beginning. It doesn't limit upcoming transactions. */
+  from?: string;
+  /** The last day of the period, included. Without it, the period goes on. Transactions after today never count, even if it is later. It doesn't limit upcoming transactions. */
+  to?: string;
 };
