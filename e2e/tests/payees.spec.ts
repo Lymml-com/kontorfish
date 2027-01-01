@@ -8,9 +8,15 @@ async function createAccount(page: Page, name: string): Promise<string> {
   return `/accounts/${(await response.json()).id}`;
 }
 
-async function record(page: Page, address: string, title: string, payee: string): Promise<void> {
+async function record(
+  page: Page,
+  address: string,
+  title: string,
+  payee: string,
+  date = '2026-12-01',
+): Promise<void> {
   const response = await page.request.post(`/api${address}/transactions`, {
-    data: { title, amount: -1000, date: '2026-12-01', payeeName: payee, timeZone: 'UTC' },
+    data: { title, amount: -1000, date, payeeName: payee, timeZone: 'UTC' },
   });
   expect(response.status()).toBe(201);
 }
@@ -83,4 +89,43 @@ test("a User opens a payee from an Account's page and sees what was spent there 
   await expect(transactions).toHaveCount(2);
   await expect(transactions.filter({ hasText: 'Money back' })).toContainText(/Shoes\s*€\s30\.50/);
   await expect(transactions.filter({ hasText: 'Sneakers' })).toContainText(/Shoes\s*-€\s80\.00/);
+});
+
+test("a User shifts the period on a payee's page and finds an earlier expense", async ({ page }) => {
+  const address = await createAccount(page, 'Garden');
+  // In the browser's time zone, like the page.
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  });
+  const yearBefore = String(Number(today.slice(0, 4)) - 1);
+  await record(page, address, 'Shovel', 'Garden centre', today);
+  await record(page, address, 'Apple tree', 'Garden centre', `${yearBefore}-06-15`);
+  const transaction = (title: string) => page.getByRole('link', { name: title, exact: true });
+  const period = page.getByRole('combobox', { name: 'Period' });
+
+  await page.goto('/payees');
+  await page.getByRole('link', { name: 'Garden centre', exact: true }).click();
+  await period.selectOption('This year');
+  await expect(transaction('Apple tree')).toHaveCount(0);
+  await expect(transaction('Shovel')).toBeVisible();
+
+  const back = page.getByRole('button', { name: 'Previous period' });
+  await back.click();
+  await expect(transaction('Apple tree')).toBeVisible();
+  await expect(transaction('Shovel')).toHaveCount(0);
+  await expect(back).toBeFocused();
+
+  // The address has the period, so the server renders it, too.
+  await page.reload();
+  await expect(period.getByRole('option', { selected: true })).toHaveText(yearBefore);
+  await expect(transaction('Apple tree')).toBeVisible();
+
+  await period.selectOption('Custom period');
+  await page.getByLabel('First day').fill(`${yearBefore}-06-16`);
+  await page.getByRole('button', { name: 'Show period' }).click();
+  await expect(page.getByText('There are no expenses or income with this payee in this period.')).toBeVisible();
+  await page.getByLabel('First day').fill(`${yearBefore}-06-15`);
+  await page.getByRole('button', { name: 'Show period' }).click();
+  await expect(transaction('Apple tree')).toBeVisible();
 });

@@ -49,6 +49,12 @@ export function injectTranslate<T extends Texts>({ scope }: Translations<T>) {
     transloco.translate(key, params, `${scope}/${transloco.activeLang()}`);
 }
 
+/** The language that the texts are shown in, for names that the browser knows, such as those of months. */
+export function injectTextLanguage(): () => Language {
+  const transloco = inject(TranslocoService);
+  return () => transloco.activeLang() as Language;
+}
+
 /** Like `injectTranslate`, for a key that comes from outside: returns `undefined` if there is no such text. */
 export function injectFindTranslation({ scope }: Translations) {
   const transloco = inject(TranslocoService);
