@@ -32,7 +32,7 @@ const allAutomatic: Preferences = {
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
-  // Monday, the default (ADR 0024). A literal, not `defaultFirstDayOfWeek` from `period.ts`: that module
+  // Monday, the default (ADR 0024). A literal, not imported from `period.ts`: that module
   // imports `FIRST_DAY_OF_WEEK`, which imports this one, so importing its value here would be circular.
   firstDayOfWeek: 'monday',
 };

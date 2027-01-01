@@ -26,9 +26,6 @@ export type FirstDayOfWeek =
   | 'saturday'
   | 'sunday';
 
-/** The first day of the week until a User chooses another one. */
-export const defaultFirstDayOfWeek: FirstDayOfWeek = 'monday';
-
 const weekdayNumber: Record<FirstDayOfWeek, number> = {
   sunday: 0,
   monday: 1,
@@ -280,8 +277,16 @@ function isSamePeriod(a: Period, b: Period): boolean {
   return a.kind === b.kind && a.from === b.from && a.to === b.to;
 }
 
+/** The first day of the week: the override if given, otherwise the User's choice. Resolved in an injection context. */
+function resolveFirstDayOfWeek(
+  override?: () => FirstDayOfWeek,
+): () => FirstDayOfWeek {
+  const value = inject(FIRST_DAY_OF_WEEK);
+  return override ?? (() => value);
+}
+
 /** What `kf-period-field` shows and offers on the page that calls it, which has the period in its address. */
-export function injectPagePeriod(firstDayOfWeek?: () => FirstDayOfWeek): {
+export function injectPagePeriod(): {
   period: Signal<Period>;
   /** Today in the User's time zone, the latest day that a User can enter. */
   today: Signal<string>;
@@ -290,9 +295,7 @@ export function injectPagePeriod(firstDayOfWeek?: () => FirstDayOfWeek): {
   /** Adds an entry to the browser's history, so that Back returns to the period before. */
   choose: (period: Period) => Promise<boolean>;
 } {
-  // Resolved here, while still in an injection context, not in the computed below.
-  const firstDayOfWeekValue = inject(FIRST_DAY_OF_WEEK);
-  const firstDay = firstDayOfWeek ?? (() => firstDayOfWeekValue);
+  const firstDay = resolveFirstDayOfWeek();
   const route = inject(ActivatedRoute);
   const router = inject(Router);
   const params = toSignal(route.queryParamMap, { requireSync: true });
@@ -334,9 +337,7 @@ export function injectPeriodDays(
   period: () => Period,
   firstDayOfWeek?: () => FirstDayOfWeek,
 ): Signal<PeriodDays> {
-  // Resolved here, while still in an injection context, not in the computed below.
-  const firstDayOfWeekValue = inject(FIRST_DAY_OF_WEEK);
-  const firstDay = firstDayOfWeek ?? (() => firstDayOfWeekValue);
+  const firstDay = resolveFirstDayOfWeek(firstDayOfWeek);
   const today = injectTodayFor(period);
   return computed(() => daysOf(period(), today(), firstDay()), {
     equal: (a, b) => a.from === b.from && a.to === b.to,

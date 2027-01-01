@@ -135,6 +135,41 @@ describe('week periods for every first day of the week', () => {
     },
   );
 
+  it.each<FirstDayOfWeek>([
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ])('does not change non-week periods for a %s start', (firstDayOfWeek) => {
+    const periods: [Period, string][] = [
+      ['last7Days', '2027-01-01'],
+      ['last30Days', '2027-01-01'],
+      ['last90Days', '2027-01-01'],
+      ['last90Days', '2028-03-01'],
+      ['last12Months', '2027-01-01'],
+      ['last12Months', '2028-02-29'],
+      ['today', '2027-01-01'],
+      ['yesterday', '2028-03-01'],
+      ['thisMonth', '2027-01-01'],
+      ['thisMonth', '2028-02-10'],
+      ['previousMonth', '2027-03-31'],
+      ['thisYear', '2027-01-01'],
+      ['previousYear', '2027-01-01'],
+      ['allTime', '2027-01-01'],
+      // Fixed periods don't follow today, and don't depend on the start either.
+      [{ kind: 'custom', from: '2026-12-12', to: '2026-12-20' }, '2027-01-01'],
+      [{ kind: 'month', from: '2026-12-01', to: '2026-12-31' }, '2027-01-01'],
+      [{ kind: 'year', from: '2026-01-01', to: '2026-12-31' }, '2027-01-01'],
+    ];
+    for (const [period, today] of periods) {
+      expect(daysOf(period, today, firstDayOfWeek)).toEqual(
+        daysOf(period, today, 'monday'),
+      );
+    }
+  });
+
   it('does not change other periods for a non-Monday start', () => {
     expect(daysOf('thisMonth', '2027-01-01', 'sunday')).toEqual({
       from: '2027-01-01',
