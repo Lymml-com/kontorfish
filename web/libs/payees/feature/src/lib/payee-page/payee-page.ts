@@ -37,18 +37,18 @@ import { PeriodField } from '@kontorfish/shared/ui';
       <kf-payee-overview
         [payee]="store.payee() ?? named"
         [format]="format"
-        [allTime]="period() === 'allTime'"
+        [allTime]="pagePeriod.period() === 'allTime'"
         [failed]="store.status() === 'failed'"
         (showAllTime)="showAllTime()"
         (retry)="store.retry()"
       >
         <kf-period-field
-          [period]="period()"
+          [period]="pagePeriod.period()"
           [days]="store.days()"
           [dateFormat]="dateFormat"
-          [today]="today()"
-          [neighbours]="neighbours()"
-          (chosen)="choosePeriod($event)"
+          [today]="pagePeriod.today()"
+          [neighbours]="pagePeriod.neighbours()"
+          (chosen)="pagePeriod.choose($event)"
         />
         @if (store.payee(); as payee) {
           <kf-payee-recurring-transactions
@@ -82,11 +82,7 @@ export class PayeePage {
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
   private readonly route = inject(ActivatedRoute);
-  private readonly pagePeriod = injectPagePeriod();
-  protected readonly period = this.pagePeriod.period;
-  protected readonly today = this.pagePeriod.today;
-  protected readonly neighbours = this.pagePeriod.neighbours;
-  protected readonly choosePeriod = this.pagePeriod.choose;
+  protected readonly pagePeriod = injectPagePeriod();
   private readonly periodField = viewChild(PeriodField);
 
   constructor() {
@@ -99,10 +95,13 @@ export class PayeePage {
   /** The button for it disappears, so the focus goes to the field that shows what was chosen. */
   protected showAllTime(): void {
     this.periodField()?.focus();
-    void this.choosePeriod('allTime');
+    void this.pagePeriod.choose('allTime');
   }
 
   private load(): void {
-    this.store.load(this.route.snapshot.params['payeeId'] ?? null, this.period);
+    this.store.load(
+      this.route.snapshot.params['payeeId'] ?? null,
+      this.pagePeriod.period,
+    );
   }
 }

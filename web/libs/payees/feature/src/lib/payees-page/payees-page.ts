@@ -25,12 +25,12 @@ import { PeriodField } from '@kontorfish/shared/ui';
       (retry)="load()"
     >
       <kf-period-field
-        [period]="period()"
+        [period]="pagePeriod.period()"
         [days]="store.days()"
         [dateFormat]="dateFormat"
-        [today]="today()"
-        [neighbours]="neighbours()"
-        (chosen)="choosePeriod($event)"
+        [today]="pagePeriod.today()"
+        [neighbours]="pagePeriod.neighbours()"
+        (chosen)="pagePeriod.choose($event)"
       />
     </kf-payee-list>
   `,
@@ -40,11 +40,7 @@ export class PayeesPage {
   protected readonly store = inject(PayeesStore);
   protected readonly format = inject(MONEY_FORMAT);
   protected readonly dateFormat = inject(DATE_FORMAT);
-  private readonly pagePeriod = injectPagePeriod();
-  protected readonly period = this.pagePeriod.period;
-  protected readonly today = this.pagePeriod.today;
-  protected readonly neighbours = this.pagePeriod.neighbours;
-  protected readonly choosePeriod = this.pagePeriod.choose;
+  protected readonly pagePeriod = injectPagePeriod();
 
   constructor() {
     // The store outlives this page, so each visit loads the list again.
@@ -53,6 +49,6 @@ export class PayeesPage {
   }
 
   protected load(): void {
-    this.store.load(this.period);
+    this.store.load(this.pagePeriod.period);
   }
 }

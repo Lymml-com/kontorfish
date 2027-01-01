@@ -94,7 +94,10 @@ export class EditPayeePage {
     await this.returnToList(payee.id, this.store.merge(payee, kept));
   }
 
-  /** Goes to the list, which keeps its period, once it has succeeded, unless the User has opened something else in the meantime. */
+  /**
+   * Goes to the list, which keeps its period, once it has succeeded, unless the User has opened something else in the
+   * meantime.
+   */
   private returnToList(id: string, succeeded: Promise<boolean>): Promise<void> {
     const list = this.router.createUrlTree(['/payees'], {
       queryParamsHandling: 'preserve',
