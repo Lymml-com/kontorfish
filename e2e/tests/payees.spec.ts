@@ -129,3 +129,32 @@ test("a User shifts the period on a payee's page and finds an earlier expense", 
   await page.getByRole('button', { name: 'Show period' }).click();
   await expect(transaction('Apple tree')).toBeVisible();
 });
+
+test('a User finds an expense without a payee on the page of the unknown one and adds its payee', async ({ page }) => {
+  const address = await createAccount(page, 'Market');
+  const response = await page.request.post(`/api${address}/transactions`, {
+    data: { title: 'Strawberries', amount: -1000, date: '2026-12-01', timeZone: 'UTC' },
+  });
+  expect(response.status()).toBe(201);
+
+  await page.goto(address);
+  await page.getByRole('link', { name: 'Unknown payee' }).click();
+  await expect(page).toHaveURL('/payees/unknown');
+  await expect(page.getByRole('heading', { name: 'Unknown payee' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit payee' })).toHaveCount(0);
+  const strawberries = page.getByRole('link', { name: 'Strawberries', exact: true });
+  // Whatever the day on which the test runs.
+  await page.getByRole('combobox', { name: 'Period' }).selectOption('All time');
+  await strawberries.click();
+
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  await dialog.getByLabel('Payee').fill('Fruit stall');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Fruit stall' })).toBeVisible();
+
+  await page.goto('/payees/unknown?period=allTime');
+  await expect(page.getByRole('term').first()).toHaveText('Expenses');
+  await expect(strawberries).toHaveCount(0);
+});
