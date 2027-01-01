@@ -97,6 +97,72 @@ public sealed class ListPayeesWithMentionsHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Adds_up_what_has_no_payee_apart_from_the_payees_and_for_each_currency_on_its_own()
+    {
+        var euros = AddAccount(Alice);
+        var dollars = AddAccount(euros.WorkspaceId, "USD");
+        AddTransaction(euros, AddPayee(euros, "Rewe"), -9_000);
+        AddTransaction(euros, payee: null, -1_000);
+        AddTransaction(euros, payee: null, -234);
+        AddTransaction(euros, payee: null, 50);
+        AddTransaction(dollars, payee: null, 70);
+
+        var list = (await ReadAsync())!;
+
+        Assert.Equal([new("EUR", 1_234, 50), new("USD", 0, 70)], list.UnknownPayee?.Totals);
+        Assert.Equal(4, list.UnknownPayee?.CountedTransactions);
+        Assert.Equal(["Rewe"], list.Payees.Select(payee => payee.Name));
+    }
+
+    [Theory]
+    [MemberData(nameof(Periods))]
+    public async Task Counts_what_has_no_payee_in_the_same_period_but_has_the_unknown_payee_whatever_the_period(
+        DateOnly? from, DateOnly? to, long expenses, int count)
+    {
+        var account = AddAccount(Alice);
+        AddTransaction(account, payee: null, -1, Today.AddDays(-10));
+        AddTransaction(account, payee: null, -10, Today.AddDays(-9));
+        AddTransaction(account, payee: null, -20, Today.AddDays(-5));
+        AddTransaction(account, payee: null, -40, Today);
+        AddTransaction(account, payee: null, -80, Today.AddDays(1));
+
+        var unknown = (await ReadAsync(period: new Period(from, to)))!.UnknownPayee;
+
+        Assert.NotNull(unknown);
+        Assert.Equal(count == 0 ? [] : [new("EUR", expenses, 0)], unknown.Totals);
+        Assert.Equal(count, unknown.CountedTransactions);
+    }
+
+    [Fact]
+    public async Task Has_the_unknown_payee_for_a_recurring_transaction_alone()
+    {
+        AddRecurringTransaction(AddAccount(Alice), payee: null);
+
+        var unknown = (await ReadAsync())!.UnknownPayee;
+
+        Assert.NotNull(unknown);
+        Assert.Empty(unknown.Totals);
+        Assert.Equal(0, unknown.CountedTransactions);
+    }
+
+    [Fact]
+    public async Task Leaves_out_the_unknown_payee_if_only_transfers_starting_balances_and_other_Workspaces_have_no_payee()
+    {
+        var wallet = AddAccount(Alice);
+        var savings = AddAccount(wallet.WorkspaceId, "EUR");
+        var others = AddAccount(Guid.NewGuid());
+        AddTransaction(wallet, payee: null, 5_000, type: TransactionType.Opening);
+        AddTransaction(wallet, payee: null, -900, otherSideId: Guid.NewGuid());
+        AddTransaction(savings, payee: null, 900, otherSideId: Guid.NewGuid());
+        AddRecurringTransaction(wallet, payee: null, otherAccount: savings);
+        AddTransaction(wallet, AddPayee(wallet, "Rewe"));
+        AddTransaction(others, payee: null);
+        AddRecurringTransaction(others, payee: null);
+
+        Assert.Null((await ReadAsync(wallet.WorkspaceId))!.UnknownPayee);
+    }
+
+    [Fact]
     public async Task Rejects_a_period_that_ends_before_it_starts_but_not_for_a_Workspace_out_of_reach()
     {
         var backwards = new Period(Today, Today.AddDays(-1));
@@ -149,30 +215,42 @@ public sealed class ListPayeesWithMentionsHandlerTests : IDisposable
     private Payee AddPayee(Account account, string name) =>
         _db.Payees.Add(new Payee { WorkspaceId = account.WorkspaceId, Name = name }).Entity;
 
-    private void AddTransaction(Account account, Payee? payee, long amount = -100, DateOnly? date = null) => _db.Transactions.Add(new Transaction
-    {
-        AccountId = account.Id,
-        Type = TransactionType.Ordinary,
-        Date = date ?? Today,
-        Amount = amount,
-        Currency = account.Currency,
-        Title = "Shopping",
-        Payee = payee,
-        CreatedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
-        TimeZone = "UTC",
-    });
+    private void AddTransaction(
+        Account account,
+        Payee? payee,
+        long amount = -100,
+        DateOnly? date = null,
+        TransactionType type = TransactionType.Ordinary,
+        Guid? otherSideId = null) => _db.Transactions.Add(new Transaction
+        {
+            AccountId = account.Id,
+            Type = type,
+            OtherSideId = otherSideId,
+            Date = date ?? Today,
+            Amount = amount,
+            Currency = account.Currency,
+            Title = "Shopping",
+            Payee = payee,
+            CreatedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+            TimeZone = "UTC",
+        });
 
-    private void AddRecurringTransaction(Account account, Payee payee) => _db.RecurringTransactions.Add(new RecurringTransaction
+    private void AddRecurringTransaction(Account account, Payee? payee, Account? otherAccount = null)
     {
-        AccountId = account.Id,
-        Amount = -100,
-        Currency = "EUR",
-        Title = "Membership",
-        Payee = payee,
-        IntervalCount = 1,
-        IntervalUnit = IntervalUnit.Months,
-        NextDate = new DateOnly(2027, 1, 1),
-        OriginalDay = 1,
-        TimeZone = "UTC",
-    });
+        var recurring = new RecurringTransaction
+        {
+            AccountId = account.Id,
+            Amount = -100,
+            Currency = "EUR",
+            Title = "Membership",
+            Payee = payee,
+            IntervalCount = 1,
+            IntervalUnit = IntervalUnit.Months,
+            NextDate = new DateOnly(2027, 1, 1),
+            OriginalDay = 1,
+            TimeZone = "UTC",
+        };
+        recurring.ChangeOtherAccount(otherAccount);
+        _db.RecurringTransactions.Add(recurring);
+    }
 }

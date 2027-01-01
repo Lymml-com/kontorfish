@@ -3799,7 +3799,8 @@
       },
       "ListPayeesWithMentionsResponse": {
         "required": [
-          "payees"
+          "payees",
+          "unknownPayee"
         ],
         "type": "object",
         "properties": {
@@ -3809,6 +3810,17 @@
               "$ref": "#/components/schemas/PayeeWithMentions"
             },
             "description": "All payees of the Workspace, whatever the period, in no particular order."
+          },
+          "unknownPayee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the expenses and income without a payee come to. `null` if nothing lacks a payee, whatever the period, not even a\nrecurring transaction.",
+                "$ref": "#/components/schemas/UnknownPayeeInPeriod"
+              }
+            ]
           }
         }
       },
@@ -4476,6 +4488,28 @@
             "type": "boolean"
           }
         }
+      },
+      "UnknownPayeeInPeriod": {
+        "required": [
+          "totals",
+          "countedTransactions"
+        ],
+        "type": "object",
+        "properties": {
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTotal"
+            },
+            "description": "The sums of the expenses and the income without a payee in the period, up to and including today and in all Accounts of the\nWorkspace: one entry for each currency, sorted by its code. Empty if no transaction counts."
+          },
+          "countedTransactions": {
+            "type": "integer",
+            "description": "How many transactions the totals count.",
+            "format": "int32"
+          }
+        },
+        "description": "The unknown payee, which has no ID, name or version because it isn't a payee."
       }
     }
   },

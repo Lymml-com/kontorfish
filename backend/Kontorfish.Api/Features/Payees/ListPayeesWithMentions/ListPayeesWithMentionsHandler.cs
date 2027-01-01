@@ -27,7 +27,7 @@ public sealed class ListPayeesWithMentionsHandler(KontorfishDbContext db, TimePr
         var today = TimeZoneName.FindOrUtc(timeZone).DayAt(time.GetUtcNow());
         // The same comparison as in Balances.IsUpcoming, which can't be translated to SQL.
         var counted = db.Transactions.In(period).Where(transaction => transaction.Date <= today);
-        return TypedResults.Ok(new ListPayeesWithMentionsResponse(await db.Payees
+        var payees = await db.Payees
             .Where(payee => payee.WorkspaceId == foundWorkspaceId)
             .Select(payee => new PayeeWithMentions(
                 payee.Id,
@@ -46,6 +46,23 @@ public sealed class ListPayeesWithMentionsHandler(KontorfishDbContext db, TimePr
                 db.Transactions.Count(transaction => transaction.PayeeId == payee.Id),
                 db.RecurringTransactions.Count(recurring => recurring.PayeeId == payee.Id),
                 payee.Version))
-            .ToListAsync(cancellationToken)));
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(new ListPayeesWithMentionsResponse(
+            payees, await ReadUnknownPayeeAsync(foundWorkspaceId, period, today, cancellationToken)));
+    }
+
+    private async Task<UnknownPayeeInPeriod?> ReadUnknownPayeeAsync(
+        Guid workspaceId, Period period, DateOnly today, CancellationToken cancellationToken)
+    {
+        var transactions = db.TransactionsOfUnknownPayeeIn(workspaceId);
+        var recurringTransactions = db.RecurringTransactionsOfUnknownPayeeIn(workspaceId);
+        var inPeriod = transactions.In(period);
+        var totals = inPeriod.TotalsUpTo(today);
+        // One SQL statement, so that the totals always match the number.
+        return await db.Workspaces
+            .Where(workspace => workspace.Id == workspaceId && (transactions.Any() || recurringTransactions.Any()))
+            .Select(workspace => new UnknownPayeeInPeriod(
+                totals.ToList(), inPeriod.Count(transaction => transaction.Date <= today)))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 }

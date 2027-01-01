@@ -20,6 +20,7 @@ import type {
   ListPayeesWithMentionsResponse,
   MergePayeesRequest,
   RenamePayeeRequest,
+  UnknownPayeeInPeriod,
 } from '../model';
 
 export const getRenamePayeeResponseMock400 = (
@@ -112,6 +113,23 @@ export const getMergePayeesResponseMock400 = (
   ...overrideResponse,
 });
 
+export const getListPayeesWithMentionsResponseUnknownPayeeInPeriodMock = (
+  overrideResponse: Partial<UnknownPayeeInPeriod> = {},
+): UnknownPayeeInPeriod => ({
+  ...{
+    totals: Array.from(
+      { length: faker.number.int({ min: 1, max: 10 }) },
+      (_, i) => i + 1,
+    ).map(() => ({
+      currency: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      expenses: faker.number.int(),
+      income: faker.number.int(),
+    })),
+    countedTransactions: faker.number.int(),
+  },
+  ...overrideResponse,
+});
+
 export const getListPayeesWithMentionsResponseMock = (
   overrideResponse: Partial<
     Extract<ListPayeesWithMentionsResponse, object>
@@ -136,6 +154,10 @@ export const getListPayeesWithMentionsResponseMock = (
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
   })),
+  unknownPayee: faker.helpers.arrayElement([
+    null,
+    { ...getListPayeesWithMentionsResponseUnknownPayeeInPeriodMock() },
+  ]),
   ...overrideResponse,
 });
 
@@ -163,6 +185,10 @@ export const getListPayeesWithMentionsResponseMock200 = (
     recurringTransactionCount: faker.number.int(),
     version: faker.number.int(),
   })),
+  unknownPayee: faker.helpers.arrayElement([
+    null,
+    { ...getListPayeesWithMentionsResponseUnknownPayeeInPeriodMock() },
+  ]),
   ...overrideResponse,
 });
 

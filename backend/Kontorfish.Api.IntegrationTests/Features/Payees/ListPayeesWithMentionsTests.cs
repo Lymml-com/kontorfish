@@ -104,6 +104,69 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
     }
 
     [Fact]
+    public async Task Has_the_unknown_payee_apart_from_the_payees_with_the_same_totals_as_on_its_page()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, browser) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        using (browser)
+        {
+            var today = TransactionsApi.Today;
+            var wallet = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: 5_000);
+            var savings = await TransactionsApi.CreateAccountAsync(browser, ct, startingBalance: -700, name: "Savings");
+            await TransfersApi.RecordAsync(browser, wallet, savings, -900, ct, today);
+            await RecordAsync(browser, wallet, "Rewe", -7, today, ct);
+            Assert.Equal(JsonValueKind.Null, (await ReadUnknownAsync(browser, ct)).ValueKind);
+
+            await RecordAsync(browser, wallet, null, -10, today.AddDays(-9), ct);
+            await RecordAsync(browser, savings, null, 20, today.AddDays(-5), ct);
+            await RecordAsync(browser, wallet, null, -40, today, ct);
+            await RecordAsync(browser, wallet, null, -80, today.AddDays(1), ct);
+
+            await CheckAsync(today.AddDays(-9), today.AddDays(-5), (10, 20, 2));
+            await CheckAsync(today.AddDays(-5), null, (40, 20, 2));
+            await CheckAsync(null, today.AddDays(-9), (10, 0, 1));
+            await CheckAsync(today.AddDays(-4), today.AddDays(-1), null);
+            await CheckAsync(null, null, (50, 20, 3));
+            Assert.Equal([("Rewe", 1, 0)], Mentions(await ListAsync(browser, ct)));
+
+            async Task CheckAsync(DateOnly? from, DateOnly? to, (long, long, int)? counted)
+            {
+                var unknown = await ReadUnknownAsync(browser, ct, from: from, to: to);
+                Assert.Equal(["totals", "countedTransactions"], unknown.EnumerateObject().Select(property => property.Name));
+                Assert.Equal(counted, CountedIn(unknown));
+                var overview = await browser.GetFromJsonAsync<JsonElement>(
+                    new Uri("/api/payees/unknown/overview" + QueryOf(from: from, to: to), UriKind.Relative), ct);
+                Assert.Equal(overview.GetProperty("totals").GetRawText(), unknown.GetProperty("totals").GetRawText());
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Has_the_unknown_payee_for_an_upcoming_or_a_recurring_transaction_alone_but_not_for_one_in_another_Workspace()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (app, admin) = await AccountsApi.SignInOnNewInstanceAsync(sharedApp, ct);
+        var (other, othersWorkspace) = await OtherUser.SignInAsync(app, ct);
+        using (admin)
+        using (other)
+        {
+            var tomorrow = TransactionsApi.Today.AddDays(1);
+            await RecordAsync(other, await TransactionsApi.CreateAccountAsync(other, ct), null, -100, tomorrow, ct);
+            Assert.Null(CountedIn(await ReadUnknownAsync(other, ct, othersWorkspace)));
+            Assert.Equal(JsonValueKind.Null, (await ReadUnknownAsync(admin, ct)).ValueKind);
+
+            await RecurringTransactionsApi.SetUpAsync(
+                admin,
+                await TransactionsApi.CreateAccountAsync(admin, ct),
+                RecurringTransactionsApi.Weekly((string?)null, tomorrow),
+                ct);
+
+            Assert.Null(CountedIn(await ReadUnknownAsync(admin, ct)));
+            Assert.Empty(await ListAsync(admin, ct));
+        }
+    }
+
+    [Fact]
     public async Task Counts_up_to_today_in_the_time_zone_of_the_request()
     {
         // Both have the same offset from UTC all year. Midway is 25 hours behind, so the two are never on the same day.
@@ -152,14 +215,15 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
         Guid? workspaceId = null,
         DateOnly? from = null,
         DateOnly? to = null,
-        string timeZone = "UTC")
-    {
-        var query = $"?timeZone={Uri.EscapeDataString(timeZone)}"
-            + (workspaceId is null ? "" : $"&workspaceId={workspaceId}")
-            + (from is null ? "" : $"&from={from:yyyy-MM-dd}")
-            + (to is null ? "" : $"&to={to:yyyy-MM-dd}");
-        return browser.GetAsync(new Uri("/api/payees/with-mentions" + query, UriKind.Relative), ct);
-    }
+        string timeZone = "UTC") =>
+        browser.GetAsync(new Uri("/api/payees/with-mentions" + QueryOf(workspaceId, from, to, timeZone), UriKind.Relative), ct);
+
+    private static string QueryOf(
+        Guid? workspaceId = null, DateOnly? from = null, DateOnly? to = null, string timeZone = "UTC") =>
+        $"?timeZone={Uri.EscapeDataString(timeZone)}"
+        + (workspaceId is null ? "" : $"&workspaceId={workspaceId}")
+        + (from is null ? "" : $"&from={from:yyyy-MM-dd}")
+        + (to is null ? "" : $"&to={to:yyyy-MM-dd}");
 
     private static async Task<List<JsonElement>> ListAsync(
         HttpClient browser,
@@ -169,9 +233,25 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
         DateOnly? to = null,
         string timeZone = "UTC")
     {
+        var answer = await ReadAsync(browser, ct, workspaceId, from, to, timeZone);
+        return [.. answer.GetProperty("payees").EnumerateArray()];
+    }
+
+    private static async Task<JsonElement> ReadUnknownAsync(
+        HttpClient browser, CancellationToken ct, Guid? workspaceId = null, DateOnly? from = null, DateOnly? to = null) =>
+        (await ReadAsync(browser, ct, workspaceId, from, to)).GetProperty("unknownPayee");
+
+    private static async Task<JsonElement> ReadAsync(
+        HttpClient browser,
+        CancellationToken ct,
+        Guid? workspaceId = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string timeZone = "UTC")
+    {
         using var response = await GetAsync(browser, ct, workspaceId, from, to, timeZone);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return [.. (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("payees").EnumerateArray()];
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 
     /// <summary>The names and numbers by name, because the API promises no order.</summary>
@@ -183,23 +263,23 @@ public sealed class ListPayeesWithMentionsTests(SharedApp sharedApp)
         .OrderBy(payee => payee.Name, StringComparer.Ordinal);
 
     /// <summary>The names, by name, with the expenses, the income and how many transactions they count, if any does.</summary>
-    private static IEnumerable<(string?, (long, long, int)?)> Counted(IEnumerable<JsonElement> payees)
-    {
-        foreach (var payee in payees.OrderBy(payee => payee.GetProperty("name").GetString(), StringComparer.Ordinal))
-        {
-            var name = payee.GetProperty("name").GetString();
-            var count = payee.GetProperty("countedTransactions").GetInt32();
-            var totals = payee.GetProperty("totals").EnumerateArray().ToList();
-            if (count == 0)
-            {
-                Assert.Empty(totals);
-                yield return (name, null);
-                continue;
-            }
+    private static IEnumerable<(string?, (long, long, int)?)> Counted(IEnumerable<JsonElement> payees) => payees
+        .Select(payee => (Name: payee.GetProperty("name").GetString(), CountedIn(payee)))
+        .OrderBy(payee => payee.Name, StringComparer.Ordinal);
 
-            var total = Assert.Single(totals);
-            Assert.Equal("EUR", total.GetProperty("currency").GetString());
-            yield return (name, (total.GetProperty("expenses").GetInt64(), total.GetProperty("income").GetInt64(), count));
+    /// <summary>The expenses, the income and how many transactions they count, or <c>null</c> if none does.</summary>
+    private static (long, long, int)? CountedIn(JsonElement payee)
+    {
+        var count = payee.GetProperty("countedTransactions").GetInt32();
+        var totals = payee.GetProperty("totals").EnumerateArray().ToList();
+        if (count == 0)
+        {
+            Assert.Empty(totals);
+            return null;
         }
+
+        var total = Assert.Single(totals);
+        Assert.Equal("EUR", total.GetProperty("currency").GetString());
+        return (total.GetProperty("expenses").GetInt64(), total.GetProperty("income").GetInt64(), count);
     }
 }

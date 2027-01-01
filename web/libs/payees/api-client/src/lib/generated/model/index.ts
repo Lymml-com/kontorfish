@@ -29,3 +29,4 @@ export * from './payeeTotal';
 export * from './payeeTransaction';
 export * from './payeeWithMentions';
 export * from './renamePayeeRequest';
+export * from './unknownPayeeInPeriod';
