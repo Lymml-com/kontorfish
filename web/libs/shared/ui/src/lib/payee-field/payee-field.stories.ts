@@ -154,7 +154,7 @@ export const Rejected = meta.story({
   args: {
     initial: { id: 'payee Corner shop', name: 'Corner shop' },
     payees: payeesNamed('Rewe'),
-    errors: [{ reason: 'unknownPayee', payeeId: 'payee Corner shop' }],
+    errors: [{ reason: 'payeeGone', payeeId: 'payee Corner shop' }],
   },
   play: async ({ canvas, userEvent }) => {
     const payee = canvas.getByLabelText('Payee');

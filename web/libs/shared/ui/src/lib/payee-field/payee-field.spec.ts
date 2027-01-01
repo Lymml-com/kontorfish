@@ -510,7 +510,7 @@ describe('PayeeField', () => {
       expect(value()).toEqual({ payeeId: 'payee Rewe' });
 
       fixture.componentRef.setInput('errors', [
-        { reason: 'unknownPayee', payeeId: 'payee Rewe' },
+        { reason: 'payeeGone', payeeId: 'payee Rewe' },
       ]);
       fixture.componentRef.setInput('payees', null);
       await fixture.whenStable();
@@ -537,7 +537,7 @@ describe('PayeeField', () => {
     const alert = () =>
       fixture.nativeElement.querySelector('[role=alert]')?.textContent;
     fixture.componentRef.setInput('errors', [
-      { reason: 'unknownPayee', payeeId: 'saved' },
+      { reason: 'payeeGone', payeeId: 'saved' },
     ]);
     await fixture.whenStable();
     expect(alert()).toContain("This payee doesn't exist any more.");

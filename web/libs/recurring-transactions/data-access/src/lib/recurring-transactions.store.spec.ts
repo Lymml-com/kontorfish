@@ -215,7 +215,7 @@ describe('RecurringTransactionsStore', () => {
 
       expect(await saving).toBe(false);
       expect(store.errors()).toEqual([
-        { reason: 'unknownPayee', payeeId: landlord.id },
+        { reason: 'payeeGone', payeeId: landlord.id },
       ]);
       TestBed.tick();
       http.expectOne(payeesUrl).flush({ payees: [] });
