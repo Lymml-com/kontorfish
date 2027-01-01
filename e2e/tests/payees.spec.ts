@@ -108,7 +108,7 @@ test('a User compares two payees in a period and opens one with the same period'
   const rows = page.getByRole('table', { name: 'Payees' }).locator('tbody tr');
   await expect(rows).toHaveText([/^\s*Harbour toys.*-€\s530\.00\s*3\s*$/s, /^\s*Harbour flowers.*-€\s40\.00\s*1\s*$/s]);
 
-  await page.getByLabel('Period').selectOption('Last 30 days');
+  await page.getByRole('combobox', { name: 'Period' }).selectOption('Last 30 days');
   await expect(rows).toHaveText([/^\s*Harbour flowers.*-€\s40\.00\s*1\s*$/s, /^\s*Harbour toys.*-€\s30\.00\s*2\s*$/s]);
   await page.getByRole('button', { name: 'Expenses' }).click();
   await expect(page.getByRole('columnheader', { name: 'Expenses' })).toHaveAttribute('aria-sort', 'descending');
@@ -121,7 +121,7 @@ test('a User compares two payees in a period and opens one with the same period'
 
   await page.getByRole('link', { name: 'Go to your payees' }).click();
   await expect(page).toHaveURL('/payees?period=last30Days');
-  await expect(page.getByLabel('Period')).toHaveValue('last30Days');
+  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveValue('last30Days');
 });
 
 test("a User shifts the period on a payee's page and finds an earlier expense", async ({ page }) => {
@@ -139,6 +139,8 @@ test("a User shifts the period on a payee's page and finds an earlier expense", 
 
   await page.goto('/payees');
   await page.getByRole('link', { name: 'Garden centre', exact: true }).click();
+  // The list has a period, too.
+  await expect(page.getByRole('heading', { name: 'Garden centre' })).toBeVisible();
   await period.selectOption('This year');
   await expect(transaction('Apple tree')).toHaveCount(0);
   await expect(transaction('Shovel')).toBeVisible();
