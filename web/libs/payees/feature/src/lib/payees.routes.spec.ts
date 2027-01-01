@@ -130,6 +130,18 @@ describe('payeesRoutes', () => {
     expect(field()).toBe(chosenIn);
     await answer('2027-01-01', '2027-01-31');
 
+    const december = '/payees/p?period=month&from=2026-12-01&to=2026-12-31';
+    const shownName = () => field()?.selectedOptions[0].textContent;
+    const back = page.querySelector<HTMLElement>(
+      'button[aria-label="Previous period"]',
+    );
+    back?.focus();
+    back?.click();
+    await openedAt(december);
+    await answer('2026-12-01', '2026-12-31');
+    expect(shownName()).toBe('December 2026');
+    expect(document.activeElement).toBe(back);
+
     [...page.querySelectorAll('button')]
       .find((button) => button.textContent?.trim() === 'Show all time')
       ?.click();
@@ -137,6 +149,11 @@ describe('payeesRoutes', () => {
     await answer(null, null);
     expect(field()?.value).toBe('allTime');
     expect(document.activeElement).toBe(field());
+
+    TestBed.inject(Location).back();
+    await openedAt(december);
+    await answer('2026-12-01', '2026-12-31');
+    expect(shownName()).toBe('December 2026');
 
     TestBed.inject(Location).back();
     await openedAt('/payees/p?period=thisMonth');

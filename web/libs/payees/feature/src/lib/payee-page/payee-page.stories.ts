@@ -149,7 +149,9 @@ export const ShowsMore = meta.story({
       await canvas.findByRole('link', { name: 'Refund' }),
     ).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Groceries' })).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: 'Show more' }),
+    ).toBeNull();
   },
 });
 
