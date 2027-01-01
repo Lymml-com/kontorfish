@@ -12,6 +12,7 @@ const allAutomatic: PreferencesView = {
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  firstDayOfWeek: 'monday',
 };
 
 const chosen: PreferencesView = {
@@ -21,6 +22,7 @@ const chosen: PreferencesView = {
   currencyDisplay: 'code',
   dateFormat: 'dayMonthYearPoint',
   timeZone: 'America/New_York',
+  firstDayOfWeek: 'saturday',
 };
 
 const meta = preview.meta({
@@ -64,6 +66,27 @@ export const Automatic = meta.story({
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       ...allAutomatic,
       language: 'en',
+    });
+  },
+});
+
+export const FirstDayOfWeek = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    const firstDay = canvas.getByLabelText('First day of the week');
+    await expect(firstDay).toHaveDisplayValue('Monday');
+    await expect(
+      canvas.getAllByRole('option', { name: /^Automatic/ }),
+    ).not.toContain(firstDay);
+    await expect(
+      canvas.getAllByRole('option').map((option) => option.textContent),
+    ).toContain('Sunday');
+
+    await userEvent.selectOptions(firstDay, 'sunday');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...allAutomatic,
+      firstDayOfWeek: 'sunday',
     });
   },
 });

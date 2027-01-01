@@ -590,6 +590,7 @@ describe("TransactionsStore, if the User's Preferences couldn't be loaded", () =
       currencyPosition: 'automatic',
       currencyDisplay: 'automatic',
       dateFormat: 'automatic',
+      firstDayOfWeek: 'monday',
       timeZone: 'America/New_York',
     }));
 

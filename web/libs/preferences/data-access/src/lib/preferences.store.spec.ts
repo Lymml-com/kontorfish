@@ -17,6 +17,7 @@ const choosing = (language: 'automatic' | 'en' | 'de') => ({
   currencyDisplay: 'code' as const,
   dateFormat: 'yearMonthDay' as const,
   timeZone: 'Europe/Berlin',
+  firstDayOfWeek: 'monday' as const,
 });
 
 describe('PreferencesStore', () => {

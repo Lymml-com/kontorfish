@@ -105,6 +105,7 @@ export const Saved = meta.story({
         currencyPosition: 'before',
         currencyDisplay: 'symbol',
         dateFormat: 'yearMonthDay',
+        firstDayOfWeek: 'monday',
         timeZone: 'Asia/Tokyo',
       }),
       getSavePreferencesMockHandler204(),
@@ -154,6 +155,7 @@ export const Rejected = meta.story({
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'monday',
         timeZone: 'automatic',
       }),
       getSavePreferencesMockHandler400({
@@ -198,6 +200,7 @@ export const FocusAfterFailure = meta.story({
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'monday',
         timeZone: 'automatic',
       }),
       http.put('*/api/preferences', async () => {

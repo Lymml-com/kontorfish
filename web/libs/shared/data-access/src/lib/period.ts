@@ -1,6 +1,7 @@
 import { computed, inject, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
+import { FIRST_DAY_OF_WEEK } from './first-day-of-week';
 import { TIME_ZONE } from './time-zone';
 import { todayIn } from './today';
 
@@ -280,9 +281,7 @@ function isSamePeriod(a: Period, b: Period): boolean {
 }
 
 /** What `kf-period-field` shows and offers on the page that calls it, which has the period in its address. */
-export function injectPagePeriod(
-  firstDayOfWeek: () => FirstDayOfWeek = () => defaultFirstDayOfWeek,
-): {
+export function injectPagePeriod(firstDayOfWeek?: () => FirstDayOfWeek): {
   period: Signal<Period>;
   /** Today in the User's time zone, the latest day that a User can enter. */
   today: Signal<string>;
@@ -291,22 +290,22 @@ export function injectPagePeriod(
   /** Adds an entry to the browser's history, so that Back returns to the period before. */
   choose: (period: Period) => Promise<boolean>;
 } {
+  // Resolved here, while still in an injection context, not in the computed below.
+  const firstDayOfWeekValue = inject(FIRST_DAY_OF_WEEK);
+  const firstDay = firstDayOfWeek ?? (() => firstDayOfWeekValue);
   const route = inject(ActivatedRoute);
   const router = inject(Router);
   const params = toSignal(route.queryParamMap, { requireSync: true });
   const today = injectTodayFor(params);
-  const period = computed(
-    () => readPeriod(params(), today(), firstDayOfWeek()),
-    {
-      equal: isSamePeriod,
-    },
-  );
+  const period = computed(() => readPeriod(params(), today(), firstDay()), {
+    equal: isSamePeriod,
+  });
   return {
     period,
     today,
     neighbours: computed(() => ({
-      back: shiftPeriod(period(), 'back', today(), firstDayOfWeek()),
-      forward: shiftPeriod(period(), 'forward', today(), firstDayOfWeek()),
+      back: shiftPeriod(period(), 'back', today(), firstDay()),
+      forward: shiftPeriod(period(), 'forward', today(), firstDay()),
     })),
     choose: (period) =>
       router.navigate([], {
@@ -333,10 +332,13 @@ function injectTodayFor(choice: () => unknown): Signal<string> {
 /** The days that the period covers in the User's time zone, which follow today as the period changes. */
 export function injectPeriodDays(
   period: () => Period,
-  firstDayOfWeek: () => FirstDayOfWeek = () => defaultFirstDayOfWeek,
+  firstDayOfWeek?: () => FirstDayOfWeek,
 ): Signal<PeriodDays> {
+  // Resolved here, while still in an injection context, not in the computed below.
+  const firstDayOfWeekValue = inject(FIRST_DAY_OF_WEEK);
+  const firstDay = firstDayOfWeek ?? (() => firstDayOfWeekValue);
   const today = injectTodayFor(period);
-  return computed(() => daysOf(period(), today(), firstDayOfWeek()), {
+  return computed(() => daysOf(period(), today(), firstDay()), {
     equal: (a, b) => a.from === b.from && a.to === b.to,
   });
 }
