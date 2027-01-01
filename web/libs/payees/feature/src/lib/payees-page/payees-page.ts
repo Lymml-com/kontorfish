@@ -20,6 +20,7 @@ import { PeriodField } from '@kontorfish/shared/ui';
     <kf-payee-list
       [status]="store.status()"
       [payees]="store.payees()"
+      [unknownPayee]="store.unknownPayee()"
       [format]="format"
       (retry)="load()"
     >

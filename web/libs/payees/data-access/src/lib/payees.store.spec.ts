@@ -154,6 +154,28 @@ describe('PayeesStore', () => {
     ]);
   });
 
+  it('has the unknown payee apart from the payees, and nothing if all have one', async () => {
+    const { store, http } = setup();
+    const answer = async (unknownPayee: object | null) => {
+      TestBed.tick();
+      http.expectOne(listUrl).flush({ payees: [payee('Rewe')], unknownPayee });
+      await stable();
+    };
+    const unknownPayee = {
+      totals: [{ currency: 'EUR', expenses: 700, income: 50 }],
+      countedTransactions: 2,
+    };
+    store.load();
+    await answer(unknownPayee);
+    expect(store.unknownPayee()).toEqual(unknownPayee);
+    expect(store.payees()).toEqual([payee('Rewe')]);
+
+    store.load();
+    expect(store.unknownPayee()).toBeNull();
+    await answer(null);
+    expect(store.unknownPayee()).toBeNull();
+  });
+
   it.each([404, 500])(
     "says that the list couldn't be loaded after a %i",
     async (status) => {

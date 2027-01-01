@@ -9,7 +9,11 @@ import {
   getListPayeesWithMentionsMockHandler,
   getListPayeesWithMentionsMockHandler404,
 } from '@kontorfish/payees/api-client/mocks';
-import { Payee, PayeesStore } from '@kontorfish/payees/data-access';
+import {
+  Payee,
+  PayeesStore,
+  UnknownPayee,
+} from '@kontorfish/payees/data-access';
 import { payeesTranslations } from '@kontorfish/payees/ui';
 import {
   DATE_FORMAT,
@@ -49,6 +53,7 @@ function fakePayeesStore(status: 'loaded' | 'failed', list: Payee[]) {
   return {
     status: signal(status).asReadonly(),
     payees: signal(list).asReadonly(),
+    unknownPayee: signal<UnknownPayee | null>(null).asReadonly(),
     days: signal<PeriodDays>({
       from: '2026-01-01',
       to: '2026-12-31',
@@ -134,6 +139,10 @@ export const RecoversFromApiFailure = meta.story({
     msw.use(
       getListPayeesWithMentionsMockHandler({
         payees: [...payees].reverse(),
+        unknownPayee: {
+          totals: [{ currency: 'EUR', expenses: 200_000, income: 0 }],
+          countedTransactions: 4,
+        },
       }),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
@@ -143,6 +152,9 @@ export const RecoversFromApiFailure = meta.story({
       canvas.getAllByRole('row').map((row) => row.textContent?.trim()),
     ).toEqual([
       expect.stringMatching(/^Name/),
+      expect.stringMatching(
+        /^Unknown payee\s*2\.000,00\sEUR\s*0,00\sEUR\s*-2\.000,00\sEUR\s*4$/,
+      ),
       expect.stringMatching(
         /^Rewe\s*1\.234,56\sEUR\s*20,00\sEUR\s*-1\.214,56\sEUR\s*2$/,
       ),

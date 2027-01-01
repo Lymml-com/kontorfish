@@ -319,7 +319,10 @@ describe('payeesRoutes', () => {
       [...page.querySelectorAll('a')]
         .find((link) => link.textContent?.trim() === text)
         ?.click();
-    const list = { payees: [listed('p', 'Rwe', 7)] };
+    const list = {
+      payees: [listed('p', 'Rwe', 7)],
+      unknownPayee: { totals: [], countedTransactions: 0 },
+    };
     const overview = {
       id: 'p',
       name: 'Rwe',
@@ -344,6 +347,18 @@ describe('payeesRoutes', () => {
     const overviewUrl = `${origin}/api/payees/p/overview`;
     await answer(overviewUrl, overview, '2026-12-01');
     expect(router.url).toBe('/payees/p?period=previousMonth');
+    follow('Go to your payees');
+    await answer(listUrl, list, '2026-12-01');
+    expect(router.url).toBe('/payees?period=previousMonth');
+
+    follow('Unknown payee');
+    const { id: _id, name: _name, ...sections } = overview;
+    await answer(
+      `${origin}/api/payees/unknown/overview`,
+      { ...sections, exists: true },
+      '2026-12-01',
+    );
+    expect(router.url).toBe('/payees/unknown?period=previousMonth');
     follow('Go to your payees');
     await answer(listUrl, list, '2026-12-01');
     expect(router.url).toBe('/payees?period=previousMonth');

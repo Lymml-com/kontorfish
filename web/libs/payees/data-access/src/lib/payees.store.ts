@@ -7,6 +7,7 @@ import {
   PayeesService,
   PayeeWithMentions,
   RenamePayeeRequest,
+  UnknownPayeeInPeriod,
 } from '@kontorfish/payees/api-client';
 import {
   currentValueOf,
@@ -37,6 +38,9 @@ import {
 
 /** A payee with its version, its totals in the period, and the numbers of everything that names it. */
 export type Payee = PayeeWithMentions;
+
+/** What the expenses and income without a payee come to in the period. */
+export type UnknownPayee = UnknownPayeeInPeriod;
 
 /** The payee whose page is open. */
 export type OpenedPayee = GetPayeeResponse;
@@ -120,6 +124,10 @@ export const PayeesStore = signalStore(
       [...(currentValueOf(_list)?.payees ?? [])].sort((a, b) =>
         _byName(a.name, b.name),
       ),
+    ),
+    /** Apart from the payees, because nothing can be merged into it, or `null` if nothing lacks a payee. */
+    unknownPayee: computed(
+      (): UnknownPayee | null => currentValueOf(_list)?.unknownPayee ?? null,
     ),
     openedStatus: computed(() => statusOf(_payee)),
     /** The payee whose page is open, and never an earlier state of it. */

@@ -120,7 +120,10 @@ const withApi = [
 
 /** Has to come before the handler for one payee, whose address also matches the list's. */
 const listHandler = () =>
-  getListPayeesWithMentionsMockHandler({ payees: [listed, rewe] });
+  getListPayeesWithMentionsMockHandler({
+    payees: [listed, rewe],
+    unknownPayee: null,
+  });
 
 const dialogRemoved = () =>
   waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -228,6 +231,31 @@ export const MergeWithoutAnswer = meta.story({
     await expect(
       canvas.getByRole('button', { name: 'Merge into…' }),
     ).toHaveFocus();
+  },
+});
+
+/** It isn't a payee, so nothing can be merged into it. */
+export const NoMergeIntoUnknownPayee = meta.story({
+  decorators: withApi,
+  beforeEach: ({ msw }) => {
+    msw.use(
+      getListPayeesWithMentionsMockHandler({
+        payees: [listed],
+        unknownPayee: {
+          totals: [{ currency: 'EUR', expenses: 1_000, income: 0 }],
+          countedTransactions: 1,
+        },
+      }),
+      getGetPayeeMockHandler(payee),
+    );
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByText(
+        'There is no other payee to merge this one into.',
+      ),
+    ).toBeVisible();
+    await expect(canvas.queryByText('Unknown payee')).toBeNull();
   },
 });
 

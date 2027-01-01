@@ -162,6 +162,100 @@ export const Sorted = meta.story({
   },
 });
 
+/** Like the payees, by any column, and with a page of its own. */
+export const WithUnknownPayee = meta.story({
+  args: {
+    unknownPayee: {
+      totals: [{ currency: 'EUR', expenses: 35_000, income: 7_500 }],
+      countedTransactions: 2,
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const table = canvas.getByRole('table');
+    const sortBy = (name: string) =>
+      userEvent.click(canvas.getByRole('button', { name }));
+    const last = ['aldi', 'Gym'];
+    await expect(
+      cells(table)[1].map((cell) => cell?.replace(/\s/, ' ')),
+    ).toEqual(['Unknown payee', '€ 350.00', '€ 75.00', '-€ 275.00', '2']);
+    await expect(
+      canvas.getByRole('link', { name: 'Unknown payee' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/unknown(\?|$)/));
+    await expect(names(table)).toEqual([
+      'Rewe',
+      'Unknown payee',
+      'Bookshop',
+      'Employer',
+      ...last,
+    ]);
+
+    await sortBy('Expenses');
+    await expect(names(table)).toEqual([
+      'Bookshop',
+      'Unknown payee',
+      'Rewe',
+      'Employer',
+      ...last,
+    ]);
+    await sortBy('Income');
+    await expect(names(table)).toEqual([
+      'Employer',
+      'Bookshop',
+      'Unknown payee',
+      'Rewe',
+      ...last,
+    ]);
+    await sortBy('Transactions');
+    await expect(names(table)).toEqual([
+      'Rewe',
+      'Bookshop',
+      'Unknown payee',
+      'Employer',
+      ...last,
+    ]);
+    await sortBy('Name');
+    await expect(names(table)).toEqual([
+      'aldi',
+      'Bookshop',
+      'Employer',
+      'Gym',
+      'Rewe',
+      'Unknown payee',
+    ]);
+  },
+});
+
+/** Nothing counts in the period, so it is among the payees without transactions. */
+export const WithUnknownPayeeOutsideOfPeriod = meta.story({
+  args: { unknownPayee: { totals: [], countedTransactions: 0 } },
+  play: async ({ canvas }) => {
+    await expect(names(canvas.getByRole('table'))).toEqual([
+      'Rewe',
+      'Bookshop',
+      'Employer',
+      'aldi',
+      'Gym',
+      'Unknown payee',
+    ]);
+  },
+});
+
+export const OnlyUnknownPayee = meta.story({
+  args: {
+    payees: [],
+    unknownPayee: {
+      totals: [{ currency: 'EUR', expenses: 1_000, income: 0 }],
+      countedTransactions: 1,
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(names(canvas.getByRole('table'))).toEqual(['Unknown payee']);
+    await expect(
+      canvas.queryByText("You don't have any payees yet", { exact: false }),
+    ).toBeNull();
+  },
+});
+
 /** Payees with the same value are sorted by name in both directions. */
 export const SortedWithEqualValues = meta.story({
   args: {
@@ -263,8 +357,10 @@ export const NothingMatches = meta.story({
   },
 });
 
+/** Also finds the unknown payee, by its name in the User's language. */
 export const InGerman = meta.story({
   decorators: [translatedInto('de')],
+  args: { unknownPayee: { totals: [], countedTransactions: 0 } },
   play: async ({ canvas, userEvent }) => {
     await expect(
       canvas.getByRole('table', { name: 'Zahlungspartner' }),
@@ -279,10 +375,16 @@ export const InGerman = meta.story({
       await expect(canvas.getByRole('button', { name })).toBeVisible();
     }
 
-    await userEvent.type(
-      canvas.getByRole('searchbox', { name: 'Nach Namen filtern' }),
-      'Edeka',
-    );
+    const filter = canvas.getByRole('searchbox', {
+      name: 'Nach Namen filtern',
+    });
+    await userEvent.type(filter, 'unbekannt');
+    await expect(names(canvas.getByRole('table'))).toEqual([
+      'Unbekannter Zahlungspartner',
+    ]);
+
+    await userEvent.clear(filter);
+    await userEvent.type(filter, 'Edeka');
 
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'Kein Zahlungspartner passt zu „Edeka“.',
