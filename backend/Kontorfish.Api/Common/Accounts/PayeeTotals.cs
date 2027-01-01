@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
 namespace Kontorfish.Api.Common.Accounts;
@@ -12,6 +13,13 @@ public sealed record PayeeTotal(
 
 public static class PayeeTotals
 {
+    /// <summary>The expenses and the income of one currency. It can also be used inside another query.</summary>
+    public static readonly Expression<Func<IGrouping<string, Transaction>, PayeeTotal>> OfCurrency = inCurrency =>
+        new PayeeTotal(
+            inCurrency.Key,
+            inCurrency.Sum(transaction => transaction.Amount < 0 ? -transaction.Amount : 0),
+            inCurrency.Sum(transaction => transaction.Amount > 0 ? transaction.Amount : 0));
+
     /// <summary>The expenses and the income up to and including today, one entry for each currency, sorted by its code.</summary>
     /// <param name="transactions">Only expenses and income, neither transfers nor opening transactions.</param>
     /// <param name="today">The day it is for the User.</param>
@@ -21,8 +29,5 @@ public static class PayeeTotals
             .Where(transaction => transaction.Date <= today)
             .GroupBy(transaction => transaction.Currency)
             .OrderBy(inCurrency => inCurrency.Key)
-            .Select(inCurrency => new PayeeTotal(
-                inCurrency.Key,
-                inCurrency.Sum(transaction => transaction.Amount < 0 ? -transaction.Amount : 0),
-                inCurrency.Sum(transaction => transaction.Amount > 0 ? transaction.Amount : 0)));
+            .Select(OfCurrency);
 }
