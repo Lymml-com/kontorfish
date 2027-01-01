@@ -110,6 +110,9 @@ export const IncomeWithoutPayeeAndDescription = meta.story({
       ['Interval', 'Every month'],
       ['Next date', '31.12.2026'],
     ]);
+    await expect(
+      canvas.getByRole('link', { name: 'Unknown payee' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/payees\/unknown$/));
   },
 });
 

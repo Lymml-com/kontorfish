@@ -34,9 +34,9 @@
                 >{{ payee.name }}</a
               >
             } @else if (transaction.type !== 'opening') {
-              <span class="transactions__payee">{{
+              <a class="transactions__payee" routerLink="/payees/unknown">{{
                 shared('unknownPayee')
-              }}</span>
+              }}</a>
             }
           </div>
           @if (transaction.recurringTransactionId) {
