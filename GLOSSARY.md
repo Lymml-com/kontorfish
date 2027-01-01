@@ -39,6 +39,16 @@ A transaction that raises an Account's Balance, including a refund. The opening 
 _German_: Einnahme\
 _Avoid_: Credit, deposit, revenue
 
+**Difference**:
+Income minus expenses over the same transactions. It is negative if more was spent than came in, and a refund brings it closer to zero.
+_German_: Differenz\
+_Avoid_: Net, total, saldo, Bilanz
+
+**Period**:
+The days that a view covers, including the first and the last one, such as a month or the last 30 days. It only chooses among what has happened: upcoming transactions are shown whatever the period.
+_German_: Zeitraum\
+_Avoid_: Timeframe, time range, interval, Zeitspanne
+
 **Transfer**:
 Two linked transactions that move money from one Account to another in the same Workspace. The money stays within the Workspace, so a transfer is neither an expense nor income.
 _German_: Umbuchung\
@@ -48,6 +58,11 @@ _Avoid_: Internal payment, rebooking, Überweisung
 The other party of an expense or income: the person or organisation outside the Workspace that the money goes to or comes from, such as a shop or an employer. A payee exists only while a transaction or a recurring transaction names it. A transfer has another Account instead.
 _German_: Zahlungspartner\
 _Avoid_: Counterparty, recipient, merchant, contact, Empfänger, Auftraggeber
+
+**Unknown payee**:
+Stands for the missing payee of every expense and income that names none. It is shown like a payee, but it isn't one: nobody can rename, merge or pick it. Transfers and opening transactions never have an unknown payee, because they can't have a payee at all.
+_German_: Unbekannter Zahlungspartner\
+_Avoid_: No payee, default payee, nobody
 
 **Merge**:
 To combine two payees into one that the User keeps. Everything that named the other one names the kept one afterwards, and the other one disappears.
