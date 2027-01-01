@@ -12,7 +12,7 @@ async function record(
   page: Page,
   address: string,
   title: string,
-  payee: string,
+  payee: string | null,
   { amount = -1000, date = daysAgo(5) } = {},
 ): Promise<void> {
   const response = await page.request.post(`/api${address}/transactions`, {
@@ -101,6 +101,10 @@ test('a User compares two payees in a period and opens one with the same period'
   await record(page, address, 'Puzzle returned', 'Harbour toys', { amount: 5000, date: daysAgo(4) });
   await record(page, address, 'Dollhouse', 'Harbour toys', { amount: -50000, date: daysAgo(60) });
   await record(page, address, 'Tulips', 'Harbour flowers', { amount: -4000 });
+  // The tests share the unknown payee, and no other one records anything on this day.
+  const longAgo = '2001-02-03';
+  await record(page, address, 'Train set', 'Harbour toys', { amount: -50000, date: longAgo });
+  await record(page, address, 'Raffle ticket', null, { amount: -1500, date: longAgo });
 
   await page.goto('/payees');
   // The tests of other payees run at the same time.
@@ -122,6 +126,20 @@ test('a User compares two payees in a period and opens one with the same period'
   await page.getByRole('link', { name: 'Go to your payees' }).click();
   await expect(page).toHaveURL('/payees?period=last30Days');
   await expect(page.getByRole('combobox', { name: 'Period' })).toHaveValue('last30Days');
+
+  await page.getByRole('combobox', { name: 'Period' }).selectOption('Custom period');
+  await page.getByLabel('First day').fill(longAgo);
+  await page.getByLabel('Last day').fill(longAgo);
+  await page.getByRole('button', { name: 'Show period' }).click();
+  await expect(rows.nth(0)).toHaveText(/^\s*Harbour toys.*-€\s500\.00\s*1\s*$/s);
+  await expect(rows.nth(1)).toHaveText(/^\s*Unknown payee.*-€\s15\.00\s*1\s*$/s);
+  await page.getByLabel('Filter by name').fill('unknown');
+  await expect(rows).toHaveText([/^\s*Unknown payee/]);
+
+  await page.getByRole('link', { name: 'Unknown payee' }).click();
+  await expect(page).toHaveURL(`/payees/unknown?period=custom&from=${longAgo}&to=${longAgo}`);
+  await expect(page.getByRole('definition')).toHaveText([/^€\s15\.00$/, /^€\s0\.00$/]);
+  await expect(page.getByRole('link', { name: 'Raffle ticket' })).toBeVisible();
 });
 
 test("a User shifts the period on a payee's page and finds an earlier expense", async ({ page }) => {
