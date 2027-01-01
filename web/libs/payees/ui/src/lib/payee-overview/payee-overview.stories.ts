@@ -194,6 +194,95 @@ export const PeriodNotLoaded = meta.story({
   },
 });
 
+const unknown = {
+  id: null,
+  name: null,
+  exists: true,
+  totals: [{ currency: 'EUR', expenses: 123456, income: 0 }],
+};
+
+/** It stands for no payee, so there is nothing to edit. */
+export const UnknownPayee = meta.story({
+  args: { payee: unknown },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Unknown payee' }),
+    ).toBeVisible();
+    await expect(amounts(canvasElement)).toEqual([
+      ['Expenses', '€ 1,234.56'],
+      ['Income', '€ 0.00'],
+    ]);
+    await expect(canvas.getAllByRole('link')).toEqual([
+      canvas.getByRole('link', { name: 'Go to your payees' }),
+    ]);
+  },
+});
+
+export const UnknownPayeeWithNothingInPeriod = meta.story({
+  args: { payee: { ...unknown, totals: [] } },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByText(
+        'There are no expenses or income without a payee in this period.',
+      ),
+    ).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show all time' }),
+    );
+    await expect(args.showAllTime).toHaveBeenCalledOnce();
+  },
+});
+
+/** Only what is upcoming or recurs lacks a payee. */
+export const UnknownPayeeWithNothingCounted = meta.story({
+  args: { payee: { ...unknown, totals: [] }, allTime: true },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('There are no expenses or income without a payee yet.'),
+    ).toBeVisible();
+  },
+});
+
+/** Another period wouldn't show anything either, so none is offered. */
+export const NothingLacksPayee = meta.story({
+  args: { payee: { ...unknown, exists: false, totals: [] } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText(
+        'All expenses and income have a payee, including the recurring ones.',
+      ),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
+    await expect(canvas.queryByRole('alert')).toBeNull();
+  },
+});
+
+export const NothingLacksPayeeInGerman = meta.story({
+  decorators: [translatedInto('de')],
+  args: { payee: { ...unknown, exists: false, totals: [] } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('heading', { name: 'Unbekannter Zahlungspartner' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText(
+        'Alle Ausgaben und Einnahmen haben einen Zahlungspartner, auch die wiederkehrenden.',
+      ),
+    ).toBeVisible();
+  },
+});
+
+export const UnknownPayeeNotLoaded = meta.story({
+  args: { payee: { id: null, name: null }, failed: true },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      "The expenses and income without a payee couldn't be loaded.",
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.retry).toHaveBeenCalledOnce();
+  },
+});
+
 /** A phone: a long name wraps, so the page doesn't scroll sideways. */
 export const Narrow = meta.story({
   args: {

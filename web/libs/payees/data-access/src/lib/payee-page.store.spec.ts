@@ -299,6 +299,112 @@ describe('PayeePageStore', () => {
     });
   });
 
+  describe('for the unknown payee', () => {
+    const unknownUrl = (days = '') => urlOf('unknown', undefined, days);
+    const overview = {
+      exists: true,
+      totals: [{ currency: 'EUR', expenses: 1290, income: 0 }],
+      recurringTransactions: [],
+      upcoming: [],
+      moreUpcoming: null,
+      transactions: [transaction('first')],
+      moreTransactions: 't1' as string | null,
+    };
+
+    async function answerUnknown(
+      http: HttpTestingController,
+      body: typeof overview,
+      url = unknownUrl(),
+    ) {
+      TestBed.tick();
+      http.expectOne(url).flush(body);
+      await stable();
+    }
+
+    it('loads what has no payee, and knows at once whose page it is', async () => {
+      const { store, http, period, answer } = setup();
+      store.load(null, period);
+      expect(store.named()).toEqual({ id: null, name: null });
+      expect(store.status()).toBe('loading');
+      expect(store.payee()).toBeUndefined();
+
+      await answerUnknown(http, overview);
+      expect(store.status()).toBe('loaded');
+      expect(store.payee()).toEqual({ id: null, name: null, ...overview });
+      expect(store.transactions()).toEqual([transaction('first')]);
+
+      store.load('p', period);
+      expect(store.named()).toBeUndefined();
+      expect(store.payee()).toBeUndefined();
+      await answer(rewe);
+      expect(store.named()).toEqual({ id: 'p', name: 'Rewe' });
+    });
+
+    it('no longer shows on the next visit what has got a payee since', async () => {
+      const { store, http, period } = setup();
+      store.load(null, period);
+      await answerUnknown(http, overview);
+
+      store.unload();
+      expect(store.named()).toBeUndefined();
+      store.load(null, period);
+      expect(store.transactions()).toEqual([]);
+      const nothing = {
+        ...overview,
+        exists: false,
+        totals: [],
+        transactions: [],
+        moreTransactions: null,
+      };
+      await answerUnknown(http, nothing);
+      expect(store.payee()).toEqual({ id: null, name: null, ...nothing });
+    });
+
+    it('asks for the days of the period, also for further parts', async () => {
+      vi.useFakeTimers({
+        now: new Date('2027-01-01T12:00Z'),
+        toFake: ['Date'],
+      });
+      try {
+        const { store, http, period } = setup();
+        period.set('previousMonth');
+        store.load(null, period);
+        const days = '&from=2026-12-01&to=2026-12-31';
+        await answerUnknown(http, overview, unknownUrl(days));
+
+        store.loadMore('transactions');
+        http
+          .expectOne(`/api/payees/unknown/transactions/more?after=t1${days}`)
+          .flush({ transactions: [transaction('second')], more: null });
+        await stable();
+        expect(store.transactions()).toEqual(
+          ['first', 'second'].map(transaction),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([404, 500])(
+      'says after a %i that it failed, because it is never missing, and can try again',
+      async (status) => {
+        const { store, http, period } = setup();
+        store.load(null, period);
+        TestBed.tick();
+        http
+          .expectOne(unknownUrl())
+          .flush(null, { status, statusText: 'Error' });
+        await stable();
+        expect(store.status()).toBe('failed');
+        expect(store.named()).toEqual({ id: null, name: null });
+
+        store.retry();
+        await answerUnknown(http, overview);
+        expect(store.status()).toBe('loaded');
+      },
+    );
+  });
+
   it('never lets the ID lead to another endpoint', () => {
     const { store, http, period } = setup();
     store.load('../accounts', period);

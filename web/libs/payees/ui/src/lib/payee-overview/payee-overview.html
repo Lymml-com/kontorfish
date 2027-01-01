@@ -1,6 +1,8 @@
 <section aria-labelledby="payee-name">
-  <h2 id="payee-name">{{ payee().name }}</h2>
-  <a [routerLink]="['/payees', payee().id, 'edit']">{{ t('editPayee') }}</a>
+  <h2 id="payee-name">{{ payee().name ?? shared('unknownPayee') }}</h2>
+  @if (payee().id; as id) {
+    <a [routerLink]="['/payees', id, 'edit']">{{ t('editPayee') }}</a>
+  }
 
   <ng-content select="kf-period-field" />
 
@@ -23,17 +25,29 @@
         }
       </dl>
     } @empty {
-      @if (allTime()) {
-        <p>{{ t('nothingCounted') }}</p>
+      @if (payee().exists === false) {
+        <p>{{ t('unknownPayee.nothingWithoutPayee') }}</p>
+      } @else if (allTime()) {
+        <p>
+          {{
+            t(isUnknown() ? 'unknownPayee.nothingCounted' : 'nothingCounted')
+          }}
+        </p>
       } @else {
-        <p>{{ t('nothingInPeriod') }}</p>
+        <p>
+          {{
+            t(isUnknown() ? 'unknownPayee.nothingInPeriod' : 'nothingInPeriod')
+          }}
+        </p>
         <button type="button" (click)="showAllTime.emit()">
           {{ t('showAllTime') }}
         </button>
       }
     }
   } @else if (failed()) {
-    <p class="error" role="alert">{{ t('payeeLoadFailed') }}</p>
+    <p class="error" role="alert">
+      {{ t(isUnknown() ? 'unknownPayee.loadFailed' : 'payeeLoadFailed') }}
+    </p>
     <button type="button" (click)="retry.emit()">
       {{ shared('tryAgain') }}
     </button>

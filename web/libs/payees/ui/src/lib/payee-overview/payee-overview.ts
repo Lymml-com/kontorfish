@@ -22,14 +22,18 @@ export interface PayeeTotalView {
 }
 
 export interface PayeeOverviewView {
-  id: string;
-  name: string;
+  /** `null` for the unknown payee, which can't be edited. */
+  id: string | null;
+  /** `null` for the unknown payee. */
+  name: string | null;
+  /** For the unknown payee, `false` if no expense, income or recurring one lacks a payee, whatever the period. */
+  exists?: boolean;
   /** One for each currency, and none if no transaction counts. Missing until those of the period are loaded. */
   totals?: readonly PayeeTotalView[];
 }
 
 /**
- * A payee with its expenses and income in a period. The field for the period, given as content, is above them, and other
+ * A payee, or the unknown one, with its expenses and income in a period. The field for the period, given as content, is above them, and other
  * content is below.
  */
 @Component({
@@ -52,6 +56,7 @@ export class PayeeOverview {
 
   protected readonly t = injectTranslate(payeesTranslations);
   protected readonly shared = injectTranslate(sharedTranslations);
+  protected readonly isUnknown = computed(() => this.payee().id === null);
   protected readonly totals = computed(() =>
     this.payee().totals?.map(({ currency, expenses, income }) => {
       const show = (amount: number) =>

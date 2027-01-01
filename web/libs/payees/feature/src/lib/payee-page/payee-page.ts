@@ -22,6 +22,7 @@ import {
 } from '@kontorfish/shared/data-access';
 import { PeriodField } from '@kontorfish/shared/ui';
 
+/** The page of a payee or, if its address has no ID, of the unknown payee. */
 @Component({
   selector: 'kf-payee-page',
   imports: [
@@ -98,6 +99,6 @@ export class PayeePage {
   }
 
   private load(): void {
-    this.store.load(this.route.snapshot.params['payeeId'], this.period);
+    this.store.load(this.route.snapshot.params['payeeId'] ?? null, this.period);
   }
 }

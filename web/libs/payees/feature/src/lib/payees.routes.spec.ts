@@ -192,6 +192,78 @@ describe('payeesRoutes', () => {
     expect(text()).toContain('7.00');
   });
 
+  it('has a page for the unknown payee, which no longer has on the next visit what has got a payee', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees/unknown');
+    const http = TestBed.inject(HttpTestingController);
+    const text = () => harness.fixture.nativeElement.textContent as string;
+    const answer = async (titles: string[]) => {
+      TestBed.tick();
+      http
+        .expectOne(({ url }) => url === `${origin}/api/payees/unknown/overview`)
+        .flush({
+          exists: titles.length > 0,
+          totals: [],
+          recurringTransactions: [],
+          upcoming: titles.map((title) => ({
+            id: title,
+            date: '2027-01-02',
+            amount: -1290,
+            title,
+            account: { id: 'a', name: 'Wallet', currency: 'EUR' },
+            recurringTransactionId: null,
+          })),
+          moreUpcoming: null,
+          transactions: [],
+          moreTransactions: null,
+        });
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    await answer(['Groceries']);
+    expect(text()).toContain('Unknown payee');
+    expect(text()).toContain('Groceries');
+
+    await harness.navigateByUrl('/payees');
+    http.expectOne(listUrl).flush({ payees: [] });
+    await harness.navigateByUrl('/payees/unknown');
+    expect(text()).not.toContain('Groceries');
+    await answer([]);
+    expect(text()).toContain('All expenses and income have a payee');
+  });
+
+  it("can't edit the unknown payee", async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'payees', children: payeesRoutes }]),
+        provideTranslations(() => 'en', sharedTranslations),
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const harness = await RouterTestingHarness.create('/payees/unknown/edit');
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne(`${origin}/api/payees/unknown`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(listUrl).flush({ payees: [] });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(harness.fixture.nativeElement.textContent).toContain(
+      'Payee not found',
+    );
+  });
+
   /** Opens the page and submits its form with this name. */
   async function rename(name: string) {
     const opened = await open();

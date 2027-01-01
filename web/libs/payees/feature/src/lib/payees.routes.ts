@@ -15,6 +15,8 @@ export const payeesRoutes: Route[] = [
     resolve: { translations: loadTranslations(payeesTranslations) },
     children: [
       { path: '', pathMatch: 'full', component: PayeesPage },
+      // Without an ID, the page is about the unknown payee. Before the next one, which would take it for an ID.
+      { path: 'unknown', component: PayeePage },
       { path: ':payeeId', component: PayeePage },
       { path: ':payeeId/edit', component: EditPayeePage },
     ],
