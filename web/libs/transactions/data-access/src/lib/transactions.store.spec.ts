@@ -591,6 +591,7 @@ describe("TransactionsStore, if the User's Preferences couldn't be loaded", () =
       currencyDisplay: 'automatic',
       dateFormat: 'automatic',
       timeZone: 'America/New_York',
+      firstDayOfWeek: 'monday',
     }));
 
     const recorded = store.record('1', coffee);

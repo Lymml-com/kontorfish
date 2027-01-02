@@ -184,7 +184,7 @@ The integration tests use the real worker (`WorkerTests`). After making somethin
 
 ## Preferences
 
-`GET /api/preferences` reads the signed-in User's Preferences ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)) and `PUT` replaces all of them; unknown or missing values are answered with 400. `Common/Preferences/` holds the entity and one enum per Preference, except for the time zone: that is `automatic` or an IANA name, which `Common/TimeZones/TimeZoneName.cs` checks like the one of a starting balance. They have a table of their own, and a User without a row has everything on `Automatic`. The API only stores them: the web app applies them and works out what "Automatic" means. To add one, see [`web/CLAUDE.md`](../web/CLAUDE.md#adding-a-preference).
+`GET /api/preferences` reads the signed-in User's Preferences ([ADR 0013](../docs/adr/0013-languages-and-preferences.md)) and `PUT` replaces all of them; unknown or missing values are answered with 400. `Common/Preferences/` holds the entity and one enum per Preference, except for the time zone: that is `automatic` or an IANA name, which `Common/TimeZones/TimeZoneName.cs` checks like the one of a starting balance. They have a table of their own, and a User without a row has everything on `Automatic`, except for the first day of the week, which is never automatic and `Monday` by default ([ADR 0024](../docs/adr/0024-first-day-of-the-week.md)). The API only stores them: the web app applies them and works out what "Automatic" means. To add one, see [`web/CLAUDE.md`](../web/CLAUDE.md#adding-a-preference).
 
 ## Health
 

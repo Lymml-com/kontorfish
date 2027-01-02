@@ -17,6 +17,7 @@ import {
   CurrencyDisplayPreference,
   CurrencyPositionPreference,
   DateFormatPreference,
+  FirstDayOfWeekPreference,
   LanguagePreference,
   NumberFormatPreference,
 } from '../model';
@@ -77,6 +78,9 @@ export const getGetPreferencesResponseMock = (
   ),
   dateFormat: faker.helpers.arrayElement(Object.values(DateFormatPreference)),
   timeZone: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  firstDayOfWeek: faker.helpers.arrayElement(
+    Object.values(FirstDayOfWeekPreference),
+  ),
   ...overrideResponse,
 });
 
@@ -95,6 +99,9 @@ export const getGetPreferencesResponseMock200 = (
   ),
   dateFormat: faker.helpers.arrayElement(Object.values(DateFormatPreference)),
   timeZone: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  firstDayOfWeek: faker.helpers.arrayElement(
+    Object.values(FirstDayOfWeekPreference),
+  ),
   ...overrideResponse,
 });
 
