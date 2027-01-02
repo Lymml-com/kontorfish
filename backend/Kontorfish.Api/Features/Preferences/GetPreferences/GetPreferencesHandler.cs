@@ -16,6 +16,7 @@ public sealed class GetPreferencesHandler(KontorfishDbContext db)
             preferences.CurrencyPosition,
             preferences.CurrencyDisplay,
             preferences.DateFormat,
-            preferences.TimeZone);
+            preferences.TimeZone,
+            preferences.FirstDayOfWeek);
     }
 }

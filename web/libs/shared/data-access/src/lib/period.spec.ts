@@ -2,7 +2,11 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { daysOfWeek, FirstDayOfWeek } from './first-day-of-week';
+import {
+  daysOfWeek,
+  FIRST_DAY_OF_WEEK,
+  FirstDayOfWeek,
+} from './first-day-of-week';
 import {
   daysOf,
   injectPagePeriod,
@@ -343,6 +347,26 @@ describe('injectPeriodDays', () => {
     timeZone.set('Mars/Olympus_Mons');
     expect(days()).toEqual({ from: '2027-01-04', to: '2027-01-04' });
   });
+
+  it.each<[FirstDayOfWeek, string, string]>([
+    ['sunday', '2026-12-27', '2027-01-02'],
+    ['saturday', '2026-12-26', '2027-01-01'],
+  ])(
+    "covers this week from the User's first day, %s",
+    (firstDayOfWeek, from, to) => {
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: TIME_ZONE, useValue: signal('UTC') },
+          { provide: FIRST_DAY_OF_WEEK, useValue: firstDayOfWeek },
+        ],
+      });
+      const days = TestBed.runInInjectionContext(() =>
+        injectPeriodDays(() => 'thisWeek'),
+      );
+
+      expect(days()).toEqual({ from, to });
+    },
+  );
 });
 
 describe("the period in a page's address", () => {
@@ -359,11 +383,16 @@ describe("the period in a page's address", () => {
   );
   afterEach(() => vi.useRealTimers());
 
-  async function open(address: string, timeZone = signal('UTC')) {
+  async function open(
+    address: string,
+    timeZone = signal('UTC'),
+    firstDayOfWeek: FirstDayOfWeek = 'monday',
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'page', component: Page }]),
         { provide: TIME_ZONE, useValue: timeZone },
+        { provide: FIRST_DAY_OF_WEEK, useValue: firstDayOfWeek },
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -444,6 +473,34 @@ describe("the period in a page's address", () => {
       to: '2027-01-02',
     });
     timeZone.set('UTC');
+    expect(period()).toBe('last12Months');
+  });
+
+  it("has weeks that start on the User's first day, also the ones next to it", async () => {
+    const { period, neighbours } = await open(
+      '/page?period=week&from=2026-12-20&to=2026-12-26',
+      undefined,
+      'sunday',
+    );
+
+    expect(period()).toEqual({
+      kind: 'week',
+      from: '2026-12-20',
+      to: '2026-12-26',
+    });
+    expect(neighbours()).toEqual({
+      back: { kind: 'week', from: '2026-12-13', to: '2026-12-19' },
+      forward: { kind: 'week', from: '2026-12-27', to: '2027-01-02' },
+    });
+  });
+
+  it('is the last 12 months for a week that starts on another day than the User has chosen', async () => {
+    const { period } = await open(
+      '/page?period=week&from=2026-12-28&to=2027-01-03',
+      undefined,
+      'sunday',
+    );
+
     expect(period()).toBe('last12Months');
   });
 

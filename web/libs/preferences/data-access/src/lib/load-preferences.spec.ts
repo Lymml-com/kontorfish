@@ -21,6 +21,7 @@ import {
   CURRENCY_DISPLAY,
   CURRENCY_POSITION,
   DATE_FORMAT,
+  FIRST_DAY_OF_WEEK,
   LANGUAGE,
   NUMBER_FORMAT,
   TIME_ZONE,
@@ -60,14 +61,17 @@ const applied = () => ({
   automaticCurrencyDisplay: TestBed.inject(AUTOMATIC_CURRENCY_DISPLAY),
   dateFormat: TestBed.inject(DATE_FORMAT),
   automaticDateFormat: TestBed.inject(AUTOMATIC_DATE_FORMAT),
+  firstDayOfWeek: TestBed.inject(FIRST_DAY_OF_WEEK),
 });
 
-const germanFormats = {
+const germanDefaults = {
   language: 'de',
   numberFormat: 'pointComma',
   currencyPosition: 'after',
   currencyDisplay: 'symbol',
   dateFormat: 'dayMonthYearPoint',
+  // Not derived from the browser.
+  firstDayOfWeek: 'monday',
 };
 
 // The browser's own language differs from the one in the requests, so a result that the server didn't hand over shows.
@@ -88,6 +92,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'after',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'monday',
       },
       expected: {
         language: 'de',
@@ -100,6 +105,7 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyDisplay: 'symbol',
         dateFormat: 'monthDayYearSlash',
         automaticDateFormat: 'monthDayYearSlash',
+        firstDayOfWeek: 'monday',
       },
     },
     {
@@ -110,6 +116,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'automatic',
         currencyDisplay: 'code',
         dateFormat: 'yearMonthDay',
+        firstDayOfWeek: 'sunday',
       },
       expected: {
         language: 'en',
@@ -122,6 +129,7 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyDisplay: 'symbol',
         dateFormat: 'yearMonthDay',
         automaticDateFormat: 'dayMonthYearPoint',
+        firstDayOfWeek: 'sunday',
       },
     },
     {
@@ -132,6 +140,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'saturday',
       },
       expected: {
         language: 'de',
@@ -144,6 +153,7 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyDisplay: 'code',
         dateFormat: 'dayMonthYearPoint',
         automaticDateFormat: 'dayMonthYearPoint',
+        firstDayOfWeek: 'saturday',
       },
     },
   ])(
@@ -210,14 +220,14 @@ describe('what applies after loading the Preferences', () => {
     },
   );
 
-  it('follows the browser if nobody is signed in', async () => {
+  it('follows the browser if nobody is signed in, and weeks start on Monday', async () => {
     const page = await render('de', (request) =>
       request.flush(null, { status: 401, statusText: 'Unauthorized' }),
     );
-    expect(applied()).toMatchObject(germanFormats);
+    expect(applied()).toMatchObject(germanDefaults);
 
     await start([page]);
-    expect(applied()).toMatchObject(germanFormats);
+    expect(applied()).toMatchObject(germanDefaults);
   });
 
   describe.each<[string, Answer]>([
@@ -236,6 +246,7 @@ describe('what applies after loading the Preferences', () => {
       expect(applied()).toMatchObject({
         language: 'en',
         numberFormat: 'commaPoint',
+        firstDayOfWeek: 'monday',
       });
 
       await start([page], (request) =>
@@ -245,6 +256,7 @@ describe('what applies after loading the Preferences', () => {
           currencyPosition: 'after',
           currencyDisplay: 'automatic',
           dateFormat: 'yearMonthDay',
+          firstDayOfWeek: 'sunday',
         }),
       );
       expect(applied()).toMatchObject({
@@ -252,16 +264,17 @@ describe('what applies after loading the Preferences', () => {
         numberFormat: 'pointComma',
         currencyPosition: 'after',
         dateFormat: 'yearMonthDay',
+        firstDayOfWeek: 'sunday',
       });
     });
 
     it('follows the browser if it fails there too', async () => {
       const page = await render('de', fail);
-      expect(applied()).toMatchObject(germanFormats);
+      expect(applied()).toMatchObject(germanDefaults);
 
       await start([page], fail);
 
-      expect(applied()).toMatchObject(germanFormats);
+      expect(applied()).toMatchObject(germanDefaults);
     });
   });
 });

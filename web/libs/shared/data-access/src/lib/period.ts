@@ -1,7 +1,11 @@
 import { computed, inject, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
-import { daysSinceWeekBegan, FirstDayOfWeek } from './first-day-of-week';
+import {
+  daysSinceWeekBegan,
+  FIRST_DAY_OF_WEEK,
+  FirstDayOfWeek,
+} from './first-day-of-week';
 import { TIME_ZONE } from './time-zone';
 import { todayIn } from './today';
 
@@ -250,9 +254,6 @@ function isSamePeriod(a: Period, b: Period): boolean {
   return a.kind === b.kind && a.from === b.from && a.to === b.to;
 }
 
-/** What the pages use until a User can choose it. */
-const firstDayOfWeek: FirstDayOfWeek = 'monday';
-
 /** What `kf-period-field` shows and offers on the page that calls it, which has the period in its address. */
 export function injectPagePeriod(): {
   period: Signal<Period>;
@@ -267,6 +268,7 @@ export function injectPagePeriod(): {
   const router = inject(Router);
   const params = toSignal(route.queryParamMap, { requireSync: true });
   const today = injectTodayFor(params);
+  const firstDayOfWeek = inject(FIRST_DAY_OF_WEEK);
   const period = computed(() => readPeriod(params(), today(), firstDayOfWeek), {
     equal: isSamePeriod,
   });
@@ -299,9 +301,10 @@ function injectTodayFor(choice: () => unknown): Signal<string> {
   });
 }
 
-/** The days that the period covers in the User's time zone, which follow today as the period changes. */
+/** The days that the period covers for the User, which follow today as the period changes. */
 export function injectPeriodDays(period: () => Period): Signal<PeriodDays> {
   const today = injectTodayFor(period);
+  const firstDayOfWeek = inject(FIRST_DAY_OF_WEEK);
   return computed(() => daysOf(period(), today(), firstDayOfWeek), {
     equal: (a, b) => a.from === b.from && a.to === b.to,
   });

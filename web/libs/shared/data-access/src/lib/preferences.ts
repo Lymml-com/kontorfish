@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import type { CurrencyDisplay, CurrencyPosition } from './currency-format';
 import type { DateFormat } from './date-format';
+import type { FirstDayOfWeek } from './first-day-of-week';
 import type { Language } from './language';
 import type { NumberFormat } from './number-format';
 
@@ -20,15 +21,19 @@ export interface Preferences {
   dateFormat: 'automatic' | DateFormat;
   /** `automatic` or an IANA name. This browser may not know every one that the API does. */
   timeZone: string;
+  /** Never automatic (ADR 0024). */
+  firstDayOfWeek: FirstDayOfWeek;
 }
 
-const allAutomatic: Preferences = {
+/** What applies until the User has chosen something, and for signed-out visitors. */
+const defaultPreferences: Preferences = {
   language: 'automatic',
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  firstDayOfWeek: 'monday',
 };
 
 const preferencesKey = makeStateKey<Preferences>('preferences');
@@ -40,7 +45,7 @@ const preferencesKey = makeStateKey<Preferences>('preferences');
 @Injectable({ providedIn: 'root' })
 export class ChosenPreferences {
   private readonly transferState = inject(TransferState);
-  private readonly chosen = signal(allAutomatic);
+  private readonly chosen = signal(defaultPreferences);
   // Set while the User's choice is unknown, because the request failed.
   private failedRequest: (() => Promise<Preferences>) | null = null;
 
@@ -54,8 +59,8 @@ export class ChosenPreferences {
   }
 
   /**
-   * The server hands the result to the browser with the page, so that both show the same. Everything is automatic for a
-   * visitor who isn't signed in, and also if the request fails. But then the User may have chosen something else, so
+   * The server hands the result to the browser with the page, so that both show the same. Everything has its default for
+   * a visitor who isn't signed in, and also if the request fails. But then the User may have chosen something else, so
    * the server hands over nothing and the browser asks again.
    */
   async load(request: () => Promise<Preferences>): Promise<void> {

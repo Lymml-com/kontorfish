@@ -106,6 +106,7 @@ export const Saved = meta.story({
         currencyDisplay: 'symbol',
         dateFormat: 'yearMonthDay',
         timeZone: 'Asia/Tokyo',
+        firstDayOfWeek: 'sunday',
       }),
       getSavePreferencesMockHandler204(),
     );
@@ -128,6 +129,10 @@ export const Saved = meta.story({
     const dateFormat = canvas.getByLabelText('Date format');
     await expect(dateFormat).toHaveValue('yearMonthDay');
     await userEvent.selectOptions(dateFormat, 'Automatic (31/12/2026)');
+
+    await expect(canvas.getByLabelText('First day of the week')).toHaveValue(
+      'sunday',
+    );
 
     const timeZone = canvas.getByLabelText('Time zone');
     await expect(timeZone).toHaveValue('Asia/Tokyo (UTC+9)');
@@ -155,6 +160,7 @@ export const Rejected = meta.story({
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
         timeZone: 'automatic',
+        firstDayOfWeek: 'monday',
       }),
       getSavePreferencesMockHandler400({
         errors: [
@@ -199,6 +205,7 @@ export const FocusAfterFailure = meta.story({
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
         timeZone: 'automatic',
+        firstDayOfWeek: 'monday',
       }),
       http.put('*/api/preferences', async () => {
         requested();

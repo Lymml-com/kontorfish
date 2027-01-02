@@ -28,6 +28,7 @@ public sealed class SavePreferencesHandler(KontorfishDbContext db)
         preferences.CurrencyDisplay = request.CurrencyDisplay;
         preferences.DateFormat = request.DateFormat;
         preferences.TimeZone = request.TimeZone;
+        preferences.FirstDayOfWeek = request.FirstDayOfWeek;
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
     }

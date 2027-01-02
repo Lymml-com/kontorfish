@@ -1,17 +1,18 @@
 import preview from '#storybook/preview';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { preferencesTranslations } from '../translations/preferences.translations';
 import { PreferencesForm, PreferencesView } from './preferences-form';
 
-const allAutomatic: PreferencesView = {
+const defaults: PreferencesView = {
   language: 'automatic',
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  firstDayOfWeek: 'monday',
 };
 
 const chosen: PreferencesView = {
@@ -21,6 +22,7 @@ const chosen: PreferencesView = {
   currencyDisplay: 'code',
   dateFormat: 'dayMonthYearPoint',
   timeZone: 'America/New_York',
+  firstDayOfWeek: 'sunday',
 };
 
 const meta = preview.meta({
@@ -38,7 +40,7 @@ const meta = preview.meta({
     }),
   ],
   args: {
-    preferences: allAutomatic,
+    preferences: defaults,
     automatic: {
       language: 'de',
       numberFormat: 'apostrophePoint',
@@ -62,7 +64,7 @@ export const Automatic = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...allAutomatic,
+      ...defaults,
       language: 'en',
     });
   },
@@ -91,6 +93,9 @@ export const Chosen = meta.story({
     await expect(canvas.getByText('Example date:')).toHaveTextContent(
       '31.12.2026',
     );
+    await expect(
+      canvas.getByLabelText('First day of the week'),
+    ).toHaveDisplayValue('Sunday');
 
     await userEvent.selectOptions(language, 'Automatic (Deutsch)');
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
@@ -134,7 +139,7 @@ export const Example = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...allAutomatic,
+      ...defaults,
       currencyDisplay: 'code',
     });
   },
@@ -154,8 +159,34 @@ export const ExampleDate = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...allAutomatic,
+      ...defaults,
       dateFormat: 'yearMonthDay',
+    });
+  },
+});
+
+/** The only one without "Automatic": it is Monday until the User chooses another day. */
+export const ChooseFirstDayOfWeek = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    const firstDay = canvas.getByLabelText('First day of the week');
+    await expect(firstDay).toHaveDisplayValue('Monday');
+    const options = within(firstDay).getAllByRole('option');
+    await expect(options.map(({ textContent }) => textContent)).toEqual([
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ]);
+
+    await userEvent.selectOptions(firstDay, 'Saturday');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...defaults,
+      firstDayOfWeek: 'saturday',
     });
   },
 });
@@ -206,7 +237,7 @@ export const ChooseTimeZone = meta.story({
       await userEvent.type(timeZone, text);
       await userEvent.click(save);
       await expect(args.submitted).toHaveBeenLastCalledWith({
-        ...allAutomatic,
+        ...defaults,
         timeZone: name,
       });
     }
@@ -235,7 +266,7 @@ export const ChosenTimeZone = meta.story({
 
 /** Chosen in another browser, for example, that knows newer names. */
 export const TimeZoneUnknownToThisBrowser = meta.story({
-  args: { preferences: { ...allAutomatic, timeZone: 'Mars/Olympus_Mons' } },
+  args: { preferences: { ...defaults, timeZone: 'Mars/Olympus_Mons' } },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByLabelText('Time zone')).toHaveValue(
       'Mars/Olympus Mons',
@@ -244,7 +275,7 @@ export const TimeZoneUnknownToThisBrowser = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
 
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
-      ...allAutomatic,
+      ...defaults,
       language: 'en',
       timeZone: 'Mars/Olympus_Mons',
     });

@@ -2,17 +2,18 @@ import { expect, Page, test } from '@playwright/test';
 import { firstUserSession, signedInUser, signIn } from '../first-user';
 import { recordShownTexts } from '../shown-texts';
 
-const automatic = {
+const defaults = {
   language: 'automatic',
   numberFormat: 'automatic',
   currencyPosition: 'automatic',
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  firstDayOfWeek: 'monday',
 };
 
 test.afterEach(async ({ request }) => {
-  const reset = await request.put('/api/preferences', { data: automatic });
+  const reset = await request.put('/api/preferences', { data: defaults });
   expect(reset.ok()).toBe(true);
 });
 
@@ -52,7 +53,7 @@ test('a User switches from English to German and back, in every browser', async 
 });
 
 test('pages come from the server in the chosen language, and no text changes while they load', async ({ page, browser }) => {
-  await page.request.put('/api/preferences', { data: { ...automatic, language: 'de' } });
+  await page.request.put('/api/preferences', { data: { ...defaults, language: 'de' } });
   const withoutJavaScript = await browser.newContext({ javaScriptEnabled: false, storageState: firstUserSession });
   const rendered = await withoutJavaScript.newPage();
   await rendered.goto('/user/preferences');

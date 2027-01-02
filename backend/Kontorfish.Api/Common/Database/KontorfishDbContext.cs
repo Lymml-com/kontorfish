@@ -55,6 +55,7 @@ public sealed class KontorfishDbContext(DbContextOptions<KontorfishDbContext> op
             preferences.Property(p => p.CurrencyDisplay).HasConversion<string>().HasDefaultValue(CurrencyDisplayPreference.Automatic);
             preferences.Property(p => p.DateFormat).HasConversion<string>().HasDefaultValue(DateFormatPreference.Automatic);
             preferences.Property(p => p.TimeZone).HasDefaultValue(Preferences.UserPreferences.AutomaticTimeZone);
+            preferences.Property(p => p.FirstDayOfWeek).HasConversion<string>().HasDefaultValue(FirstDayOfWeekPreference.Monday);
         });
         builder.Entity<WorkspaceMember>(member =>
         {

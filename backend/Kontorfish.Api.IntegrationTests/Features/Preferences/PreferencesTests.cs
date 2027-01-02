@@ -6,31 +6,50 @@ namespace Kontorfish.Api.IntegrationTests.Features.Preferences;
 
 public sealed class PreferencesTests(SharedApp sharedApp)
 {
-    private static readonly Preferences Automatic = new("automatic", "automatic", "automatic", "automatic", "automatic", "automatic");
-    private static readonly Preferences German = new("de", "pointComma", "after", "code", "dayMonthYearPoint", "Europe/Berlin");
+    private static readonly Preferences Default = new("automatic", "automatic", "automatic", "automatic", "automatic", "automatic", "monday");
+    private static readonly Preferences German = new("de", "pointComma", "after", "code", "dayMonthYearPoint", "Europe/Berlin", "saturday");
 
     [Fact]
-    public async Task Are_automatic_until_the_User_saves_others_and_can_go_back()
+    public async Task Have_their_defaults_until_the_User_saves_others_and_can_go_back()
     {
         var ct = TestContext.Current.CancellationToken;
         var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
         using var browser = KontorfishApp.CreateBrowser(app);
         await FirstUser.SignInAsync(browser, ct);
-        Assert.Equal(Automatic, await ReadAsync(browser, ct));
+        Assert.Equal(Default, await ReadAsync(browser, ct));
 
         foreach (var preferences in (Preferences[])
             [
                 German,
-                new("en", "commaPoint", "before", "symbol", "monthDayYearSlash", "America/New_York"),
-                new("en", "spaceComma", "after", "symbol", "dayMonthYearSlash", "UTC"),
-                new("automatic", "apostrophePoint", "before", "code", "yearMonthDay", "Asia/Kolkata"),
-                Automatic,
+                new("en", "commaPoint", "before", "symbol", "monthDayYearSlash", "America/New_York", "sunday"),
+                new("en", "spaceComma", "after", "symbol", "dayMonthYearSlash", "UTC", "tuesday"),
+                new("automatic", "apostrophePoint", "before", "code", "yearMonthDay", "Asia/Kolkata", "wednesday"),
+                Default,
             ])
         {
             await SaveAsync(browser, preferences, ct);
 
             Assert.Equal(preferences, await ReadAsync(browser, ct));
         }
+    }
+
+    [Fact]
+    public async Task Start_the_week_on_any_day_but_never_automatically()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var app = await FirstUser.SignUpOnNewInstanceAsync(sharedApp, ct);
+        using var browser = KontorfishApp.CreateBrowser(app);
+        await FirstUser.SignInAsync(browser, ct);
+
+        foreach (var day in (string[])["tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "monday"])
+        {
+            await SaveAsync(browser, Default with { FirstDayOfWeek = day }, ct);
+
+            Assert.Equal(Default with { FirstDayOfWeek = day }, await ReadAsync(browser, ct));
+        }
+
+        using var response = await PutAsync(browser, Default with { FirstDayOfWeek = "automatic" }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -47,9 +66,9 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         {
             await SaveAsync(browser, German, ct);
             Assert.Equal(German, await ReadAsync(secondBrowser, ct));
-            Assert.Equal(Automatic, await ReadAsync(other, ct));
+            Assert.Equal(Default, await ReadAsync(other, ct));
 
-            var others = new Preferences("en", "commaPoint", "before", "symbol", "monthDayYearSlash", "America/New_York");
+            var others = new Preferences("en", "commaPoint", "before", "symbol", "monthDayYearSlash", "America/New_York", "sunday");
             await SaveAsync(other, others, ct);
             Assert.Equal(German, await ReadAsync(browser, ct));
             Assert.Equal(others, await ReadAsync(other, ct));
@@ -65,11 +84,11 @@ public sealed class PreferencesTests(SharedApp sharedApp)
         await FirstUser.SignInAsync(browser, ct);
         await SaveAsync(browser, German, ct);
 
-        foreach (var name in (string[])["language", "numberFormat", "currencyPosition", "currencyDisplay", "dateFormat"])
+        foreach (var name in (string[])["language", "numberFormat", "currencyPosition", "currencyDisplay", "dateFormat", "firstDayOfWeek"])
         {
             foreach (var value in (JsonNode?[])["fr", 1, null])
             {
-                var preferences = JsonSerializer.SerializeToNode(Automatic, JsonSerializerOptions.Web)!.AsObject();
+                var preferences = JsonSerializer.SerializeToNode(Default, JsonSerializerOptions.Web)!.AsObject();
                 preferences[name] = value;
                 await AssertRejectedAsync(preferences);
             }
@@ -83,7 +102,7 @@ public sealed class PreferencesTests(SharedApp sharedApp)
 
         static JsonObject Without(string name)
         {
-            var incomplete = JsonSerializer.SerializeToNode(Automatic, JsonSerializerOptions.Web)!.AsObject();
+            var incomplete = JsonSerializer.SerializeToNode(Default, JsonSerializerOptions.Web)!.AsObject();
             incomplete.Remove(name);
             return incomplete;
         }
@@ -106,7 +125,7 @@ public sealed class PreferencesTests(SharedApp sharedApp)
 
         foreach (var timeZone in (string?[])["Mars/Olympus_Mons", "Europe/Rome (UTC+1)", "+01:00", "Automatic", "", null])
         {
-            using var response = await PutAsync(browser, Automatic with { TimeZone = timeZone! }, ct);
+            using var response = await PutAsync(browser, Default with { TimeZone = timeZone! }, ct);
 
             Assert.Equal(["#/timeZone timeZone.unknown {}"], await InputErrors.ReadAsync(response, ct));
         }
@@ -145,5 +164,6 @@ public sealed class PreferencesTests(SharedApp sharedApp)
     }
 
     private sealed record Preferences(
-        string Language, string NumberFormat, string CurrencyPosition, string CurrencyDisplay, string DateFormat, string TimeZone);
+        string Language, string NumberFormat, string CurrencyPosition, string CurrencyDisplay, string DateFormat, string TimeZone,
+        string FirstDayOfWeek);
 }

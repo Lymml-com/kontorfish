@@ -30,7 +30,7 @@ import {
 import { preferencesTranslations } from '../translations/preferences.translations';
 import { knownTimeZones, readTimeZone, showTimeZone } from './time-zones';
 
-/** The Preferences that are chosen from a few options. */
+/** The Preferences that are chosen from "Automatic" and a few options. */
 interface SelectedPreferences {
   language: Language;
   numberFormat: NumberFormat;
@@ -51,6 +51,7 @@ type SelectedView = {
 export interface PreferencesView extends SelectedView {
   /** `automatic` or an IANA name, which this browser may not know. */
   timeZone: string;
+  firstDayOfWeek: FirstDayOfWeek;
 }
 
 /** Why the Preferences weren't saved. */
@@ -69,6 +70,18 @@ const currencyDisplayNames = {
   symbol: 'currencyDisplay.symbol',
   code: 'currencyDisplay.code',
 } as const;
+
+const firstDayOfWeekNames = {
+  monday: 'firstDayOfWeek.monday',
+  tuesday: 'firstDayOfWeek.tuesday',
+  wednesday: 'firstDayOfWeek.wednesday',
+  thursday: 'firstDayOfWeek.thursday',
+  friday: 'firstDayOfWeek.friday',
+  saturday: 'firstDayOfWeek.saturday',
+  sunday: 'firstDayOfWeek.sunday',
+} as const;
+
+type FirstDayOfWeek = keyof typeof firstDayOfWeekNames;
 
 const exampleDay = '2026-12-31';
 
@@ -116,6 +129,13 @@ export class PreferencesForm {
     this.field('dateFormat', dateFormats, (format) =>
       formatDay(exampleDay, format),
     ),
+    {
+      name: 'firstDayOfWeek' as const,
+      options: keysOf(firstDayOfWeekNames).map((day) => ({
+        value: day,
+        text: this.t(firstDayOfWeekNames[day]),
+      })),
+    },
   ]);
 
   /** Empty for "Automatic", so that typing searches right away. */
