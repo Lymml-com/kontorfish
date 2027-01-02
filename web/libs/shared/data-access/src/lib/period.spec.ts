@@ -18,10 +18,27 @@ import {
 } from './period';
 import { TIME_ZONE } from './time-zone';
 
-describe('daysOf', () => {
-  // A Friday.
-  const newYear = '2027-01-01';
+// A Friday.
+const newYear = '2027-01-01';
 
+/**
+ * For each first day of the week: the first days of the week before the previous one, of the previous week and of this
+ * week, and the last day of this week, where today is New Year's Day.
+ */
+const weeksAtNewYear: [FirstDayOfWeek, string, string, string, string][] = [
+  ['monday', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-03'],
+  ['tuesday', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-04'],
+  ['wednesday', '2026-12-16', '2026-12-23', '2026-12-30', '2027-01-05'],
+  ['thursday', '2026-12-17', '2026-12-24', '2026-12-31', '2027-01-06'],
+  ['friday', '2026-12-18', '2026-12-25', '2027-01-01', '2027-01-07'],
+  ['saturday', '2026-12-12', '2026-12-19', '2026-12-26', '2027-01-01'],
+  ['sunday', '2026-12-13', '2026-12-20', '2026-12-27', '2027-01-02'],
+];
+
+const dayBefore = (day: string): string =>
+  new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
+
+describe('daysOf', () => {
   it.each<[Period, string, string, string]>([
     ['last7Days', newYear, '2026-12-26', '2027-01-01'],
     ['last30Days', newYear, '2026-12-03', '2027-01-01'],
@@ -49,20 +66,9 @@ describe('daysOf', () => {
     expect(daysOf(period, today, 'monday')).toEqual({ from, to });
   });
 
-  it.each<[FirstDayOfWeek, string, string, string]>([
-    ['monday', '2026-12-21', '2026-12-28', '2027-01-03'],
-    ['tuesday', '2026-12-22', '2026-12-29', '2027-01-04'],
-    ['wednesday', '2026-12-23', '2026-12-30', '2027-01-05'],
-    ['thursday', '2026-12-24', '2026-12-31', '2027-01-06'],
-    ['friday', '2026-12-25', '2027-01-01', '2027-01-07'],
-    ['saturday', '2026-12-19', '2026-12-26', '2027-01-01'],
-    ['sunday', '2026-12-20', '2026-12-27', '2027-01-02'],
-  ])(
-    'begins weeks on %s: the previous one on %s, this one from %s to %s',
-    (firstDayOfWeek, previous, first, last) => {
-      const dayBeforeFirst = new Date(Date.parse(first) - 86_400_000)
-        .toISOString()
-        .slice(0, 10);
+  it.each(weeksAtNewYear)(
+    'begins weeks on %s',
+    (firstDayOfWeek, _, previous, first, last) => {
       // The week is the same on its first day, in it and on its last day.
       for (const today of [first, newYear, last]) {
         expect(daysOf('thisWeek', today, firstDayOfWeek)).toEqual({
@@ -71,7 +77,7 @@ describe('daysOf', () => {
         });
         expect(daysOf('previousWeek', today, firstDayOfWeek)).toEqual({
           from: previous,
-          to: dayBeforeFirst,
+          to: dayBefore(first),
         });
       }
     },
@@ -83,9 +89,6 @@ describe('daysOf', () => {
 });
 
 describe('shiftPeriod', () => {
-  // A Friday.
-  const newYear = '2027-01-01';
-
   /** The days after shifting that many times, each time what the last one resulted in. */
   function shifted(
     period: Period,
@@ -134,73 +137,20 @@ describe('shiftPeriod', () => {
     expect(shifted(period, times, today)).toEqual([from, to]);
   });
 
-  it.each<[FirstDayOfWeek, string[][]]>([
-    [
-      'monday',
-      [
-        ['2026-12-21', '2026-12-27'],
-        ['2026-12-14', '2026-12-20'],
-      ],
-    ],
-    [
-      'tuesday',
-      [
-        ['2026-12-22', '2026-12-28'],
-        ['2026-12-15', '2026-12-21'],
-      ],
-    ],
-    [
-      'wednesday',
-      [
-        ['2026-12-23', '2026-12-29'],
-        ['2026-12-16', '2026-12-22'],
-      ],
-    ],
-    [
-      'thursday',
-      [
-        ['2026-12-24', '2026-12-30'],
-        ['2026-12-17', '2026-12-23'],
-      ],
-    ],
-    [
-      'friday',
-      [
-        ['2026-12-25', '2026-12-31'],
-        ['2026-12-18', '2026-12-24'],
-      ],
-    ],
-    [
-      'saturday',
-      [
-        ['2026-12-19', '2026-12-25'],
-        ['2026-12-12', '2026-12-18'],
-      ],
-    ],
-    [
-      'sunday',
-      [
-        ['2026-12-20', '2026-12-26'],
-        ['2026-12-13', '2026-12-19'],
-      ],
-    ],
-  ])(
+  it.each(weeksAtNewYear)(
     'moves a week that begins on %s by seven days, back and forward',
-    (firstDayOfWeek, [previous, beforePrevious]) => {
+    (firstDayOfWeek, beforePrevious, previous, first, last) => {
       const shiftWeek = (period: Period, times: number) =>
         shifted(period, times, newYear, firstDayOfWeek);
-      expect(shiftWeek('thisWeek', -1)).toEqual(previous);
-      expect(shiftWeek('thisWeek', -2)).toEqual(beforePrevious);
-      expect(shiftWeek('previousWeek', -1)).toEqual(beforePrevious);
+      const previousWeek = [previous, dayBefore(first)];
+      const weekBefore = [beforePrevious, dayBefore(previous)];
+      expect(shiftWeek('thisWeek', -1)).toEqual(previousWeek);
+      expect(shiftWeek('thisWeek', -2)).toEqual(weekBefore);
+      expect(shiftWeek('previousWeek', -1)).toEqual(weekBefore);
 
-      const [from, to] = beforePrevious;
+      const [from, to] = weekBefore;
       const fixed: Period = { kind: 'week', from, to };
-      expect(shiftWeek(fixed, 1)).toEqual(previous);
-      const { from: first, to: last } = daysOf(
-        'thisWeek',
-        newYear,
-        firstDayOfWeek,
-      );
+      expect(shiftWeek(fixed, 1)).toEqual(previousWeek);
       expect(shiftWeek(fixed, 2)).toEqual([first, last]);
       expect(shiftWeek(fixed, 3)).toEqual([undefined, undefined]);
     },
@@ -293,25 +243,42 @@ describe('shiftPeriod', () => {
   });
 });
 
+describe('a period other than a week', () => {
+  it.each<Period>([
+    'yesterday',
+    'previousMonth',
+    'previousYear',
+    'last7Days',
+    'last12Months',
+    'allTime',
+    { kind: 'day', from: '2026-12-20', to: '2026-12-20' },
+    { kind: 'month', from: '2026-11-01', to: '2026-11-30' },
+    { kind: 'year', from: '2025-01-01', to: '2025-12-31' },
+    { kind: 'twelveMonths', from: '2025-01-02', to: '2026-01-01' },
+    { kind: 'custom', from: '2026-12-12', to: '2026-12-20' },
+  ])('is the same for every first day of the week: %o', (period) => {
+    const resultsFor = (firstDayOfWeek: FirstDayOfWeek) => ({
+      days: daysOf(period, newYear, firstDayOfWeek),
+      back: shiftPeriod(period, 'back', newYear, firstDayOfWeek),
+      forward: shiftPeriod(period, 'forward', newYear, firstDayOfWeek),
+    });
+    for (const firstDayOfWeek of daysOfWeek) {
+      expect(resultsFor(firstDayOfWeek)).toEqual(resultsFor('monday'));
+    }
+  });
+});
+
 describe('readPeriod', () => {
-  it.each<[FirstDayOfWeek, string, string]>([
-    ['monday', '2026-12-21', '2026-12-27'],
-    ['tuesday', '2026-12-22', '2026-12-28'],
-    ['wednesday', '2026-12-23', '2026-12-29'],
-    ['thursday', '2026-12-24', '2026-12-30'],
-    ['friday', '2026-12-25', '2026-12-31'],
-    ['saturday', '2026-12-19', '2026-12-25'],
-    ['sunday', '2026-12-20', '2026-12-26'],
-  ])(
+  it.each(weeksAtNewYear)(
     'accepts only weeks that begin on %s if the first day of the week is that',
-    (firstDayOfWeek, from, to) => {
-      const week: Period = { kind: 'week', from, to };
+    (firstDayOfWeek, _, from, first) => {
+      const week: Period = { kind: 'week', from, to: dayBefore(first) };
       const params = new Map(Object.entries(toPeriodParams(week)));
       const accepting = daysOfWeek.filter(
-        (day) => readPeriod(params, '2027-01-01', day) !== 'last12Months',
+        (day) => readPeriod(params, newYear, day) !== 'last12Months',
       );
       expect(accepting).toEqual([firstDayOfWeek]);
-      expect(readPeriod(params, '2027-01-01', firstDayOfWeek)).toEqual(week);
+      expect(readPeriod(params, newYear, firstDayOfWeek)).toEqual(week);
     },
   );
 
@@ -321,7 +288,7 @@ describe('readPeriod', () => {
     ['2026-12-20', '2027-01-02'],
   ])('is the default for a week from %s to %s', (from, to) => {
     const params = new Map(Object.entries({ period: 'week', from, to }));
-    expect(readPeriod(params, '2027-01-01', 'sunday')).toBe('last12Months');
+    expect(readPeriod(params, newYear, 'sunday')).toBe('last12Months');
   });
 });
 
