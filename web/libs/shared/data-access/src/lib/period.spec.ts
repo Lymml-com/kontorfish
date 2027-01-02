@@ -6,6 +6,7 @@ import {
   daysOf,
   injectPagePeriod,
   injectPeriodDays,
+  FirstDayOfWeek,
   Period,
   readPeriod,
   shiftPeriod,
@@ -41,11 +42,143 @@ describe('daysOf', () => {
     ['thisYear', newYear, '2027-01-01', '2027-12-31'],
     ['previousYear', newYear, '2026-01-01', '2026-12-31'],
   ])('%s on %s is from %s to %s', (period, today, from, to) => {
-    expect(daysOf(period, today)).toEqual({ from, to });
+    expect(daysOf(period, today, 'monday')).toEqual({ from, to });
   });
 
   it('limits nothing for all time', () => {
-    expect(daysOf('allTime', newYear)).toEqual({});
+    expect(daysOf('allTime', newYear, 'monday')).toEqual({});
+  });
+});
+
+describe('week periods for every first day of the week', () => {
+  // A Friday. The week containing it, for each first day, and the one before it.
+  it.each<{
+    firstDayOfWeek: FirstDayOfWeek;
+    thisWeek: [string, string];
+    previousWeek: [string, string];
+  }>([
+    {
+      firstDayOfWeek: 'sunday',
+      thisWeek: ['2026-12-27', '2027-01-02'],
+      previousWeek: ['2026-12-20', '2026-12-26'],
+    },
+    {
+      firstDayOfWeek: 'monday',
+      thisWeek: ['2026-12-28', '2027-01-03'],
+      previousWeek: ['2026-12-21', '2026-12-27'],
+    },
+    {
+      firstDayOfWeek: 'tuesday',
+      thisWeek: ['2026-12-29', '2027-01-04'],
+      previousWeek: ['2026-12-22', '2026-12-28'],
+    },
+    {
+      firstDayOfWeek: 'wednesday',
+      thisWeek: ['2026-12-30', '2027-01-05'],
+      previousWeek: ['2026-12-23', '2026-12-29'],
+    },
+    {
+      firstDayOfWeek: 'thursday',
+      thisWeek: ['2026-12-31', '2027-01-06'],
+      previousWeek: ['2026-12-24', '2026-12-30'],
+    },
+    {
+      firstDayOfWeek: 'friday',
+      thisWeek: ['2027-01-01', '2027-01-07'],
+      previousWeek: ['2026-12-25', '2026-12-31'],
+    },
+    {
+      firstDayOfWeek: 'saturday',
+      thisWeek: ['2026-12-26', '2027-01-01'],
+      previousWeek: ['2026-12-19', '2026-12-25'],
+    },
+  ])(
+    'on a Friday, this and previous week for a $firstDayOfWeek start',
+    ({ firstDayOfWeek, thisWeek, previousWeek }) => {
+      expect(daysOf('thisWeek', '2027-01-01', firstDayOfWeek)).toEqual({
+        from: thisWeek[0],
+        to: thisWeek[1],
+      });
+      expect(daysOf('previousWeek', '2027-01-01', firstDayOfWeek)).toEqual({
+        from: previousWeek[0],
+        to: previousWeek[1],
+      });
+    },
+  );
+
+  it.each<FirstDayOfWeek>([
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ])(
+    'starts this week on the first day itself for a %s start',
+    (firstDayOfWeek) => {
+      const { from, to } = daysOf('thisWeek', '2027-01-01', firstDayOfWeek);
+      if (!from || !to) throw new Error('This week always has days.');
+      // The week is exactly seven days, and the first day is its first day.
+      expect((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1).toBe(7);
+      expect(new Date(from).getUTCDay()).toBe(
+        [
+          'sunday',
+          'monday',
+          'tuesday',
+          'wednesday',
+          'thursday',
+          'friday',
+          'saturday',
+        ].indexOf(firstDayOfWeek),
+      );
+    },
+  );
+
+  it.each<FirstDayOfWeek>([
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ])('does not change non-week periods for a %s start', (firstDayOfWeek) => {
+    const periods: [Period, string][] = [
+      ['last7Days', '2027-01-01'],
+      ['last30Days', '2027-01-01'],
+      ['last90Days', '2027-01-01'],
+      ['last90Days', '2028-03-01'],
+      ['last12Months', '2027-01-01'],
+      ['last12Months', '2028-02-29'],
+      ['today', '2027-01-01'],
+      ['yesterday', '2028-03-01'],
+      ['thisMonth', '2027-01-01'],
+      ['thisMonth', '2028-02-10'],
+      ['previousMonth', '2027-03-31'],
+      ['thisYear', '2027-01-01'],
+      ['previousYear', '2027-01-01'],
+      ['allTime', '2027-01-01'],
+      // Fixed periods don't follow today, and don't depend on the start either.
+      [{ kind: 'custom', from: '2026-12-12', to: '2026-12-20' }, '2027-01-01'],
+      [{ kind: 'month', from: '2026-12-01', to: '2026-12-31' }, '2027-01-01'],
+      [{ kind: 'year', from: '2026-01-01', to: '2026-12-31' }, '2027-01-01'],
+    ];
+    for (const [period, today] of periods) {
+      expect(daysOf(period, today, firstDayOfWeek)).toEqual(
+        daysOf(period, today, 'monday'),
+      );
+    }
+  });
+
+  it('does not change other periods for a non-Monday start', () => {
+    expect(daysOf('thisMonth', '2027-01-01', 'sunday')).toEqual({
+      from: '2027-01-01',
+      to: '2027-01-31',
+    });
+    expect(daysOf('today', '2027-01-01', 'saturday')).toEqual({
+      from: '2027-01-01',
+      to: '2027-01-01',
+    });
   });
 });
 
@@ -54,12 +187,22 @@ describe('shiftPeriod', () => {
   const newYear = '2027-01-01';
 
   /** The days after shifting that many times, each time what the last one resulted in. */
-  function shifted(period: Period, times: number, today: string) {
+  function shifted(
+    period: Period,
+    times: number,
+    today: string,
+    firstDayOfWeek: FirstDayOfWeek = 'monday',
+  ) {
     let current: Period | undefined = period;
     for (let i = 0; i < Math.abs(times) && current; i++) {
-      current = shiftPeriod(current, times < 0 ? 'back' : 'forward', today);
+      current = shiftPeriod(
+        current,
+        times < 0 ? 'back' : 'forward',
+        today,
+        firstDayOfWeek,
+      );
     }
-    const { from, to } = current ? daysOf(current, today) : {};
+    const { from, to } = current ? daysOf(current, today, firstDayOfWeek) : {};
     return [from, to];
   }
 
@@ -121,12 +264,12 @@ describe('shiftPeriod', () => {
         new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10);
       let later = period;
       for (let i = 0; i < 6; i++) {
-        const earlier = shiftPeriod(later, 'back', today);
+        const earlier = shiftPeriod(later, 'back', today, 'monday');
         if (!earlier) throw new Error('There is always an earlier one.');
-        const { from } = daysOf(later, today);
-        expect(dayAfter(daysOf(earlier, today).to)).toBe(from);
-        const again = shiftPeriod(earlier, 'forward', today);
-        expect(again && daysOf(again, today).from).toBe(from);
+        const { from } = daysOf(later, today, 'monday');
+        expect(dayAfter(daysOf(earlier, today, 'monday').to)).toBe(from);
+        const again = shiftPeriod(earlier, 'forward', today, 'monday');
+        expect(again && daysOf(again, today, 'monday').from).toBe(from);
         later = earlier;
       }
     },
@@ -142,7 +285,7 @@ describe('shiftPeriod', () => {
     { kind: 'custom', from: '2026-12-20', to: newYear },
     { kind: 'month', from: '2027-01-01', to: '2027-01-31' },
   ])('goes no further forward than today for %o', (period) => {
-    expect(shiftPeriod(period, 'forward', newYear)).toBeUndefined();
+    expect(shiftPeriod(period, 'forward', newYear, 'monday')).toBeUndefined();
   });
 
   it('can go forward to the period with today, even if that has days to come', () => {
@@ -154,8 +297,10 @@ describe('shiftPeriod', () => {
   });
 
   it("can't shift all time", () => {
-    expect(shiftPeriod('allTime', 'back', newYear)).toBeUndefined();
-    expect(shiftPeriod('allTime', 'forward', newYear)).toBeUndefined();
+    expect(shiftPeriod('allTime', 'back', newYear, 'monday')).toBeUndefined();
+    expect(
+      shiftPeriod('allTime', 'forward', newYear, 'monday'),
+    ).toBeUndefined();
   });
 
   it('goes back only as far as transactions can', () => {
@@ -164,16 +309,158 @@ describe('shiftPeriod', () => {
       from: '1900-01-01',
       to: '1900-12-31',
     };
-    expect(shiftPeriod(first, 'back', newYear)).toBeUndefined();
+    expect(shiftPeriod(first, 'back', newYear, 'monday')).toBeUndefined();
   });
 
   it('results in a period that no longer follows today', () => {
-    const december = shiftPeriod('thisMonth', 'back', newYear);
-    expect(december && daysOf(december, '2030-06-15')).toEqual({
+    const december = shiftPeriod('thisMonth', 'back', newYear, 'monday');
+    expect(december && daysOf(december, '2030-06-15', 'monday')).toEqual({
       from: '2026-12-01',
       to: '2026-12-31',
     });
   });
+});
+
+describe('shifting weeks for every first day of the week', () => {
+  it.each<{
+    firstDayOfWeek: FirstDayOfWeek;
+    thisWeek: [string, string];
+    previousWeek: [string, string];
+    nextWeek: [string, string];
+  }>([
+    {
+      firstDayOfWeek: 'sunday',
+      thisWeek: ['2026-12-27', '2027-01-02'],
+      previousWeek: ['2026-12-20', '2026-12-26'],
+      nextWeek: ['2027-01-03', '2027-01-09'],
+    },
+    {
+      firstDayOfWeek: 'monday',
+      thisWeek: ['2026-12-28', '2027-01-03'],
+      previousWeek: ['2026-12-21', '2026-12-27'],
+      nextWeek: ['2027-01-04', '2027-01-10'],
+    },
+    {
+      firstDayOfWeek: 'tuesday',
+      thisWeek: ['2026-12-29', '2027-01-04'],
+      previousWeek: ['2026-12-22', '2026-12-28'],
+      nextWeek: ['2027-01-05', '2027-01-11'],
+    },
+    {
+      firstDayOfWeek: 'wednesday',
+      thisWeek: ['2026-12-30', '2027-01-05'],
+      previousWeek: ['2026-12-23', '2026-12-29'],
+      nextWeek: ['2027-01-06', '2027-01-12'],
+    },
+    {
+      firstDayOfWeek: 'thursday',
+      thisWeek: ['2026-12-31', '2027-01-06'],
+      previousWeek: ['2026-12-24', '2026-12-30'],
+      nextWeek: ['2027-01-07', '2027-01-13'],
+    },
+    {
+      firstDayOfWeek: 'friday',
+      thisWeek: ['2027-01-01', '2027-01-07'],
+      previousWeek: ['2026-12-25', '2026-12-31'],
+      nextWeek: ['2027-01-08', '2027-01-14'],
+    },
+    {
+      firstDayOfWeek: 'saturday',
+      thisWeek: ['2026-12-26', '2027-01-01'],
+      previousWeek: ['2026-12-19', '2026-12-25'],
+      nextWeek: ['2027-01-02', '2027-01-08'],
+    },
+  ])(
+    'shifts this week back to previous and previous forward to this for a $firstDayOfWeek start',
+    ({ firstDayOfWeek, thisWeek, previousWeek, nextWeek }) => {
+      const today = '2027-01-01';
+      const back = shiftPeriod('thisWeek', 'back', today, firstDayOfWeek);
+      expect(back).toEqual({
+        kind: 'week',
+        from: previousWeek[0],
+        to: previousWeek[1],
+      });
+      const forward = shiftPeriod(
+        'previousWeek',
+        'forward',
+        today,
+        firstDayOfWeek,
+      );
+      expect(forward).toEqual({
+        kind: 'week',
+        from: thisWeek[0],
+        to: thisWeek[1],
+      });
+      // A fixed week shifted forward moves by exactly seven days.
+      const fixed: Period = {
+        kind: 'week',
+        from: thisWeek[0],
+        to: thisWeek[1],
+      };
+      const next = shiftPeriod(fixed, 'forward', '2027-02-01', firstDayOfWeek);
+      expect(next).toEqual({
+        kind: 'week',
+        from: nextWeek[0],
+        to: nextWeek[1],
+      });
+      const againBack =
+        next && shiftPeriod(next, 'back', '2027-02-01', firstDayOfWeek);
+      expect(againBack).toEqual(fixed);
+    },
+  );
+});
+
+describe('readPeriod validates fixed weeks against the first day of the week', () => {
+  const params = (from: string, to: string) =>
+    new Map<string, string>([
+      ['period', 'week'],
+      ['from', from],
+      ['to', to],
+    ]);
+
+  it.each<{
+    firstDayOfWeek: FirstDayOfWeek;
+    from: string;
+    to: string;
+  }>([
+    { firstDayOfWeek: 'sunday', from: '2026-12-27', to: '2027-01-02' },
+    { firstDayOfWeek: 'monday', from: '2026-12-28', to: '2027-01-03' },
+    { firstDayOfWeek: 'tuesday', from: '2026-12-29', to: '2027-01-04' },
+    { firstDayOfWeek: 'wednesday', from: '2026-12-30', to: '2027-01-05' },
+    { firstDayOfWeek: 'thursday', from: '2026-12-31', to: '2027-01-06' },
+    { firstDayOfWeek: 'friday', from: '2027-01-01', to: '2027-01-07' },
+    { firstDayOfWeek: 'saturday', from: '2026-12-26', to: '2027-01-01' },
+  ])(
+    'accepts $from to $to for a $firstDayOfWeek start',
+    ({ firstDayOfWeek, from, to }) => {
+      expect(
+        readPeriod(params(from, to), '2027-01-01', firstDayOfWeek),
+      ).toEqual({
+        kind: 'week',
+        from,
+        to,
+      });
+    },
+  );
+
+  it.each<{
+    firstDayOfWeek: FirstDayOfWeek;
+    from: string;
+    to: string;
+  }>([
+    // A Monday-start week is not a Sunday-start week, and vice versa.
+    { firstDayOfWeek: 'sunday', from: '2026-12-28', to: '2027-01-03' },
+    { firstDayOfWeek: 'monday', from: '2026-12-27', to: '2027-01-02' },
+    { firstDayOfWeek: 'saturday', from: '2026-12-28', to: '2027-01-03' },
+    { firstDayOfWeek: 'friday', from: '2026-12-26', to: '2027-01-01' },
+  ])(
+    'falls back to the default for $from to $to with a $firstDayOfWeek start',
+    ({ firstDayOfWeek, from, to }) => {
+      expect(readPeriod(params(from, to), '2027-01-01', firstDayOfWeek)).toBe(
+        'last12Months',
+      );
+    },
+  );
 });
 
 describe('injectPeriodDays', () => {
@@ -197,6 +484,21 @@ describe('injectPeriodDays', () => {
     // The API uses UTC for a name that it doesn't know, too.
     timeZone.set('Mars/Olympus_Mons');
     expect(days()).toEqual({ from: '2027-01-04', to: '2027-01-04' });
+  });
+
+  it('uses the first day of the week it is given, and Monday by default', () => {
+    const period = signal<Period>('thisWeek');
+    TestBed.configureTestingModule({
+      providers: [{ provide: TIME_ZONE, useValue: signal('UTC') }],
+    });
+    const sunday = TestBed.runInInjectionContext(() =>
+      injectPeriodDays(period, () => 'sunday'),
+    );
+    expect(sunday()).toEqual({ from: '2026-12-27', to: '2027-01-02' });
+    const monday = TestBed.runInInjectionContext(() =>
+      injectPeriodDays(period),
+    );
+    expect(monday()).toEqual({ from: '2026-12-28', to: '2027-01-03' });
   });
 });
 
@@ -348,6 +650,6 @@ describe("the period in a page's address", () => {
     { kind: 'twelveMonths', from: '2027-03-01', to: '2028-02-28' },
   ])('reads back %o as it was written', (period) => {
     const params = new Map(Object.entries(toPeriodParams(period)));
-    expect(readPeriod(params, '2029-02-28')).toEqual(period);
+    expect(readPeriod(params, '2029-02-28', 'monday')).toEqual(period);
   });
 });

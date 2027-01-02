@@ -100,6 +100,6 @@ _German_: archiviert\
 _Avoid_: Deleted, closed, inactive
 
 **Preferences**:
-How Kontorfish works for one User: the language, the formats of numbers, currencies, dates and times, and the time zone. They never change what other members have entered or how it is shown to them.
+How Kontorfish works for one User: the language, the formats of numbers, currencies, dates and times, the time zone, and the first day of the week. They never change what other members have entered or how it is shown to them.
 _German_: Einstellungen\
 _Avoid_: Settings, locale, profile

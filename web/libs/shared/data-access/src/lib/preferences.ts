@@ -10,6 +10,7 @@ import type { CurrencyDisplay, CurrencyPosition } from './currency-format';
 import type { DateFormat } from './date-format';
 import type { Language } from './language';
 import type { NumberFormat } from './number-format';
+import type { FirstDayOfWeek } from './period';
 
 /** What a User can choose, each independently of the others (ADR 0013). */
 export interface Preferences {
@@ -20,6 +21,8 @@ export interface Preferences {
   dateFormat: 'automatic' | DateFormat;
   /** `automatic` or an IANA name. This browser may not know every one that the API does. */
   timeZone: string;
+  /** No "Automatic": Monday until the User chooses another one (ADR 0024). */
+  firstDayOfWeek: FirstDayOfWeek;
 }
 
 const allAutomatic: Preferences = {
@@ -29,6 +32,9 @@ const allAutomatic: Preferences = {
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  // Monday, the default (ADR 0024). A literal, not imported from `period.ts`: that module
+  // imports `FIRST_DAY_OF_WEEK`, which imports this one, so importing its value here would be circular.
+  firstDayOfWeek: 'monday',
 };
 
 const preferencesKey = makeStateKey<Preferences>('preferences');

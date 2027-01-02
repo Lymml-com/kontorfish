@@ -2659,6 +2659,18 @@
         },
         "description": "Replaces everything that a User can change, so what is left out is removed. For one side of a transfer, the amount also\nchanges the other side, which always has the opposite one. The date and texts belong to this side alone."
       },
+      "FirstDayOfWeekPreference": {
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "description": "The first day of the week (ADR 0024). No \"Automatic\": Monday is first, so it is the zero value and the default."
+      },
       "ForgotPasswordRequest": {
         "required": [
           "email"
@@ -2824,7 +2836,8 @@
           "currencyPosition",
           "currencyDisplay",
           "dateFormat",
-          "timeZone"
+          "timeZone",
+          "firstDayOfWeek"
         ],
         "type": "object",
         "properties": {
@@ -2846,6 +2859,9 @@
           "timeZone": {
             "type": "string",
             "description": "An IANA name, such as `Europe/Berlin`, or `automatic`."
+          },
+          "firstDayOfWeek": {
+            "$ref": "#/components/schemas/FirstDayOfWeekPreference"
           }
         }
       },
@@ -4282,7 +4298,8 @@
           "currencyPosition",
           "currencyDisplay",
           "dateFormat",
-          "timeZone"
+          "timeZone",
+          "firstDayOfWeek"
         ],
         "type": "object",
         "properties": {
@@ -4304,6 +4321,9 @@
           "timeZone": {
             "type": "string",
             "description": "An IANA name, such as `Europe/Berlin`, or `automatic`."
+          },
+          "firstDayOfWeek": {
+            "$ref": "#/components/schemas/FirstDayOfWeekPreference"
           }
         },
         "description": "Replaces all Preferences of the User."

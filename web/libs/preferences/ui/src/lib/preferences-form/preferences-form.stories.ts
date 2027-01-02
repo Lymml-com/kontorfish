@@ -1,7 +1,7 @@
 import preview from '#storybook/preview';
 import { provideTranslations, sharedTranslations } from '@kontorfish/shared/ui';
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { preferencesTranslations } from '../translations/preferences.translations';
 import { PreferencesForm, PreferencesView } from './preferences-form';
 
@@ -12,6 +12,7 @@ const allAutomatic: PreferencesView = {
   currencyDisplay: 'automatic',
   dateFormat: 'automatic',
   timeZone: 'automatic',
+  firstDayOfWeek: 'monday',
 };
 
 const chosen: PreferencesView = {
@@ -21,6 +22,7 @@ const chosen: PreferencesView = {
   currencyDisplay: 'code',
   dateFormat: 'dayMonthYearPoint',
   timeZone: 'America/New_York',
+  firstDayOfWeek: 'saturday',
 };
 
 const meta = preview.meta({
@@ -64,6 +66,35 @@ export const Automatic = meta.story({
     await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
       ...allAutomatic,
       language: 'en',
+    });
+  },
+});
+
+export const FirstDayOfWeek = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    const firstDay = canvas.getByLabelText('First day of the week');
+    await expect(firstDay).toHaveDisplayValue('Monday');
+    // Exactly the seven weekdays, Monday first, and no "Automatic" option.
+    await expect(
+      within(firstDay)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ]);
+
+    await userEvent.selectOptions(firstDay, 'sunday');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+
+    await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+      ...allAutomatic,
+      firstDayOfWeek: 'sunday',
     });
   },
 });

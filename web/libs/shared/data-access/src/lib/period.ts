@@ -1,6 +1,7 @@
 import { computed, inject, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
+import { FIRST_DAY_OF_WEEK } from './first-day-of-week';
 import { TIME_ZONE } from './time-zone';
 import { todayIn } from './today';
 
@@ -16,17 +17,42 @@ const toDay = (utc: number): string => new Date(utc).toISOString().slice(0, 10);
 const addDays = (day: string, count: number): string =>
   toDay(Date.parse(day) + count * dayMs);
 
+export type FirstDayOfWeek =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
+
+const weekdayNumber: Record<FirstDayOfWeek, number> = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+};
+
 type CalendarUnit = 'day' | 'week' | 'month' | 'year';
 
 /** The first day of the unit that contains `day`, or of the one `offset` units later. */
-function startOf(unit: CalendarUnit, day: string, offset: number): string {
+function startOf(
+  unit: CalendarUnit,
+  day: string,
+  offset: number,
+  firstDayOfWeek: FirstDayOfWeek,
+): string {
   const [year, month] = day.split('-').map(Number);
   switch (unit) {
     case 'day':
       return addDays(day, offset);
     case 'week': {
-      const daysSinceMonday = (new Date(day).getUTCDay() + 6) % 7;
-      return addDays(day, offset * 7 - daysSinceMonday);
+      const daysSinceFirst =
+        (new Date(day).getUTCDay() - weekdayNumber[firstDayOfWeek] + 7) % 7;
+      return addDays(day, offset * 7 - daysSinceFirst);
     }
     case 'month':
       return toDay(Date.UTC(year, month - 1 + offset, 1));
@@ -40,14 +66,16 @@ const wholeUnit = (
   unit: CalendarUnit,
   day: string,
   offset: number,
+  firstDayOfWeek: FirstDayOfWeek,
 ): Required<PeriodDays> => ({
-  from: startOf(unit, day, offset),
-  to: addDays(startOf(unit, day, offset + 1), -1),
+  from: startOf(unit, day, offset, firstDayOfWeek),
+  to: addDays(startOf(unit, day, offset + 1, firstDayOfWeek), -1),
 });
 
 const calendar = (unit: CalendarUnit, offset: number) => ({
   kind: unit,
-  daysOn: (today: string): PeriodDays => wholeUnit(unit, today, offset),
+  daysOn: (today: string, firstDayOfWeek: FirstDayOfWeek): PeriodDays =>
+    wholeUnit(unit, today, offset, firstDayOfWeek),
 });
 
 const lastDays = (count: number) => ({
@@ -80,7 +108,10 @@ const readyMade = {
   last7Days: lastDays(7),
   last30Days: lastDays(30),
   last90Days: lastDays(90),
-  last12Months: { kind: 'twelveMonths', daysOn: twelveMonthsUntil },
+  last12Months: {
+    kind: 'twelveMonths',
+    daysOn: (today: string) => twelveMonthsUntil(today),
+  },
   today: calendar('day', 0),
   yesterday: calendar('day', -1),
   thisWeek: calendar('week', 0),
@@ -89,10 +120,16 @@ const readyMade = {
   previousMonth: calendar('month', -1),
   thisYear: calendar('year', 0),
   previousYear: calendar('year', -1),
-  allTime: { kind: 'custom', daysOn: () => ({}) },
+  allTime: {
+    kind: 'custom',
+    daysOn: () => ({}),
+  },
 } as const satisfies Record<
   string,
-  { kind: FixedPeriodKind; daysOn: (today: string) => PeriodDays }
+  {
+    kind: FixedPeriodKind;
+    daysOn: (today: string, firstDayOfWeek: FirstDayOfWeek) => PeriodDays;
+  }
 >;
 
 /** How a fixed period is named and shifted: a custom one by its number of days, the others by what they are. */
@@ -122,8 +159,13 @@ const readyMadePeriods = Object.keys(readyMade) as ReadyMadePeriod[];
 /** What a view shows without a choice. */
 export const defaultPeriod: ReadyMadePeriod = 'last12Months';
 
-export function daysOf(period: Period, today: string): PeriodDays {
-  if (typeof period === 'string') return readyMade[period].daysOn(today);
+export function daysOf(
+  period: Period,
+  today: string,
+  firstDayOfWeek: FirstDayOfWeek,
+): PeriodDays {
+  if (typeof period === 'string')
+    return readyMade[period].daysOn(today, firstDayOfWeek);
   const { from, to } = period;
   return { from, to };
 }
@@ -139,8 +181,9 @@ export function shiftPeriod(
   period: Period,
   direction: 'back' | 'forward',
   today: string,
+  firstDayOfWeek: FirstDayOfWeek,
 ): FixedPeriod | undefined {
-  const { from, to } = daysOf(period, today);
+  const { from, to } = daysOf(period, today, firstDayOfWeek);
   if (!from || !to) return undefined;
   const isBack = direction === 'back';
   if (isBack ? from <= firstPossibleDay : to >= today) return undefined;
@@ -162,7 +205,10 @@ export function shiftPeriod(
         ...(isBack ? twelveMonthsUntil(dayBefore) : twelveMonthsFrom(dayAfter)),
       };
     default:
-      return { kind, ...wholeUnit(kind, isBack ? dayBefore : dayAfter, 0) };
+      return {
+        kind,
+        ...wholeUnit(kind, isBack ? dayBefore : dayAfter, 0, firstDayOfWeek),
+      };
   }
 }
 
@@ -181,6 +227,7 @@ function toFixedPeriod(
   from: string,
   to: string,
   today: string,
+  firstDayOfWeek: FirstDayOfWeek,
 ): FixedPeriod | undefined {
   const kind = fixedKinds.find((kind) => kind === value);
   if (!kind || !isDay(from) || !isDay(to) || from > to || from > today) {
@@ -190,8 +237,8 @@ function toFixedPeriod(
     kind === 'custom' ||
     (kind === 'twelveMonths'
       ? twelveMonthsUntil(to).from === from || twelveMonthsFrom(from).to === to
-      : wholeUnit(kind, from, 0).from === from &&
-        wholeUnit(kind, from, 0).to === to);
+      : wholeUnit(kind, from, 0, firstDayOfWeek).from === from &&
+        wholeUnit(kind, from, 0, firstDayOfWeek).to === to);
   return isWhole ? { kind, from, to } : undefined;
 }
 
@@ -199,6 +246,7 @@ function toFixedPeriod(
 export function readPeriod(
   params: { get(name: string): string | null | undefined },
   today: string,
+  firstDayOfWeek: FirstDayOfWeek,
 ): Period {
   const value = params.get('period');
   return (
@@ -208,6 +256,7 @@ export function readPeriod(
       params.get('from') ?? '',
       params.get('to') ?? '',
       today,
+      firstDayOfWeek,
     ) ??
     defaultPeriod
   );
@@ -228,6 +277,14 @@ function isSamePeriod(a: Period, b: Period): boolean {
   return a.kind === b.kind && a.from === b.from && a.to === b.to;
 }
 
+/** The first day of the week: the override if given, otherwise the User's choice. Resolved in an injection context. */
+function resolveFirstDayOfWeek(
+  override?: () => FirstDayOfWeek,
+): () => FirstDayOfWeek {
+  const value = inject(FIRST_DAY_OF_WEEK);
+  return override ?? (() => value);
+}
+
 /** What `kf-period-field` shows and offers on the page that calls it, which has the period in its address. */
 export function injectPagePeriod(): {
   period: Signal<Period>;
@@ -238,19 +295,20 @@ export function injectPagePeriod(): {
   /** Adds an entry to the browser's history, so that Back returns to the period before. */
   choose: (period: Period) => Promise<boolean>;
 } {
+  const firstDay = resolveFirstDayOfWeek();
   const route = inject(ActivatedRoute);
   const router = inject(Router);
   const params = toSignal(route.queryParamMap, { requireSync: true });
   const today = injectTodayFor(params);
-  const period = computed(() => readPeriod(params(), today()), {
+  const period = computed(() => readPeriod(params(), today(), firstDay()), {
     equal: isSamePeriod,
   });
   return {
     period,
     today,
     neighbours: computed(() => ({
-      back: shiftPeriod(period(), 'back', today()),
-      forward: shiftPeriod(period(), 'forward', today()),
+      back: shiftPeriod(period(), 'back', today(), firstDay()),
+      forward: shiftPeriod(period(), 'forward', today(), firstDay()),
     })),
     choose: (period) =>
       router.navigate([], {
@@ -275,9 +333,13 @@ function injectTodayFor(choice: () => unknown): Signal<string> {
 }
 
 /** The days that the period covers in the User's time zone, which follow today as the period changes. */
-export function injectPeriodDays(period: () => Period): Signal<PeriodDays> {
+export function injectPeriodDays(
+  period: () => Period,
+  firstDayOfWeek?: () => FirstDayOfWeek,
+): Signal<PeriodDays> {
+  const firstDay = resolveFirstDayOfWeek(firstDayOfWeek);
   const today = injectTodayFor(period);
-  return computed(() => daysOf(period(), today()), {
+  return computed(() => daysOf(period(), today(), firstDay()), {
     equal: (a, b) => a.from === b.from && a.to === b.to,
   });
 }

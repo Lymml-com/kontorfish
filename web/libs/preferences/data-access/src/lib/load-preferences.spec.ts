@@ -21,6 +21,7 @@ import {
   CURRENCY_DISPLAY,
   CURRENCY_POSITION,
   DATE_FORMAT,
+  FIRST_DAY_OF_WEEK,
   LANGUAGE,
   NUMBER_FORMAT,
   TIME_ZONE,
@@ -60,6 +61,7 @@ const applied = () => ({
   automaticCurrencyDisplay: TestBed.inject(AUTOMATIC_CURRENCY_DISPLAY),
   dateFormat: TestBed.inject(DATE_FORMAT),
   automaticDateFormat: TestBed.inject(AUTOMATIC_DATE_FORMAT),
+  firstDayOfWeek: TestBed.inject(FIRST_DAY_OF_WEEK),
 });
 
 const germanFormats = {
@@ -88,6 +90,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'after',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'sunday',
       },
       expected: {
         language: 'de',
@@ -100,6 +103,7 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyDisplay: 'symbol',
         dateFormat: 'monthDayYearSlash',
         automaticDateFormat: 'monthDayYearSlash',
+        firstDayOfWeek: 'sunday',
       },
     },
     {
@@ -132,6 +136,7 @@ describe('what applies after loading the Preferences', () => {
         currencyPosition: 'automatic',
         currencyDisplay: 'automatic',
         dateFormat: 'automatic',
+        firstDayOfWeek: 'monday',
       },
       expected: {
         language: 'de',
@@ -144,6 +149,7 @@ describe('what applies after loading the Preferences', () => {
         automaticCurrencyDisplay: 'code',
         dateFormat: 'dayMonthYearPoint',
         automaticDateFormat: 'dayMonthYearPoint',
+        firstDayOfWeek: 'monday',
       },
     },
   ])(
@@ -214,7 +220,10 @@ describe('what applies after loading the Preferences', () => {
     const page = await render('de', (request) =>
       request.flush(null, { status: 401, statusText: 'Unauthorized' }),
     );
-    expect(applied()).toMatchObject(germanFormats);
+    expect(applied()).toMatchObject({
+      ...germanFormats,
+      firstDayOfWeek: 'monday',
+    });
 
     await start([page]);
     expect(applied()).toMatchObject(germanFormats);
