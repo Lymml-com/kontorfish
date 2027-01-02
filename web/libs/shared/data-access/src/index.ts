@@ -2,6 +2,7 @@ export * from './lib/account-choices';
 export * from './lib/currency-format';
 export * from './lib/date-format';
 export * from './lib/details-page';
+export * from './lib/first-day-of-week';
 export * from './lib/in-time-zone';
 export * from './lib/input-errors';
 export * from './lib/language';
