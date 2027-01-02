@@ -84,11 +84,11 @@ Editing what a page shows belongs in a dialog on that page, so that the User sta
 3. **Page:** in `libs/preferences`, add it to `AutomaticPreferencesView`, the form with its translations and examples, and to `automatic` in `PreferencesPage`.
 4. **Tests:** the stories of the form, `load-preferences.spec.ts`, and the reset after each test in `e2e/tests/preferences.spec.ts`, which has to send every Preference. Other e2e tests never save Preferences, because they run at the same time with the same User.
 
-**Without "Automatic":** a Preference has an automatic value unless an ADR says otherwise. The first day of the week has none and is Monday by default ([ADR 0024](../docs/adr/0024-first-day-of-the-week.md)). For such a Preference, the steps differ like this:
+**Without "Automatic":** a Preference has an automatic value unless an ADR says otherwise. The first day of the week has none ([ADR 0024](../docs/adr/0024-first-day-of-the-week.md)) and is the reference for one like it. The steps then differ like this:
 
-- **API:** the enum has no `Automatic`. Its default comes first, so that it is the zero value and existing rows get it: seven days with Monday first, unlike .NET's `DayOfWeek`, which starts with Sunday.
-- **What applies:** there is only one token, `FIRST_DAY_OF_WEEK`, which reads the User's choice directly. Signed-out visitors get the default from `defaultPreferences`. The server hands the value over with the Preferences, so it needs no state key of its own. `loadPreferences` still resolves the token on every page, so that the value stays the same until the page is loaded anew.
-- **Page:** the form offers only the actual values, without an "Automatic" option, and shows the default until the User chooses another one. There is no automatic result to show, so nothing goes into `AutomaticPreferencesView` or `automatic`. In `PreferencesForm`, it isn't in `SelectedPreferences` but directly in `PreferencesView`, and its entry in `fields` lists the options itself instead of using `field()`.
+- **API:** the enum, like `FirstDayOfWeekPreference`, has no `Automatic`. Its default comes first, so that existing rows get it.
+- **What applies:** only one token, like `FIRST_DAY_OF_WEEK`, which reads the User's choice directly. `loadPreferences` still resolves it on every page.
+- **Page:** nothing goes into `AutomaticPreferencesView` or `automatic`. In `PreferencesForm`, the Preference goes directly into `PreferencesView` instead of `SelectedPreferences`, and its entry in `fields` lists the options itself instead of using `field()`.
 - **Tests:** the stories also assert that there is no "Automatic" option, and the reset in the e2e tests sends the default.
 
 ## Stories

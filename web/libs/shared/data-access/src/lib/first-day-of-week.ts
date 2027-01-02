@@ -29,6 +29,6 @@ export function daysSinceWeekBegan(
   firstDayOfWeek: FirstDayOfWeek,
 ): number {
   // `getUTCDay()` counts from Sunday.
-  const daysSinceMonday = new Date(day).getUTCDay() + 6;
+  const daysSinceMonday = (new Date(day).getUTCDay() + 6) % 7;
   return (daysSinceMonday + 7 - daysOfWeek.indexOf(firstDayOfWeek)) % 7;
 }
